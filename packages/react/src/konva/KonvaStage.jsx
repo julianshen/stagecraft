@@ -118,16 +118,16 @@ export default function KonvaStage({
     if (!cache) return;
     staticCacheRef.current = null;
     for (const imgNode of cache.nodes) {
+      const canvas = imgNode.image?.();
+      if (canvas && 'width' in canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
       imgNode.destroy();
-    }
-    for (const canvas of cache.canvases) {
-      canvas.width = 0;
-      canvas.height = 0;
     }
     for (const shape of cache.hiddenShapes) {
       shape.visible(true);
     }
-    bgRectRef.current?.getLayer()?.batchDraw?.();
   }
 
   function startStaticCache(activeNodeId) {
@@ -150,86 +150,77 @@ export default function KonvaStage({
       if (i < activeIdx) belowShapes.push(shape);
       else aboveShapes.push(shape);
     }
-    if (belowShapes.length === 0 && aboveShapes.length === 0) return;
+    const slices = [[belowShapes, 0], [aboveShapes, 1]].filter(([s]) => s.length > 0);
+    if (slices.length === 0) return;
 
-    const fullStageBounds = { x: 0, y: 0, width: stageWidth, height: stageHeight };
-    const belowBounds = belowShapes.length > 0 ? fullStageBounds : null;
-    const aboveBounds = aboveShapes.length > 0 ? fullStageBounds : null;
-    if (!belowBounds && !aboveBounds) return;
-
+    const captureRect = { x: 0, y: 0, width: stageWidth, height: stageHeight };
     const layerRatio = layer.getCanvas().getPixelRatio() || 1;
-    const estimateBytes = (b, r) => (b ? Math.ceil(b.width * r) * Math.ceil(b.height * r) * 4 : 0);
-    const totalBytesAtLayerRatio = estimateBytes(belowBounds, layerRatio) + estimateBytes(aboveBounds, layerRatio);
-    const snapshotRatio = belowBounds && aboveBounds && totalBytesAtLayerRatio > 30 * 1024 * 1024 ? 1 : layerRatio;
+    const estimateBytes = r => Math.ceil(captureRect.width * r) * Math.ceil(captureRect.height * r) * 4;
+    const totalBytesAtLayerRatio = slices.length * estimateBytes(layerRatio);
+    const snapshotRatio = slices.length === 2 && totalBytesAtLayerRatio > 30 * 1024 * 1024 ? 1 : layerRatio;
 
     const allShapes = [...belowShapes, activeShape, ...aboveShapes];
-    const captureSlice = (sliceShapes, bounds) => {
+    const captureSlice = sliceShapes => {
       for (const s of allShapes) s.visible(false);
       bgRect.visible(false);
       for (const s of sliceShapes) s.visible(true);
       return layer.toCanvas({
-        x: bounds.x,
-        y: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
+        x: captureRect.x,
+        y: captureRect.y,
+        width: captureRect.width,
+        height: captureRect.height,
         pixelRatio: snapshotRatio,
       });
     };
 
-    let belowCanvas = null;
-    let aboveCanvas = null;
+    const captured = [];
     try {
-      if (belowBounds) belowCanvas = captureSlice(belowShapes, belowBounds);
-      if (aboveBounds) aboveCanvas = captureSlice(aboveShapes, aboveBounds);
+      for (const [sliceShapes, zOffset] of slices) {
+        captured.push([sliceShapes, zOffset, captureSlice(sliceShapes)]);
+      }
     } finally {
       bgRect.visible(true);
       for (const s of allShapes) s.visible(true);
     }
 
     const insertedNodes = [];
-    const canvases = [];
-    const hiddenShapes = [];
-    const createImgNode = (canvas, bounds) => new KonvaImage({
-      x: bounds.x / scale,
-      y: bounds.y / scale,
-      width: bounds.width / scale,
-      height: bounds.height / scale,
-      image: canvas,
-      listening: false,
-      name: '__konva-static-cache',
-    });
-
-    if (belowCanvas && belowBounds) {
-      const belowImg = createImgNode(belowCanvas, belowBounds);
-      layer.add(belowImg);
-      belowImg.zIndex(activeShape.zIndex());
-      insertedNodes.push(belowImg);
-      canvases.push(belowCanvas);
-      for (const s of belowShapes) {
+    for (const [sliceShapes, zOffset, canvas] of captured) {
+      const imgNode = new KonvaImage({
+        x: captureRect.x / scale,
+        y: captureRect.y / scale,
+        width: captureRect.width / scale,
+        height: captureRect.height / scale,
+        image: canvas,
+        listening: false,
+        name: '__konva-static-cache',
+      });
+      layer.add(imgNode);
+      imgNode.zIndex(activeShape.zIndex() + zOffset);
+      insertedNodes.push(imgNode);
+      for (const s of sliceShapes) {
         s.visible(false);
-        hiddenShapes.push(s);
       }
     }
-    if (aboveCanvas && aboveBounds) {
-      const aboveImg = createImgNode(aboveCanvas, aboveBounds);
-      layer.add(aboveImg);
-      aboveImg.zIndex(activeShape.zIndex() + 1);
-      insertedNodes.push(aboveImg);
-      canvases.push(aboveCanvas);
-      for (const s of aboveShapes) {
-        s.visible(false);
-        hiddenShapes.push(s);
-      }
-    }
-    staticCacheRef.current = { nodes: insertedNodes, canvases, hiddenShapes };
+    staticCacheRef.current = { nodes: insertedNodes, hiddenShapes: [...belowShapes, ...aboveShapes] };
   }
 
   useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
 
-  function invalidateGesture() {
+  function beginGesture(g) {
+    gestureRef.current = g;
+    setGestureActive(true);
+  }
+
+  function endGesture() {
+    const g = gestureRef.current;
     gestureRef.current = null;
     setGestureActive(false);
     clearStaticCache();
+    return g;
+  }
+
+  function invalidateGesture() {
+    endGesture();
   }
   if (invalidateGestureRef) {
     invalidateGestureRef.current = invalidateGesture;
@@ -264,11 +255,8 @@ export default function KonvaStage({
   }
 
   function cancelGesture({ restoreStart = true } = {}) {
-    const g = gestureRef.current;
+    const g = endGesture();
     if (!g) return;
-    gestureRef.current = null;
-    setGestureActive(false);
-    clearStaticCache();
     const tr = transformerRef.current;
     if (tr?.isTransforming?.()) {
       tr.stopTransform();
@@ -465,9 +453,8 @@ export default function KonvaStage({
                     e.target.position({ x: centerX, y: centerY });
                     return;
                   }
-                  setGestureActive(true);
                   startStaticCache(node.id);
-                  gestureRef.current = {
+                  beginGesture({
                     id: node.id,
                     slideId: scene.slideId,
                     ownerKey,
@@ -477,13 +464,10 @@ export default function KonvaStage({
                     startCenterX: centerX,
                     startCenterY: centerY,
                     konvaNode: e.target,
-                  };
+                  });
                 }}
                 onDragEnd={e => {
-                  const g = gestureRef.current;
-                  gestureRef.current = null;
-                  setGestureActive(false);
-                  clearStaticCache();
+                  const g = endGesture();
                   if (!e.target.getStage() || !g) {
                     return;
                   }
@@ -617,9 +601,8 @@ export default function KonvaStage({
                 return;
               }
               applyShiftSnaps(Boolean(e.evt?.shiftKey));
-              setGestureActive(true);
               startStaticCache(node.id);
-              gestureRef.current = {
+              beginGesture({
                 kind: 'transform',
                 id: node.id,
                 slideId: scene.slideId,
@@ -629,7 +612,7 @@ export default function KonvaStage({
                 geometry: { ...node.geometry },
                 startBox: frameBox(node.frame),
                 konvaNode: target,
-              };
+              });
             }}
             onTransform={e => {
               if (e.evt?.altKey) {
@@ -641,13 +624,10 @@ export default function KonvaStage({
               }
             }}
             onTransformEnd={e => {
-              const g = gestureRef.current;
-              if (g?.kind !== 'transform') {
+              if (gestureRef.current?.kind !== 'transform') {
                 return;
               }
-              gestureRef.current = null;
-              setGestureActive(false);
-              clearStaticCache();
+              const g = endGesture();
               const target = e.target;
               if (!target?.getStage?.()) {
                 return;
