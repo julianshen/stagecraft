@@ -36,3 +36,8 @@ export function scaledTextBody(
   paragraphs: Array<ScalableParagraph & { lineSpacing: { kind: 'percent'; value: number } }>;
   [key: string]: unknown;
 };
+/** Native PowerPoint shrink display body (whole-point snap only below 100%, 1 pt floor, subtractive spacing), or null for unsupported paragraph metrics (non-percent line spacing or nonzero point before/after) or spacing outside the measured window. */
+export function nativeShrinkDisplayBody(
+  body: { paragraphs: ScalableParagraph[]; [key: string]: unknown },
+  fit: ShrinkFit,
+): ReturnType<typeof scaledTextBody> | null;

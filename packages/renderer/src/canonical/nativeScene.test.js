@@ -155,6 +155,12 @@ it('admits native shrink when a half-point tie snaps to one point', () => {
   expect(body.paragraphs[0].endProperties.fontSizePt).toBe(1);
 });
 
+it('preserves a fractional native shrink size at 100% on the canvas surface', () => {
+  const result = buildCanonicalScene(nativeTextWithFontSize(10.5, { fontScale: 100000, lnSpcReduction: 0 }), 'native-slide');
+  expect(result.status).toBe('ready');
+  expect(result.scene.nodes[0].paint.text.body.paragraphs[0].runs[0].fontSizePt).toBe(10.5);
+});
+
 it.each([
   [{ fontScale: 100000, lnSpcReduction: 0 }, 18, 1.2, 120],
   [{ fontScale: 85000, lnSpcReduction: 10000 }, 15, 1.1, 120],

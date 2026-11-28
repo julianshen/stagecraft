@@ -13,6 +13,33 @@ export const SHRINK_FIT_POLICY = Object.freeze({
   heightMargin: 0.97,
 });
 
+const NATIVE_SHRINK_SCALING = Object.freeze({ snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive' });
+const NATIVE_UNSCALED_SHRINK_SCALING = Object.freeze({ snapFontSize: false, lineSpacingReduction: 'subtractive' });
+
+function nativeShrinkLineSpacingSupported(value, sourceValue) {
+  if (!Number.isFinite(value) || value <= 0) return false;
+  if (sourceValue === undefined || sourceValue === 1) return true;
+  const percent = Math.round(value * 100000);
+  return percent === 80000 || (percent >= 110000 && percent <= 150000);
+}
+
+/**
+ * The native PowerPoint shrink model shared by export search and canvas display: whole-point snap below 100% with a
+ * 1 pt floor and subtractive lnSpcReduction. Returns null when any paragraph's effective spacing falls outside
+ * the measured window (omitted/100% source: any positive value; otherwise exactly 80% or 110-150%), or when
+ * point-based paragraph spacing is nonzero / line spacing is not percentage-based.
+ */
+export function nativeShrinkDisplayBody(body, fit) {
+  if (!body || !Array.isArray(body.paragraphs) || body.paragraphs.some(paragraph =>
+    (paragraph.lineSpacing && (paragraph.lineSpacing.kind !== 'percent' || !Number.isFinite(paragraph.lineSpacing.value)))
+    || (paragraph.spaceBefore && paragraph.spaceBefore.value !== 0)
+    || (paragraph.spaceAfter && paragraph.spaceAfter.value !== 0))) return null;
+  const scaling = fit?.fontScale < 100000 ? NATIVE_SHRINK_SCALING : NATIVE_UNSCALED_SHRINK_SCALING;
+  const scaled = scaledTextBody(body, fit, scaling);
+  return scaled.paragraphs.every((paragraph, index) =>
+    nativeShrinkLineSpacingSupported(paragraph.lineSpacing.value, body.paragraphs[index].lineSpacing?.value)) ? scaled : null;
+}
+
 /** Explicit candidate scaling; native display can opt into PowerPoint's whole-point floor and subtractive line reduction. Never enable officeview's additional automatic shrink pass. */
 export function scaledTextBody(body, { fontScale, lnSpcReduction }, {
   snapFontSize = false, minimumSnappedFontSizePt = 0, lineSpacingReduction = 'multiplicative',
@@ -98,6 +125,7 @@ export function measureShrinkFits(document, { fonts = globalThis.document?.fonts
       return skipped('canvas-unavailable', candidates, reasons);
     }
     const measure = createTextBodyMeasurer(ctx, canvasFont), checked = new Set();
+    let emptyReason = reason === 'unsupported-metrics' ? reason : 'already-fits';
     for (const a of bodies) {
       const { object, theme } = a;
       if (!fontsReady(a.body, theme, fonts, checked)) {
@@ -109,15 +137,25 @@ export function measureShrinkFits(document, { fonts = globalThis.document?.fonts
       if (initialHeight <= a.availableHeight) { reasons['already-fits'] = (reasons['already-fits'] ?? 0) + 1; continue; }
       let selected;
       search: for (const fontScale of SHRINK_FIT_POLICY.fontScales) for (const lnSpcReduction of SHRINK_FIT_POLICY.lineReductions) {
-        selected = { fontScale, lnSpcReduction };
-        if ((fontScale === 100000 && lnSpcReduction === 0 ? initialHeight : height(scaledTextBody(a.body, selected))) <= a.availableHeight * SHRINK_FIT_POLICY.heightMargin) break search;
+        const candidate = { fontScale, lnSpcReduction };
+        const displayed = nativeShrinkDisplayBody(a.body, candidate);
+        if (!displayed) continue;
+        selected = candidate;
+        // Stored attributes stay at the searched values; fit is judged on the native display layout
+        // (PowerPoint applies the snap only below 100%).
+        if (height(displayed) <= a.availableHeight * SHRINK_FIT_POLICY.heightMargin) break search;
+      }
+      if (!selected) {
+        emptyReason = 'unsupported-metrics';
+        reasons['unsupported-metrics'] = (reasons['unsupported-metrics'] ?? 0) + 1;
+        continue;
       }
       fits.set(object.id, selected);
     }
     const stats = { candidates, measured: fits.size, skipped: candidates - fits.size, failed: 0 };
     return fits.size
       ? { fit: fits, status: 'measured', count: fits.size, stats, reasons }
-      : skipped(reason === 'unsupported-metrics' ? reason : 'already-fits', candidates, reasons);
+      : skipped(emptyReason, candidates, reasons);
   } catch {
     return { fit: new Map(), status: 'failed', reason: 'error', message: 'Shrink measurement failed.', count: 0,
       stats: { candidates: 0, measured: 0, skipped: 0, failed: 0 }, reasons: {} };
