@@ -105,7 +105,7 @@ window.__runKonvaTransformerBench = async () => {
 
   const built = buildCanonicalScene(doc, 's1');
 
-  const measureCase = async (label, selectionIdx) => {
+  const measureCase = async (label, selectionIdx, zoom = ZOOM_1600) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -120,7 +120,7 @@ window.__runKonvaTransformerBench = async () => {
             ownerKey={{}}
             policyKey={{}}
             selectionId={objects[selectionIdx].id}
-            zoom={ZOOM_1600}
+            zoom={zoom}
             readOnly={false}
             canMove={() => true}
             canRotate={() => true}
@@ -142,7 +142,7 @@ window.__runKonvaTransformerBench = async () => {
       const canvas = stage.getContent().querySelector('canvas');
       const rect = canvas.getBoundingClientRect();
 
-      // 0. Measure gestureStartMs (20 transform starts on bottom-right anchor)
+      // 0. Measure gestureStartMs (20 transform starts + first move frame on bottom-right anchor)
       const br = tr.findOne('.bottom-right');
       const brPos = br.getAbsolutePosition();
       const gestureStartMs = [];
@@ -150,6 +150,9 @@ window.__runKonvaTransformerBench = async () => {
         gestureStartMs.push(timed(() => {
           canvas.dispatchEvent(new MouseEvent('mousedown', {
             bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
+          }));
+          window.dispatchEvent(new MouseEvent('mousemove', {
+            bubbles: true, cancelable: true, clientX: rect.left + brPos.x + 2, clientY: rect.top + brPos.y + 2, buttons: 1,
           }));
         }).ms);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -268,9 +271,14 @@ window.__runKonvaTransformerBench = async () => {
     }
   };
 
-  return {
+  const results = {
     dpr: window.devicePixelRatio,
     edge: await measureCase('edge-o0', 0),
     middle: await measureCase('middle-o128', 128),
   };
+  if (window.devicePixelRatio >= 2) {
+    results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
+    results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
+  }
+  return results;
 };
