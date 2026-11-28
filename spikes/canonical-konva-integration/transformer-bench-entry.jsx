@@ -105,7 +105,7 @@ window.__runKonvaTransformerBench = async () => {
 
   const built = buildCanonicalScene(doc, 's1');
 
-  const measureCase = async (label, selectionIdx, zoom = ZOOM_1600) => {
+  const measureCase = async (label, selectionIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -133,6 +133,9 @@ window.__runKonvaTransformerBench = async () => {
       const stage = Konva.stages.at(-1);
       const tr = stage.findOne('Transformer');
       if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
+      if (disableCache) {
+        stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
+      }
 
       for (let i = 0; i < 10; i++) {
         stage.draw();
@@ -140,9 +143,10 @@ window.__runKonvaTransformerBench = async () => {
       }
 
       const canvas = stage.getContent().querySelector('canvas');
+      const layer0Ctx = canvas.getContext('2d');
       const rect = canvas.getBoundingClientRect();
 
-      // 0. Measure gestureStartMs (20 transform starts + first move frame on bottom-right anchor)
+      // 0. Measure gestureStartMs (20 transform starts + first move frame + draw + flush)
       const br = tr.findOne('.bottom-right');
       const brPos = br.getAbsolutePosition();
       const gestureStartMs = [];
@@ -154,6 +158,8 @@ window.__runKonvaTransformerBench = async () => {
           window.dispatchEvent(new MouseEvent('mousemove', {
             bubbles: true, cancelable: true, clientX: rect.left + brPos.x + 2, clientY: rect.top + brPos.y + 2, buttons: 1,
           }));
+          stage.draw();
+          layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
@@ -165,6 +171,7 @@ window.__runKonvaTransformerBench = async () => {
       const nodePos = targetNode.getAbsolutePosition();
       const dragHandlerMs = [];
       const dragPaintMs = [];
+      const dragFlushedMs = [];
       const dragHitTestMs = [];
       const dragRafIntervalMs = [];
 
@@ -181,7 +188,13 @@ window.__runKonvaTransformerBench = async () => {
             bubbles: true, cancelable: true, clientX: rect.left + nodePos.x + 1 + i * 0.5, clientY: rect.top + nodePos.y + i * 0.25, buttons: 1,
           }));
         }).ms);
-        dragPaintMs.push(timed(() => stage.draw()).ms);
+        const tDraw0 = performance.now();
+        stage.draw();
+        const tDraw1 = performance.now();
+        layer0Ctx.getImageData(0, 0, 1, 1);
+        const tFlush = performance.now();
+        dragPaintMs.push(Number((tDraw1 - tDraw0).toFixed(1)));
+        dragFlushedMs.push(Number((tFlush - tDraw0).toFixed(1)));
         dragHitTestMs.push(timed(() => stage.getIntersection({ x: nodePos.x + 1 + i * 0.5, y: nodePos.y + i * 0.25 })).ms);
         await nextFrame();
         dragRafIntervalMs.push(performance.now() - t0);
@@ -193,6 +206,7 @@ window.__runKonvaTransformerBench = async () => {
       // 2. Transformer-attached corner resize (80 frames)
       const resizeHandlerMs = [];
       const resizePaintMs = [];
+      const resizeFlushedMs = [];
       const resizeHitTestMs = [];
       const resizeRafIntervalMs = [];
 
@@ -206,7 +220,13 @@ window.__runKonvaTransformerBench = async () => {
             bubbles: true, cancelable: true, clientX: rect.left + brPos.x + i * 0.5, clientY: rect.top + brPos.y + i * 0.25, buttons: 1,
           }));
         }).ms);
-        resizePaintMs.push(timed(() => stage.draw()).ms);
+        const tDraw0 = performance.now();
+        stage.draw();
+        const tDraw1 = performance.now();
+        layer0Ctx.getImageData(0, 0, 1, 1);
+        const tFlush = performance.now();
+        resizePaintMs.push(Number((tDraw1 - tDraw0).toFixed(1)));
+        resizeFlushedMs.push(Number((tFlush - tDraw0).toFixed(1)));
         resizeHitTestMs.push(timed(() => stage.getIntersection({ x: brPos.x + i * 0.5, y: brPos.y + i * 0.25 })).ms);
         await nextFrame();
         resizeRafIntervalMs.push(performance.now() - t0);
@@ -255,12 +275,14 @@ window.__runKonvaTransformerBench = async () => {
         drag: {
           handlerMs: stats(dragHandlerMs),
           paintMs: stats(dragPaintMs),
+          flushedFrameMs: stats(dragFlushedMs),
           hitTestMs: stats(dragHitTestMs),
           rafIntervalMs: stats(dragRafIntervalMs),
         },
         resize: {
           handlerMs: stats(resizeHandlerMs),
           paintMs: stats(resizePaintMs),
+          flushedFrameMs: stats(resizeFlushedMs),
           hitTestMs: stats(resizeHitTestMs),
           rafIntervalMs: stats(resizeRafIntervalMs),
         },
@@ -274,10 +296,13 @@ window.__runKonvaTransformerBench = async () => {
   const results = {
     dpr: window.devicePixelRatio,
     edge: await measureCase('edge-o0', 0),
+    edgeUncached: await measureCase('edge-o0-uncached', 0, ZOOM_1600, { disableCache: true }),
     middle: await measureCase('middle-o128', 128),
+    middleUncached: await measureCase('middle-o128-uncached', 128, ZOOM_1600, { disableCache: true }),
   };
   if (window.devicePixelRatio >= 2) {
     results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
+    results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
     results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
   }
   return results;
