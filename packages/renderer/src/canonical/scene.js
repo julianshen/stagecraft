@@ -6,7 +6,7 @@ import {
   nativeAppearanceContext, nativeTextFontSlots, nativeTextScripts,
 } from '@stagecraft/core/lib/nativeAppearance.js';
 import { canonicalTextBody, themeForSlide, layoutForSlide } from '../text/canonicalTextBody.js';
-import { nativeShrinkLineSpacingSupported, scaledTextBody } from '../text/measureShrinkFits.js';
+import { nativeShrinkDisplayBody } from '../text/measureShrinkFits.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { fontQueries } from '../text/fontReadiness.js';
 const PX = 9525;
@@ -179,14 +179,8 @@ export function buildCanonicalScene(document,slideId,{fontAvailability}={}) {
    if(!fit||!text)return proofResult('unresolved-appearance','native-appearance-proof-invalid',object.id);
    if(!nativeShrinkParagraphMetricsSupported(text.body))
     return proofResult('unresolved-appearance','native-appearance-proof-invalid',object.id);
-   const scaled = scaledTextBody(text.body,fit,{
-    snapFontSize:true,minimumSnappedFontSizePt:1,lineSpacingReduction:'subtractive',
-   });
-   const sizes = scaled.paragraphs.flatMap(p => [
-    ...p.runs.map(r => r.fontSizePt), p.endProperties?.fontSizePt,
-   ]);
-   if(sizes.some(size => !Number.isFinite(size))
-    ||scaled.paragraphs.some((p,index)=>!nativeShrinkLineSpacingSupported(p.lineSpacing.value,text.body.paragraphs[index].lineSpacing?.value)))
+   const scaled = nativeShrinkDisplayBody(text.body,fit);
+   if(!scaled||scaled.paragraphs.some(p => [...p.runs.map(r => r.fontSizePt), p.endProperties?.fontSizePt].some(size => !Number.isFinite(size))))
     return proofResult('unresolved-appearance','native-appearance-proof-invalid',object.id);
    text={...text,body:scaled};
   }
