@@ -6,7 +6,7 @@ import {
   nativeAppearanceContext, nativeTextFontSlots, nativeTextScripts,
 } from '@stagecraft/core/lib/nativeAppearance.js';
 import { canonicalTextBody, themeForSlide, layoutForSlide } from '../text/canonicalTextBody.js';
-import { scaledTextBody } from '../text/measureShrinkFits.js';
+import { nativeShrinkLineSpacingSupported, scaledTextBody } from '../text/measureShrinkFits.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { fontQueries } from '../text/fontReadiness.js';
 const PX = 9525;
@@ -22,15 +22,6 @@ const validGeometry = g => g && ['x','y','width','height'].every(k=>Number.isSaf
  && Number.isSafeInteger(g.x+g.width) && Number.isSafeInteger(g.y+g.height) && (g.rotation===undefined||Number.isFinite(g.rotation));
 const nativeShrinkParagraphMetricsSupported = body => body.paragraphs.every(p=>(!p.lineSpacing
  ||p.lineSpacing.kind==='percent'&&Number.isFinite(p.lineSpacing.value))&&(!p.spaceBefore||p.spaceBefore.value===0)&&(!p.spaceAfter||p.spaceAfter.value===0));
-// PowerPoint parity for native shrink spacing: omitted/100% source spacing keeps the shipped behaviour for any
-// stored reduction; other source spacing is admitted only where the effective value matched PowerPoint
-// (exactly 80%, or 110-150%).
-const nativeShrinkLineSpacingSupported = (value, sourceValue) => {
- if(!Number.isFinite(value)||value<=0)return false;
- if(sourceValue===undefined||sourceValue===1)return true;
- const percent=Math.round(value*100000);
- return percent===80000||(percent>=110000&&percent<=150000);
-};
 export function rendererNativeAppearanceContext(document, slide) {
  return nativeAppearanceContext(document, slide);
 }

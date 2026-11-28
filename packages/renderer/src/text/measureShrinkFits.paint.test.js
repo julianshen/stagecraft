@@ -17,7 +17,9 @@ it('chooses the first fitting explicit candidate using the same adapter and real
   const chosen = candidates.findIndex(c => JSON.stringify(c) === JSON.stringify(result.get('box')));
   expect(chosen).toBeGreaterThan(0);
   for (const [i, candidate] of candidates.entries()) {
-    const body = scaledTextBody(a.body, candidate);
+    const body = scaledTextBody(a.body, candidate, {
+      snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
+    });
     expect(body.autofit).toBeUndefined();
     const height = layoutTextBody(body, a.width, a.height, measure).height;
     if (i < chosen) expect(height).toBeGreaterThan(a.availableHeight * .97);
@@ -155,4 +157,36 @@ it('reports empty result reasons for valid, absent, empty and unsupported text',
   expect(measureShrinkFits(doc({...make(),bodyLayout:{autofit:'none'}}),{fonts:document.fonts})).toMatchObject({status:'skipped',reason:'no-shrink',count:0});
   expect(measureShrinkFits(doc(make('')),{fonts:document.fonts})).toMatchObject({status:'skipped',reason:'empty-text',count:0});
   expect(measureShrinkFits(doc({...make(),type:'shape',shape:'ellipse'}),{fonts:document.fonts})).toMatchObject({status:'skipped',reason:'unsupported-metrics',count:0});
+});
+
+it('skips out-of-window candidates and measures with the first fitting in-window candidate', async () => {
+  await document.fonts.ready;
+  const object = make('A long line that needs its line spacing reduced. '.repeat(7));
+  object.text.paragraphs[0].style = { lineSpacing: 120 };
+  const adapted = canonicalTextBody(object), measure = createTextBodyMeasurer(document.createElement('canvas').getContext('2d'), canvasFont);
+  const preFilterCandidate = { fontScale: 100000, lnSpcReduction: 20000 };
+  const oldCandidateHeight = layoutTextBody(scaledTextBody(adapted.body, preFilterCandidate), adapted.width, adapted.height, measure).height;
+  // Make the first candidate that the old multiplicative search accepted fit, while its
+  // preceding 0% and 10% reductions remain too tall.
+  object.geometry.height = Math.ceil((oldCandidateHeight / .97 + 0.1) * 9525) + 2 * 45720;
+  const result = measureShrinkFits(doc(object), { fonts: document.fonts });
+  expect(result.status).toBe('measured');
+  const fit = result.fit.get('box');
+  expect(fit).toBeDefined();
+  const canonical = canonicalTextBody(object).body;
+  const displayed = scaledTextBody(canonical, fit, {
+    snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
+  });
+  // The 120% source with 20% reduction is 100%, outside this non-default source window.
+  expect(displayed.paragraphs[0].lineSpacing.value).toBeGreaterThan(1.099);
+  expect(displayed.paragraphs[0].lineSpacing.value).toBeLessThan(1.501);
+});
+
+it('reports unsupported metrics when every candidate is outside the spacing window', async () => {
+  await document.fonts.ready;
+  const object = make('Text with an unsupported source spacing. '.repeat(7));
+  object.text.paragraphs[0].style = { lineSpacing: 60 };
+  expect(measureShrinkFits(doc(object), { fonts: document.fonts })).toMatchObject({
+    status: 'skipped', reason: 'unsupported-metrics', count: 0,
+  });
 });

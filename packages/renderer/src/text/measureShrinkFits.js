@@ -13,6 +13,24 @@ export const SHRINK_FIT_POLICY = Object.freeze({
   heightMargin: 0.97,
 });
 
+/** Keep export search and native canvas display on the same measured spacing window. */
+export function nativeShrinkLineSpacingSupported(value, sourceValue) {
+  if (!Number.isFinite(value) || value <= 0) return false;
+  if (sourceValue === undefined || sourceValue === 1) return true;
+  const percent = Math.round(value * 100000);
+  return percent === 80000 || (percent >= 110000 && percent <= 150000);
+}
+
+function shrinkCandidateInWindow(body, fit) {
+  const scaled = scaledTextBody(body, fit, {
+    snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
+  });
+  return scaled.paragraphs.every((paragraph, index) => {
+    const sourceValue = body.paragraphs[index].lineSpacing?.value;
+    return nativeShrinkLineSpacingSupported(paragraph.lineSpacing.value, sourceValue);
+  });
+}
+
 /** Explicit candidate scaling; native display can opt into PowerPoint's whole-point floor and subtractive line reduction. Never enable officeview's additional automatic shrink pass. */
 export function scaledTextBody(body, { fontScale, lnSpcReduction }, {
   snapFontSize = false, minimumSnappedFontSizePt = 0, lineSpacingReduction = 'multiplicative',
@@ -98,6 +116,7 @@ export function measureShrinkFits(document, { fonts = globalThis.document?.fonts
       return skipped('canvas-unavailable', candidates, reasons);
     }
     const measure = createTextBodyMeasurer(ctx, canvasFont), checked = new Set();
+    let unsupportedCandidateCount = 0;
     for (const a of bodies) {
       const { object, theme } = a;
       if (!fontsReady(a.body, theme, fonts, checked)) {
@@ -107,17 +126,29 @@ export function measureShrinkFits(document, { fonts = globalThis.document?.fonts
       const height = body => layoutTextBody(body, a.width, a.height, measure, theme).height;
       const initialHeight = height(a.body);
       if (initialHeight <= a.availableHeight) { reasons['already-fits'] = (reasons['already-fits'] ?? 0) + 1; continue; }
-      let selected;
+      let selected, inWindow = false;
       search: for (const fontScale of SHRINK_FIT_POLICY.fontScales) for (const lnSpcReduction of SHRINK_FIT_POLICY.lineReductions) {
-        selected = { fontScale, lnSpcReduction };
-        if ((fontScale === 100000 && lnSpcReduction === 0 ? initialHeight : height(scaledTextBody(a.body, selected))) <= a.availableHeight * SHRINK_FIT_POLICY.heightMargin) break search;
+        const candidate = { fontScale, lnSpcReduction };
+        if (!shrinkCandidateInWindow(a.body, candidate)) continue;
+        inWindow = true;
+        selected = candidate;
+        // Stored attributes stay at the searched values. Fit is judged using the same
+        // snapped, subtractive layout as native display; PowerPoint applies the snap.
+        if ((fontScale === 100000 && lnSpcReduction === 0 ? initialHeight : height(scaledTextBody(a.body, candidate, {
+          snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
+        }))) <= a.availableHeight * SHRINK_FIT_POLICY.heightMargin) break search;
+      }
+      if (!inWindow) {
+        unsupportedCandidateCount++;
+        reasons['unsupported-metrics'] = (reasons['unsupported-metrics'] ?? 0) + 1;
+        continue;
       }
       fits.set(object.id, selected);
     }
     const stats = { candidates, measured: fits.size, skipped: candidates - fits.size, failed: 0 };
     return fits.size
       ? { fit: fits, status: 'measured', count: fits.size, stats, reasons }
-      : skipped(reason === 'unsupported-metrics' ? reason : 'already-fits', candidates, reasons);
+      : skipped(unsupportedCandidateCount ? 'unsupported-metrics' : reason === 'unsupported-metrics' ? reason : 'already-fits', candidates, reasons);
   } catch {
     return { fit: new Map(), status: 'failed', reason: 'error', message: 'Shrink measurement failed.', count: 0,
       stats: { candidates: 0, measured: 0, skipped: 0, failed: 0 }, reasons: {} };
