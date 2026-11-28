@@ -1413,11 +1413,11 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(onMove).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to uncached gesture cleanly when cache capture throws', async () => {
+  it('falls back to uncached gesture cleanly when cache capture or layer.add throws', async () => {
     const { default: KonvaStage } = await import('./KonvaStage.jsx');
     const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
     const { default: Konva } = await import('konva/lib/Core.js');
-    const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 200, 100, 100, 60)]), 's1').scene;
+    const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 200, 100, 100, 60), makeRect('r3', 350, 200, 80, 60)]), 's1').scene;
     const onMove = vi.fn(() => true);
     const { container } = render(
       <div className="stagecraft-konva-paper">
@@ -1438,6 +1438,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const stage = getStageForContainer(Konva, container);
     const r1Node = stage.findOne('.r1');
     const r2Node = stage.findOne('.r2');
+    const r3Node = stage.findOne('.r3');
     const layer = r1Node.getLayer();
     const toCanvasSpy = vi.spyOn(layer, 'toCanvas').mockImplementation(() => {
       throw new Error('synthetic canvas allocation failure');
@@ -1457,12 +1458,37 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       });
       expect(stage.find('.__konva-static-cache')).toHaveLength(0);
       expect(r1Node.visible()).toBe(true);
+      expect(r3Node.visible()).toBe(true);
       act(() => {
         window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
       });
       expect(onMove).toHaveBeenCalledTimes(1);
     } finally {
       toCanvasSpy.mockRestore();
+    }
+
+    // Now let toCanvas succeed (hiding r1 & r3) and make layer.add throw
+    const addSpy = vi.spyOn(layer, 'add').mockImplementation(() => {
+      throw new Error('synthetic layer.add failure');
+    });
+    try {
+      await waitFor(() => {
+        r2Pos = r2Node.getAbsolutePosition();
+        if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready after first drag');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      expect(r3Node.visible()).toBe(true);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(onMove).toHaveBeenCalledTimes(2);
+    } finally {
+      addSpy.mockRestore();
     }
   });
 
@@ -1511,31 +1537,37 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(editor.getSnapshot().document.slides[0].objects[1].geometry.width).toBeGreaterThan(120 * PT);
   });
 
-  it('snaps fractional DPR (1.5) cache placement cleanly without error', async () => {
+  it('snaps fractional DPR (1.5) cache placement cleanly even for odd capture rects', async () => {
     const { default: Konva } = await import('konva/lib/Core.js');
     const prevKonvaRatio = Konva.pixelRatio;
     Konva.pixelRatio = 1.5;
     try {
       const { default: KonvaStage } = await import('./KonvaStage.jsx');
       const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
-      const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 200, 100, 100, 60)]), 's1').scene;
+      const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 120, 100, 100, 60)]), 's1').scene;
       const onMove = vi.fn(() => true);
+      // 101x81 viewport scrolled to (150, 120) -> rawX=49, rawY=39, rawWidth=303, rawHeight=243 (all odd -> *1.5 non-integer without snap)
       const { container } = render(
-        <div className="stagecraft-konva-paper">
-          <KonvaStage
-            scene={scene}
-            revision={0}
-            ownerKey={{}}
-            policyKey={{}}
-            selectionId="r2"
-            canMove={() => true}
-            canRotate={() => true}
-            onSelect={() => {}}
-            onMove={onMove}
-          />
+        <div className="odd-scroll" style={{ position: 'fixed', top: 0, left: 0, width: '101px', height: '81px', overflow: 'auto' }}>
+          <div className="stagecraft-konva-paper">
+            <KonvaStage
+              scene={scene}
+              revision={0}
+              ownerKey={{}}
+              policyKey={{}}
+              selectionId="r2"
+              canMove={() => true}
+              canRotate={() => true}
+              onSelect={() => {}}
+              onMove={onMove}
+            />
+          </div>
         </div>,
       );
       const canvas = await waitForKonvaCanvas(container);
+      const oddScroll = container.querySelector('.odd-scroll');
+      oddScroll.scrollLeft = 150;
+      oddScroll.scrollTop = 120;
       const stage = getStageForContainer(Konva, container);
       const r2Node = stage.findOne('.r2');
       const rect = canvas.getBoundingClientRect();
@@ -1554,6 +1586,10 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const imgCanvas = cacheImgs[0].image();
       expect(Number.isInteger(imgCanvas.width)).toBe(true);
       expect(Number.isInteger(imgCanvas.height)).toBe(true);
+      const devX = cacheImgs[0].x() * stage.scaleX() * 1.5;
+      const devY = cacheImgs[0].y() * stage.scaleY() * 1.5;
+      expect(Math.abs(devX - Math.round(devX))).toBeLessThan(1e-6);
+      expect(Math.abs(devY - Math.round(devY))).toBeLessThan(1e-6);
       expect(cacheImgs[0].width() * stage.scaleX()).toBeCloseTo(imgCanvas.width / 1.5, 5);
       expect(cacheImgs[0].height() * stage.scaleY()).toBeCloseTo(imgCanvas.height / 1.5, 5);
       act(() => {
