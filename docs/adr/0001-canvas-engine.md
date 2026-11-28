@@ -63,13 +63,13 @@ The design doc estimated Konva at 50–70 kB gzip. It measures 96 kB even with c
 | Path | Budget | Today | Owner |
 |---|---|---|---|
 | Repaint of a laid-out slide | ≤ 4 ms | 1.4–1.9 ms; K1 painter (pictures decoded): 0.7 ms median, 1.5 ms p95 ✅ (`spikes/k1`) | K1 |
-| Drag / transform frame (p95) | ≤ 8 ms | ≤ 3.9 ms; 256-obj Transformer cached p95: 0.2–0.3 ms (DPR 2, `KONVA-CACHE`) ✅ | K5 |
-| Gesture start (first move frame, 256-obj) | ≤ 16 ms | DPR 2 p95: 10.1 ms (middle, 2 slices) · 13.7 ms (edge, 1 slice) ✅ | KONVA-CACHE |
+| Drag / transform frame (p95) | ≤ 8 ms (flushed `draw + getImageData(0,0,1,1)`) | ≤ 3.9 ms (16-obj); 256-obj DPR 2 flushed p95: 2.9–3.0 ms (edge) · 4.2–5.3 ms (middle, larger slice native) vs 8.2–9.7 ms uncached (`KONVA-CACHE`) ✅; zoom 400% DPR 2 (cache skipped > 30 MB): 16.6–17.4 ms flushed (7.1–7.2 ms `stage.draw()`) | K5 |
+| Gesture start (first move frame + draw + flush, 256-obj) | ≤ 16 ms (p95) | DPR 2 p95: 15.1 ms / max 16.9 ms (edge) · p95 16.1 ms / max 16.3 ms (middle) ✅ | KONVA-CACHE |
 | One slide cold (layout + paint) | ≤ 16 ms | 55–66 ms; K1 painter (16 nodes, 8 text boxes): ≈ 30 ms median | **K2: measure cache + per-node layout cache (decision 6)** |
 | 40 thumbnails cold, main-thread work | ≤ 600 ms total, in ≤ 16 ms chunks, visible slides first | 2.6 s (one block) | K2 (cache) + K4 (chunked/idle or worker) |
 | Thumbnail bitmap memory, 40 slides | ≤ 16 MB (display size × DPR) | 37 MB at 640×360 | K4 |
-| Editor stage backing store | ≤ 3 layers, viewport-sized (≤ 90 MB at DPR 2) | 58 MB (2 layers); 65.92–76.90 MB with gesture cache (known pre-existing exception at high zoom: `KONVA-STAGE-SIZE`, 331.78 MB at 400% DPR 2) | K5 |
-| Gesture static-slice cache (DPR 2) | ≤ 30 MB (inside 90 MB stage budget; skip if over) | 10.99 MB (middle, 2 slices @ ratio 1) · 21.97 MB (edge, 1 slice) ✅ | KONVA-CACHE |
+| Editor stage backing store | ≤ 3 layers, viewport-sized (≤ 90 MB at DPR 2) | 58 MB (2 layers); 76.90 MB with native gesture cache (known pre-existing exception at high zoom: `KONVA-STAGE-SIZE`, 316.41 MB at 400% DPR 2) | K5 |
+| Gesture static-slice cache (DPR 2, native ratio only) | ≤ 30 MB (two slices over cap → larger slice only; one native slice over cap → skip) | 21.97 MB (`23,040,000` B, 1 slice @ DPR 2) · 0 MB skipped at 400% zoom ✅ | KONVA-CACHE |
 | Bundle: main chunk growth (painters) | ≤ 85 kB gzip | 112 kB | upstream: XML parsing out of `geometry.ts`/`style.ts`/`text.ts`, then K1 |
 | Bundle: editor chunk (Konva) | ≤ 100 kB gzip, lazy | 96 kB (core imports) | K5 (import from `ReactKonvaCore` + `konva/lib/Core` only) |
 
