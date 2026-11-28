@@ -1,6 +1,6 @@
 import { canvasFont } from '../canvas/paint.js';
 import { it, expect } from 'vitest';
-import { measureShrinkFits, SHRINK_FIT_POLICY, scaledTextBody } from './measureShrinkFits.js';
+import { measureShrinkFits, SHRINK_FIT_POLICY, nativeShrinkDisplayBody, scaledTextBody } from './measureShrinkFits.js';
 import { canonicalTextBody } from './canonicalTextBody.js';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
 import { createTextBodyMeasurer } from '../vendor/officeview/drawing/text-paint.ts';
@@ -17,15 +17,58 @@ it('chooses the first fitting explicit candidate using the same adapter and real
   const chosen = candidates.findIndex(c => JSON.stringify(c) === JSON.stringify(result.get('box')));
   expect(chosen).toBeGreaterThan(0);
   for (const [i, candidate] of candidates.entries()) {
-    const body = scaledTextBody(a.body, candidate, {
-      snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
-    });
+    const body = nativeShrinkDisplayBody(a.body, candidate);
+    if (!body) continue;
     expect(body.autofit).toBeUndefined();
     const height = layoutTextBody(body, a.width, a.height, measure).height;
     if (i < chosen) expect(height).toBeGreaterThan(a.availableHeight * .97);
     if (i === chosen) { expect(height).toBeLessThanOrEqual(a.availableHeight * .97); break; }
   }
   expect(input).toEqual(original);
+});
+
+it('keeps fractional sizes at 100% and snaps only below 100%', () => {
+  const body = canonicalTextBody(make('M')).body;
+  body.paragraphs[0].runs[0].fontSizePt = 10.5;
+  body.paragraphs[0].endProperties.fontSizePt = 10.5;
+  const fullScale = nativeShrinkDisplayBody(body, { fontScale: 100000, lnSpcReduction: 0 });
+  const belowFullScale = nativeShrinkDisplayBody(body, { fontScale: 90000, lnSpcReduction: 0 });
+  expect(fullScale.paragraphs[0].runs[0].fontSizePt).toBe(10.5);
+  expect(fullScale.paragraphs[0].endProperties.fontSizePt).toBe(10.5);
+  expect(belowFullScale.paragraphs[0].runs[0].fontSizePt).toBe(9);
+  expect(belowFullScale.paragraphs[0].endProperties.fontSizePt).toBe(9);
+});
+
+it('keeps an already-fitting fractional run unsnapped in the export model at 100%', async () => {
+  await document.fonts.ready;
+  const object = make('M');
+  object.text.paragraphs[0].runs[0].style.sz = '1050';
+  const result = measureShrinkFits(doc(object), { fonts: document.fonts });
+  expect(result).toMatchObject({ status: 'skipped', reason: 'already-fits', count: 0 });
+  expect(result.fit.size).toBe(0);
+  const adapted = canonicalTextBody(object);
+  const displayed = nativeShrinkDisplayBody(adapted.body, { fontScale: 100000, lnSpcReduction: 0 });
+  expect(displayed.paragraphs[0].runs[0].fontSizePt).toBe(10.5);
+  const measure = createTextBodyMeasurer(document.createElement('canvas').getContext('2d'), canvasFont);
+  expect(layoutTextBody(displayed, adapted.width, adapted.height, measure).height).toBeLessThanOrEqual(adapted.availableHeight);
+});
+
+it.each([
+  ['line spacing kind', body => { body.paragraphs[0].lineSpacing = { kind: 'points', value: 18 }; }],
+  ['space before', body => { body.paragraphs[0].spaceBefore = { value: 1 }; }],
+  ['space after', body => { body.paragraphs[0].spaceAfter = { value: 1 }; }],
+])('refuses native display metrics with unsupported %s', (_name, mutate) => {
+  const body = canonicalTextBody(make()).body;
+  mutate(body);
+  expect(nativeShrinkDisplayBody(body, { fontScale: 90000, lnSpcReduction: 0 })).toBeNull();
+});
+it('does not export a fit when paragraph metrics are outside the native display model', async () => {
+  await document.fonts.ready;
+  const object = make();
+  object.text.paragraphs[0].style = { spaceBefore: 1 };
+  expect(measureShrinkFits(doc(object), { fonts: document.fonts })).toMatchObject({
+    status: 'skipped', reason: 'unsupported-metrics', count: 0,
+  });
 });
 it('returns no entry for already-fitting and empty text, and checks only the required fonts while unrelated fonts load', () => {
   expect(measureShrinkFits(doc(make('Short')), { fonts: document.fonts }).fit.size).toBe(0);
@@ -169,15 +212,24 @@ it('skips out-of-window candidates and measures with the first fitting in-window
   const result = measureShrinkFits(doc(object), { fonts: document.fonts });
   expect(result.status).toBe('measured');
   const fit = result.fit.get('box');
-  expect(fit).toEqual({ fontScale: 25000, lnSpcReduction: 0 });
-  expect(fit).toBeDefined();
+  expect(fit).not.toEqual({ fontScale: 32500, lnSpcReduction: 20000 });
   const canonical = canonicalTextBody(object).body;
-  const displayed = scaledTextBody(canonical, fit, {
-    snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
-  });
+  const displayed = nativeShrinkDisplayBody(canonical, fit);
+  expect(displayed).not.toBeNull();
+  const measure = createTextBodyMeasurer(document.createElement('canvas').getContext('2d'), canvasFont);
+  const chosen = SHRINK_FIT_POLICY.fontScales.flatMap(fontScale => SHRINK_FIT_POLICY.lineReductions.map(lnSpcReduction => ({ fontScale, lnSpcReduction })))
+    .findIndex(candidate => JSON.stringify(candidate) === JSON.stringify(fit));
+  const adapted = canonicalTextBody(object);
+  for (const [index, candidate] of SHRINK_FIT_POLICY.fontScales.flatMap(fontScale => SHRINK_FIT_POLICY.lineReductions.map(lnSpcReduction => ({ fontScale, lnSpcReduction }))).entries()) {
+    if (index >= chosen) break;
+    const earlierDisplay = nativeShrinkDisplayBody(adapted.body, candidate);
+    if (!earlierDisplay) continue;
+    expect(layoutTextBody(earlierDisplay, adapted.width, adapted.height, measure).height).toBeGreaterThan(adapted.availableHeight * .97);
+  }
   // The chosen 120% source with no reduction stays inside the supported window.
   expect(displayed.paragraphs[0].lineSpacing.value).toBeGreaterThan(1.099);
   expect(displayed.paragraphs[0].lineSpacing.value).toBeLessThan(1.501);
+  expect(layoutTextBody(displayed, adapted.width, adapted.height, measure).height).toBeLessThanOrEqual(adapted.availableHeight * .97);
 });
 
 it('reports unsupported metrics when every candidate is outside the spacing window', async () => {
