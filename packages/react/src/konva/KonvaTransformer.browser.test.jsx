@@ -1103,4 +1103,78 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(afterWidth.height).toBe(10000);
     expect(afterWidth.width).toBeGreaterThan(200 * PT);
   });
+
+  it('ignores keyboard shortcuts during plain move drag, supports click-and-drag on unselected object, and preserves rest pixel parity', async () => {
+    const editor = makeEditor([makeRect('r1', 100, 100, 160, 80), makeRect('r2', 350, 100, 160, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const r1Node = stage.findOne('.r1');
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+
+    stage.draw();
+    const beforePixels = canvas.toDataURL();
+
+    // 1. Click-and-drag an UNSELECTED object (r2) in a single gesture
+    const r2StartX = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(stage.findOne('Transformer').nodes()[0]?.name()).toBe('r2'));
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 30, clientY: rect.top + r2Pos.y }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 30, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(editor.getSnapshot().revision).toBe(1));
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBeGreaterThan(r2StartX);
+
+    // Undo back to rest and check pixel parity
+    act(() => {
+      editor.undo();
+    });
+    await waitFor(() => expect(editor.getSnapshot().revision).toBe(2));
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBe(r2StartX);
+    stage.draw();
+    expect(canvas.toDataURL()).toBe(beforePixels);
+    expect(stage.getLayers().length).toBe(2);
+
+    // 2. Plain move drag on r1 ignores ArrowRight, Delete, Backspace, Ctrl+Z
+    selectObject(container, 'r1');
+    await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
+    const r1StartX = editor.getSnapshot().document.slides[0].objects[0].geometry.x;
+    const r1Pos = r1Node.getAbsolutePosition();
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r1Pos.x, clientY: rect.top + r1Pos.y }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r1Pos.x + 25, clientY: rect.top + r1Pos.y }));
+    });
+    expect(r1Node.isDragging()).toBe(true);
+    const canvasSection = container.querySelector('.stagecraft-presentation-canvas');
+    fireEvent.keyDown(canvasSection, { key: 'ArrowRight' });
+    fireEvent.keyDown(canvasSection, { key: 'Delete' });
+    fireEvent.keyDown(canvasSection, { key: 'Backspace' });
+    fireEvent.keyDown(canvasSection, { key: 'z', ctrlKey: true });
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(2);
+    expect(editor.getSnapshot().revision).toBe(2);
+
+    // Escape cancels move drag cleanly and restores exact rest pixels
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r1Pos.x + 25, clientY: rect.top + r1Pos.y }));
+    });
+    expect(r1Node.isDragging()).toBe(false);
+    expect(editor.getSnapshot().revision).toBe(2);
+    expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(r1StartX);
+    await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
+  });
 });

@@ -4,6 +4,7 @@ import 'konva/lib/Core.js';
 import 'konva/lib/DragAndDrop.js';
 import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
+import { Image as KonvaImage } from 'konva/lib/shapes/Image.js';
 import { createCanonicalPaintEnvironment, paintCanonicalNode } from '@stagecraft/renderer/canonical';
 import {
   EMU_PER_PX,
@@ -42,7 +43,7 @@ export default function KonvaStage({
   readOnly = false,
   canMove,
   canRotate,
-  isTransformingRef,
+  isGestureActiveRef,
   fontEpochBump = 0,
   cancelToken = 0,
   invalidateGestureRef,
@@ -55,13 +56,15 @@ export default function KonvaStage({
   const gestureRef = useRef(null);
   const envRef = useRef(null);
   const stageRef = useRef(null);
+  const bgRectRef = useRef(null);
   const transformerRef = useRef(null);
   const shapeRefs = useRef(new Map());
+  const staticCacheRef = useRef(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
 
-  function setTransforming(active) {
-    if (isTransformingRef) isTransformingRef.current = active;
+  function setGestureActive(active) {
+    if (isGestureActiveRef) isGestureActiveRef.current = active;
   }
 
   const shiftSnapsRef = useRef(false);
@@ -110,9 +113,144 @@ export default function KonvaStage({
   const stageWidth = Math.max(1, Math.round(paperWidth));
   const stageHeight = Math.max(1, Math.round(scene.height * scale));
 
+  function clearStaticCache() {
+    const cache = staticCacheRef.current;
+    if (!cache) return;
+    staticCacheRef.current = null;
+    for (const imgNode of cache.nodes) {
+      imgNode.destroy();
+    }
+    for (const canvas of cache.canvases) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    for (const shape of cache.hiddenShapes) {
+      shape.visible(true);
+    }
+    bgRectRef.current?.getLayer()?.batchDraw?.();
+  }
+
+  function startStaticCache(activeNodeId) {
+    clearStaticCache();
+    const bgRect = bgRectRef.current;
+    const layer = bgRect?.getLayer?.();
+    const nodes = sceneRef.current?.nodes;
+    if (!layer || !nodes || nodes.length <= 1) return;
+    const activeIdx = nodes.findIndex(n => n.id === activeNodeId);
+    if (activeIdx < 0) return;
+    const activeShape = shapeRefs.current.get(activeNodeId);
+    if (!activeShape) return;
+
+    const belowShapes = [];
+    const aboveShapes = [];
+    for (let i = 0; i < nodes.length; i++) {
+      if (i === activeIdx) continue;
+      const shape = shapeRefs.current.get(nodes[i].id);
+      if (!shape) continue;
+      if (i < activeIdx) belowShapes.push(shape);
+      else aboveShapes.push(shape);
+    }
+    if (belowShapes.length === 0 && aboveShapes.length === 0) return;
+
+    const computeBounds = shapes => {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const s of shapes) {
+        const r = s.getClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.x < minX) minX = r.x;
+        if (r.y < minY) minY = r.y;
+        if (r.x + r.width > maxX) maxX = r.x + r.width;
+        if (r.y + r.height > maxY) maxY = r.y + r.height;
+      }
+      if (!Number.isFinite(minX)) return null;
+      const x = Math.max(0, Math.floor(minX));
+      const y = Math.max(0, Math.floor(minY));
+      const right = Math.min(stageWidth, Math.ceil(maxX));
+      const bottom = Math.min(stageHeight, Math.ceil(maxY));
+      if (right <= x || bottom <= y) return null;
+      return { x, y, width: right - x, height: bottom - y };
+    };
+
+    const belowBounds = belowShapes.length > 0 ? computeBounds(belowShapes) : null;
+    const aboveBounds = aboveShapes.length > 0 ? computeBounds(aboveShapes) : null;
+    if (!belowBounds && !aboveBounds) return;
+
+    const layerRatio = layer.getCanvas().getPixelRatio() || 1;
+    const estimateBytes = (b, r) => (b ? Math.ceil(b.width * r) * Math.ceil(b.height * r) * 4 : 0);
+    const totalBytesAtLayerRatio = estimateBytes(belowBounds, layerRatio) + estimateBytes(aboveBounds, layerRatio);
+    const snapshotRatio = belowBounds && aboveBounds && totalBytesAtLayerRatio > 30 * 1024 * 1024 ? 1 : layerRatio;
+
+    const allShapes = [...belowShapes, activeShape, ...aboveShapes];
+    const captureSlice = (sliceShapes, bounds) => {
+      for (const s of allShapes) s.visible(false);
+      bgRect.visible(false);
+      for (const s of sliceShapes) s.visible(true);
+      return layer.toCanvas({
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+        pixelRatio: snapshotRatio,
+      });
+    };
+
+    let belowCanvas = null;
+    let aboveCanvas = null;
+    try {
+      if (belowBounds) belowCanvas = captureSlice(belowShapes, belowBounds);
+      if (aboveBounds) aboveCanvas = captureSlice(aboveShapes, aboveBounds);
+    } finally {
+      bgRect.visible(true);
+      for (const s of allShapes) s.visible(true);
+    }
+
+    const insertedNodes = [];
+    const canvases = [];
+    const hiddenShapes = [];
+    const createImgNode = (canvas, bounds) => new KonvaImage({
+      x: bounds.x / scale,
+      y: bounds.y / scale,
+      width: bounds.width / scale,
+      height: bounds.height / scale,
+      image: canvas,
+      listening: false,
+      name: '__konva-static-cache',
+    });
+
+    if (belowCanvas && belowBounds) {
+      const belowImg = createImgNode(belowCanvas, belowBounds);
+      layer.add(belowImg);
+      belowImg.zIndex(activeShape.zIndex());
+      insertedNodes.push(belowImg);
+      canvases.push(belowCanvas);
+      for (const s of belowShapes) {
+        s.visible(false);
+        hiddenShapes.push(s);
+      }
+    }
+    if (aboveCanvas && aboveBounds) {
+      const aboveImg = createImgNode(aboveCanvas, aboveBounds);
+      layer.add(aboveImg);
+      aboveImg.zIndex(activeShape.zIndex() + 1);
+      insertedNodes.push(aboveImg);
+      canvases.push(aboveCanvas);
+      for (const s of aboveShapes) {
+        s.visible(false);
+        hiddenShapes.push(s);
+      }
+    }
+    staticCacheRef.current = { nodes: insertedNodes, canvases, hiddenShapes };
+  }
+
+  useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
+
   function invalidateGesture() {
     gestureRef.current = null;
-    setTransforming(false);
+    setGestureActive(false);
+    clearStaticCache();
   }
   if (invalidateGestureRef) {
     invalidateGestureRef.current = invalidateGesture;
@@ -150,7 +288,8 @@ export default function KonvaStage({
     const g = gestureRef.current;
     if (!g) return;
     gestureRef.current = null;
-    setTransforming(false);
+    setGestureActive(false);
+    clearStaticCache();
     const tr = transformerRef.current;
     if (tr?.isTransforming?.()) {
       tr.stopTransform();
@@ -285,6 +424,7 @@ export default function KonvaStage({
       >
         <Layer>
           <Rect
+            ref={bgRectRef}
             x={0}
             y={0}
             width={scene.width}
@@ -346,6 +486,8 @@ export default function KonvaStage({
                     e.target.position({ x: centerX, y: centerY });
                     return;
                   }
+                  setGestureActive(true);
+                  startStaticCache(node.id);
                   gestureRef.current = {
                     id: node.id,
                     slideId: scene.slideId,
@@ -361,6 +503,8 @@ export default function KonvaStage({
                 onDragEnd={e => {
                   const g = gestureRef.current;
                   gestureRef.current = null;
+                  setGestureActive(false);
+                  clearStaticCache();
                   if (!e.target.getStage() || !g) {
                     return;
                   }
@@ -494,7 +638,8 @@ export default function KonvaStage({
                 return;
               }
               applyShiftSnaps(Boolean(e.evt?.shiftKey));
-              setTransforming(true);
+              setGestureActive(true);
+              startStaticCache(node.id);
               gestureRef.current = {
                 kind: 'transform',
                 id: node.id,
@@ -522,7 +667,8 @@ export default function KonvaStage({
                 return;
               }
               gestureRef.current = null;
-              setTransforming(false);
+              setGestureActive(false);
+              clearStaticCache();
               const target = e.target;
               if (!target?.getStage?.()) {
                 return;

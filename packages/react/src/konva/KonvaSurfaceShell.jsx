@@ -32,7 +32,7 @@ export default function KonvaSurfaceShell({
   readOnly = false,
   canMove,
   canRotate,
-  isTransformingRef,
+  isGestureActiveRef,
   fontEpochBump = 0,
   cancelToken = 0,
   invalidateGestureRef,
@@ -82,7 +82,7 @@ export default function KonvaSurfaceShell({
             readOnly={readOnly}
             canMove={canMove}
             canRotate={canRotate}
-            isTransformingRef={isTransformingRef}
+            isGestureActiveRef={isGestureActiveRef}
             fontEpochBump={fontEpochBump}
             cancelToken={cancelToken}
             invalidateGestureRef={invalidateGestureRef}

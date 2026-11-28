@@ -996,7 +996,7 @@ export function PresentationCanvas({
     [surfaceNotice, setSurfaceNotice] = useState(''),
     konvaGestureInvalidateRef = useRef(null),
     konvaCancelGestureRef = useRef(null),
-    konvaTransformingRef = useRef(false),
+    konvaGestureActiveRef = useRef(false),
     lastOutcomeRef = useRef(null);
 
   const canMoveGeometry = ui.can('object-geometry');
@@ -1368,8 +1368,8 @@ export function PresentationCanvas({
   function keyboard(event) {
     if (event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
     const undoKey = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z';
-    // While a Konva transform is active the stage owns Escape; ignore all editor shortcuts (including Delete/Backspace/Arrow/undo).
-    if (konvaTransformingRef.current) {
+    // While a Konva drag or transform is active the stage owns Escape; ignore all editor shortcuts (including Delete/Backspace/Arrow/undo).
+    if (konvaGestureActiveRef.current) {
       event.preventDefault();
       return;
     }
@@ -1466,7 +1466,7 @@ export function PresentationCanvas({
           return ui.can('object-geometry') && geometryEligible(object);
         }}
         canRotate={() => !isOdpDoc}
-        isTransformingRef={konvaTransformingRef}
+        isGestureActiveRef={konvaGestureActiveRef}
         fontEpochBump={fontState.epoch}
         cancelToken={konvaCancelToken}
         invalidateGestureRef={konvaGestureInvalidateRef}
