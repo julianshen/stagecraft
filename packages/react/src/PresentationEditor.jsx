@@ -1408,11 +1408,14 @@ export function PresentationCanvas({
   }
   const konvaActive = decision.active === 'konva' && KonvaShell && sceneResult?.status === 'ready';
   if (!konvaActive) {
-    konvaGestureInvalidateRef.current?.();
+    konvaGestureActiveRef.current = false;
   }
   const prevKonvaActiveRef = useRef(konvaActive);
   const prevSvgOverrideRef = useRef(svgOverride);
   useEffect(() => {
+    if (!konvaActive) {
+      konvaGestureInvalidateRef.current?.();
+    }
     const wasKonva = prevKonvaActiveRef.current;
     const wasOverride = prevSvgOverrideRef.current;
     prevKonvaActiveRef.current = konvaActive;

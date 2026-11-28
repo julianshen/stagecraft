@@ -117,6 +117,7 @@ export default function KonvaStage({
     const cache = staticCacheRef.current;
     if (!cache) return;
     staticCacheRef.current = null;
+    cache.cleanupListeners?.();
     for (const imgNode of cache.nodes) {
       const canvas = imgNode.image?.();
       if (canvas && 'width' in canvas) {
@@ -132,17 +133,20 @@ export default function KonvaStage({
 
   const MAX_STATIC_CACHE_BYTES = 30 * 1024 * 1024;
 
-  function getCaptureRect() {
+  function getVisibleViewport() {
     const container = stageRef.current?.container?.();
-    if (!container) return { x: 0, y: 0, width: stageWidth, height: stageHeight };
+    if (!container) {
+      return { left: 0, top: 0, right: stageWidth, bottom: stageHeight, scrollTargets: [] };
+    }
     const containerRect = container.getBoundingClientRect();
     if (containerRect.width <= 0 || containerRect.height <= 0) {
-      return { x: 0, y: 0, width: stageWidth, height: stageHeight };
+      return { left: 0, top: 0, right: stageWidth, bottom: stageHeight, scrollTargets: [] };
     }
     let clipLeft = 0;
     let clipTop = 0;
     let clipRight = window.innerWidth || document.documentElement.clientWidth || stageWidth;
     let clipBottom = window.innerHeight || document.documentElement.clientHeight || stageHeight;
+    const scrollTargets = [window];
     for (let el = container.parentElement; el && el !== document.documentElement; el = el.parentElement) {
       const style = window.getComputedStyle(el);
       if (
@@ -154,22 +158,15 @@ export default function KonvaStage({
         clipTop = Math.max(clipTop, r.top);
         clipRight = Math.min(clipRight, r.right);
         clipBottom = Math.min(clipBottom, r.bottom);
+        scrollTargets.push(el);
       }
     }
-    const visLeft = Math.max(0, clipLeft - containerRect.left);
-    const visTop = Math.max(0, clipTop - containerRect.top);
-    const visRight = Math.min(stageWidth, clipRight - containerRect.left);
-    const visBottom = Math.min(stageHeight, clipBottom - containerRect.top);
-    if (visRight <= visLeft || visBottom <= visTop) return null;
-    const marginX = visRight - visLeft;
-    const marginY = visBottom - visTop;
-    const x = Math.max(0, Math.floor(visLeft - marginX));
-    const y = Math.max(0, Math.floor(visTop - marginY));
-    const right = Math.min(stageWidth, Math.ceil(visRight + marginX));
-    const bottom = Math.min(stageHeight, Math.ceil(visBottom + marginY));
-    const width = right - x;
-    const height = bottom - y;
-    return width > 0 && height > 0 ? { x, y, width, height } : null;
+    const left = Math.max(0, clipLeft - containerRect.left);
+    const top = Math.max(0, clipTop - containerRect.top);
+    const right = Math.min(stageWidth, clipRight - containerRect.left);
+    const bottom = Math.min(stageHeight, clipBottom - containerRect.top);
+    if (right <= left || bottom <= top) return null;
+    return { left, top, right, bottom, scrollTargets };
   }
 
   function startStaticCache(activeNodeId) {
@@ -195,10 +192,18 @@ export default function KonvaStage({
     const slices = [[belowShapes, 0], [aboveShapes, 1]].filter(([s]) => s.length > 0);
     if (slices.length === 0) return;
 
-    const captureRect = getCaptureRect();
-    if (!captureRect) return;
+    const vis = getVisibleViewport();
+    if (!vis) return;
+    const marginX = vis.right - vis.left;
+    const marginY = vis.bottom - vis.top;
+    const rawX = Math.max(0, vis.left - marginX);
+    const rawY = Math.max(0, vis.top - marginY);
+    const rawRight = Math.min(stageWidth, vis.right + marginX);
+    const rawBottom = Math.min(stageHeight, vis.bottom + marginY);
+    if (rawRight <= rawX || rawBottom <= rawY) return;
+
     const layerRatio = layer.getCanvas().getPixelRatio() || 1;
-    const estimateBytes = r => Math.ceil(captureRect.width * r) * Math.ceil(captureRect.height * r) * 4;
+    const estimateBytes = r => Math.ceil((rawRight - rawX) * r) * Math.ceil((rawBottom - rawY) * r) * 4;
     let snapshotRatio = null;
     if (slices.length * estimateBytes(layerRatio) <= MAX_STATIC_CACHE_BYTES) {
       snapshotRatio = layerRatio;
@@ -208,6 +213,13 @@ export default function KonvaStage({
       return;
     }
 
+    const snapX = Math.max(0, Math.floor(rawX * snapshotRatio) / snapshotRatio);
+    const snapY = Math.max(0, Math.floor(rawY * snapshotRatio) / snapshotRatio);
+    const snapRight = Math.min(stageWidth, Math.ceil(rawRight * snapshotRatio) / snapshotRatio);
+    const snapBottom = Math.min(stageHeight, Math.ceil(rawBottom * snapshotRatio) / snapshotRatio);
+    const captureRect = { x: snapX, y: snapY, width: snapRight - snapX, height: snapBottom - snapY };
+    if (captureRect.width <= 0 || captureRect.height <= 0) return;
+
     const captureSlice = () => layer.toCanvas({
       x: captureRect.x,
       y: captureRect.y,
@@ -216,9 +228,11 @@ export default function KonvaStage({
       pixelRatio: snapshotRatio,
     });
 
+    const captured = [];
+    const insertedNodes = [];
+    let cleanupListeners = null;
     bgRect.visible(false);
     activeShape.visible(false);
-    const captured = [];
     try {
       if (slices.length === 2) {
         for (const s of aboveShapes) s.visible(false);
@@ -232,32 +246,73 @@ export default function KonvaStage({
         captured.push([zOffset, captureSlice()]);
         for (const s of onlyShapes) s.visible(false);
       }
-    } catch (err) {
+
+      for (const [zOffset, canvas] of captured) {
+        const imgNode = new KonvaImage({
+          x: captureRect.x / scale,
+          y: captureRect.y / scale,
+          width: canvas.width / (snapshotRatio * scale),
+          height: canvas.height / (snapshotRatio * scale),
+          image: canvas,
+          listening: false,
+          name: '__konva-static-cache',
+        });
+        layer.add(imgNode);
+        imgNode.zIndex(activeShape.zIndex() + zOffset);
+        insertedNodes.push(imgNode);
+      }
+
+      const onViewportChange = () => {
+        const cache = staticCacheRef.current;
+        if (!cache) return;
+        const currentVis = getVisibleViewport();
+        if (
+          !currentVis
+          || currentVis.left < cache.capturedRect.x
+          || currentVis.top < cache.capturedRect.y
+          || currentVis.right > cache.capturedRect.x + cache.capturedRect.width
+          || currentVis.bottom > cache.capturedRect.y + cache.capturedRect.height
+        ) {
+          clearStaticCache();
+          bgRectRef.current?.getLayer()?.batchDraw?.();
+        }
+      };
+      for (const target of vis.scrollTargets) {
+        target.addEventListener('scroll', onViewportChange, { passive: true });
+      }
+      window.addEventListener('resize', onViewportChange, { passive: true });
+      cleanupListeners = () => {
+        for (const target of vis.scrollTargets) {
+          target.removeEventListener('scroll', onViewportChange);
+        }
+        window.removeEventListener('resize', onViewportChange);
+      };
+
+      staticCacheRef.current = {
+        nodes: insertedNodes,
+        hiddenShapes: [...belowShapes, ...aboveShapes],
+        capturedRect: captureRect,
+        cleanupListeners,
+      };
+    } catch {
+      cleanupListeners?.();
+      for (const imgNode of insertedNodes) {
+        imgNode.destroy();
+      }
+      for (const [, canvas] of captured) {
+        if (canvas && 'width' in canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      }
       for (const [sliceShapes] of slices) {
         for (const s of sliceShapes) s.visible(true);
       }
-      throw err;
+      staticCacheRef.current = null;
     } finally {
       bgRect.visible(true);
       activeShape.visible(true);
     }
-
-    const insertedNodes = [];
-    for (const [zOffset, canvas] of captured) {
-      const imgNode = new KonvaImage({
-        x: captureRect.x / scale,
-        y: captureRect.y / scale,
-        width: captureRect.width / scale,
-        height: captureRect.height / scale,
-        image: canvas,
-        listening: false,
-        name: '__konva-static-cache',
-      });
-      layer.add(imgNode);
-      imgNode.zIndex(activeShape.zIndex() + zOffset);
-      insertedNodes.push(imgNode);
-    }
-    staticCacheRef.current = { nodes: insertedNodes, hiddenShapes: [...belowShapes, ...aboveShapes] };
   }
 
   useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
@@ -518,6 +573,7 @@ export default function KonvaStage({
                     return;
                   }
                   beginGesture({
+                    kind: 'drag',
                     id: node.id,
                     slideId: scene.slideId,
                     ownerKey,
@@ -533,6 +589,9 @@ export default function KonvaStage({
                   ensureGestureCache();
                 }}
                 onDragEnd={e => {
+                  if (gestureRef.current?.kind !== 'drag' || gestureRef.current.konvaNode !== e.target) {
+                    return;
+                  }
                   const g = endGesture();
                   if (!e.target.getStage() || !g) {
                     return;
