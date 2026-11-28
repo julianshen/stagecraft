@@ -1177,4 +1177,67 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(r1StartX);
     await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
   });
+
+  it('preserves overflowing static text ink outside frame bounds during a drag of another object', async () => {
+    const overflowingText = {
+      id: 't1',
+      type: 'text',
+      geometry: { x: 100 * PT, y: 100 * PT, width: 120 * PT, height: 14 * PT, rotation: 0 },
+      bodyLayout: { anchor: 'top', wrap: 'square' },
+      extensions: { stagecraftAuthored: true },
+      text: {
+        paragraphs: [{
+          id: 'p1',
+          style: { alignment: 'left' },
+          runs: [
+            { id: 'run1', text: 'Overflow line 1\nOverflow line 2\nOverflow line 3', editable: true, style: { typeface: 'Arial', sz: '2400', color: '#dc2626' }, extensions: { stagecraftAuthored: true } },
+          ],
+        }],
+      },
+    };
+    const editor = makeEditor([overflowingText, makeRect('r2', 400, 100, 140, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+
+    stage.draw();
+    const ctx = canvas.getContext('2d');
+    // Sample below t1's 14pt frame (y = 100..114pt -> 66.7..76px; sample y = 85..115px)
+    const countRedPixelsBelowFrame = () => {
+      const img = ctx.getImageData(60, 85, 120, 35).data;
+      let count = 0;
+      for (let i = 0; i < img.length; i += 4) {
+        if (img[i] > 180 && img[i + 1] < 100 && img[i + 2] < 100) count += 1;
+      }
+      return count;
+    };
+    expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
+
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(stage.findOne('Transformer').nodes()[0]?.name()).toBe('r2'));
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 25, clientY: rect.top + r2Pos.y }));
+    });
+    stage.draw();
+    expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 25, clientY: rect.top + r2Pos.y }));
+    });
+  });
 });

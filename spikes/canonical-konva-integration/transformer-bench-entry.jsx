@@ -104,162 +104,173 @@ window.__runKonvaTransformerBench = async () => {
   });
 
   const built = buildCanonicalScene(doc, 's1');
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  let commitCalls = 0;
 
-  try {
-    flushSync(() => {
-      root.render(
-        <KonvaStage
-          scene={built.scene}
-          revision={0}
-          ownerKey={{}}
-          policyKey={{}}
-          selectionId={objects[0].id}
-          zoom={ZOOM_1600}
-          readOnly={false}
-          canMove={() => true}
-          canRotate={() => true}
-          onSelect={() => {}}
-          onMove={() => { commitCalls += 1; return true; }}
-        />,
-      );
-    });
+  const measureCase = async (label, selectionIdx) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    let commitCalls = 0;
 
-    const stage = Konva.stages.at(-1);
-    const tr = stage.findOne('Transformer');
-    if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
+    try {
+      flushSync(() => {
+        root.render(
+          <KonvaStage
+            scene={built.scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId={objects[selectionIdx].id}
+            zoom={ZOOM_1600}
+            readOnly={false}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={() => { commitCalls += 1; return true; }}
+          />,
+        );
+      });
 
-    for (let i = 0; i < 10; i++) {
-      stage.draw();
-      await nextFrame();
-    }
+      const stage = Konva.stages.at(-1);
+      const tr = stage.findOne('Transformer');
+      if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
 
-    const canvas = stage.getContent().querySelector('canvas');
-    const rect = canvas.getBoundingClientRect();
+      for (let i = 0; i < 10; i++) {
+        stage.draw();
+        await nextFrame();
+      }
 
-    // 0. Measure gestureStartMs (20 transform starts on bottom-right anchor)
-    const br = tr.findOne('.bottom-right');
-    const brPos = br.getAbsolutePosition();
-    const gestureStartMs = [];
-    for (let i = 0; i < 20; i++) {
-      gestureStartMs.push(timed(() => {
-        canvas.dispatchEvent(new MouseEvent('mousedown', {
-          bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
-        }));
-      }).ms);
+      const canvas = stage.getContent().querySelector('canvas');
+      const rect = canvas.getBoundingClientRect();
+
+      // 0. Measure gestureStartMs (20 transform starts on bottom-right anchor)
+      const br = tr.findOne('.bottom-right');
+      const brPos = br.getAbsolutePosition();
+      const gestureStartMs = [];
+      for (let i = 0; i < 20; i++) {
+        gestureStartMs.push(timed(() => {
+          canvas.dispatchEvent(new MouseEvent('mousedown', {
+            bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
+          }));
+        }).ms);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        await nextFrame();
+      }
+
+      // 1. Transformer-attached node drag (80 frames)
+      const targetNode = stage.findOne(`.${objects[selectionIdx].id}`);
+      const nodePos = targetNode.getAbsolutePosition();
+      const dragHandlerMs = [];
+      const dragPaintMs = [];
+      const dragHitTestMs = [];
+      const dragRafIntervalMs = [];
+
+      canvas.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, clientX: rect.left + nodePos.x, clientY: rect.top + nodePos.y, button: 0, buttons: 1,
+      }));
+      window.dispatchEvent(new MouseEvent('mousemove', {
+        bubbles: true, cancelable: true, clientX: rect.left + nodePos.x + 1, clientY: rect.top + nodePos.y, buttons: 1,
+      }));
+      for (let i = 1; i <= 80; i++) {
+        const t0 = performance.now();
+        dragHandlerMs.push(timed(() => {
+          window.dispatchEvent(new MouseEvent('mousemove', {
+            bubbles: true, cancelable: true, clientX: rect.left + nodePos.x + 1 + i * 0.5, clientY: rect.top + nodePos.y + i * 0.25, buttons: 1,
+          }));
+        }).ms);
+        dragPaintMs.push(timed(() => stage.draw()).ms);
+        dragHitTestMs.push(timed(() => stage.getIntersection({ x: nodePos.x + 1 + i * 0.5, y: nodePos.y + i * 0.25 })).ms);
+        await nextFrame();
+        dragRafIntervalMs.push(performance.now() - t0);
+      }
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
       await nextFrame();
-    }
 
-    // 1. Transformer-attached node drag (80 frames)
-    const firstNode = stage.findOne(`.${objects[0].id}`);
-    const nodePos = firstNode.getAbsolutePosition();
-    const dragHandlerMs = [];
-    const dragPaintMs = [];
-    const dragHitTestMs = [];
-    const dragRafIntervalMs = [];
+      // 2. Transformer-attached corner resize (80 frames)
+      const resizeHandlerMs = [];
+      const resizePaintMs = [];
+      const resizeHitTestMs = [];
+      const resizeRafIntervalMs = [];
 
-    canvas.dispatchEvent(new MouseEvent('mousedown', {
-      bubbles: true, cancelable: true, clientX: rect.left + nodePos.x, clientY: rect.top + nodePos.y, button: 0, buttons: 1,
-    }));
-    window.dispatchEvent(new MouseEvent('mousemove', {
-      bubbles: true, cancelable: true, clientX: rect.left + nodePos.x + 1, clientY: rect.top + nodePos.y, buttons: 1,
-    }));
-    for (let i = 1; i <= 80; i++) {
-      const t0 = performance.now();
-      dragHandlerMs.push(timed(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', {
-          bubbles: true, cancelable: true, clientX: rect.left + nodePos.x + 1 + i * 0.5, clientY: rect.top + nodePos.y + i * 0.25, buttons: 1,
-        }));
-      }).ms);
-      dragPaintMs.push(timed(() => stage.draw()).ms);
-      dragHitTestMs.push(timed(() => stage.getIntersection({ x: nodePos.x + 1 + i * 0.5, y: nodePos.y + i * 0.25 })).ms);
-      await nextFrame();
-      dragRafIntervalMs.push(performance.now() - t0);
-    }
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
-    await nextFrame();
+      canvas.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
+      }));
+      for (let i = 1; i <= 80; i++) {
+        const t0 = performance.now();
+        resizeHandlerMs.push(timed(() => {
+          window.dispatchEvent(new MouseEvent('mousemove', {
+            bubbles: true, cancelable: true, clientX: rect.left + brPos.x + i * 0.5, clientY: rect.top + brPos.y + i * 0.25, buttons: 1,
+          }));
+        }).ms);
+        resizePaintMs.push(timed(() => stage.draw()).ms);
+        resizeHitTestMs.push(timed(() => stage.getIntersection({ x: brPos.x + i * 0.5, y: brPos.y + i * 0.25 })).ms);
+        await nextFrame();
+        resizeRafIntervalMs.push(performance.now() - t0);
+      }
+      const wasTransforming = tr.isTransforming();
+      const layers = stage.getLayers().map((l, idx) => {
+        const sc = l.getCanvas();
+        const hc = l.getHitCanvas();
+        return {
+          index: idx,
+          sceneBytes: 4 * sc.width * sc.height,
+          hitBytes: 4 * hc.width * hc.height,
+        };
+      });
+      const bufferHitBytes = stage.bufferHitCanvas ? 4 * stage.bufferHitCanvas.width * stage.bufferHitCanvas.height : 0;
+      const layerBackingBytes = layers.reduce((acc, l) => acc + l.sceneBytes + l.hitBytes, 0) + bufferHitBytes;
+      const cacheImgs = stage.find('.__konva-static-cache');
+      const gestureCacheBytes = cacheImgs.reduce((acc, n) => {
+        const img = n.image();
+        return acc + (img ? 4 * img.width * img.height : 0);
+      }, 0);
+      const totalBackingWithCacheBytes = layerBackingBytes + gestureCacheBytes;
 
-    // 2. Transformer-attached corner resize (80 frames)
-    const resizeHandlerMs = [];
-    const resizePaintMs = [];
-    const resizeHitTestMs = [];
-    const resizeRafIntervalMs = [];
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+      if (commitCalls !== 0) throw new Error(`Expected 0 commits on Escape cancel, got ${commitCalls}`);
 
-    canvas.dispatchEvent(new MouseEvent('mousedown', {
-      bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
-    }));
-    for (let i = 1; i <= 80; i++) {
-      const t0 = performance.now();
-      resizeHandlerMs.push(timed(() => {
-        window.dispatchEvent(new MouseEvent('mousemove', {
-          bubbles: true, cancelable: true, clientX: rect.left + brPos.x + i * 0.5, clientY: rect.top + brPos.y + i * 0.25, buttons: 1,
-        }));
-      }).ms);
-      resizePaintMs.push(timed(() => stage.draw()).ms);
-      resizeHitTestMs.push(timed(() => stage.getIntersection({ x: brPos.x + i * 0.5, y: brPos.y + i * 0.25 })).ms);
-      await nextFrame();
-      resizeRafIntervalMs.push(performance.now() - t0);
-    }
-    const wasTransforming = tr.isTransforming();
-    const layers = stage.getLayers().map((l, idx) => {
-      const sc = l.getCanvas();
-      const hc = l.getHitCanvas();
       return {
-        index: idx,
-        sceneBytes: 4 * sc.width * sc.height,
-        hitBytes: 4 * hc.width * hc.height,
+        label,
+        selectionIndex: selectionIdx,
+        count: 256,
+        dpr: window.devicePixelRatio,
+        viewportCss: [stage.width(), stage.height()],
+        samples: { warmup: 10, gestureStart: 20, drag: 80, resize: 80 },
+        transformerAttachedNodes: tr.nodes().length,
+        wasTransforming,
+        gestureStartMs: stats(gestureStartMs),
+        memory: {
+          layerCount: layers.length,
+          cacheImageCount: cacheImgs.length,
+          layerBackingBytes,
+          gestureCacheBytes,
+          totalBackingWithCacheBytes,
+          totalBackingWithCacheMB: Number((totalBackingWithCacheBytes / (1024 * 1024)).toFixed(2)),
+        },
+        drag: {
+          handlerMs: stats(dragHandlerMs),
+          paintMs: stats(dragPaintMs),
+          hitTestMs: stats(dragHitTestMs),
+          rafIntervalMs: stats(dragRafIntervalMs),
+        },
+        resize: {
+          handlerMs: stats(resizeHandlerMs),
+          paintMs: stats(resizePaintMs),
+          hitTestMs: stats(resizeHitTestMs),
+          rafIntervalMs: stats(resizeRafIntervalMs),
+        },
       };
-    });
-    const bufferHitBytes = stage.bufferHitCanvas ? 4 * stage.bufferHitCanvas.width * stage.bufferHitCanvas.height : 0;
-    const layerBackingBytes = layers.reduce((acc, l) => acc + l.sceneBytes + l.hitBytes, 0) + bufferHitBytes;
-    const cacheImgs = stage.find('.__konva-static-cache');
-    const gestureCacheBytes = cacheImgs.reduce((acc, n) => {
-      const img = n.image();
-      return acc + (img ? 4 * img.width * img.height : 0);
-    }, 0);
-    const totalBackingWithCacheBytes = layerBackingBytes + gestureCacheBytes;
+    } finally {
+      flushSync(() => root.unmount());
+      host.remove();
+    }
+  };
 
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
-    if (commitCalls !== 0) throw new Error(`Expected 0 commits on Escape cancel, got ${commitCalls}`);
-
-    return {
-      count: 256,
-      dpr: window.devicePixelRatio,
-      viewportCss: [stage.width(), stage.height()],
-      samples: { warmup: 10, gestureStart: 20, drag: 80, resize: 80 },
-      transformerAttachedNodes: tr.nodes().length,
-      wasTransforming,
-      gestureStartMs: stats(gestureStartMs),
-      memory: {
-        layerCount: layers.length,
-        cacheImageCount: cacheImgs.length,
-        layerBackingBytes,
-        gestureCacheBytes,
-        totalBackingWithCacheBytes,
-        totalBackingWithCacheMB: Number((totalBackingWithCacheBytes / (1024 * 1024)).toFixed(2)),
-      },
-      drag: {
-        handlerMs: stats(dragHandlerMs),
-        paintMs: stats(dragPaintMs),
-        hitTestMs: stats(dragHitTestMs),
-        rafIntervalMs: stats(dragRafIntervalMs),
-      },
-      resize: {
-        handlerMs: stats(resizeHandlerMs),
-        paintMs: stats(resizePaintMs),
-        hitTestMs: stats(resizeHitTestMs),
-        rafIntervalMs: stats(resizeRafIntervalMs),
-      },
-    };
-  } finally {
-    flushSync(() => root.unmount());
-    host.remove();
-  }
+  return {
+    dpr: window.devicePixelRatio,
+    edge: await measureCase('edge-o0', 0),
+    middle: await measureCase('middle-o128', 128),
+  };
 };

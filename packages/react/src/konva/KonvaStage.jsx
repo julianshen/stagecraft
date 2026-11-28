@@ -152,30 +152,9 @@ export default function KonvaStage({
     }
     if (belowShapes.length === 0 && aboveShapes.length === 0) return;
 
-    const computeBounds = shapes => {
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
-      for (const s of shapes) {
-        const r = s.getClientRect();
-        if (r.width <= 0 || r.height <= 0) continue;
-        if (r.x < minX) minX = r.x;
-        if (r.y < minY) minY = r.y;
-        if (r.x + r.width > maxX) maxX = r.x + r.width;
-        if (r.y + r.height > maxY) maxY = r.y + r.height;
-      }
-      if (!Number.isFinite(minX)) return null;
-      const x = Math.max(0, Math.floor(minX));
-      const y = Math.max(0, Math.floor(minY));
-      const right = Math.min(stageWidth, Math.ceil(maxX));
-      const bottom = Math.min(stageHeight, Math.ceil(maxY));
-      if (right <= x || bottom <= y) return null;
-      return { x, y, width: right - x, height: bottom - y };
-    };
-
-    const belowBounds = belowShapes.length > 0 ? computeBounds(belowShapes) : null;
-    const aboveBounds = aboveShapes.length > 0 ? computeBounds(aboveShapes) : null;
+    const fullStageBounds = { x: 0, y: 0, width: stageWidth, height: stageHeight };
+    const belowBounds = belowShapes.length > 0 ? fullStageBounds : null;
+    const aboveBounds = aboveShapes.length > 0 ? fullStageBounds : null;
     if (!belowBounds && !aboveBounds) return;
 
     const layerRatio = layer.getCanvas().getPixelRatio() || 1;
