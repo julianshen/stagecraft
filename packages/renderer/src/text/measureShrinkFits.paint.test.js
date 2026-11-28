@@ -163,21 +163,19 @@ it('skips out-of-window candidates and measures with the first fitting in-window
   await document.fonts.ready;
   const object = make('A long line that needs its line spacing reduced. '.repeat(7));
   object.text.paragraphs[0].style = { lineSpacing: 120 };
-  const adapted = canonicalTextBody(object), measure = createTextBodyMeasurer(document.createElement('canvas').getContext('2d'), canvasFont);
-  const preFilterCandidate = { fontScale: 100000, lnSpcReduction: 20000 };
-  const oldCandidateHeight = layoutTextBody(scaledTextBody(adapted.body, preFilterCandidate), adapted.width, adapted.height, measure).height;
-  // Make the first candidate that the old multiplicative search accepted fit, while its
-  // preceding 0% and 10% reductions remain too tall.
-  object.geometry.height = Math.ceil((oldCandidateHeight / .97 + 0.1) * 9525) + 2 * 45720;
+  // The old multiplicative search chooses 32.5% / 20%. PowerPoint's subtractive
+  // display makes that candidate 100%, outside this non-default source window.
+  object.geometry.height = 59 * 9525;
   const result = measureShrinkFits(doc(object), { fonts: document.fonts });
   expect(result.status).toBe('measured');
   const fit = result.fit.get('box');
+  expect(fit).toEqual({ fontScale: 25000, lnSpcReduction: 0 });
   expect(fit).toBeDefined();
   const canonical = canonicalTextBody(object).body;
   const displayed = scaledTextBody(canonical, fit, {
     snapFontSize: true, minimumSnappedFontSizePt: 1, lineSpacingReduction: 'subtractive',
   });
-  // The 120% source with 20% reduction is 100%, outside this non-default source window.
+  // The chosen 120% source with no reduction stays inside the supported window.
   expect(displayed.paragraphs[0].lineSpacing.value).toBeGreaterThan(1.099);
   expect(displayed.paragraphs[0].lineSpacing.value).toBeLessThan(1.501);
 });
