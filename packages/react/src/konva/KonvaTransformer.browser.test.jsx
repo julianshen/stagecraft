@@ -1456,6 +1456,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
       });
+      expect(toCanvasSpy).toHaveBeenCalled();
       expect(stage.find('.__konva-static-cache')).toHaveLength(0);
       expect(r1Node.visible()).toBe(true);
       expect(r3Node.visible()).toBe(true);
@@ -1480,6 +1481,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
       });
+      expect(addSpy).toHaveBeenCalled();
       expect(stage.find('.__konva-static-cache')).toHaveLength(0);
       expect(r1Node.visible()).toBe(true);
       expect(r3Node.visible()).toBe(true);
@@ -1598,6 +1600,162 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(onMove).toHaveBeenCalledTimes(1);
     } finally {
       Konva.pixelRatio = prevKonvaRatio;
+    }
+  });
+
+  it('caches only the larger slice at native DPR 2 when two native slices exceed 30 MB', async () => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const prevKonvaRatio = Konva.pixelRatio;
+    const prevInnerW = window.innerWidth;
+    const prevInnerH = window.innerHeight;
+    Konva.pixelRatio = 2;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    try {
+      const { default: KonvaStage } = await import('./KonvaStage.jsx');
+      const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+      const scene = buildCanonicalScene(
+        makeDoc([
+          makeRect('r1', 40, 40, 80, 60),
+          makeRect('r2', 40, 120, 80, 60),
+          makeRect('r3', 260, 120, 100, 60),
+          makeRect('r4', 440, 120, 80, 60),
+        ]),
+        's1',
+      ).scene;
+      const { container } = render(
+        <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
+          <KonvaStage
+            scene={scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r3"
+            zoom={167}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={() => true}
+          />
+        </div>,
+      );
+      const canvas = await waitForKonvaCanvas(container);
+      const stage = getStageForContainer(Konva, container);
+      const r1Node = stage.findOne('.r1');
+      const r2Node = stage.findOne('.r2');
+      const r3Node = stage.findOne('.r3');
+      const r4Node = stage.findOne('.r4');
+      const rect = canvas.getBoundingClientRect();
+      stage.draw();
+      let r3Pos;
+      await waitFor(() => {
+        r3Pos = r3Node.getAbsolutePosition();
+        if (stage.getIntersection(r3Pos) !== r3Node) throw new Error('r3 hit not ready');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r3Pos.x, clientY: rect.top + r3Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r3Pos.x + 20, clientY: rect.top + r3Pos.y + 10 }));
+      });
+      const cacheImgs = stage.find('.__konva-static-cache');
+      // 2 native DPR 2 slices = 46 MB > 30 MB -> cache only the larger slice (below: r1, r2) at native DPR 2; r4 stays live!
+      expect(cacheImgs).toHaveLength(1);
+      expect(cacheImgs[0].image().width).toBe(Math.round(cacheImgs[0].width() * stage.scaleX() * 2));
+      expect(r1Node.visible()).toBe(false);
+      expect(r2Node.visible()).toBe(false);
+      expect(r4Node.visible()).toBe(true);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r3Pos.x + 20, clientY: rect.top + r3Pos.y + 10 }));
+      });
+    } finally {
+      Konva.pixelRatio = prevKonvaRatio;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevInnerW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerH });
+    }
+  });
+
+  it('clears static cache and restores visibility on fontEpochBump, scene change, and DPR change mid-gesture', async () => {
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const scene1 = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 240, 100, 100, 60)]), 's1').scene;
+    const scene2 = buildCanonicalScene(makeDoc([makeRect('r1', 70, 60, 120, 80), makeRect('r2', 240, 100, 100, 60)]), 's1').scene;
+
+    let dprListener = null;
+    const prevMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(query => ({
+      matches: true,
+      media: query,
+      addEventListener: (_ev, fn) => { dprListener = fn; },
+      removeEventListener: (_ev, fn) => { if (dprListener === fn) dprListener = null; },
+    }));
+
+    try {
+      const renderProps = (scene, fontEpochBump) => (
+        <div className="stagecraft-konva-paper">
+          <KonvaStage
+            scene={scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r2"
+            fontEpochBump={fontEpochBump}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={() => true}
+          />
+        </div>
+      );
+      const { container, rerender } = render(renderProps(scene1, 0));
+      const canvas = await waitForKonvaCanvas(container);
+      const stage = getStageForContainer(Konva, container);
+      const r1Node = stage.findOne('.r1');
+      const r2Node = stage.findOne('.r2');
+      const rect = canvas.getBoundingClientRect();
+      const startDrag = async () => {
+        stage.draw();
+        let pos;
+        await waitFor(() => {
+          pos = r2Node.getAbsolutePosition();
+          if (stage.getIntersection(pos) !== r2Node) throw new Error('r2 hit not ready');
+        });
+        act(() => {
+          canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
+          window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));
+        });
+        expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+        expect(r1Node.visible()).toBe(false);
+        return pos;
+      };
+      const endDrag = pos => {
+        act(() => {
+          window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));
+        });
+      };
+
+      // 1. fontEpochBump mid-gesture
+      let pos = await startDrag();
+      rerender(renderProps(scene1, 1));
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      endDrag(pos);
+
+      // 2. scene change mid-gesture
+      pos = await startDrag();
+      rerender(renderProps(scene2, 1));
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      endDrag(pos);
+
+      // 3. DPR change mid-gesture via matchMedia
+      pos = await startDrag();
+      expect(dprListener).toBeTypeOf('function');
+      act(() => { dprListener(); });
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      endDrag(pos);
+    } finally {
+      window.matchMedia = prevMatchMedia;
     }
   });
 });

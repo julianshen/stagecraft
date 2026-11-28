@@ -23,6 +23,7 @@ const frameBox = frame => ({
   rotation: frame.rotation,
 });
 const isCommitted = result => result === true || (typeof result === 'object' && result !== null && result.ok === true);
+const MAX_STATIC_CACHE_BYTES = 30 * 1024 * 1024;
 
 class GestureUnmountGuard extends Component {
   componentWillUnmount() {
@@ -129,9 +130,8 @@ export default function KonvaStage({
     for (const shape of cache.hiddenShapes) {
       shape.visible(true);
     }
+    bgRectRef.current?.getLayer()?.batchDraw?.();
   }
-
-  const MAX_STATIC_CACHE_BYTES = 30 * 1024 * 1024;
 
   function getVisibleViewport() {
     const container = stageRef.current?.container?.();
@@ -189,7 +189,7 @@ export default function KonvaStage({
       if (i < activeIdx) belowShapes.push(shape);
       else aboveShapes.push(shape);
     }
-    const slices = [[belowShapes, 0], [aboveShapes, 1]].filter(([s]) => s.length > 0);
+    let slices = [[belowShapes, 0], [aboveShapes, 1]].filter(([s]) => s.length > 0);
     if (slices.length === 0) return;
 
     const vis = getVisibleViewport();
@@ -202,15 +202,13 @@ export default function KonvaStage({
     const rawBottom = Math.min(stageHeight, vis.bottom + marginY);
     if (rawRight <= rawX || rawBottom <= rawY) return;
 
-    const layerRatio = layer.getCanvas().getPixelRatio() || 1;
-    const estimateBytes = r => Math.ceil((rawRight - rawX) * r) * Math.ceil((rawBottom - rawY) * r) * 4;
-    let snapshotRatio = null;
-    if (slices.length * estimateBytes(layerRatio) <= MAX_STATIC_CACHE_BYTES) {
-      snapshotRatio = layerRatio;
-    } else if (slices.length * estimateBytes(1) <= MAX_STATIC_CACHE_BYTES) {
-      snapshotRatio = 1;
-    } else {
+    const snapshotRatio = layer.getCanvas().getPixelRatio() || 1;
+    const sliceBytes = Math.ceil((rawRight - rawX) * snapshotRatio) * Math.ceil((rawBottom - rawY) * snapshotRatio) * 4;
+    if (sliceBytes > MAX_STATIC_CACHE_BYTES) {
       return;
+    }
+    if (slices.length === 2 && 2 * sliceBytes > MAX_STATIC_CACHE_BYTES) {
+      slices = [belowShapes.length >= aboveShapes.length ? [belowShapes, 0] : [aboveShapes, 1]];
     }
 
     const snapX = Math.max(0, Math.floor(rawX * snapshotRatio) / snapshotRatio);
@@ -274,14 +272,21 @@ export default function KonvaStage({
           || currentVis.bottom > cache.capturedRect.y + cache.capturedRect.height
         ) {
           clearStaticCache();
-          bgRectRef.current?.getLayer()?.batchDraw?.();
         }
       };
+      const onDprChange = () => {
+        clearStaticCache();
+      };
+      const dprMql = typeof window.matchMedia === 'function'
+        ? window.matchMedia(`(resolution: ${snapshotRatio}dppx)`)
+        : null;
+      dprMql?.addEventListener?.('change', onDprChange);
       for (const target of vis.scrollTargets) {
         target.addEventListener('scroll', onViewportChange, { passive: true });
       }
       window.addEventListener('resize', onViewportChange, { passive: true });
       cleanupListeners = () => {
+        dprMql?.removeEventListener?.('change', onDprChange);
         for (const target of vis.scrollTargets) {
           target.removeEventListener('scroll', onViewportChange);
         }
@@ -290,7 +295,7 @@ export default function KonvaStage({
 
       staticCacheRef.current = {
         nodes: insertedNodes,
-        hiddenShapes: [...belowShapes, ...aboveShapes],
+        hiddenShapes: slices.flatMap(([s]) => s),
         capturedRect: captureRect,
         cleanupListeners,
       };
