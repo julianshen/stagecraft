@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor, act } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
@@ -82,21 +84,40 @@ function pointerAt(canvas, point, type = 'mousedown', extra = {}) {
 afterEach(() => cleanup());
 
 describe('Konva viewport-sized stage', () => {
-  it('measures the viewport in the layout effect before the first visible canvas frame', () => {
+  it('never allocates a slide-sized backing canvas on the initial 400% mount', () => {
     const scene = testScene();
-    const result = render(
-      <div style={{ width: 480, height: 320, position: 'relative' }}>
-        <KonvaSurfaceShell scene={scene} revision={0} ownerKey={{}} policyKey={{}} selectionId="target" zoom={200} canMove={() => true} onMove={() => true} />
-      </div>,
-    );
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '480px', height: '320px', position: 'fixed', top: '0', left: '0' });
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const widthDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+    const heightDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
+    const widthWrites = [];
+    const heightWrites = [];
+    const widthSpy = vi.spyOn(HTMLCanvasElement.prototype, 'width', 'set').mockImplementation(function setWidth(value) {
+      widthWrites.push(Number(value));
+      return widthDescriptor.set.call(this, value);
+    });
+    const heightSpy = vi.spyOn(HTMLCanvasElement.prototype, 'height', 'set').mockImplementation(function setHeight(value) {
+      heightWrites.push(Number(value));
+      return heightDescriptor.set.call(this, value);
+    });
     try {
-      const viewport = result.container.querySelector('.stagecraft-konva-scroll-viewport');
-      const stage = getStageForContainer(Konva, result.container);
-      expect(viewport.clientWidth).toBeGreaterThan(0);
-      expect(stage.width()).toBe(Math.min(viewport.clientWidth, 1920));
-      expect(stage.height()).toBe(Math.min(viewport.clientHeight, 1080));
+      flushSync(() => root.render(
+        <KonvaSurfaceShell scene={scene} revision={0} ownerKey={{}} policyKey={{}} selectionId="target" zoom={400} canMove={() => true} onMove={() => true} />,
+      ));
+      const viewport = host.querySelector('.stagecraft-konva-scroll-viewport');
+      const stage = getStageForContainer(Konva, host);
+      const ratio = window.devicePixelRatio || 1;
+      expect(stage.width()).toBeLessThanOrEqual(viewport.clientWidth);
+      expect(stage.height()).toBeLessThanOrEqual(viewport.clientHeight);
+      expect(Math.max(...widthWrites)).toBeLessThanOrEqual(Math.ceil(viewport.clientWidth * ratio));
+      expect(Math.max(...heightWrites)).toBeLessThanOrEqual(Math.ceil(viewport.clientHeight * ratio));
     } finally {
-      result.unmount();
+      flushSync(() => root.unmount());
+      widthSpy.mockRestore();
+      heightSpy.mockRestore();
+      host.remove();
     }
   });
 

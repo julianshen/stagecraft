@@ -119,11 +119,7 @@ export default function KonvaStage({
   }, [fontEpochBump]);
 
   const layout = suppliedLayout ?? stageViewportLayout(zoom, scene, viewportSize);
-  const { scale, stageWidth, stageHeight } = {
-    scale: layout.scale,
-    stageWidth: layout.stageWidth,
-    stageHeight: layout.stageHeight,
-  };
+  const { scale, stageWidth, stageHeight } = layout;
 
   function clearStaticCache({ draw = true } = {}) {
     const cache = staticCacheRef.current;
