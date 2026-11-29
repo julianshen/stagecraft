@@ -139,13 +139,13 @@ async function assertReducedSliceZOrder(cacheLarger) {
   }
 }
 
-async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
+async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, canRotate = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
   const { default: KonvaStage } = await import('./KonvaStage.jsx');
   const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
   const objects = [makeRect('active'), makeRect('static', 400, 100, 80, 70)];
   const scene = buildCanonicalScene(makeDoc(objects), 's1').scene;
   const ownerKey = {}, policyKey = {};
-  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate: () => true, onSelect, onMove };
+  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate, onSelect, onMove };
   const result = render(
     <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
       {children ? children(KonvaStage, props) : <KonvaStage {...props} />}
@@ -1829,6 +1829,25 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', position.x, position.y)); });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
       act(() => { window.dispatchEvent(view.pointer('pointerup', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('prewarms from the rotater anchor only when isRotatable and skips when canRotate is false', async () => {
+    const view = await mountPointerCacheStage({ canRotate: () => false });
+    try {
+      const transformer = view.stage.findOne('Transformer');
+      expect(transformer.rotateEnabled()).toBe(false);
+      const rotater = transformer.findOne('.rotater');
+      expect(rotater).toBeTruthy();
+      act(() => {
+        view.stage.fire('pointerdown', {
+          evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 444 },
+          target: rotater,
+        });
+      });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
     } finally {
       view.unmount();
