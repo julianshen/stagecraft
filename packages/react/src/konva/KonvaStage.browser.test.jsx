@@ -240,7 +240,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(textBtnA);
     fireEvent.keyDown(textBtnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: 'Edit run text' })).toBeInTheDocument();
+      expect(screen.getByText('Text editing is available in the inspector or via Switch to standard view.')).toBeInTheDocument();
     });
     expect(editorB.getSnapshot().revision).toBe(0);
   });
@@ -706,7 +706,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit run text');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
     });
     unmount();
 
@@ -724,7 +724,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnB);
     fireEvent.keyDown(btnB, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit run text');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
     });
   });
 

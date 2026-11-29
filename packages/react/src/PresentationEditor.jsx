@@ -1252,8 +1252,8 @@ export function PresentationCanvas({
       ui.reportError(err);
     }
   });
-  function beginInlineEdit(object, run) {
-    if (!ui.can('existing-run-text') || !object || !run || run.editable === false) return false;
+  function startInlineEdit(object, run) {
+    if (!ui.can('existing-run-text') || !object || !run || run.editable === false) return;
     cancel();
     ui.selectObject(object.id);
     setInlineEdit({
@@ -1266,10 +1266,6 @@ export function PresentationCanvas({
       editor: ui.editor,
       source: ui.source,
     });
-    return true;
-  }
-  function startInlineEdit(object, run) {
-    beginInlineEdit(object, run);
   }
   function commitInlineEdit() {
     if (!inlineEdit) return;
@@ -1439,13 +1435,6 @@ export function PresentationCanvas({
     && ui.activeSlide && ui.can('slide-properties') && ui.hasCommand('presentation.setSlideProperties');
 
   function handleRequestTextEdit(objectId) {
-    const object = ui.activeSlide?.objects.find(candidate => candidate.id === objectId);
-    const run = object?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? [])
-      .find(candidate => candidate.editable !== false);
-    if (beginInlineEdit(object, run)) {
-      setSurfaceNotice(null);
-      return;
-    }
     ui.selectObject(objectId);
     setSurfaceNotice('Text editing is available in the inspector or via Switch to standard view.');
     requestAnimationFrame(() => {
@@ -1474,10 +1463,6 @@ export function PresentationCanvas({
         policyKey={policyKey}
         selectionId={ui.selection.objectId}
         zoom={ui.zoom}
-        inlineEdit={inlineEdit}
-        onInlineDraftChange={draft => setInlineEdit(prev => (prev ? { ...prev, draft } : prev))}
-        onInlineCommit={commitInlineEdit}
-        onInlineCancel={cancelInlineEdit}
         readOnly={ui.readOnly}
         canMove={node => {
           const object = ui.activeSlide?.objects.find(o => o.id === node.id);

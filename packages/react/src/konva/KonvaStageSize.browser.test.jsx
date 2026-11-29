@@ -36,14 +36,13 @@ function testScene() {
   return buildCanonicalScene(doc, 's1').scene;
 }
 
-async function mountShell({ zoom = 100, width = 480, height = 320, onMove = () => true, inlineEdit = null, onRender = () => {} } = {}) {
+async function mountShell({ zoom = 100, width = 480, height = 320, onMove = () => true, onRender = () => {} } = {}) {
   const scene = testScene();
   const ownerKey = {};
   const policyKey = {};
   const shellProps = {
-    scene, revision: 0, ownerKey, policyKey, selectionId: 'target', zoom, inlineEdit,
+    scene, revision: 0, ownerKey, policyKey, selectionId: 'target', zoom,
     canMove: () => true, canRotate: () => true, onSelect: () => {}, onMove,
-    onInlineDraftChange: () => {}, onInlineCommit: () => {}, onInlineCancel: () => {},
   };
   function CountedShell(props) {
     onRender();
@@ -125,48 +124,7 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
-  it.each([100, 400])('keeps the inline text editor and ruler ticks aligned after scroll at %i%% zoom', async zoom => {
-    window.localStorage.removeItem('stagecraft.general');
-    const view = await mountShell({ zoom, inlineEdit: { objectId: 'target', runId: 'r1', draft: 'Text' } });
-    try {
-      const left = zoom === 100 ? 50 : 500;
-      const top = zoom === 100 ? 40 : 250;
-      view.viewport.scrollLeft = left;
-      view.viewport.scrollTop = top;
-      act(() => view.viewport.dispatchEvent(new Event('scroll')));
-      await waitFor(() => expect(view.stage.x()).toBe(-left));
-
-      const frame = view.scene.nodes.find(node => node.id === 'target').frame;
-      const input = view.getByLabelText('Edit run text');
-      const horizontalTick = view.container.querySelector('[data-ruler-x="400"]');
-      const verticalTick = view.container.querySelector('[data-ruler-y="200"]');
-      const horizontalLabel = horizontalTick.firstElementChild;
-      const verticalLabel = verticalTick.firstElementChild;
-      const viewportRect = view.viewport.getBoundingClientRect();
-      const scale = (960 * zoom / 100) / view.scene.width;
-      const centerX = (view.viewport.clientWidth - view.stage.width()) / 2;
-      const centerY = (view.viewport.clientHeight - view.stage.height()) / 2;
-      const expectedLeft = viewportRect.left + centerX - left + frame.x * scale;
-      const expectedTop = viewportRect.top + centerY - top + frame.y * scale;
-      await waitFor(() => {
-        expect(input.getBoundingClientRect().left).toBeCloseTo(expectedLeft, 0);
-        expect(input.getBoundingClientRect().top).toBeCloseTo(expectedTop, 0);
-        expect(horizontalTick.getBoundingClientRect().left).toBeCloseTo(expectedLeft, 0);
-        expect(verticalTick.getBoundingClientRect().top).toBeCloseTo(expectedTop, 0);
-      });
-      expect(input.getBoundingClientRect().width).toBeCloseTo(frame.width * scale, 0);
-      expect(input.getBoundingClientRect().height).toBeCloseTo(frame.height * scale, 0);
-      expect(horizontalLabel.getBoundingClientRect().width).toBeGreaterThan(6);
-      expect(horizontalLabel.getBoundingClientRect().width).toBeLessThan(20);
-      expect(verticalLabel.getBoundingClientRect().height).toBeGreaterThan(6);
-      expect(verticalLabel.getBoundingClientRect().height).toBeLessThan(20);
-    } finally {
-      view.unmount();
-      window.localStorage.removeItem('stagecraft.general');
-    }
-  });
-
-  it('opens, commits, and nudges text through the scrolled 400% PresentationEditor surface', async () => {
+  it('keeps keyboard nudging functional through the scrolled 400% PresentationEditor surface', async () => {
     const doc = createDocument({ slides: [{
       id: 's1',
       background: { type: 'solid', color: '#ffffff' },
@@ -221,14 +179,9 @@ describe('Konva viewport-sized stage', () => {
       act(() => viewport.dispatchEvent(new Event('scroll')));
       const target = stage.findOne('.target');
       await waitFor(() => expect(stage.getIntersection(target.getAbsolutePosition())).toBe(target));
-      act(() => target.fire('dblclick', { evt: new MouseEvent('dblclick', { bubbles: true }) }));
-      const input = await view.findByLabelText('Edit run text');
-      expect(input.getBoundingClientRect().left).toBeCloseTo(canvas.getBoundingClientRect().left + target.getAbsolutePosition().x - 160, 0);
-      fireEvent.change(input, { target: { value: 'Edited on canvas' } });
-      fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
-      await waitFor(() => expect(editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('Edited on canvas'));
-
+      fireEvent.click(view.getByRole('button', { name: 'Select object target' }));
       const beforeNudge = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
+      canvasSection.focus();
       fireEvent.keyDown(canvasSection, { key: 'ArrowRight' });
       await waitFor(() => expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBe(beforeNudge + 12700));
     } finally {
