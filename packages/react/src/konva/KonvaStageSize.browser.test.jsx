@@ -10,6 +10,7 @@ import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
+import { stageViewportLayout } from './stageViewportLayout.js';
 import { getStageForContainer } from '../../test/browserTestUtils.js';
 
 const PX = 9525;
@@ -181,7 +182,48 @@ describe('Konva viewport-sized stage', () => {
       const cacheOrigin = cache.getAbsolutePosition();
       expect(cacheOrigin.x).toBeCloseTo(0, 5);
       expect(cacheOrigin.y).toBeCloseTo(0, 5);
-      expect(view.stage.findOne('.neighbor').visible()).toBe(false);
+      const neighbor = view.stage.findOne('.neighbor');
+      expect(neighbor.visible()).toBe(false);
+      view.stage.draw();
+      const neighborCenter = neighbor.getAbsolutePosition();
+      const backing = neighbor.getLayer().getCanvas()._canvas;
+      const ratio = neighbor.getLayer().getCanvas().getPixelRatio();
+      const pixel = backing.getContext('2d').getImageData(Math.round(neighborCenter.x * ratio), Math.round(neighborCenter.y * ratio), 1, 1).data;
+      expect(Array.from(pixel)).toEqual([14, 165, 233, 255]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not cancel a gesture when raw zoom changes within the same clamped zoom', async () => {
+    const scene = testScene();
+    const ownerKey = {};
+    const policyKey = {};
+    const gestureActive = { current: false };
+    const propsForZoom = zoom => ({
+      scene,
+      revision: 0,
+      ownerKey,
+      policyKey,
+      selectionId: 'target',
+      zoom,
+      layout: stageViewportLayout(zoom, scene, { width: 480, height: 320 }),
+      isGestureActiveRef: gestureActive,
+      canMove: () => true,
+      canRotate: () => true,
+      onSelect: () => {},
+      onMove: () => true,
+    });
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const view = render(<KonvaStage {...propsForZoom(450)} />);
+    try {
+      const stage = getStageForContainer(Konva, view.container);
+      const node = stage.findOne('.target');
+      act(() => node.startDrag());
+      expect(gestureActive.current).toBe(true);
+      view.rerender(<KonvaStage {...propsForZoom(500)} />);
+      expect(gestureActive.current).toBe(true);
+      expect(node.isDragging()).toBe(true);
     } finally {
       view.unmount();
     }

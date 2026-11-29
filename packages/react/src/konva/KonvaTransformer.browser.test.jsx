@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, act, within } from '@testi
 import { useState } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
@@ -40,6 +41,11 @@ function makeEditor(objects, opts) {
     validateDocument,
     plugins: [documentPlugin, presentationPlugin],
   });
+}
+
+function sceneForEditor(editor) {
+  const document = editor.getSnapshot().document;
+  return buildCanonicalScene(document, document.slides[0].id).scene;
 }
 
 async function assertReducedSliceZOrder(cacheLarger) {
@@ -88,7 +94,7 @@ async function assertReducedSliceZOrder(cacheLarger) {
       </div>,
     );
     try {
-      const canvas = await waitForKonvaCanvas(container);
+      const canvas = await waitForKonvaCanvas(container, scene);
       const stage = getStageForContainer(Konva, container);
       const activeNode = stage.findOne('.active');
       const rect = canvas.getBoundingClientRect();
@@ -153,7 +159,7 @@ async function mountPointerCacheStage({ selectionId = 'active', canMove = () => 
       {children ? children(KonvaStage, props) : <KonvaStage {...props} />}
     </div>,
   );
-  const canvas = await waitForKonvaCanvas(result.container);
+  const canvas = await waitForKonvaCanvas(result.container, props.scene);
   const stage = getStageForContainer((await import('konva/lib/Core.js')).default, result.container);
   const activeNode = stage.findOne('.active');
   const layer = activeNode.getLayer();
@@ -368,7 +374,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     expect(stage.getLayers().length).toBe(2);
@@ -420,7 +426,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
 
@@ -490,7 +496,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     selectObject(container, 'r1');
@@ -516,7 +522,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
 
@@ -545,7 +551,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
 
@@ -585,7 +591,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
 
@@ -671,7 +677,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
 
@@ -737,7 +743,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" onSurfaceChange={onSurfaceChange} />
       </EditorProvider>,
     );
-    const fitCanvas = await waitForKonvaCanvas(fitView.container);
+    const fitCanvas = await waitForKonvaCanvas(fitView.container, sceneForEditor(fitEditor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const fitStage = getStageForContainer(Konva, fitView.container);
     selectObject(fitView.container, 'n1');
@@ -748,7 +754,12 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         expect.objectContaining({ active: 'svg', status: 'fallback', reason: 'unresolved-appearance' }),
       );
     });
-    expect(fitView.container.querySelector('.stagecraft-konva-fallback-bar p[role="status"]')).toBeTruthy();
+    const fallbackNotice = fitView.container.querySelector('.stagecraft-konva-fallback-bar p[role="status"]');
+    expect(fallbackNotice).toBeTruthy();
+    const fallbackSection = fitView.container.querySelector('.stagecraft-presentation-canvas').getBoundingClientRect();
+    const fallbackBounds = fallbackNotice.getBoundingClientRect();
+    expect(fallbackBounds.top).toBeGreaterThanOrEqual(fallbackSection.top);
+    expect(fallbackBounds.bottom).toBeLessThanOrEqual(fallbackSection.bottom);
     fitView.unmount();
 
     // 1b. K3c fit-bound rotation-only -> stays on Konva
@@ -763,7 +774,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" onSurfaceChange={onRotSurface} />
       </EditorProvider>,
     );
-    const rotCanvas = await waitForKonvaCanvas(rotView.container);
+    const rotCanvas = await waitForKonvaCanvas(rotView.container, sceneForEditor(rotEditor));
     const rotStage = getStageForContainer(Konva, rotView.container);
     selectObject(rotView.container, 'n1');
     await waitFor(() => expect(rotStage.findOne('Transformer').nodes().length).toBe(1));
@@ -784,7 +795,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" onSurfaceChange={onNonFitSurface} />
       </EditorProvider>,
     );
-    const nonFitCanvas = await waitForKonvaCanvas(nonFitView.container);
+    const nonFitCanvas = await waitForKonvaCanvas(nonFitView.container, sceneForEditor(nonFitEditor));
     const nonFitStage = getStageForContainer(Konva, nonFitView.container);
     selectObject(nonFitView.container, 'n1');
     await waitFor(() => expect(nonFitStage.findOne('Transformer').nodes().length).toBe(1));
@@ -834,7 +845,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         </EditorProvider>,
       );
       try {
-        const canvas = await waitForKonvaCanvas(container);
+        const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
         const { default: Konva } = await import('konva/lib/Core.js');
         const stage = getStageForContainer(Konva, container);
         await setEditorZoom(container, stage, zoom);
@@ -889,8 +900,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     );
     const containerA = container.querySelector('[data-testid="stage-a"]');
     const containerB = container.querySelector('[data-testid="stage-b"]');
-    const canvasA = await waitForKonvaCanvas(containerA);
-    await waitForKonvaCanvas(containerB);
+    const canvasA = await waitForKonvaCanvas(containerA, sceneForEditor(editorA));
+    await waitForKonvaCanvas(containerB, sceneForEditor(editorB));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stageA = getStageForContainer(Konva, containerA);
     const stageB = getStageForContainer(Konva, containerB);
@@ -918,7 +929,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     selectObject(container, 'r1');
@@ -1021,7 +1032,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
           </EditorProvider>,
         );
         try {
-          const canvas = await waitForKonvaCanvas(container);
+          const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
           const stage = getStageForContainer(Konva, container);
           const backingWidth = canvas.width;
           const cssWidth = canvas.getBoundingClientRect().width;
@@ -1069,7 +1080,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         </EditorProvider>
       </div>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     selectObject(container, 'r1');
@@ -1112,7 +1123,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     selectObject(container, 'r1');
@@ -1150,7 +1161,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     selectObject(container, 'r1');
@@ -1230,7 +1241,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     fireEvent.click(within(container).getByRole('tab', { name: 'View' }));
@@ -1281,7 +1292,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const r1Node = stage.findOne('.r1');
@@ -1367,7 +1378,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.ghost-target');
@@ -1439,7 +1450,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </EditorProvider>,
     );
     try {
-      await waitForKonvaCanvas(c1);
+      await waitForKonvaCanvas(c1, sceneForEditor(movableEditor));
       const { default: Konva } = await import('konva/lib/Core.js');
       const stage1 = getStageForContainer(Konva, c1);
       selectObject(c1, 'm1');
@@ -1468,7 +1479,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </EditorProvider>,
     );
     try {
-      await waitForKonvaCanvas(c2);
+      await waitForKonvaCanvas(c2, sceneForEditor(readOnlyEditor));
       const { default: Konva } = await import('konva/lib/Core.js');
       const stage2 = getStageForContainer(Konva, c2);
       selectObject(c2, 'ro1');
@@ -1512,7 +1523,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
     Object.assign(viewport.style, { position: 'fixed', top: '0', left: '0', width: '700px', height: '300px', flex: 'none' });
     await waitFor(() => {
@@ -1583,7 +1594,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         </div>
       </div>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, scene);
     const stage = getStageForContainer(Konva, container);
     const r2Node = stage.findOne('.r2');
     const rect = canvas.getBoundingClientRect();
@@ -1643,7 +1654,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </div>,
     );
     try {
-      const bigCanvas = await waitForKonvaCanvas(bigRender.container);
+      const bigCanvas = await waitForKonvaCanvas(bigRender.container, bigScene);
       const bigScroll = bigRender.container.querySelector('.big-scroll');
       bigScroll.scrollLeft = 900;
       bigScroll.scrollTop = 700;
@@ -1697,7 +1708,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         </div>
       </div>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, scene);
     const stage = getStageForContainer(Konva, container);
     const r1Node = stage.findOne('.r1');
     const r2Node = stage.findOne('.r2');
@@ -1751,7 +1762,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         />
       </div>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, scene);
     const stage = getStageForContainer(Konva, container);
     const r1Node = stage.findOne('.r1');
     const r2Node = stage.findOne('.r2');
@@ -1818,7 +1829,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     selectObject(container, 'r2');
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
@@ -1884,7 +1895,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
           </div>
         </div>,
       );
-      const canvas = await waitForKonvaCanvas(container);
+      const canvas = await waitForKonvaCanvas(container, scene);
       const oddScroll = container.querySelector('.odd-scroll');
       oddScroll.scrollLeft = 150;
       oddScroll.scrollTop = 120;
@@ -2201,7 +2212,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </div>,
     );
     try {
-      const canvas = await waitForKonvaCanvas(container);
+      const canvas = await waitForKonvaCanvas(container, scene);
       const stage = getStageForContainer(Konva, container);
       const activeNode = stage.findOne('.active');
       const toCanvas = vi.spyOn(activeNode.getLayer(), 'toCanvas');
@@ -2411,7 +2422,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
           />
         </div>,
       );
-      const canvas = await waitForKonvaCanvas(container);
+      const canvas = await waitForKonvaCanvas(container, scene);
       const stage = getStageForContainer(Konva, container);
       const r1Node = stage.findOne('.r1');
       const r2Node = stage.findOne('.r2');
@@ -2470,7 +2481,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </div>
     );
     const { container, rerender } = render(renderProps(scene1, 0));
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, scene1);
     const stage = getStageForContainer(Konva, container);
     const r1Node = stage.findOne('.r1');
     const r2Node = stage.findOne('.r2');

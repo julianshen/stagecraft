@@ -37,8 +37,6 @@ describe('stageViewportLayout', () => {
       viewportHeight: 1,
       stageWidth: 1,
       stageHeight: 1,
-      spacerWidth: 1,
-      spacerHeight: 1,
     });
   });
 

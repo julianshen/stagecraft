@@ -11,8 +11,12 @@ export function stageViewportLayout(zoom, scene, measured = {}) {
   const normalizedZoom = clampZoom(zoom);
   const slideWidth = 960 * normalizedZoom / 100;
   const slideHeight = (scene.height * slideWidth) / scene.width;
-  const viewportWidth = Math.max(1, Number(measured.width) || slideWidth);
-  const viewportHeight = Math.max(1, Number(measured.height) || slideHeight);
+  const sizeOrFallback = (value, fallback) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) return fallback;
+    return Math.max(1, Number(value));
+  };
+  const viewportWidth = sizeOrFallback(measured?.width, slideWidth);
+  const viewportHeight = sizeOrFallback(measured?.height, slideHeight);
   const stageWidth = Math.max(1, Math.round(Math.min(viewportWidth, slideWidth)));
   const stageHeight = Math.max(1, Math.round(Math.min(viewportHeight, slideHeight)));
   return {

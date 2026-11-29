@@ -1,7 +1,10 @@
 import { waitFor } from '@testing-library/react';
 import { stageViewportLayout } from '../src/konva/stageViewportLayout.js';
 
-export async function waitForKonvaCanvas(container) {
+export async function waitForKonvaCanvas(container, scene) {
+  if (!scene || !Number.isFinite(scene.width) || !Number.isFinite(scene.height)) {
+    throw new TypeError('waitForKonvaCanvas requires the rendered scene');
+  }
   const canvas = await waitFor(() => {
     const found = container.querySelector('.stagecraft-konva-paper canvas');
     if (!found) throw new Error('Konva canvas not mounted');
@@ -11,7 +14,7 @@ export async function waitForKonvaCanvas(container) {
   const zoomInput = container.querySelector('input[aria-label="Zoom"]');
   if (viewport && zoomInput) {
     await waitFor(() => {
-      const layout = stageViewportLayout(Number(zoomInput.value) || 100, { width: 16, height: 9 }, {
+      const layout = stageViewportLayout(Number(zoomInput.value) || 100, scene, {
         width: viewport.clientWidth,
         height: viewport.clientHeight,
       });

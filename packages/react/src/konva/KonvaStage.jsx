@@ -293,8 +293,8 @@ export default function KonvaStage({
 
       for (const [zOffset, canvas] of captured) {
         const imgNode = new KonvaImage({
-          x: captureRect.x / scale,
-          y: captureRect.y / scale,
+          x: (captureRect.x - (stageRef.current?.x() ?? 0)) / scale,
+          y: (captureRect.y - (stageRef.current?.y() ?? 0)) / scale,
           width: canvas.width / (snapshotRatio * scale),
           height: canvas.height / (snapshotRatio * scale),
           image: canvas,
@@ -531,7 +531,7 @@ export default function KonvaStage({
   useEffect(() => {
     cancelGesture({ restoreStart: true, clearCache: false });
     return () => cancelGesture({ restoreStart: true, clearCache: false });
-  }, [zoom, stageWidth, stageHeight]);
+  }, [layout.zoom, stageWidth, stageHeight]);
 
   useEffect(() => {
     cancelGesture({ restoreStart: true });
