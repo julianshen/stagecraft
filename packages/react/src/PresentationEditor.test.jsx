@@ -557,6 +557,15 @@ describe('canvas gestures and focus', () => {
     });
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(12800);
   });
+  it('allows 400 percent zoom for the viewport-sized canvas', () => {
+    mount();
+    fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+    const zoom = screen.getByLabelText('Zoom');
+    expect(zoom).toHaveAttribute('max', '400');
+    fireEvent.change(zoom, { target: { value: '400' } });
+    fireEvent.keyDown(zoom, { key: 'Enter' });
+    expect(zoom).toHaveValue(400);
+  });
   it('cancels gestures when the browser loses focus', () => {
     const {
       editor
