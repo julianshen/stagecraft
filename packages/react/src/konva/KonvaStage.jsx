@@ -406,13 +406,6 @@ export default function KonvaStage({
     ) return;
     const node = sceneRef.current?.nodes.find(candidate => candidate.id === nodeId);
     if (!node || !isMovable(node)) return;
-    // A press that changes the selection re-renders and attaches the Transformer on the same
-    // frame, so paying the capture here would stack both costs. Capture lazily on the first
-    // move instead (ensureGestureCache). A press on the already-selected node keeps its prewarm.
-    if (nodeId !== selectionId) {
-      if (staticCacheRef.current) clearStaticCache();
-      return;
-    }
     if (staticCacheRef.current?.activeNodeId === nodeId) {
       armPrewarmPointerLifecycle(nodeId, pointer.pointerId);
       return;
@@ -564,6 +557,14 @@ export default function KonvaStage({
     const target = event.target;
     const pressedNode = sceneRef.current?.nodes.find(node => shapeRefs.current.get(node.id) === target);
     if (pressedNode) {
+      // A press that moves the selection would stack the capture on the press; the selection
+      // re-render is the expensive part there (through PresentationEditor it lands on a later
+      // task). Capture lazily on the first move instead. The anchor branch below always passes
+      // the already-selected id, so it keeps its prewarm.
+      if (pressedNode.id !== selectionId) {
+        clearStaticCache();
+        return;
+      }
       prewarmStaticCache(pressedNode.id, event);
       return;
     }

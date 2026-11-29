@@ -249,23 +249,6 @@ window.__runKonvaTransformerBench = async () => {
         resizeRafIntervalMs.push(performance.now() - t0);
       }
       const wasTransforming = tr.isTransforming();
-      const layers = stage.getLayers().map((l, idx) => {
-        const sc = l.getCanvas();
-        const hc = l.getHitCanvas();
-        return {
-          index: idx,
-          sceneBytes: 4 * sc.width * sc.height,
-          hitBytes: 4 * hc.width * hc.height,
-        };
-      });
-      const bufferHitBytes = stage.bufferHitCanvas ? 4 * stage.bufferHitCanvas.width * stage.bufferHitCanvas.height : 0;
-      const layerBackingBytes = layers.reduce((acc, l) => acc + l.sceneBytes + l.hitBytes, 0) + bufferHitBytes;
-      const cacheImgs = stage.find('.__konva-static-cache');
-      const gestureCacheBytes = cacheImgs.reduce((acc, n) => {
-        const img = n.image();
-        return acc + (img ? 4 * img.width * img.height : 0);
-      }, 0);
-      const totalBackingWithCacheBytes = layerBackingBytes + gestureCacheBytes;
 
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
@@ -282,14 +265,7 @@ window.__runKonvaTransformerBench = async () => {
         wasTransforming,
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
-        memory: {
-          layerCount: layers.length,
-          cacheImageCount: cacheImgs.length,
-          layerBackingBytes,
-          gestureCacheBytes,
-          totalBackingWithCacheBytes,
-          totalBackingWithCacheMB: Number((totalBackingWithCacheBytes / (1024 * 1024)).toFixed(2)),
-        },
+        memory: memoryFor(stage),
         drag: {
           handlerMs: stats(dragHandlerMs),
           paintMs: stats(dragPaintMs),
@@ -339,10 +315,9 @@ window.__runKonvaTransformerBench = async () => {
   // stage left behind by an earlier case (or a second canvas in the editor) can never be timed.
   const stageForCanvas = (host, canvas) => {
     const content = canvas.closest('.konvajs-content');
-    if (!content || !host.contains(content)) throw new Error('Bench canvas is outside the bench host');
+    if (!content || !host.contains(content)) return null;
     const matches = Konva.stages.filter(s => s.content === content);
-    if (matches.length !== 1) throw new Error(`Expected exactly one stage for the bench canvas, got ${matches.length}`);
-    return matches[0];
+    return matches.length === 1 ? matches[0] : null;
   };
 
   // A press on an unselected object selects it without capturing: the capture is deferred to
@@ -404,12 +379,12 @@ window.__runKonvaTransformerBench = async () => {
           await nextFrame();
         }
       };
-      // One task hop without the rAF wait, for bracketing work React schedules.
-      const settleHop = () => new Promise(resolve => {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
-        channel.port2.postMessage(null);
-      });
+      // One task hop without the rAF wait, for bracketing work React schedules. A single channel
+      // serves the whole case so the bracket times React's work, not channel construction.
+      const hopChannel = new MessageChannel();
+      const hopWaiters = [];
+      hopChannel.port1.onmessage = () => { hopWaiters.shift()?.(); };
+      const settleHop = () => new Promise(resolve => { hopWaiters.push(resolve); hopChannel.port2.postMessage(null); });
       // The editor mounts its Konva surface asynchronously, so the canvas and its stage are awaited.
       const canvas = await waitFor(
         () => host.querySelector('.stagecraft-konva-paper canvas') ?? host.querySelector('canvas'),
@@ -467,6 +442,8 @@ window.__runKonvaTransformerBench = async () => {
       };
       const initialId = pickObject(initialIdx);
       const targetId = pickObject(targetIdx, initialId);
+      // Resolved once: the bracket loop must time React's work, not a 256-node lookup.
+      const targetNode = stage.findOne(`.${targetId}`);
 
       const pressAt = (nodeId, pointerId) => {
         const pos = hitPointFor(nodeId);
@@ -512,7 +489,6 @@ window.__runKonvaTransformerBench = async () => {
 
       const pointerDownFrameMs = [];
       const firstMoveFrameMs = [];
-      const selectionSettleMs = [];
       const selectionLatencyMs = [];
       const selectionRenderTaskMs = [];
       let bracketProbe = null;
@@ -530,8 +506,7 @@ window.__runKonvaTransformerBench = async () => {
         const pressEndedAt = performance.now();
         // The bare stage selects inside the press (its host re-renders through flushSync); the
         // editor routes selection through its own commands, so the re-render and the Transformer
-        // attach land on later tasks. Profiler actualDuration is unavailable in the production
-        // react-dom build, so two numbers are bracketed with MessageChannel hops instead:
+        // attach land on later tasks, so two numbers are bracketed with MessageChannel hops:
         //   selectionRenderTaskMs — from the hop that precedes the detection to the detection,
         //     i.e. the task(s) that committed the selection (the press task is excluded), plus the
         //     draw and flush that follow. This is the per-frame budget candidate.
@@ -545,7 +520,7 @@ window.__runKonvaTransformerBench = async () => {
           let detected = false;
           for (let hop = 0; hop < 240; hop++) {
             const attachedNow = transformerTargets();
-            if (attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`)) {
+            if (attachedNow.length === 1 && attachedNow[0] === targetNode) {
               renderTaskMs = performance.now() - bracketFrom;
               detected = true;
               break;
@@ -561,7 +536,6 @@ window.__runKonvaTransformerBench = async () => {
             stage.draw();
             layer0Ctx.getImageData(0, 0, 1, 1);
           }).ms;
-          selectionSettleMs.push(Number(detectedMs.toFixed(3)));
           selectionLatencyMs.push(Number((detectedMs + drawFlushMs).toFixed(3)));
           selectionRenderTaskMs.push(Number((renderTaskMs + drawFlushMs).toFixed(3)));
           if (!bracketProbe && renderTaskMs > 0.5) {
@@ -578,7 +552,7 @@ window.__runKonvaTransformerBench = async () => {
           throw new Error('A press that changes selection must not keep a static snapshot');
         }
         const attached = transformerTargets();
-        if (attached.length !== 1 || attached[0] !== stage.findOne(`.${targetId}`)) {
+        if (attached.length !== 1 || attached[0] !== targetNode) {
           const ids = attached.map(n => n.name()).join(', ');
           throw new Error(`Expected the Transformer on ${targetId} after the ${surface} press, got [${ids}] (selection ${currentSelectionId})`);
         }
@@ -613,7 +587,6 @@ window.__runKonvaTransformerBench = async () => {
         targetObjectId: targetId,
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
-        selectionSettleMs: selectionSettleMs.length > 0 ? stats(selectionSettleMs) : null,
         selectionLatencyMs: selectionLatencyMs.length > 0 ? stats(selectionLatencyMs) : null,
         selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
         bracketProbe,

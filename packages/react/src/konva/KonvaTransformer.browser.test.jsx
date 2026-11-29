@@ -2097,9 +2097,6 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
-  // Replaces the pre-fix 'keeps an unselected node prewarm through selection and reuses it for
-  // the first drag frame': the press no longer captures, so the old assertions are inverted here
-  // while its coverage (selection change lands, Transformer attaches, no double capture) is kept.
   it('does not snapshot a press that changes selection, and still selects the pressed node', async () => {
     const onSelect = vi.fn();
     let selectedId = 'active';
