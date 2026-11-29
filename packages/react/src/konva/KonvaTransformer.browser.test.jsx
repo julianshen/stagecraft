@@ -139,13 +139,13 @@ async function assertReducedSliceZOrder(cacheLarger) {
   }
 }
 
-async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
+async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, canRotate = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
   const { default: KonvaStage } = await import('./KonvaStage.jsx');
   const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
   const objects = [makeRect('active'), makeRect('static', 400, 100, 80, 70)];
   const scene = buildCanonicalScene(makeDoc(objects), 's1').scene;
   const ownerKey = {}, policyKey = {};
-  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate: () => true, onSelect, onMove };
+  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate, onSelect, onMove };
   const result = render(
     <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
       {children ? children(KonvaStage, props) : <KonvaStage {...props} />}
@@ -272,8 +272,27 @@ async function waitForKonvaCanvas(container) {
   await waitFor(() => {
     const canvas = container.querySelector('.stagecraft-konva-paper canvas');
     expect(canvas).toBeTruthy();
-  });
+  }, { timeout: 5000 });
   return container.querySelector('.stagecraft-konva-paper canvas');
+}
+
+// Painted width of a selection frame's left edge on the overlay layer, in device px: scans
+// one row at 25% height (clear of the anchors) and keeps the solid (alpha >= 128) pixels.
+// #2563eb, within anti-aliasing (one shade per channel seen in Chromium).
+const isSelectionBlue = rgb => [37, 99, 235].every((c, i) => Math.abs(rgb[i] - c) <= 2);
+
+function paintedLeftEdge(layer, frameNode) {
+  layer.draw();
+  const ratio = layer.getCanvas().getPixelRatio();
+  const box = frameNode.getClientRect({ skipStroke: true });
+  const row = layer.getCanvas()._canvas.getContext('2d').getImageData(
+    Math.round((box.x - 8) * ratio), Math.round((box.y + box.height / 4) * ratio), Math.round(16 * ratio), 1,
+  ).data;
+  const solid = [];
+  for (let i = 0; i < row.length; i += 4) {
+    if (row[i + 3] >= 128) solid.push([row[i], row[i + 1], row[i + 2]]);
+  }
+  return { ratio, solid };
 }
 
 function getStageForContainer(Konva, container) {
@@ -1319,6 +1338,142 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
   });
 
+  it('does not leave a stale selection frame ghost at the start position during drag', async () => {
+    const editor = makeEditor([], {
+      slides: [{
+        id: 's1',
+        background: { type: 'solid', color: '#ffffff' },
+        objects: [{ ...makeRect('ghost-target', 100, 100, 150, 100), fill: '#ffffff' }],
+        extensions: { stagecraftAuthored: true },
+      }],
+    });
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const shapeNode = stage.findOne('.ghost-target');
+    const rect = canvas.getBoundingClientRect();
+
+    selectObject(container, 'ghost-target');
+    await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
+
+    let pos;
+    await waitFor(() => {
+      pos = shapeNode.getAbsolutePosition();
+      if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
+    });
+
+    // Overlay (Layer 1) points on the start frame's perimeter, at 25%/75% of each edge to
+    // stay clear of the corner and mid-edge anchors. The drag moves the frame off them.
+    const scale = stage.scaleX();
+    const ratio = stage.getLayers()[0].getCanvas().getPixelRatio();
+    const x0 = 100 * PT / PX;
+    const y0 = 100 * PT / PX;
+    const w = 150 * PT / PX;
+    const h = 100 * PT / PX;
+
+    const samplePoints = [
+      { x: x0 + w * 0.25, y: y0 },        // top edge, quarter
+      { x: x0 + w * 0.75, y: y0 },        // top edge, three-quarters
+      { x: x0 + w * 0.25, y: y0 + h },     // bottom edge, quarter
+      { x: x0 + w * 0.75, y: y0 + h },     // bottom edge, three-quarters
+      { x: x0, y: y0 + h * 0.25 },        // left edge, quarter
+      { x: x0, y: y0 + h * 0.75 },        // left edge, three-quarters
+      { x: x0 + w, y: y0 + h * 0.25 },    // right edge, quarter
+      { x: x0 + w, y: y0 + h * 0.75 },    // right edge, three-quarters
+    ];
+
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0, buttons: 1,
+        clientX: rect.left + pos.x, clientY: rect.top + pos.y,
+      }));
+      window.dispatchEvent(new MouseEvent('mousemove', {
+        bubbles: true, cancelable: true, buttons: 1,
+        clientX: rect.left + pos.x + 80, clientY: rect.top + pos.y + 40,
+      }));
+    });
+    expect(shapeNode.isDragging()).toBe(true);
+
+    stage.draw();
+    const layer1Canvas = stage.getLayers()[1].getCanvas()._canvas;
+    const ctx1 = layer1Canvas.getContext('2d');
+    for (const pt of samplePoints) {
+      const px = Math.round(pt.x * scale * ratio);
+      const py = Math.round(pt.y * scale * ratio);
+      const pixel = [...ctx1.getImageData(px, py, 1, 1).data];
+      expect(pixel[3]).toBe(0);
+    }
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+    });
+  });
+
+  it('renders blue outline at rest only when selection is read-only or non-movable, and exactly one Transformer border when movable', async () => {
+    // 1. Movable selection: Layer 1 has Transformer border, but no static Rect
+    const movableEditor = makeEditor([makeRect('m1', 100, 100, 150, 100)]);
+    const { container: c1, unmount: u1 } = render(
+      <EditorProvider editor={movableEditor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    try {
+      await waitForKonvaCanvas(c1);
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage1 = getStageForContainer(Konva, c1);
+      selectObject(c1, 'm1');
+      await waitFor(() => expect(stage1.findOne('Transformer').nodes().length).toBe(1));
+      const tr = stage1.findOne('Transformer');
+      expect(stage1.scaleX()).not.toBe(1);
+      const layer1 = stage1.getLayers()[1];
+      // Transformer is in Layer 1; standalone static selection Rect is NOT rendered
+      const staticOutline = layer1.findOne('.selection-outline');
+      expect(staticOutline).toBeFalsy();
+      expect(tr.nodes()).toHaveLength(1);
+
+      // The Transformer draws in absolute (CSS px) coordinates: 2 CSS px at any zoom.
+      const edge = paintedLeftEdge(layer1, tr.findOne('.back'));
+      expect(edge.solid).toHaveLength(2 * edge.ratio);
+      expect(edge.solid.every(isSelectionBlue)).toBe(true);
+    } finally {
+      u1();
+    }
+
+    // 2. Read-only selection: Transformer is not attached, but static selection Rect IS rendered
+    const readOnlyEditor = makeEditor([makeRect('ro1', 100, 100, 150, 100)]);
+    const { container: c2, unmount: u2 } = render(
+      <EditorProvider editor={readOnlyEditor}>
+        <PresentationEditor surface="konva" readOnly />
+      </EditorProvider>,
+    );
+    try {
+      await waitForKonvaCanvas(c2);
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage2 = getStageForContainer(Konva, c2);
+      selectObject(c2, 'ro1');
+      await waitFor(() => {
+        const layer1 = stage2.getLayers()[1];
+        const staticOutline = layer1.findOne('.selection-outline');
+        expect(staticOutline).toBeTruthy();
+        expect(staticOutline.stroke()).toBe('#2563eb');
+      });
+      expect(stage2.findOne('Transformer').nodes()).toHaveLength(0);
+      // The outline sits in the scaled layer, so it divides by the stage scale to stay 2 CSS px.
+      const layer1 = stage2.getLayers()[1];
+      const edge = paintedLeftEdge(layer1, layer1.findOne('.selection-outline'));
+      expect(edge.solid).toHaveLength(2 * edge.ratio);
+      expect(edge.solid.every(isSelectionBlue)).toBe(true);
+    } finally {
+      u2();
+    }
+  });
+
   it('preserves overflowing static text ink outside frame bounds during a drag of another object', async () => {
     const overflowingText = {
       id: 't1',
@@ -1832,6 +1987,40 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
     } finally {
       view.unmount();
+    }
+  });
+
+  it('prewarms from the rotater anchor only when isRotatable and skips when canRotate is false', async () => {
+    const view = await mountPointerCacheStage({ canRotate: () => false });
+    try {
+      const transformer = view.stage.findOne('Transformer');
+      expect(transformer.rotateEnabled()).toBe(false);
+      const rotater = transformer.findOne('.rotater');
+      expect(rotater).toBeTruthy();
+      act(() => {
+        view.stage.fire('pointerdown', {
+          evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 444 },
+          target: rotater,
+        });
+      });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+
+    const rotatable = await mountPointerCacheStage({ canRotate: () => true });
+    try {
+      const transformer = rotatable.stage.findOne('Transformer');
+      expect(transformer.rotateEnabled()).toBe(true);
+      act(() => {
+        rotatable.stage.fire('pointerdown', {
+          evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 445 },
+          target: transformer.findOne('.rotater'),
+        });
+      });
+      expect(rotatable.stage.find('.__konva-static-cache')).toHaveLength(1);
+    } finally {
+      rotatable.unmount();
     }
   });
 
