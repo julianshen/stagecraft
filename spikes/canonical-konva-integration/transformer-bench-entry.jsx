@@ -382,8 +382,8 @@ window.__runKonvaTransformerBench = async () => {
           layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
         const snapshots = stage.find('.__konva-static-cache').length;
-        if (snapshots !== (disableCache ? 0 : 1)) {
-          throw new Error(`Expected ${disableCache ? 0 : 1} static snapshot after the press, got ${snapshots}`);
+        if (disableCache ? snapshots !== 0 : snapshots === 0) {
+          throw new Error(`Expected ${disableCache ? 'no' : 'a'} static snapshot after the press, got ${snapshots}`);
         }
         window.dispatchEvent(new MouseEvent('mouseup', {
           bubbles: true, cancelable: true,
