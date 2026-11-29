@@ -513,7 +513,9 @@ window.__runKonvaTransformerBench = async () => {
       const pointerDownFrameMs = [];
       const firstMoveFrameMs = [];
       const selectionSettleMs = [];
-      const selectionCommitFrameMs = [];
+      const selectionLatencyMs = [];
+      const selectionRenderTaskMs = [];
+      let bracketProbe = null;
       let memory = null;
       for (let i = 0; i < 20; i++) {
         await selectByPress(initialId);
@@ -525,30 +527,50 @@ window.__runKonvaTransformerBench = async () => {
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
+        const pressEndedAt = performance.now();
         // The bare stage selects inside the press (its host re-renders through flushSync); the
         // editor routes selection through its own commands, so the re-render and the Transformer
         // attach land on later tasks. Profiler actualDuration is unavailable in the production
-        // react-dom build, so that frame is bracketed with MessageChannel hops instead: from the
-        // press until the selection and its Transformer are committed, plus the draw and flush
-        // that follow. That is work time, not vsync latency.
+        // react-dom build, so two numbers are bracketed with MessageChannel hops instead:
+        //   selectionRenderTaskMs — from the hop that precedes the detection to the detection,
+        //     i.e. the task(s) that committed the selection (the press task is excluded), plus the
+        //     draw and flush that follow. This is the per-frame budget candidate.
+        //   selectionLatencyMs — press start to selection committed and re-drawn. Spans several
+        //     tasks, so it is click-to-selection latency, not a frame budget.
         if (surface === 'editor') {
-          const deadline = performance.now() + 3000;
-          let attachedNow = transformerTargets();
-          while (performance.now() < deadline) {
-            attachedNow = transformerTargets();
-            if (attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`)) break;
+          let previousHopAt = performance.now();
+          let renderTaskMs = 0;
+          let detected = false;
+          for (let hop = 0; hop < 240; hop++) {
+            const attachedNow = transformerTargets();
+            if (attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`)) {
+              renderTaskMs = performance.now() - previousHopAt;
+              detected = true;
+              break;
+            }
             await settleHop();
+            previousHopAt = performance.now();
           }
-          if (attachedNow.length !== 1 || attachedNow[0] !== stage.findOne(`.${targetId}`)) {
+          if (!detected) {
             throw new Error(`Timed out waiting for the Transformer on ${targetId} after the editor press`);
           }
-          const committedMs = performance.now() - pressStart;
+          const detectedMs = performance.now() - pressStart;
           const drawFlushMs = timed(() => {
             stage.draw();
             layer0Ctx.getImageData(0, 0, 1, 1);
           }).ms;
-          selectionSettleMs.push(Number(committedMs.toFixed(3)));
-          selectionCommitFrameMs.push(Number((committedMs + drawFlushMs).toFixed(3)));
+          selectionSettleMs.push(Number(detectedMs.toFixed(3)));
+          selectionLatencyMs.push(Number((detectedMs + drawFlushMs).toFixed(3)));
+          selectionRenderTaskMs.push(Number((renderTaskMs + drawFlushMs).toFixed(3)));
+          if (!bracketProbe && renderTaskMs > 0.5) {
+            bracketProbe = {
+              sampleIndex: i,
+              pressFrameMs: Number(pointerDownFrameMs[i].toFixed(3)),
+              pressEndedOffsetMs: Number((pressEndedAt - pressStart).toFixed(3)),
+              renderTaskMs: Number(renderTaskMs.toFixed(3)),
+              drawFlushMs: Number(drawFlushMs.toFixed(3)),
+            };
+          }
         }
         if (stage.find('.__konva-static-cache').length !== 0) {
           throw new Error('A press that changes selection must not keep a static snapshot');
@@ -590,7 +612,9 @@ window.__runKonvaTransformerBench = async () => {
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
         selectionSettleMs: selectionSettleMs.length > 0 ? stats(selectionSettleMs) : null,
-        selectionCommitFrameMs: selectionCommitFrameMs.length > 0 ? stats(selectionCommitFrameMs) : null,
+        selectionLatencyMs: selectionLatencyMs.length > 0 ? stats(selectionLatencyMs) : null,
+        selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
+        bracketProbe,
         memory,
       };
     } finally {
