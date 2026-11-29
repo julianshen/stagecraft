@@ -1770,6 +1770,23 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
+  it('re-arms a repeated prewarm for the new pointerId and restores hit targets', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', undefined, undefined, { pointerId: 1 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', undefined, undefined, { pointerId: 2 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointerup', undefined, undefined, { pointerId: 2 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.stage.findOne('.static').visible()).toBe(true);
+      const staticNode = view.stage.findOne('.static');
+      expect(view.stage.getIntersection(staticNode.getAbsolutePosition())).toBe(staticNode);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('discards a prewarm when selection changes to another node without changing the scene pixels', async () => {
     const view = await mountPointerCacheStage();
     try {
@@ -1812,6 +1829,23 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', position.x, position.y)); });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
       act(() => { window.dispatchEvent(view.pointer('pointerup', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('promotes a prewarm when pointerup reaches an already-started gesture before dragmove', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { view.activeNode.fire('dragstart', { evt: { button: 0, buttons: 1 } }); });
+      act(() => { window.dispatchEvent(view.pointer('pointerup')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointercancel')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
     } finally {
       view.unmount();
@@ -1900,7 +1934,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         if (eventType === 'Escape') {
           window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         } else {
-          view.stage.content.dispatchEvent(view.pointer(eventType));
+          window.dispatchEvent(view.pointer(eventType));
         }
       });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
