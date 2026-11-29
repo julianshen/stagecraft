@@ -170,6 +170,33 @@ export default function KonvaStage({
     return { left, top, right, bottom, scrollTargets };
   }
 
+  function armPrewarmPointerLifecycle(activeNodeId, pointerId) {
+    const cache = staticCacheRef.current;
+    if (!cache?.prewarmed || cache.activeNodeId !== activeNodeId) return;
+    cache.pointerCleanup?.();
+    const onPointerEnd = event => {
+      if (event.pointerId !== pointerId) return;
+      const currentCache = staticCacheRef.current;
+      if (!currentCache?.prewarmed || currentCache.activeNodeId !== activeNodeId) return;
+      if (event.type === 'pointerup' && gestureRef.current?.id === activeNodeId) {
+        promotePrewarmedCache(activeNodeId);
+      } else if (event.type === 'pointercancel' || event.type === 'lostpointercapture') {
+        if (gestureRef.current?.id === activeNodeId) cancelGesture({ restoreStart: true });
+        else clearStaticCache();
+      } else if (event.type === 'pointerup' && !gestureRef.current) {
+        clearStaticCache();
+      }
+    };
+    window.addEventListener('pointerup', onPointerEnd, true);
+    window.addEventListener('pointercancel', onPointerEnd, true);
+    window.addEventListener('lostpointercapture', onPointerEnd, true);
+    cache.pointerCleanup = () => {
+      window.removeEventListener('pointerup', onPointerEnd, true);
+      window.removeEventListener('pointercancel', onPointerEnd, true);
+      window.removeEventListener('lostpointercapture', onPointerEnd, true);
+    };
+  }
+
   function startStaticCache(activeNodeId, { prewarmPointerId = null } = {}) {
     clearStaticCache();
     const bgRect = bgRectRef.current;
@@ -314,27 +341,7 @@ export default function KonvaStage({
         cleanupListeners,
       };
       if (prewarmPointerId !== null) {
-        const onPointerEnd = event => {
-          if (event.pointerId !== prewarmPointerId) return;
-          const cache = staticCacheRef.current;
-          if (!cache?.prewarmed || cache.activeNodeId !== activeNodeId) return;
-          if (event.type === 'pointerup' && gestureRef.current?.id === activeNodeId) {
-            promotePrewarmedCache(activeNodeId);
-          } else if (event.type === 'pointercancel' || event.type === 'lostpointercapture') {
-            if (gestureRef.current?.id === activeNodeId) cancelGesture({ restoreStart: true });
-            else clearStaticCache();
-          } else if (event.type === 'pointerup' && !gestureRef.current) {
-            clearStaticCache();
-          }
-        };
-        window.addEventListener('pointerup', onPointerEnd, true);
-        window.addEventListener('pointercancel', onPointerEnd, true);
-        window.addEventListener('lostpointercapture', onPointerEnd, true);
-        staticCacheRef.current.pointerCleanup = () => {
-          window.removeEventListener('pointerup', onPointerEnd, true);
-          window.removeEventListener('pointercancel', onPointerEnd, true);
-          window.removeEventListener('lostpointercapture', onPointerEnd, true);
-        };
+        armPrewarmPointerLifecycle(activeNodeId, prewarmPointerId);
       }
     } catch {
       cleanupListeners?.();
@@ -394,7 +401,10 @@ export default function KonvaStage({
     ) return;
     const node = sceneRef.current?.nodes.find(candidate => candidate.id === nodeId);
     if (!node || !isMovable(node)) return;
-    if (staticCacheRef.current?.activeNodeId === nodeId) return;
+    if (staticCacheRef.current?.activeNodeId === nodeId) {
+      armPrewarmPointerLifecycle(nodeId, pointer.pointerId);
+      return;
+    }
     startStaticCache(nodeId, { prewarmPointerId: pointer.pointerId });
   }
 
