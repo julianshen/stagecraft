@@ -440,7 +440,11 @@ window.__runKonvaTransformerBench = async () => {
       // The stage that owns the canvas we dispatch on, proven to live inside this case's host,
       // so a stage left behind by an earlier case (or a second canvas) can never be timed.
       const stage = await waitFor(() => stageForCanvas(host, canvas), 'exactly one stage for the bench canvas');
-      const expectedStageWidth = stageViewportLayout(zoom, built.scene, VIEWPORT).stageWidth;
+      const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+      const expectedStageWidth = stageViewportLayout(zoom, built.scene, {
+        width: viewport.clientWidth,
+        height: viewport.clientHeight,
+      }).stageWidth;
       if (stage.width() !== expectedStageWidth) {
         throw new Error(`Expected a ${expectedStageWidth}px stage for zoom ${zoom}, got ${stage.width()}`);
       }
