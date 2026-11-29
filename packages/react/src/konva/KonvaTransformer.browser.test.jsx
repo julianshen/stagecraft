@@ -1974,6 +1974,21 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     } finally {
       view.unmount();
     }
+
+    const rotatable = await mountPointerCacheStage({ canRotate: () => true });
+    try {
+      const transformer = rotatable.stage.findOne('Transformer');
+      expect(transformer.rotateEnabled()).toBe(true);
+      act(() => {
+        rotatable.stage.fire('pointerdown', {
+          evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 445 },
+          target: transformer.findOne('.rotater'),
+        });
+      });
+      expect(rotatable.stage.find('.__konva-static-cache')).toHaveLength(1);
+    } finally {
+      rotatable.unmount();
+    }
   });
 
   it('promotes a prewarm when pointerup reaches an already-started gesture before dragmove', async () => {
