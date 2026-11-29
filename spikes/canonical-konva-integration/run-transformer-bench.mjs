@@ -2,6 +2,7 @@ import { build, preview } from 'vite';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,7 @@ try {
       }
 
       console.log(JSON.stringify({
+        headSha: execSync('git rev-parse HEAD', { cwd: spikeDir }).toString().trim(),
         platform: process.platform,
         arch: process.arch,
         cpus: os.cpus()[0]?.model,

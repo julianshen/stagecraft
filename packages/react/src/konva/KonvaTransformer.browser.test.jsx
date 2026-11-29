@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, act, within } from '@testing-library/react';
+import { useState } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
@@ -8,6 +9,7 @@ import { PresentationEditor } from '../PresentationEditor.jsx';
 
 const PT = 12700;
 const PX = 9525;
+let nextSyntheticPointerId = 1000;
 
 function makeDoc(objects, { slides } = {}) {
   return createDocument({
@@ -36,6 +38,145 @@ function makeEditor(objects, opts) {
     validateDocument,
     plugins: [documentPlugin, presentationPlugin],
   });
+}
+
+async function assertReducedSliceZOrder(cacheLarger) {
+  const { default: Konva } = await import('konva/lib/Core.js');
+  const previousRatio = Konva.pixelRatio;
+  const previousInnerW = window.innerWidth;
+  const previousInnerH = window.innerHeight;
+  Konva.pixelRatio = 2;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+  try {
+    const below = makeRect('below', 180, 100, 70, 70);
+    below.fill = '#ef4444';
+    const active = makeRect('active', 100, 100, 100, 70);
+    active.fill = '#22c55e';
+    const above = makeRect('above', 240, 100, 60, 70);
+    above.fill = '#3b82f6';
+    const belowExtra = makeRect('below-extra', 500, 300, 40, 40);
+    belowExtra.fill = '#ef4444';
+    const aboveExtra = makeRect('above-extra', 600, 300, 40, 40);
+    aboveExtra.fill = '#3b82f6';
+    const objects = [
+      ...(cacheLarger === 'below' ? [below, belowExtra] : [below]),
+      active,
+      ...(cacheLarger === 'above' ? [above, aboveExtra] : [above]),
+    ];
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const scene = buildCanonicalScene(makeDoc(objects), 's1').scene;
+    const ownerKey = {}, policyKey = {};
+    let dragStarted = false;
+    const { container, unmount } = render(
+      <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
+        <KonvaStage
+          scene={scene}
+          revision={0}
+          ownerKey={ownerKey}
+          policyKey={policyKey}
+          selectionId="active"
+          zoom={167}
+          canMove={() => true}
+          canRotate={() => true}
+          onSelect={() => {}}
+          onMove={() => true}
+        />
+      </div>,
+    );
+    try {
+      const canvas = await waitForKonvaCanvas(container);
+      const stage = getStageForContainer(Konva, container);
+      const activeNode = stage.findOne('.active');
+      const rect = canvas.getBoundingClientRect();
+      stage.draw();
+      const start = activeNode.getAbsolutePosition();
+      const moveX = (100 * PT / PX) * stage.scaleX();
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + start.x, clientY: rect.top + start.y,
+        }));
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true, cancelable: true, buttons: 1,
+          clientX: rect.left + start.x + moveX, clientY: rect.top + start.y,
+        }));
+      });
+      dragStarted = true;
+      expect(stage.find('.__konva-static-cache')).toHaveLength(1);
+      stage.draw();
+
+      const layerCanvas = activeNode.getLayer().getCanvas();
+      const backing = layerCanvas._canvas;
+      const context = backing.getContext('2d');
+      const ratio = layerCanvas.getPixelRatio();
+      const pixelAt = (xPt, yPt) => {
+        const x = Math.round((xPt * PT / PX) * stage.scaleX() * ratio);
+        const y = Math.round((yPt * PT / PX) * stage.scaleY() * ratio);
+        return [...context.getImageData(x, y, 1, 1).data];
+      };
+      expect(pixelAt(220, 120)).toEqual([34, 197, 94, 255]); // active over below
+      expect(pixelAt(270, 120)).toEqual([59, 130, 246, 255]); // above over active
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+      });
+      dragStarted = false;
+    } finally {
+      if (dragStarted) {
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        });
+      }
+      unmount();
+    }
+  } finally {
+    Konva.pixelRatio = previousRatio;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousInnerW });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: previousInnerH });
+  }
+}
+
+async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
+  const { default: KonvaStage } = await import('./KonvaStage.jsx');
+  const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+  const objects = [makeRect('active'), makeRect('static', 400, 100, 80, 70)];
+  const scene = buildCanonicalScene(makeDoc(objects), 's1').scene;
+  const ownerKey = {}, policyKey = {};
+  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate: () => true, onSelect, onMove };
+  const result = render(
+    <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
+      {children ? children(KonvaStage, props) : <KonvaStage {...props} />}
+    </div>,
+  );
+  const canvas = await waitForKonvaCanvas(result.container);
+  const stage = getStageForContainer((await import('konva/lib/Core.js')).default, result.container);
+  const activeNode = stage.findOne('.active');
+  const layer = activeNode.getLayer();
+  const pixelBytes = () => {
+    stage.draw();
+    const backing = layer.getCanvas()._canvas;
+    return [...backing.getContext('2d').getImageData(0, 0, backing.width, backing.height).data];
+  };
+  const point = activeNode.getAbsolutePosition();
+  await waitFor(() => expect(stage.getIntersection(point)).toBe(activeNode));
+  const rect = canvas.getBoundingClientRect();
+  const pointerId = nextSyntheticPointerId++;
+  const pointer = (type, x = point.x, y = point.y, extra = {}) => new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1,
+    clientX: rect.left + x,
+    clientY: rect.top + y,
+    ...extra,
+  });
+  return { ...result, KonvaStage, props, canvas, stage, layer, activeNode, pixelBytes, point, pointer };
 }
 
 function makeNativeTextDoc({ autofit = 'none', fit } = {}) {
@@ -1102,5 +1243,904 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const afterWidth = editor.getSnapshot().document.slides[0].objects[0].geometry;
     expect(afterWidth.height).toBe(10000);
     expect(afterWidth.width).toBeGreaterThan(200 * PT);
+  });
+
+  it('ignores keyboard shortcuts during plain move drag, supports click-and-drag on unselected object, and preserves rest pixel parity', async () => {
+    const editor = makeEditor([makeRect('r1', 100, 100, 160, 80), makeRect('r2', 350, 100, 160, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const r1Node = stage.findOne('.r1');
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+
+    stage.draw();
+    const beforePixels = canvas.toDataURL();
+
+    // 1. Click-and-drag an UNSELECTED object (r2) in a single gesture
+    const r2StartX = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(stage.findOne('Transformer').nodes()[0]?.name()).toBe('r2'));
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 30, clientY: rect.top + r2Pos.y }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 30, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(editor.getSnapshot().revision).toBe(1));
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBeGreaterThan(r2StartX);
+
+    // Undo back to rest and check pixel parity
+    act(() => {
+      editor.undo();
+    });
+    await waitFor(() => expect(editor.getSnapshot().revision).toBe(2));
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBe(r2StartX);
+    stage.draw();
+    expect(canvas.toDataURL()).toBe(beforePixels);
+    expect(stage.getLayers().length).toBe(2);
+
+    // 2. Plain move drag on r1 ignores ArrowRight, Delete, Backspace, Ctrl+Z
+    selectObject(container, 'r1');
+    await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
+    const r1StartX = editor.getSnapshot().document.slides[0].objects[0].geometry.x;
+    const r1Pos = r1Node.getAbsolutePosition();
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r1Pos.x, clientY: rect.top + r1Pos.y }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r1Pos.x + 25, clientY: rect.top + r1Pos.y }));
+    });
+    expect(r1Node.isDragging()).toBe(true);
+    const canvasSection = container.querySelector('.stagecraft-presentation-canvas');
+    fireEvent.keyDown(canvasSection, { key: 'ArrowRight' });
+    fireEvent.keyDown(canvasSection, { key: 'Delete' });
+    fireEvent.keyDown(canvasSection, { key: 'Backspace' });
+    fireEvent.keyDown(canvasSection, { key: 'z', ctrlKey: true });
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(2);
+    expect(editor.getSnapshot().revision).toBe(2);
+
+    // Escape cancels move drag cleanly and restores exact rest pixels
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r1Pos.x + 25, clientY: rect.top + r1Pos.y }));
+    });
+    expect(r1Node.isDragging()).toBe(false);
+    expect(editor.getSnapshot().revision).toBe(2);
+    expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(r1StartX);
+    await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
+  });
+
+  it('preserves overflowing static text ink outside frame bounds during a drag of another object', async () => {
+    const overflowingText = {
+      id: 't1',
+      type: 'text',
+      geometry: { x: 100 * PT, y: 100 * PT, width: 120 * PT, height: 14 * PT, rotation: 0 },
+      bodyLayout: { anchor: 'top', wrap: 'square' },
+      extensions: { stagecraftAuthored: true },
+      text: {
+        paragraphs: [{
+          id: 'p1',
+          style: { alignment: 'left' },
+          runs: [
+            { id: 'run1', text: 'Overflow line 1\nOverflow line 2\nOverflow line 3', editable: true, style: { typeface: 'Arial', sz: '2400', color: '#dc2626' }, extensions: { stagecraftAuthored: true } },
+          ],
+        }],
+      },
+    };
+    const editor = makeEditor([overflowingText, makeRect('r2', 400, 100, 140, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+
+    stage.draw();
+    const ctx = canvas.getContext('2d');
+    // Sample below t1's 14pt frame (y = 100..114pt -> 66.7..76px; sample y = 85..115px)
+    const countRedPixelsBelowFrame = () => {
+      const img = ctx.getImageData(60, 85, 120, 35).data;
+      let count = 0;
+      for (let i = 0; i < img.length; i += 4) {
+        if (img[i] > 180 && img[i + 1] < 100 && img[i + 2] < 100) count += 1;
+      }
+      return count;
+    };
+    expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
+
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+    });
+    await waitFor(() => expect(stage.findOne('Transformer').nodes()[0]?.name()).toBe('r2'));
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 25, clientY: rect.top + r2Pos.y }));
+    });
+    expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+    stage.draw();
+    expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 25, clientY: rect.top + r2Pos.y }));
+    });
+  });
+
+  it('clips static cache to scroll viewport + margin and enforces the 30 MB byte cap at high zoom', async () => {
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 120, 120, 100, 60)]), 's1').scene;
+    const onMove = vi.fn(() => true);
+    const { container, unmount } = render(
+      <div style={{ width: '400px', height: '300px', overflow: 'auto' }}>
+        <div className="stagecraft-konva-paper">
+          <KonvaStage
+            scene={scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r2"
+            zoom={400}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={onMove}
+          />
+        </div>
+      </div>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const stage = getStageForContainer(Konva, container);
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+
+    stage.draw();
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+    });
+    expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+    });
+
+    const cacheImgs = stage.find('.__konva-static-cache');
+    const totalCacheBytes = cacheImgs.reduce((sum, img) => sum + img.image().width * img.image().height * 4, 0);
+    expect(totalCacheBytes).toBeLessThanOrEqual(30 * 1024 * 1024);
+    expect(cacheImgs.length).toBeGreaterThan(0);
+    expect(cacheImgs[0].image().width).toBeLessThan(3840);
+    expect(cacheImgs[0].image().height).toBeLessThan(2160);
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+    });
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+    unmount();
+
+    // Even when slices exceed 30 MB at DPR 1, caching is skipped and drag still commits.
+    const prevInnerW = window.innerWidth;
+    const prevInnerH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    const bigScene = buildCanonicalScene(makeDoc([makeRect('r1', 100, 80, 120, 80), makeRect('r2', 110, 85, 100, 60), makeRect('r3', 300, 300, 80, 60)]), 's1').scene;
+    const bigMove = vi.fn(() => true);
+    const bigRender = render(
+      <div className="big-scroll" style={{ position: 'fixed', top: 0, left: 0, width: '1600px', height: '900px', overflow: 'auto' }}>
+        <div className="stagecraft-konva-paper">
+          <KonvaStage
+            scene={bigScene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r2"
+            zoom={800}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={bigMove}
+          />
+        </div>
+      </div>,
+    );
+    try {
+      const bigCanvas = await waitForKonvaCanvas(bigRender.container);
+      const bigScroll = bigRender.container.querySelector('.big-scroll');
+      bigScroll.scrollLeft = 900;
+      bigScroll.scrollTop = 700;
+      const bigStage = getStageForContainer(Konva, bigRender.container);
+      const bigR2 = bigStage.findOne('.r2');
+      const bigRect = bigCanvas.getBoundingClientRect();
+      bigStage.draw();
+      let bigPos;
+      await waitFor(() => {
+        bigPos = bigR2.getAbsolutePosition();
+        if (bigStage.getIntersection(bigPos) !== bigR2) throw new Error('big r2 hit not ready');
+      });
+      act(() => {
+        bigCanvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: bigRect.left + bigPos.x, clientY: bigRect.top + bigPos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: bigRect.left + bigPos.x + 16, clientY: bigRect.top + bigPos.y + 8 }));
+      });
+      const bigCacheImgs = bigStage.find('.__konva-static-cache');
+      expect(bigCacheImgs).toHaveLength(0);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: bigRect.left + bigPos.x + 16, clientY: bigRect.top + bigPos.y + 8 }));
+      });
+      expect(bigMove).toHaveBeenCalledTimes(1);
+    } finally {
+      bigRender.unmount();
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevInnerW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerH });
+    }
+  });
+
+  it('clears static cache and restores shape visibility when scrolling past capture rect mid-gesture', async () => {
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const scene = buildCanonicalScene(makeDoc([makeRect('r1', 40, 40, 120, 80), makeRect('r2', 80, 60, 100, 60)]), 's1').scene;
+    const onMove = vi.fn(() => true);
+    const { container } = render(
+      <div className="scroll-wrap" style={{ width: '400px', height: '300px', overflow: 'auto' }}>
+        <div className="stagecraft-konva-paper">
+          <KonvaStage
+            scene={scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r2"
+            zoom={400}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={onMove}
+          />
+        </div>
+      </div>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const stage = getStageForContainer(Konva, container);
+    const r1Node = stage.findOne('.r1');
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+    stage.draw();
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+    });
+    expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+    expect(r1Node.visible()).toBe(false);
+
+    const scrollWrap = container.querySelector('.scroll-wrap');
+    act(() => {
+      scrollWrap.scrollLeft = 2000;
+      scrollWrap.dispatchEvent(new Event('scroll'));
+    });
+    expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+    expect(r1Node.visible()).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+    });
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to uncached gesture cleanly when cache capture or layer.add throws', async () => {
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 200, 100, 100, 60), makeRect('r3', 350, 200, 80, 60)]), 's1').scene;
+    const onMove = vi.fn(() => true);
+    const { container } = render(
+      <div className="stagecraft-konva-paper">
+        <KonvaStage
+          scene={scene}
+          revision={0}
+          ownerKey={{}}
+          policyKey={{}}
+          selectionId="r2"
+          canMove={() => true}
+          canRotate={() => true}
+          onSelect={() => {}}
+          onMove={onMove}
+        />
+      </div>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const stage = getStageForContainer(Konva, container);
+    const r1Node = stage.findOne('.r1');
+    const r2Node = stage.findOne('.r2');
+    const r3Node = stage.findOne('.r3');
+    const layer = r1Node.getLayer();
+    const toCanvasSpy = vi.spyOn(layer, 'toCanvas').mockImplementation(() => {
+      throw new Error('synthetic canvas allocation failure');
+    });
+    const rect = canvas.getBoundingClientRect();
+    stage.draw();
+    let r2Pos;
+    await waitFor(() => {
+      r2Pos = r2Node.getAbsolutePosition();
+      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+    });
+
+    try {
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(toCanvasSpy).toHaveBeenCalled();
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      expect(r3Node.visible()).toBe(true);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(onMove).toHaveBeenCalledTimes(1);
+    } finally {
+      toCanvasSpy.mockRestore();
+    }
+
+    // Now let toCanvas succeed (hiding r1 & r3) and make layer.add throw
+    const addSpy = vi.spyOn(layer, 'add').mockImplementation(() => {
+      throw new Error('synthetic layer.add failure');
+    });
+    try {
+      await waitFor(() => {
+        r2Pos = r2Node.getAbsolutePosition();
+        if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready after first drag');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(addSpy).toHaveBeenCalled();
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(r1Node.visible()).toBe(true);
+      expect(r3Node.visible()).toBe(true);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(onMove).toHaveBeenCalledTimes(2);
+    } finally {
+      addSpy.mockRestore();
+    }
+  });
+
+  it('does not end an active transform gesture when a rejected drag fires dragend on another shape', async () => {
+    const editor = makeEditor([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 260, 100, 120, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    selectObject(container, 'r2');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const tr = stage.findOne('Transformer');
+    await waitFor(() => expect(tr.nodes()[0]?.name()).toBe('r2'));
+    const br = tr.findOne('.bottom-right');
+    const r1Node = stage.findOne('.r1');
+    const rect = canvas.getBoundingClientRect();
+    stage.draw();
+    const brPos = br.getAbsolutePosition();
+
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + brPos.x + 30, clientY: rect.top + brPos.y + 20 }));
+    });
+    expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+
+    // Simulate a concurrent dragstart on r1 that is rejected via stopDrag() -> synchronous dragend
+    act(() => {
+      r1Node.fire('dragstart', { evt: { buttons: 1 } });
+      r1Node.fire('dragend', { evt: { buttons: 1 } });
+    });
+    expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+
+    // Keyboard guard must still be active for the ongoing transform
+    const xBefore = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    });
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBe(xBefore);
+
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + brPos.x + 30, clientY: rect.top + brPos.y + 20 }));
+    });
+    expect(editor.getSnapshot().document.slides[0].objects[1].geometry.width).toBeGreaterThan(120 * PT);
+  });
+
+  it('snaps fractional DPR (1.5) cache placement cleanly even for odd capture rects', async () => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const prevKonvaRatio = Konva.pixelRatio;
+    Konva.pixelRatio = 1.5;
+    try {
+      const { default: KonvaStage } = await import('./KonvaStage.jsx');
+      const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+      const scene = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 120, 100, 100, 60)]), 's1').scene;
+      const onMove = vi.fn(() => true);
+      // 101x81 viewport scrolled to (150, 120) -> rawX=49, rawY=39, rawWidth=303, rawHeight=243 (all odd -> *1.5 non-integer without snap)
+      const { container } = render(
+        <div className="odd-scroll" style={{ position: 'fixed', top: 0, left: 0, width: '101px', height: '81px', overflow: 'auto' }}>
+          <div className="stagecraft-konva-paper">
+            <KonvaStage
+              scene={scene}
+              revision={0}
+              ownerKey={{}}
+              policyKey={{}}
+              selectionId="r2"
+              canMove={() => true}
+              canRotate={() => true}
+              onSelect={() => {}}
+              onMove={onMove}
+            />
+          </div>
+        </div>,
+      );
+      const canvas = await waitForKonvaCanvas(container);
+      const oddScroll = container.querySelector('.odd-scroll');
+      oddScroll.scrollLeft = 150;
+      oddScroll.scrollTop = 120;
+      const stage = getStageForContainer(Konva, container);
+      const r2Node = stage.findOne('.r2');
+      const rect = canvas.getBoundingClientRect();
+      stage.draw();
+      let r2Pos;
+      await waitFor(() => {
+        r2Pos = r2Node.getAbsolutePosition();
+        if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      const cacheImgs = stage.find('.__konva-static-cache');
+      expect(cacheImgs.length).toBeGreaterThan(0);
+      const imgCanvas = cacheImgs[0].image();
+      expect(Number.isInteger(imgCanvas.width)).toBe(true);
+      expect(Number.isInteger(imgCanvas.height)).toBe(true);
+      const devX = cacheImgs[0].x() * stage.scaleX() * 1.5;
+      const devY = cacheImgs[0].y() * stage.scaleY() * 1.5;
+      expect(Math.abs(devX - Math.round(devX))).toBeLessThan(1e-6);
+      expect(Math.abs(devY - Math.round(devY))).toBeLessThan(1e-6);
+      expect(cacheImgs[0].width() * stage.scaleX()).toBeCloseTo(imgCanvas.width / 1.5, 5);
+      expect(cacheImgs[0].height() * stage.scaleY()).toBeCloseTo(imgCanvas.height / 1.5, 5);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
+      });
+      expect(onMove).toHaveBeenCalledTimes(1);
+    } finally {
+      Konva.pixelRatio = prevKonvaRatio;
+    }
+  });
+
+  it('keeps z-order when the above slice is larger and the active node overlaps both slices', async () => {
+    await assertReducedSliceZOrder('above');
+  });
+
+  it('keeps z-order when the below slice is larger and the active node overlaps both slices', async () => {
+    await assertReducedSliceZOrder('below');
+  });
+
+  it('prewarms the static cache on primary pointerdown and discards it on a click without drag', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      const before = view.pixelBytes();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      expect(view.pixelBytes()).toEqual(before);
+      expect(view.activeNode.visible()).toBe(true);
+
+      act(() => { window.dispatchEvent(view.pointer('pointerup')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.activeNode.visible()).toBe(true);
+      expect(view.pixelBytes()).toEqual(before);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('re-arms a repeated prewarm for the new pointerId and restores hit targets', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', undefined, undefined, { pointerId: 1 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', undefined, undefined, { pointerId: 2 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointerup', undefined, undefined, { pointerId: 2 })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.stage.findOne('.static').visible()).toBe(true);
+      const staticNode = view.stage.findOne('.static');
+      expect(view.stage.getIntersection(staticNode.getAbsolutePosition())).toBe(staticNode);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('discards a prewarm when selection changes to another node without changing the scene pixels', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      const before = view.pixelBytes();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      view.rerender(
+        <div className="stagecraft-konva-paper">
+          <view.KonvaStage {...view.props} selectionId="static" />
+        </div>,
+      );
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.activeNode.visible()).toBe(true);
+      expect(view.pixelBytes()).toEqual(before);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not prewarm a read-only stage or call toCanvas', async () => {
+    const view = await mountPointerCacheStage({ readOnly: true });
+    const toCanvas = vi.spyOn(view.layer, 'toCanvas');
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(toCanvas).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('prewarms from a selected Transformer anchor pointerdown', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      const transformer = view.stage.findOne('Transformer');
+      await waitFor(() => expect(transformer.findOne('.top-left')).toBeTruthy());
+      const anchor = transformer.findOne('.top-left');
+      const position = anchor.getAbsolutePosition();
+      await waitFor(() => expect(view.stage.getIntersection(position)).toBe(anchor));
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointerup', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('promotes a prewarm when pointerup reaches an already-started gesture before dragmove', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { view.activeNode.fire('dragstart', { evt: { button: 0, buttons: 1 } }); });
+      act(() => { window.dispatchEvent(view.pointer('pointerup')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointercancel')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('still selects an unselected node on a click without starting a drag', async () => {
+    const onSelect = vi.fn();
+    const view = await mountPointerCacheStage({ selectionId: null, onSelect });
+    try {
+      const rect = view.canvas.getBoundingClientRect();
+      const point = view.activeNode.getAbsolutePosition();
+      act(() => {
+        view.canvas.dispatchEvent(view.pointer('pointerdown'));
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + point.x, clientY: rect.top + point.y,
+        }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(view.pointer('pointerup'));
+      });
+      expect(onSelect).toHaveBeenCalledWith('active');
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps an unselected node prewarm through selection and reuses it for the first drag frame', async () => {
+    const onMove = vi.fn(() => true);
+    const onSelect = vi.fn();
+    let selectedId = null;
+    let view;
+    view = await mountPointerCacheStage({
+      selectionId: selectedId,
+      onSelect: id => { selectedId = id; onSelect(id); },
+      onMove,
+      children: (KonvaStage, props) => <KonvaStage {...props} selectionId={selectedId} onSelect={id => {
+        selectedId = id;
+        onSelect(id);
+        view?.rerender(<div className="stagecraft-konva-paper"><KonvaStage {...props} selectionId={selectedId} onSelect={id2 => { selectedId = id2; onSelect(id2); }} /></div>);
+      }} />,
+    });
+    const toCanvas = vi.spyOn(view.layer, 'toCanvas');
+    try {
+      const rect = view.canvas.getBoundingClientRect();
+      const point = view.activeNode.getAbsolutePosition();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => {
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + point.x, clientY: rect.top + point.y,
+        }));
+      });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      const captureCount = toCanvas.mock.calls.length;
+      expect(captureCount).toBeGreaterThan(0);
+      expect(onSelect).toHaveBeenCalledWith('active');
+
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true, cancelable: true, buttons: 1,
+          clientX: rect.left + point.x + 32, clientY: rect.top + point.y,
+        }));
+      });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      expect(toCanvas).toHaveBeenCalledTimes(captureCount);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(view.pointer('pointerup'));
+      });
+      expect(onMove).toHaveBeenCalledTimes(1);
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(['pointercancel', 'lostpointercapture', 'Escape'])('clears a pointerdown prewarm on %s', async eventType => {
+    const view = await mountPointerCacheStage();
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => {
+        if (eventType === 'Escape') {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else {
+          window.dispatchEvent(view.pointer(eventType));
+        }
+      });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.activeNode.visible()).toBe(true);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not prewarm for non-primary pointers or objects rejected by movement policy', async () => {
+    const rightClick = await mountPointerCacheStage();
+    try {
+      act(() => { rightClick.canvas.dispatchEvent(rightClick.pointer('pointerdown', undefined, undefined, { button: 2, buttons: 2 })); });
+      expect(rightClick.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      rightClick.unmount();
+    }
+    const nonPrimary = await mountPointerCacheStage();
+    try {
+      act(() => { nonPrimary.canvas.dispatchEvent(nonPrimary.pointer('pointerdown', undefined, undefined, { isPrimary: false })); });
+      expect(nonPrimary.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      nonPrimary.unmount();
+    }
+    const locked = await mountPointerCacheStage({ canMove: () => false });
+    try {
+      act(() => { locked.canvas.dispatchEvent(locked.pointer('pointerdown')); });
+      expect(locked.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      locked.unmount();
+    }
+  });
+
+  it('caches only the larger slice at native DPR 2 when two native slices exceed 30 MB', async () => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const prevKonvaRatio = Konva.pixelRatio;
+    const prevInnerW = window.innerWidth;
+    const prevInnerH = window.innerHeight;
+    Konva.pixelRatio = 2;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    try {
+      const { default: KonvaStage } = await import('./KonvaStage.jsx');
+      const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+      const scene = buildCanonicalScene(
+        makeDoc([
+          makeRect('r1', 40, 40, 80, 60),
+          makeRect('r2', 40, 120, 80, 60),
+          makeRect('r3', 260, 120, 100, 60),
+          makeRect('r4', 440, 120, 80, 60),
+        ]),
+        's1',
+      ).scene;
+      const { container } = render(
+        <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
+          <KonvaStage
+            scene={scene}
+            revision={0}
+            ownerKey={{}}
+            policyKey={{}}
+            selectionId="r3"
+            zoom={167}
+            canMove={() => true}
+            canRotate={() => true}
+            onSelect={() => {}}
+            onMove={() => true}
+          />
+        </div>,
+      );
+      const canvas = await waitForKonvaCanvas(container);
+      const stage = getStageForContainer(Konva, container);
+      const r1Node = stage.findOne('.r1');
+      const r2Node = stage.findOne('.r2');
+      const r3Node = stage.findOne('.r3');
+      const r4Node = stage.findOne('.r4');
+      const rect = canvas.getBoundingClientRect();
+      stage.draw();
+      let r3Pos;
+      await waitFor(() => {
+        r3Pos = r3Node.getAbsolutePosition();
+        if (stage.getIntersection(r3Pos) !== r3Node) throw new Error('r3 hit not ready');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r3Pos.x, clientY: rect.top + r3Pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r3Pos.x + 20, clientY: rect.top + r3Pos.y + 10 }));
+      });
+      const cacheImgs = stage.find('.__konva-static-cache');
+      // 2 native DPR 2 slices = 46 MB > 30 MB -> cache only the larger slice (below: r1, r2) at native DPR 2; r4 stays live!
+      expect(cacheImgs).toHaveLength(1);
+      expect(cacheImgs[0].image().width).toBe(Math.round(cacheImgs[0].width() * stage.scaleX() * 2));
+      expect(r1Node.visible()).toBe(false);
+      expect(r2Node.visible()).toBe(false);
+      expect(r4Node.visible()).toBe(true);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + r3Pos.x + 20, clientY: rect.top + r3Pos.y + 10 }));
+      });
+    } finally {
+      Konva.pixelRatio = prevKonvaRatio;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevInnerW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerH });
+    }
+  });
+
+  async function mountInvalidationHarness() {
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const scene1 = buildCanonicalScene(makeDoc([makeRect('r1', 60, 60, 120, 80), makeRect('r2', 240, 100, 100, 60)]), 's1').scene;
+    const scene2 = buildCanonicalScene(makeDoc([makeRect('r1', 70, 60, 120, 80), makeRect('r2', 240, 100, 100, 60)]), 's1').scene;
+    const ownerKey = {}, policyKey = {}, gestureActive = { current: false };
+    const renderProps = (scene, fontEpochBump) => (
+      <div className="stagecraft-konva-paper">
+        <KonvaStage
+          scene={scene}
+          revision={0}
+          ownerKey={ownerKey}
+          policyKey={policyKey}
+          selectionId="r2"
+          fontEpochBump={fontEpochBump}
+          isGestureActiveRef={gestureActive}
+          canMove={() => true}
+          canRotate={() => true}
+          onSelect={() => {}}
+          onMove={() => true}
+        />
+      </div>
+    );
+    const { container, rerender } = render(renderProps(scene1, 0));
+    const canvas = await waitForKonvaCanvas(container);
+    const stage = getStageForContainer(Konva, container);
+    const r1Node = stage.findOne('.r1');
+    const r2Node = stage.findOne('.r2');
+    const rect = canvas.getBoundingClientRect();
+    const startDrag = async () => {
+      stage.draw();
+      let pos;
+      await waitFor(() => {
+        pos = r2Node.getAbsolutePosition();
+        if (stage.getIntersection(pos) !== r2Node) throw new Error('r2 hit not ready');
+      });
+      act(() => {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));
+      });
+      await waitFor(() => expect(stage.find('.__konva-static-cache').length).toBeGreaterThan(0));
+      expect(r1Node.visible()).toBe(false);
+      expect(gestureActive.current).toBe(true);
+      return pos;
+    };
+    const endDrag = pos => {
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));
+      });
+      expect(gestureActive.current).toBe(false);
+    };
+    return { Konva, scene1, scene2, renderProps, rerender, stage, r1Node, gestureActive, startDrag, endDrag };
+  }
+
+  it('clears the static cache on fontEpochBump without cancelling the active gesture', async () => {
+    const harness = await mountInvalidationHarness();
+    const pos = await harness.startDrag();
+    expect(harness.gestureActive.current).toBe(true);
+    harness.rerender(harness.renderProps(harness.scene1, 1));
+    expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0);
+    expect(harness.r1Node.visible()).toBe(true);
+    expect(harness.gestureActive.current).toBe(true);
+    harness.endDrag(pos);
+  });
+
+  it('clears the static cache on scene change without cancelling the active gesture', async () => {
+    const harness = await mountInvalidationHarness();
+    const pos = await harness.startDrag();
+    expect(harness.gestureActive.current).toBe(true);
+    harness.rerender(harness.renderProps(harness.scene2, 0));
+    expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0);
+    expect(harness.r1Node.visible()).toBe(true);
+    expect(harness.gestureActive.current).toBe(true);
+    harness.endDrag(pos);
+  });
+
+  it('subscribes to the exact fractional-DPR media query and clears the cache without cancelling the gesture', async () => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const previousRatio = Konva.pixelRatio;
+    const previousMatchMedia = window.matchMedia;
+    let dprListener = null;
+    window.matchMedia = vi.fn(query => ({
+      matches: true,
+      media: query,
+      addEventListener: (_event, fn) => { dprListener = fn; },
+      removeEventListener: (_event, fn) => { if (dprListener === fn) dprListener = null; },
+    }));
+    Konva.pixelRatio = 1.5;
+    try {
+      const harness = await mountInvalidationHarness();
+      const pos = await harness.startDrag();
+      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1.5dppx)');
+      expect(harness.gestureActive.current).toBe(true);
+      expect(dprListener).toBeTypeOf('function');
+      act(() => { dprListener(); });
+      expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(harness.r1Node.visible()).toBe(true);
+      expect(harness.gestureActive.current).toBe(true);
+      harness.endDrag(pos);
+    } finally {
+      window.matchMedia = previousMatchMedia;
+      Konva.pixelRatio = previousRatio;
+    }
   });
 });
