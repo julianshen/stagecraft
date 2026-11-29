@@ -333,4 +333,75 @@ describe('Konva viewport-sized stage', () => {
       view.unmount();
     }
   });
+
+  it('keeps DPR-2 stage backing plus a clipped gesture snapshot under 90 MiB at 100/200/400% zoom', async () => {
+    const previousPixelRatio = Konva.pixelRatio;
+    Konva.pixelRatio = 2;
+    const measured = [];
+    try {
+      for (const zoom of [100, 200, 400]) {
+        const view = await mountShell({ zoom, width: 1600, height: 900 });
+        try {
+          const target = view.stage.findOne('.target');
+          const initial = target.getAbsolutePosition();
+          const maxLeft = Math.max(0, view.viewport.scrollWidth - view.viewport.clientWidth);
+          const maxTop = Math.max(0, view.viewport.scrollHeight - view.viewport.clientHeight);
+          view.viewport.scrollLeft = Math.max(0, Math.min(maxLeft, initial.x - view.viewport.clientWidth / 2));
+          view.viewport.scrollTop = Math.max(0, Math.min(maxTop, initial.y - view.viewport.clientHeight / 2));
+          act(() => view.viewport.dispatchEvent(new Event('scroll')));
+          await waitFor(() => {
+            const point = target.getAbsolutePosition();
+            expect(view.stage.getIntersection(point)).toBe(target);
+          });
+          const point = target.getAbsolutePosition();
+          act(() => {
+            pointerAt(view.canvas, point);
+            window.dispatchEvent(new MouseEvent('mousemove', {
+              bubbles: true, cancelable: true, buttons: 1,
+              clientX: view.canvas.getBoundingClientRect().left + point.x + 8,
+              clientY: view.canvas.getBoundingClientRect().top + point.y + 8,
+            }));
+          });
+          await waitFor(() => expect(view.stage.find('.__konva-static-cache').length).toBeGreaterThan(0));
+          view.stage.draw();
+          const layerBytes = view.stage.getLayers().reduce((total, layer) => {
+            const sceneCanvas = layer.getCanvas();
+            const hitCanvas = layer.getHitCanvas();
+            return total + 4 * sceneCanvas.width * sceneCanvas.height + 4 * hitCanvas.width * hitCanvas.height;
+          }, 0);
+          const snapshotBytes = view.stage.find('.__konva-static-cache').reduce((total, node) => {
+            const image = node.image();
+            return total + (image ? 4 * image.width * image.height : 0);
+          }, 0);
+          const totalMiB = (layerBytes + snapshotBytes) / (1024 * 1024);
+          measured.push({
+            zoom,
+            viewportCss: [view.viewport.clientWidth, view.viewport.clientHeight],
+            stageCss: [view.stage.width(), view.stage.height()],
+            stageMiB: layerBytes / (1024 * 1024),
+            snapshotMiB: snapshotBytes / (1024 * 1024),
+            totalMiB,
+          });
+          expect(totalMiB).toBeLessThanOrEqual(90);
+          act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+          });
+          await waitFor(() => expect(view.stage.find('.__konva-static-cache')).toHaveLength(0));
+        } finally {
+          view.unmount();
+        }
+      }
+      console.info('KONVA_STAGE_SIZE_DPR2_MEMORY', measured.map(row => ({
+        zoom: row.zoom,
+        viewportCss: row.viewportCss,
+        stageCss: row.stageCss,
+        stageMiB: Number(row.stageMiB.toFixed(2)),
+        snapshotMiB: Number(row.snapshotMiB.toFixed(2)),
+        totalMiB: Number(row.totalMiB.toFixed(2)),
+      })));
+    } finally {
+      Konva.pixelRatio = previousPixelRatio;
+    }
+  });
 });

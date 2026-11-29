@@ -11,6 +11,45 @@ import { PresentationEditor } from '../../packages/react/src/PresentationEditor.
 
 const PT = 12700;
 const ZOOM_1600 = (1600 / 960) * 100;
+const VIEWPORT = { width: 1600, height: 900 };
+
+function createViewportMount(zoom, scene) {
+  const slideWidth = 960 * zoom / 100;
+  const slideHeight = scene.height * slideWidth / scene.width;
+  const viewport = document.createElement('div');
+  Object.assign(viewport.style, { width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, overflow: 'auto', margin: '0', padding: '0' });
+  const spacer = document.createElement('div');
+  Object.assign(spacer.style, { position: 'relative', width: `${Math.max(VIEWPORT.width, slideWidth)}px`, height: `${Math.max(VIEWPORT.height, slideHeight)}px` });
+  const stageHost = document.createElement('div');
+  Object.assign(stageHost.style, { position: 'sticky', top: '0', left: '0', width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' });
+  const paper = document.createElement('div');
+  paper.className = 'stagecraft-konva-stage-center stagecraft-konva-paper';
+  Object.assign(paper.style, { width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' });
+  stageHost.appendChild(paper);
+  spacer.appendChild(stageHost);
+  viewport.appendChild(spacer);
+  document.body.appendChild(viewport);
+  const viewportSize = {
+    width: Math.max(1, Math.round(Math.min(VIEWPORT.width, slideWidth))),
+    height: Math.max(1, Math.round(Math.min(VIEWPORT.height, slideHeight))),
+  };
+  return { viewport, paper, viewportSize, scrollContainerRef: { current: viewport } };
+}
+
+async function revealPoint(viewport, getPoint) {
+  let point = getPoint();
+  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
+  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
+  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
+    viewport.scrollLeft = left;
+    viewport.scrollTop = top;
+    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
+    await nextFrame();
+    await nextFrame();
+    point = getPoint();
+  }
+  return point;
+}
 
 const stats = values => {
   const s = [...values].sort((a, b) => a - b);
@@ -109,9 +148,8 @@ window.__runKonvaTransformerBench = async () => {
   const built = buildCanonicalScene(doc, 's1');
 
   const measureCase = async (label, selectionIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const root = createRoot(host);
+    const mount = createViewportMount(zoom, built.scene);
+    const root = createRoot(mount.paper);
     let commitCalls = 0;
 
     try {
@@ -124,6 +162,8 @@ window.__runKonvaTransformerBench = async () => {
             policyKey={{}}
             selectionId={objects[selectionIdx].id}
             zoom={zoom}
+            viewportSize={mount.viewportSize}
+            scrollContainerRef={mount.scrollContainerRef}
             readOnly={false}
             canMove={() => true}
             canRotate={() => true}
@@ -136,6 +176,9 @@ window.__runKonvaTransformerBench = async () => {
       const stage = Konva.stages.at(-1);
       const tr = stage.findOne('Transformer');
       if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
+      if (stage.width() !== mount.viewportSize.width || stage.height() !== mount.viewportSize.height) {
+        throw new Error(`Expected viewport stage ${mount.viewportSize.width}x${mount.viewportSize.height}, got ${stage.width()}x${stage.height()}`);
+      }
       if (disableCache) {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
       }
@@ -151,11 +194,13 @@ window.__runKonvaTransformerBench = async () => {
 
       // 0. Measure anchor pointerdown capture and the first move frame separately.
       const br = tr.findOne('.bottom-right');
-      const brPos = br.getAbsolutePosition();
+      await revealPoint(mount.viewport, () => br.getAbsolutePosition());
+      let brPos = br.getAbsolutePosition();
       const pointerDownFrameMs = [];
       const firstMoveFrameMs = [];
       for (let i = 0; i < 20; i++) {
         const pointerId = i + 100;
+        brPos = br.getAbsolutePosition();
         pointerDownFrameMs.push(timed(() => {
           canvas.dispatchEvent(new PointerEvent('pointerdown', {
             bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
@@ -185,6 +230,7 @@ window.__runKonvaTransformerBench = async () => {
 
       // 1. Transformer-attached node drag (80 frames)
       const targetNode = stage.findOne(`.${objects[selectionIdx].id}`);
+      await revealPoint(mount.viewport, () => targetNode.getAbsolutePosition());
       const nodePos = targetNode.getAbsolutePosition();
       const dragHandlerMs = [];
       const dragPaintMs = [];
@@ -262,7 +308,8 @@ window.__runKonvaTransformerBench = async () => {
         count: 256,
         zoom,
         dpr: window.devicePixelRatio,
-        viewportCss: [stage.width(), stage.height()],
+        viewportCss: [mount.viewport.clientWidth, mount.viewport.clientHeight],
+        stageCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
         transformerAttachedNodes: tr.nodes().length,
         wasTransforming,
@@ -286,7 +333,7 @@ window.__runKonvaTransformerBench = async () => {
       };
     } finally {
       flushSync(() => root.unmount());
-      host.remove();
+      mount.viewport.remove();
     }
   };
 
