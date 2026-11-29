@@ -1320,26 +1320,13 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
   });
 
   it('does not leave a stale selection frame ghost at the start position during drag', async () => {
-    // White background and transparent/no-fill object so the canvas background is clean white
-    const doc = createDocument({
+    const editor = makeEditor([], {
       slides: [{
         id: 's1',
         background: { type: 'solid', color: '#ffffff' },
-        objects: [{
-          id: 'ghost-target',
-          type: 'shape',
-          shape: 'rect',
-          fill: '#ffffff',
-          geometry: { x: 100 * PT, y: 100 * PT, width: 150 * PT, height: 100 * PT, rotation: 0 },
-          extensions: { stagecraftAuthored: true },
-        }],
+        objects: [{ ...makeRect('ghost-target', 100, 100, 150, 100), fill: '#ffffff' }],
         extensions: { stagecraftAuthored: true },
       }],
-    });
-    const editor = createEditor({
-      document: doc,
-      validateDocument,
-      plugins: [documentPlugin, presentationPlugin],
     });
     const { container } = render(
       <EditorProvider editor={editor}>
@@ -1361,13 +1348,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
     });
 
-    // Sample points on the initial frame perimeter on the composited canvas.
-    // Initial geometry: x=100pt, y=100pt, width=150pt, height=100pt.
-    // In CSS px: x=133.33px, y=133.33px, width=200px, height=133.33px.
-    // Anchors are at corners and mid-edges. Choose points safely between corners and midpoints
-    // (e.g. at 25% and 75% along each edge), plus mid-edge points offset from anchor size (anchorSize=8).
-    // On the composited canvas (background white, shape white, Layer 1 has outline), before the fix,
-    // the ghost Rect stroked blue (#2563eb -> [37, 99, 235]) on the old perimeter.
+    // Overlay (Layer 1) points on the start frame's perimeter, at 25%/75% of each edge to
+    // stay clear of the corner and mid-edge anchors. The drag moves the frame off them.
     const scale = stage.scaleX();
     const ratio = stage.getLayers()[0].getCanvas().getPixelRatio();
     const x0 = 100 * PT / PX;
@@ -1375,7 +1357,6 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const w = 150 * PT / PX;
     const h = 100 * PT / PX;
 
-    // Test points along top, bottom, left, right edges avoiding anchor centers:
     const samplePoints = [
       { x: x0 + w * 0.25, y: y0 },        // top edge, quarter
       { x: x0 + w * 0.75, y: y0 },        // top edge, three-quarters
@@ -1400,16 +1381,12 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(shapeNode.isDragging()).toBe(true);
 
     stage.draw();
-    // Check composited canvas (toDataURL / context of composited view, or sample Layer 0 + Layer 1)
-    // Checking composited Layer 1 (overlay) and composited surface:
     const layer1Canvas = stage.getLayers()[1].getCanvas()._canvas;
     const ctx1 = layer1Canvas.getContext('2d');
     for (const pt of samplePoints) {
       const px = Math.round(pt.x * scale * ratio);
       const py = Math.round(pt.y * scale * ratio);
       const pixel = [...ctx1.getImageData(px, py, 1, 1).data];
-      // In Layer 1 (overlay), before fix, the ghost Rect painted blue [37, 99, 235, ~170/255].
-      // With fix, Layer 1 has no Rect at the old position, so pixels are transparent [0, 0, 0, 0].
       expect(pixel[3]).toBe(0);
     }
 
@@ -1451,10 +1428,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const edgeY = Math.round((backPos.y + (back.height() / 2) * scale) * ratio);
       const ctx1 = layer1.getCanvas()._canvas.getContext('2d');
       const borderPixel = [...ctx1.getImageData(edgeX, edgeY, 1, 1).data];
-      // Assert blue stroke is present (borderStroke="#2563eb" -> [37, 99, 235])
-      expect(borderPixel[0]).toBe(37);
-      expect(borderPixel[1]).toBe(99);
-      expect(borderPixel[2]).toBe(235);
+      expect(borderPixel.slice(0, 3)).toEqual([37, 99, 235]);
       expect(borderPixel[3]).toBeGreaterThan(0);
     } finally {
       u1();

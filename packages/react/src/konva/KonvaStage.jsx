@@ -15,6 +15,8 @@ import {
   normalizeTransformGeometry,
 } from './transformGeometry.js';
 
+const SELECTION_BLUE = '#2563eb';
+
 const frameBox = frame => ({
   centerX: frame.x + frame.width / 2,
   centerY: frame.y + frame.height / 2,
@@ -579,6 +581,7 @@ export default function KonvaStage({
 
   const selectedNode = scene.nodes.find(n => n.id === selectionId) ?? null;
   const selectedMovable = selectedNode ? isMovable(selectedNode) : false;
+  const selectionStrokeWidth = 2 / Math.max(0.25, scale);
   const selectedRotatable = selectedNode ? isRotatable(selectedNode) : false;
 
   useEffect(() => {
@@ -799,8 +802,8 @@ export default function KonvaStage({
               width={selectedNode.frame.width}
               height={selectedNode.frame.height}
               rotation={selectedNode.frame.rotation}
-              stroke="#2563eb"
-              strokeWidth={2 / Math.max(0.25, scale)}
+              stroke={SELECTION_BLUE}
+              strokeWidth={selectionStrokeWidth}
               listening={false}
             />
           )}
@@ -810,9 +813,9 @@ export default function KonvaStage({
             keepRatio={false}
             rotateEnabled={selectedRotatable}
             ignoreStroke
-            borderStroke="#2563eb"
-            borderStrokeWidth={2 / Math.max(0.25, scale)}
-            anchorStroke="#2563eb"
+            borderStroke={SELECTION_BLUE}
+            borderStrokeWidth={selectionStrokeWidth}
+            anchorStroke={SELECTION_BLUE}
             anchorFill="#ffffff"
             anchorSize={8}
             boundBoxFunc={(oldBox, newBox) => clampTransformBox(oldBox, newBox, MIN_OBJECT_SIZE_PX * scale)}

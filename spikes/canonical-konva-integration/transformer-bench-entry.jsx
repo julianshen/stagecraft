@@ -315,21 +315,28 @@ window.__runKonvaTransformerBench = async () => {
 
     try {
       let currentSelectionId = objects[initialIdx].id;
+      // Stable identities, as PresentationEditor memoizes them: a fresh ownerKey or
+      // policyKey on the selection re-render would cancel the gesture and rebuild the
+      // paint environment inside the timed press.
+      const ownerKey = {};
+      const policyKey = {};
+      const allow = () => true;
+      const onSelect = id => { currentSelectionId = id; renderStage(id); };
       const renderStage = selId => {
         flushSync(() => {
           root.render(
             <KonvaStage
               scene={built.scene}
               revision={0}
-              ownerKey={{}}
-              policyKey={{}}
+              ownerKey={ownerKey}
+              policyKey={policyKey}
               selectionId={selId}
               zoom={zoom}
               readOnly={false}
-              canMove={() => true}
-              canRotate={() => true}
-              onSelect={id => { currentSelectionId = id; renderStage(id); }}
-              onMove={() => true}
+              canMove={allow}
+              canRotate={allow}
+              onSelect={onSelect}
+              onMove={allow}
             />,
           );
         });
@@ -374,6 +381,10 @@ window.__runKonvaTransformerBench = async () => {
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
+        const snapshots = stage.find('.__konva-static-cache').length;
+        if (snapshots !== (disableCache ? 0 : 1)) {
+          throw new Error(`Expected ${disableCache ? 0 : 1} static snapshot after the press, got ${snapshots}`);
+        }
         window.dispatchEvent(new MouseEvent('mouseup', {
           bubbles: true, cancelable: true,
           clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
@@ -412,9 +423,9 @@ window.__runKonvaTransformerBench = async () => {
     middle: await measureCase('middle-o128', 128),
     middleUncached: await measureCase('middle-o128-uncached', 128, ZOOM_1600, { disableCache: true }),
   };
+  results.unselectedPointerDown = await measureUnselectedPointerDownCase('unselected-o128', 0, 128);
+  results.unselectedPointerDownUncached = await measureUnselectedPointerDownCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
   if (window.devicePixelRatio >= 2) {
-    results.unselectedPointerDown = await measureUnselectedPointerDownCase('unselected-o128', 0, 128);
-    results.unselectedPointerDownUncached = await measureUnselectedPointerDownCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
     results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
     results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
     results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
