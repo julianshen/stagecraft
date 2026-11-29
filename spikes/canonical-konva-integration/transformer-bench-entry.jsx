@@ -249,6 +249,8 @@ window.__runKonvaTransformerBench = async () => {
         resizeRafIntervalMs.push(performance.now() - t0);
       }
       const wasTransforming = tr.isTransforming();
+      // Read before the Escape below, which cancels the gesture and clears the cache.
+      const memory = memoryFor(stage);
 
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
@@ -265,7 +267,7 @@ window.__runKonvaTransformerBench = async () => {
         wasTransforming,
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
-        memory: memoryFor(stage),
+        memory,
         drag: {
           handlerMs: stats(dragHandlerMs),
           paintMs: stats(dragPaintMs),
