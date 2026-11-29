@@ -260,6 +260,7 @@ window.__runKonvaTransformerBench = async () => {
         label,
         selectionIndex: selectionIdx,
         count: 256,
+        zoom,
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
@@ -361,17 +362,6 @@ window.__runKonvaTransformerBench = async () => {
           );
         });
       };
-      if (surface === 'editor') {
-        // Same case through the real editor, which owns its stage, selection state and
-        // memoized ownerKey/policyKey. Its selection render lands on a later task than the press.
-        const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
-        flushSync(() => {
-          root.render(<EditorProvider editor={editor}><PresentationEditor surface="konva" /></EditorProvider>);
-        });
-      } else {
-        renderStage(null);
-      }
-
       const waitFor = async (predicate, what, timeout = 8000) => {
         const start = performance.now();
         for (;;) {
@@ -381,6 +371,29 @@ window.__runKonvaTransformerBench = async () => {
           await nextFrame();
         }
       };
+      if (surface === 'editor') {
+        // Same case through the real editor, which owns its stage, selection state and
+        // memoized ownerKey/policyKey. Its selection render lands on a later task than the press.
+        const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+        flushSync(() => {
+          root.render(<EditorProvider editor={editor}><PresentationEditor surface="konva" /></EditorProvider>);
+        });
+        // Match the stage-only case's zoom, so the two surfaces are measured at the same stage size.
+        const viewTab = [...host.querySelectorAll('button[role="tab"]')].find(b => b.textContent.trim() === 'View');
+        if (!viewTab) throw new Error('Bench editor: View tab not found');
+        viewTab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const zoomInput = await waitFor(
+          () => host.querySelector('input[aria-label="Zoom"]'),
+          'the bench zoom control',
+        );
+        const setInputValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setInputValue.call(zoomInput, String(zoom));
+        zoomInput.dispatchEvent(new Event('input', { bubbles: true }));
+        zoomInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      } else {
+        renderStage(null);
+      }
+
       // One task hop without the rAF wait, for bracketing work React schedules. A single channel
       // serves the whole case so the bracket times React's work, not channel construction.
       const hopChannel = new MessageChannel();
@@ -394,12 +407,11 @@ window.__runKonvaTransformerBench = async () => {
       );
       // The stage that owns the canvas we dispatch on, proven to live inside this case's host,
       // so a stage left behind by an earlier case (or a second canvas) can never be timed.
-      const stage = await waitFor(() => {
-        const content = canvas.closest('.konvajs-content');
-        if (!content || !host.contains(content)) return null;
-        const matches = Konva.stages.filter(s => s.content === content);
-        return matches.length === 1 ? matches[0] : null;
-      }, 'exactly one stage for the bench canvas');
+      const stage = await waitFor(() => stageForCanvas(host, canvas), 'exactly one stage for the bench canvas');
+      const expectedStageWidth = Math.round(960 * zoom / 100);
+      if (stage.width() !== expectedStageWidth) {
+        throw new Error(`Expected a ${expectedStageWidth}px stage for zoom ${zoom}, got ${stage.width()}`);
+      }
       const layer0Ctx = canvas.getContext('2d');
       const rect = canvas.getBoundingClientRect();
       if (disableCache) {
@@ -582,6 +594,7 @@ window.__runKonvaTransformerBench = async () => {
       return {
         label,
         surface,
+        zoom,
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20 },
