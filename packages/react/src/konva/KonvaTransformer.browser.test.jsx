@@ -139,13 +139,13 @@ async function assertReducedSliceZOrder(cacheLarger) {
   }
 }
 
-async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, onSelect = () => {}, onMove = () => true, children } = {}) {
+async function mountPointerCacheStage({ selectionId = 'active', canMove = () => true, readOnly = false, onSelect = () => {}, onMove = () => true, children } = {}) {
   const { default: KonvaStage } = await import('./KonvaStage.jsx');
   const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
   const objects = [makeRect('active'), makeRect('static', 400, 100, 80, 70)];
   const scene = buildCanonicalScene(makeDoc(objects), 's1').scene;
   const ownerKey = {}, policyKey = {};
-  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, canMove, canRotate: () => true, onSelect, onMove };
+  const props = { scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100, readOnly, canMove, canRotate: () => true, onSelect, onMove };
   const result = render(
     <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
       {children ? children(KonvaStage, props) : <KonvaStage {...props} />}
@@ -176,7 +176,7 @@ async function mountPointerCacheStage({ selectionId = 'active', canMove = () => 
     clientY: rect.top + y,
     ...extra,
   });
-  return { ...result, canvas, stage, layer, activeNode, pixelBytes, point, pointer };
+  return { ...result, KonvaStage, props, canvas, stage, layer, activeNode, pixelBytes, point, pointer };
 }
 
 function makeNativeTextDoc({ autofit = 'none', fit } = {}) {
@@ -1765,6 +1765,37 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
       expect(view.activeNode.visible()).toBe(true);
       expect(view.pixelBytes()).toEqual(before);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('discards a prewarm when selection changes to another node without changing the scene pixels', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      const before = view.pixelBytes();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      view.rerender(
+        <div className="stagecraft-konva-paper">
+          <view.KonvaStage {...view.props} selectionId="static" />
+        </div>,
+      );
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(view.activeNode.visible()).toBe(true);
+      expect(view.pixelBytes()).toEqual(before);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not prewarm a read-only stage or call toCanvas', async () => {
+    const view = await mountPointerCacheStage({ readOnly: true });
+    const toCanvas = vi.spyOn(view.layer, 'toCanvas');
+    try {
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(toCanvas).not.toHaveBeenCalled();
     } finally {
       view.unmount();
     }
