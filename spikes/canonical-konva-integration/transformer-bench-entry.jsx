@@ -538,18 +538,20 @@ window.__runKonvaTransformerBench = async () => {
         //   selectionLatencyMs — press start to selection committed and re-drawn. Spans several
         //     tasks, so it is click-to-selection latency, not a frame budget.
         if (surface === 'editor') {
-          let previousHopAt = performance.now();
+          // The hop is posted, React's commit runs, then our message resolves — so the bracket is
+          // measured from the moment the hop was posted, not from when it resolved.
+          let bracketFrom = performance.now();
           let renderTaskMs = 0;
           let detected = false;
           for (let hop = 0; hop < 240; hop++) {
             const attachedNow = transformerTargets();
             if (attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`)) {
-              renderTaskMs = performance.now() - previousHopAt;
+              renderTaskMs = performance.now() - bracketFrom;
               detected = true;
               break;
             }
+            bracketFrom = performance.now();
             await settleHop();
-            previousHopAt = performance.now();
           }
           if (!detected) {
             throw new Error(`Timed out waiting for the Transformer on ${targetId} after the editor press`);
