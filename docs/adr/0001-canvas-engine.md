@@ -63,8 +63,8 @@ The design doc estimated Konva at 50–70 kB gzip. It measures 96 kB even with c
 | Path | Budget | Today | Owner |
 |---|---|---|---|
 | Repaint of a laid-out slide | ≤ 4 ms | 1.4–1.9 ms; K1 painter (pictures decoded): 0.7 ms median, 1.5 ms p95 ✅ (`spikes/k1`) | K1 |
-| Drag / transform frame (p95) | ≤ 8 ms (flushed `draw + getImageData(0,0,1,1)`) | Post-fix bench @ `b229e1d`: DPR 1 cached edge/middle 3.4/3.6 ms vs uncached 7.0/6.7; DPR 2 cached edge/middle 2.7/4.0 vs uncached 8.0/7.7. At 400% DPR 2, cache is skipped: edge/middle 16.1/15.7 vs uncached 16.0/16.1 ms — **MISS** at 400% (also the pre-existing `KONVA-STAGE-SIZE` backing-store issue) | KONVA-CACHE |
-| Gesture start (first move frame + draw + flush, 256-obj) | ≤ 16 ms (p95) | Post-fix bench @ `b229e1d`: DPR 1 edge 10.1 ms / max 13.4, middle 11.2 / 11.4; DPR 2 edge 15.0 / 16.7, middle 13.7 / 14.3; zoom 400 DPR 2 edge 16.7 / 17.3 and middle 17.0 / 17.1 ms — **MISS** at 400% | KONVA-CACHE |
+| Drag / transform frame (p95) | ≤ 8 ms (flushed `draw + getImageData(0,0,1,1)`) | Post-fix bench @ `3b9f9dc`: DPR 1 cached edge/middle 2.8/3.7 ms vs uncached 6.7/6.6; DPR 2 cached edge/middle 3.3/4.2 vs uncached 8.0/7.6. At 400% DPR 2, cache is skipped: edge/middle 16.6/15.9 vs uncached 16.0/15.8 ms — **MISS** at 400% (also the pre-existing `KONVA-STAGE-SIZE` backing-store issue) | KONVA-CACHE |
+| Gesture start (first move frame + draw + flush, 256-obj) | ≤ 16 ms (p95) | Post-fix bench @ `3b9f9dc`: DPR 1 edge 13.0 ms / max 13.4, middle 11.5 / 13.1; DPR 2 edge 16.8 / 19.0 (**MISS**), middle 14.9 / 16.8; zoom 400 DPR 2 edge 17.7 / 18.6 and middle 16.7 / 18.0 (**MISS**) | KONVA-CACHE |
 | One slide cold (layout + paint) | ≤ 16 ms | 55–66 ms; K1 painter (16 nodes, 8 text boxes): ≈ 30 ms median | **K2: measure cache + per-node layout cache (decision 6)** |
 | 40 thumbnails cold, main-thread work | ≤ 600 ms total, in ≤ 16 ms chunks, visible slides first | 2.6 s (one block) | K2 (cache) + K4 (chunked/idle or worker) |
 | Thumbnail bitmap memory, 40 slides | ≤ 16 MB (display size × DPR) | 37 MB at 640×360 | K4 |
