@@ -3,6 +3,7 @@ import { cleanup, render, waitFor, act } from '@testing-library/react';
 import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
+import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 
 const PT = 12700;
@@ -12,14 +13,24 @@ function testScene() {
   const doc = createDocument({ slides: [{
     id: 's1',
     extensions: { stagecraftAuthored: true },
-    objects: [{
-      id: 'target',
-      type: 'shape',
-      shape: 'rect',
-      fill: '#d946ef',
-      geometry: { x: 300 * PT, y: 180 * PT, width: 120 * PT, height: 90 * PT, rotation: 0 },
-      extensions: { stagecraftAuthored: true },
-    }],
+    objects: [
+      {
+        id: 'static',
+        type: 'shape',
+        shape: 'rect',
+        fill: '#0ea5e9',
+        geometry: { x: 500 * PT, y: 350 * PT, width: 80 * PT, height: 60 * PT, rotation: 0 },
+        extensions: { stagecraftAuthored: true },
+      },
+      {
+        id: 'target',
+        type: 'shape',
+        shape: 'rect',
+        fill: '#d946ef',
+        geometry: { x: 300 * PT, y: 180 * PT, width: 120 * PT, height: 90 * PT, rotation: 0 },
+        extensions: { stagecraftAuthored: true },
+      },
+    ],
   }] });
   return buildCanonicalScene(doc, 's1').scene;
 }
@@ -75,6 +86,7 @@ describe('Konva viewport-sized stage', () => {
 
       const target = view.stage.findOne('.target');
       const point = target.getAbsolutePosition();
+      console.log('scroll-hit-debug', { point, stage: { x: view.stage.x(), y: view.stage.y(), scale: view.stage.scaleX() }, target: { x: target.x(), y: target.y() }, canvas: view.canvas.getBoundingClientRect().toJSON() });
       await waitFor(() => {
         expect(view.stage.x()).toBe(-view.viewport.scrollLeft);
         expect(view.stage.y()).toBe(-view.viewport.scrollTop);
@@ -96,8 +108,8 @@ describe('Konva viewport-sized stage', () => {
       const content = view.canvas.parentElement;
       const viewportRect = view.viewport.getBoundingClientRect();
       const stageRect = content.getBoundingClientRect();
-      expect(view.stage.width()).toBe(Math.round(view.scene.width * 0.25));
-      expect(view.stage.height()).toBe(Math.round(view.scene.height * 0.25));
+      expect(view.stage.width()).toBe(240);
+      expect(view.stage.height()).toBe(135);
       expect(stageRect.left + stageRect.width / 2).toBeCloseTo(viewportRect.left + viewportRect.width / 2, 0);
       expect(stageRect.top + stageRect.height / 2).toBeCloseTo(viewportRect.top + viewportRect.height / 2, 0);
     } finally {
@@ -108,8 +120,13 @@ describe('Konva viewport-sized stage', () => {
   it('cancels the active gesture and clears a clipped snapshot when the viewport scrolls', async () => {
     const view = await mountShell({ zoom: 200 });
     try {
+      view.viewport.scrollLeft = 400;
+      view.viewport.scrollTop = 120;
+      act(() => view.viewport.dispatchEvent(new Event('scroll')));
+      await waitFor(() => expect(view.stage.x()).toBe(-400));
       const target = view.stage.findOne('.target');
       const point = target.getAbsolutePosition();
+      await waitFor(() => expect(view.stage.getIntersection(point)).toBe(target));
       act(() => {
         pointerAt(view.canvas, point);
         window.dispatchEvent(new MouseEvent('mousemove', {
@@ -120,6 +137,7 @@ describe('Konva viewport-sized stage', () => {
           clientY: view.canvas.getBoundingClientRect().top + point.y + 20,
         }));
       });
+      expect(target.isDragging()).toBe(true);
       await waitFor(() => expect(view.stage.find('.__konva-static-cache').length).toBeGreaterThan(0));
       expect(target.isDragging()).toBe(true);
 
@@ -138,7 +156,13 @@ describe('Konva viewport-sized stage', () => {
   it('resizes stage and backing canvases when the viewport is resized', async () => {
     const view = await mountShell({ zoom: 200 });
     try {
+      await waitFor(() => {
+        expect(view.stage.width()).toBe(view.viewport.clientWidth);
+        expect(view.stage.height()).toBe(view.viewport.clientHeight);
+      });
       const initialLayerCanvas = view.stage.getLayers()[0].getCanvas()._canvas;
+      const initialBackingWidth = initialLayerCanvas.width;
+      const initialBackingHeight = initialLayerCanvas.height;
       expect(view.stage.width()).toBe(view.viewport.clientWidth);
       expect(view.stage.height()).toBe(view.viewport.clientHeight);
       expect(initialLayerCanvas.width).toBeGreaterThan(0);
@@ -149,12 +173,13 @@ describe('Konva viewport-sized stage', () => {
         expect(view.stage.width()).toBe(view.viewport.clientWidth);
         expect(view.stage.height()).toBe(view.viewport.clientHeight);
         expect(view.stage.width()).toBe(360);
-        expect(view.stage.height()).toBe(250);
+        expect(view.stage.height()).toBe(view.viewport.clientHeight);
       });
       const resizedCanvas = view.stage.getLayers()[0].getCanvas()._canvas;
       expect(resizedCanvas.width).toBe(view.stage.getLayers()[0].getCanvas().getPixelRatio() * 360);
-      expect(resizedCanvas.height).toBe(view.stage.getLayers()[0].getCanvas().getPixelRatio() * 250);
-      expect(initialLayerCanvas.width).toBe(resizedCanvas.width);
+      expect(resizedCanvas.height).toBe(view.stage.getLayers()[0].getCanvas().getPixelRatio() * view.stage.height());
+      expect(resizedCanvas.width).not.toBe(initialBackingWidth);
+      expect(resizedCanvas.height).not.toBe(initialBackingHeight);
     } finally {
       view.unmount();
     }

@@ -46,6 +46,8 @@ export default function KonvaStage({
   policyKey,
   selectionId,
   zoom = 100,
+  viewportSize,
+  scrollContainerRef,
   readOnly = false,
   canMove,
   canRotate,
@@ -116,10 +118,11 @@ export default function KonvaStage({
 
   const paperWidth = 960 * zoom / 100;
   const scale = paperWidth / scene.width;
-  const stageWidth = Math.max(1, Math.round(paperWidth));
-  const stageHeight = Math.max(1, Math.round(scene.height * scale));
+  const stageWidth = Math.max(1, Math.round(viewportSize?.width ?? paperWidth));
+  const stageHeight = Math.max(1, Math.round(viewportSize?.height ?? scene.height * scale));
+  const initialScroll = scrollContainerRef?.current;
 
-  function clearStaticCache() {
+  function clearStaticCache({ draw = true } = {}) {
     const cache = staticCacheRef.current;
     if (!cache) return;
     staticCacheRef.current = null;
@@ -136,7 +139,7 @@ export default function KonvaStage({
     for (const shape of cache.hiddenShapes) {
       shape.visible(true);
     }
-    bgRectRef.current?.getLayer()?.batchDraw?.();
+    if (draw) bgRectRef.current?.getLayer()?.batchDraw?.();
   }
 
   function getVisibleViewport() {
@@ -370,6 +373,36 @@ export default function KonvaStage({
 
   useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
 
+  useEffect(() => {
+    const viewport = scrollContainerRef?.current;
+    const stage = stageRef.current;
+    if (!viewport || !stage) return undefined;
+    let frame = 0;
+    let lastLeft = viewport.scrollLeft;
+    let lastTop = viewport.scrollTop;
+    const onScroll = () => {
+      const left = viewport.scrollLeft;
+      const top = viewport.scrollTop;
+      if (left === lastLeft && top === lastTop) return;
+      lastLeft = left;
+      lastTop = top;
+      if (gestureRef.current) cancelGesture({ restoreStart: true, draw: false });
+      else clearStaticCache({ draw: false });
+      stage.position({ x: -left, y: -top });
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        stage.batchDraw();
+      });
+    };
+    stage.position({ x: -lastLeft, y: -lastTop });
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      viewport.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [scrollContainerRef, stageWidth, stageHeight, scale]);
+
   function beginGesture(g) {
     gestureRef.current = { ...g, cacheStarted: false };
     setGestureActive(true);
@@ -413,11 +446,11 @@ export default function KonvaStage({
     startStaticCache(nodeId, { prewarmPointerId: pointer.pointerId });
   }
 
-  function endGesture() {
+  function endGesture({ draw = true } = {}) {
     const g = gestureRef.current;
     gestureRef.current = null;
     setGestureActive(false);
-    clearStaticCache();
+    clearStaticCache({ draw });
     return g;
   }
 
@@ -444,7 +477,7 @@ export default function KonvaStage({
   }
 
   /** Reset a node to a canonical box (when given) and repaint it together with the Transformer. */
-  function resetNode(node, box) {
+  function resetNode(node, box, { draw = true } = {}) {
     if (box) {
       restoreNodeBox(node, box);
     } else {
@@ -452,12 +485,14 @@ export default function KonvaStage({
     }
     const tr = transformerRef.current;
     tr?.forceUpdate?.();
-    node.getLayer()?.batchDraw();
-    tr?.getLayer()?.batchDraw();
+    if (draw) {
+      node.getLayer()?.batchDraw();
+      tr?.getLayer()?.batchDraw();
+    }
   }
 
-  function cancelGesture({ restoreStart = true } = {}) {
-    const g = endGesture();
+  function cancelGesture({ restoreStart = true, draw = true } = {}) {
+    const g = endGesture({ draw });
     if (!g) return;
     const tr = transformerRef.current;
     if (tr?.isTransforming?.()) {
@@ -469,10 +504,10 @@ export default function KonvaStage({
       node.stopDrag();
     }
     if (restoreStart) {
-      resetNode(node, g.startBox ?? { centerX: g.startCenterX, centerY: g.startCenterY });
+      resetNode(node, g.startBox ?? { centerX: g.startCenterX, centerY: g.startCenterY }, { draw });
     } else {
       const latest = sceneRef.current?.nodes.find(n => n.id === g.id);
-      resetNode(node, latest ? frameBox(latest.frame) : null);
+      resetNode(node, latest ? frameBox(latest.frame) : null, { draw });
     }
     if (g.stale) {
       try {
@@ -623,6 +658,8 @@ export default function KonvaStage({
         ref={stageRef}
         width={stageWidth}
         height={stageHeight}
+        x={-(initialScroll?.scrollLeft ?? 0)}
+        y={-(initialScroll?.scrollTop ?? 0)}
         scaleX={scale}
         scaleY={scale}
         onPointerDown={handleStagePointerDown}
