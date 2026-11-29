@@ -386,7 +386,7 @@ window.__runKonvaTransformerBench = async () => {
       };
       if (surface === 'editor') {
         // Same case through the real editor, which owns its stage, selection state and
-        // memoized ownerKey/policyKey.
+        // memoized ownerKey/policyKey. Its selection render lands on a later task than the press.
         const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
         flushSync(() => {
           root.render(<EditorProvider editor={editor}><PresentationEditor surface="konva" /></EditorProvider>);
@@ -404,6 +404,12 @@ window.__runKonvaTransformerBench = async () => {
           await nextFrame();
         }
       };
+      // One task hop without the rAF wait, for bracketing work React schedules.
+      const settleHop = () => new Promise(resolve => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+        channel.port2.postMessage(null);
+      });
       // The editor mounts its Konva surface asynchronously, so the canvas and its stage are awaited.
       const canvas = await waitFor(
         () => host.querySelector('.stagecraft-konva-paper canvas') ?? host.querySelector('canvas'),
@@ -507,11 +513,13 @@ window.__runKonvaTransformerBench = async () => {
       const pointerDownFrameMs = [];
       const firstMoveFrameMs = [];
       const selectionSettleMs = [];
+      const selectionCommitFrameMs = [];
       let memory = null;
       for (let i = 0; i < 20; i++) {
         await selectByPress(initialId);
         const pointerId = i + 200;
         let pos = null;
+        const pressStart = performance.now();
         pointerDownFrameMs.push(timed(() => {
           pos = pressAt(targetId, pointerId);
           stage.draw();
@@ -519,14 +527,28 @@ window.__runKonvaTransformerBench = async () => {
         }).ms);
         // The bare stage selects inside the press (its host re-renders through flushSync); the
         // editor routes selection through its own commands, so the re-render and the Transformer
-        // attach land on a later task. Wait for them and record how long that took.
+        // attach land on later tasks. Profiler actualDuration is unavailable in the production
+        // react-dom build, so that frame is bracketed with MessageChannel hops instead: from the
+        // press until the selection and its Transformer are committed, plus the draw and flush
+        // that follow. That is work time, not vsync latency.
         if (surface === 'editor') {
-          const settleStart = performance.now();
-          await waitFor(() => {
-            const attachedNow = transformerTargets();
-            return attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`);
-          }, `the Transformer on ${targetId} after the editor press`, 3000);
-          selectionSettleMs.push(Number((performance.now() - settleStart).toFixed(3)));
+          const deadline = performance.now() + 3000;
+          let attachedNow = transformerTargets();
+          while (performance.now() < deadline) {
+            attachedNow = transformerTargets();
+            if (attachedNow.length === 1 && attachedNow[0] === stage.findOne(`.${targetId}`)) break;
+            await settleHop();
+          }
+          if (attachedNow.length !== 1 || attachedNow[0] !== stage.findOne(`.${targetId}`)) {
+            throw new Error(`Timed out waiting for the Transformer on ${targetId} after the editor press`);
+          }
+          const committedMs = performance.now() - pressStart;
+          const drawFlushMs = timed(() => {
+            stage.draw();
+            layer0Ctx.getImageData(0, 0, 1, 1);
+          }).ms;
+          selectionSettleMs.push(Number(committedMs.toFixed(3)));
+          selectionCommitFrameMs.push(Number((committedMs + drawFlushMs).toFixed(3)));
         }
         if (stage.find('.__konva-static-cache').length !== 0) {
           throw new Error('A press that changes selection must not keep a static snapshot');
@@ -568,6 +590,7 @@ window.__runKonvaTransformerBench = async () => {
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
         selectionSettleMs: selectionSettleMs.length > 0 ? stats(selectionSettleMs) : null,
+        selectionCommitFrameMs: selectionCommitFrameMs.length > 0 ? stats(selectionCommitFrameMs) : null,
         memory,
       };
     } finally {
