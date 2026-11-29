@@ -124,6 +124,112 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
+  it('keeps the paper to the 25% slide bounds and exposes the panel background outside it', async () => {
+    const view = await mountShell({ zoom: 25, width: 640, height: 420 });
+    try {
+      const paper = view.container.querySelector('.stagecraft-konva-paper-rect');
+      expect(paper).toBeTruthy();
+      const paperRect = paper.getBoundingClientRect();
+      const viewportRect = view.viewport.getBoundingClientRect();
+      expect(paperRect.width).toBeCloseTo(240, 0);
+      expect(paperRect.height).toBeCloseTo(135, 0);
+      expect(paperRect.left).toBeCloseTo(viewportRect.left + (view.viewport.clientWidth - 240) / 2, 0);
+      expect(paperRect.top).toBeCloseTo(viewportRect.top + (view.viewport.clientHeight - 135) / 2, 0);
+      expect(getComputedStyle(paper).backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
+      expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      const outsideX = paperRect.left - 2;
+      const outsideY = paperRect.top + paperRect.height / 2;
+      expect(outsideX).toBeGreaterThanOrEqual(viewportRect.left);
+      expect(outsideX).toBeLessThan(paperRect.left);
+      expect(outsideY).toBeGreaterThan(paperRect.top);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps the full slide paper aligned behind the viewport when scrolled at 400%', async () => {
+    const view = await mountShell({ zoom: 400, width: 480, height: 320 });
+    try {
+      const paper = view.container.querySelector('.stagecraft-konva-paper-rect');
+      expect(paper).toBeTruthy();
+      const width = paper.getBoundingClientRect().width;
+      const height = paper.getBoundingClientRect().height;
+      expect(width).toBeCloseTo(3840, 0);
+      expect(height).toBeCloseTo(2160, 0);
+      const viewportRect = view.viewport.getBoundingClientRect();
+      view.viewport.scrollLeft = 500;
+      view.viewport.scrollTop = 300;
+      act(() => view.viewport.dispatchEvent(new Event('scroll')));
+      await waitFor(() => {
+        const paperRect = paper.getBoundingClientRect();
+        expect(paperRect.left).toBeCloseTo(viewportRect.left - 500, 0);
+        expect(paperRect.top).toBeCloseTo(viewportRect.top - 300, 0);
+        expect(paperRect.left).toBeLessThan(viewportRect.left);
+        expect(paperRect.right).toBeGreaterThan(viewportRect.right);
+        expect(paperRect.top).toBeLessThan(viewportRect.top);
+        expect(paperRect.bottom).toBeGreaterThan(viewportRect.bottom);
+      });
+      expect(getComputedStyle(paper).backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each(['resize', 'zoom'])('cancels a drag and clears its snapshot when the stage changes by %s', async change => {
+    const view = await mountShell({ zoom: 100 });
+    try {
+      await waitFor(() => {
+        expect(view.stage.width()).toBe(view.viewport.clientWidth);
+        expect(view.stage.height()).toBe(view.viewport.clientHeight);
+      });
+      const target = view.stage.findOne('.target');
+      const start = target.position();
+      const point = target.getAbsolutePosition();
+      await waitFor(() => expect(view.stage.getIntersection(point)).toBe(target));
+      act(() => {
+        pointerAt(view.canvas, point);
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true,
+          cancelable: true,
+          buttons: 1,
+          clientX: view.canvas.getBoundingClientRect().left + point.x + 40,
+          clientY: view.canvas.getBoundingClientRect().top + point.y + 20,
+        }));
+      });
+      await waitFor(() => {
+        expect(target.isDragging()).toBe(true);
+        expect(view.stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+      });
+
+      if (change === 'resize') {
+        view.host.style.width = '360px';
+        await waitFor(() => expect(view.stage.width()).toBe(360));
+      } else {
+        view.rerender(
+          <div data-testid="host" style={{ width: 480, height: 320, position: 'relative' }}>
+            <KonvaSurfaceShell {...view.shellProps} zoom={150} />
+          </div>,
+        );
+        await waitFor(() => {
+          const canvas = view.container.querySelector('.stagecraft-konva-scroll-viewport canvas');
+          view.stage = Konva.stages.find(candidate => candidate.container().contains(canvas));
+          expect(view.stage?.scaleX()).toBeCloseTo(0.75);
+        });
+      }
+
+      await waitFor(() => {
+        const currentTarget = view.stage.findOne('.target');
+        expect(currentTarget.isDragging()).toBe(false);
+        expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+        expect(currentTarget.position()).toEqual(start);
+      });
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('keeps keyboard nudging functional through the scrolled 400% PresentationEditor surface', async () => {
     const doc = createDocument({ slides: [{
       id: 's1',
