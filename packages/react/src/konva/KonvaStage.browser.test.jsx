@@ -4,6 +4,7 @@ import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
+import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 
 const PT = 12700;
 
@@ -63,48 +64,6 @@ function makeText(id = 't1', xPt = 240, yPt = 72) {
 
 function makeEditor(objects) {
   return createEditor({ document: makeDoc(objects), validateDocument, plugins: [documentPlugin, presentationPlugin] });
-}
-
-async function waitForKonvaCanvas(container) {
-  const canvas = await waitFor(() => {
-    const el = container.querySelector('.stagecraft-konva-paper canvas');
-    if (!el) throw new Error('Konva canvas not mounted yet');
-    return el;
-  }, { timeout: 5000 });
-  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
-  const zoomInput = container.querySelector('input[aria-label="Zoom"]');
-  if (viewport && zoomInput) {
-    await waitFor(() => {
-      const zoom = Number(zoomInput.value) || 100;
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.min(viewport.clientWidth, 960 * zoom / 100);
-      const height = Math.min(viewport.clientHeight, 540 * zoom / 100);
-      if (Math.abs(rect.width - width) > 1 || Math.abs(rect.height - height) > 1) throw new Error('Waiting for viewport-sized stage');
-    }, { timeout: 5000 });
-  }
-  return canvas;
-}
-
-async function revealPoint(canvas, getPoint) {
-  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
-  let point = getPoint();
-  if (!viewport) return point;
-  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
-  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
-  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
-    viewport.scrollLeft = left;
-    viewport.scrollTop = top;
-    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    point = getPoint();
-  }
-  return point;
-}
-
-function getStageForContainer(Konva, container) {
-  const stage = Konva.stages.find(s => container.contains(s.content));
-  if (!stage) throw new Error('Could not find Konva stage for container');
-  return stage;
 }
 
 async function startShapeDrag(konvaCanvas, shapeNode, dx = 60, dy = 40) {

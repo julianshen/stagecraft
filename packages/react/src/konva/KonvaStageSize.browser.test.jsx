@@ -8,6 +8,7 @@ import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
+import { getStageForContainer } from '../../test/browserTestUtils.js';
 
 const PX = 9525;
 
@@ -60,7 +61,7 @@ async function mountShell({ zoom = 100, width = 480, height = 320, onMove = () =
     if (!found) throw new Error('Konva canvas not mounted');
     return found;
   });
-  const stage = Konva.stages.find(candidate => candidate.container().contains(canvas));
+  const stage = getStageForContainer(Konva, result.container);
   await waitFor(() => expect(stage?.getLayers().length).toBe(2));
   return { ...result, scene, viewport, canvas, stage, host: result.getByTestId('host'), shellProps };
 }
@@ -81,6 +82,24 @@ function pointerAt(canvas, point, type = 'mousedown', extra = {}) {
 afterEach(() => cleanup());
 
 describe('Konva viewport-sized stage', () => {
+  it('measures the viewport in the layout effect before the first visible canvas frame', () => {
+    const scene = testScene();
+    const result = render(
+      <div style={{ width: 480, height: 320, position: 'relative' }}>
+        <KonvaSurfaceShell scene={scene} revision={0} ownerKey={{}} policyKey={{}} selectionId="target" zoom={200} canMove={() => true} onMove={() => true} />
+      </div>,
+    );
+    try {
+      const viewport = result.container.querySelector('.stagecraft-konva-scroll-viewport');
+      const stage = getStageForContainer(Konva, result.container);
+      expect(viewport.clientWidth).toBeGreaterThan(0);
+      expect(stage.width()).toBe(Math.min(viewport.clientWidth, 1920));
+      expect(stage.height()).toBe(Math.min(viewport.clientHeight, 1080));
+    } finally {
+      result.unmount();
+    }
+  });
+
   it.each([100, 400])('keeps stage backing viewport-sized and hit-testing aligned after scroll at %i%% zoom', async zoom => {
     const view = await mountShell({ zoom });
     try {
@@ -135,7 +154,6 @@ describe('Konva viewport-sized stage', () => {
       expect(paperRect.height).toBeCloseTo(135, 0);
       expect(paperRect.left).toBeCloseTo(viewportRect.left + (view.viewport.clientWidth - 240) / 2, 0);
       expect(paperRect.top).toBeCloseTo(viewportRect.top + (view.viewport.clientHeight - 135) / 2, 0);
-      expect(getComputedStyle(paper).backgroundColor).toBe('rgb(255, 255, 255)');
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
       expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       const outsideX = paperRect.left - 2;
@@ -143,6 +161,13 @@ describe('Konva viewport-sized stage', () => {
       expect(outsideX).toBeGreaterThanOrEqual(viewportRect.left);
       expect(outsideX).toBeLessThan(paperRect.left);
       expect(outsideY).toBeGreaterThan(paperRect.top);
+      const outsideTarget = document.elementFromPoint(outsideX, outsideY);
+      expect(outsideTarget).not.toBe(paper);
+      expect(outsideTarget).not.toBe(view.container.querySelector('.stagecraft-konva-stage-viewport'));
+      expect(outsideTarget === view.viewport || outsideTarget === view.container.querySelector('.stagecraft-konva-scroll-spacer')).toBe(true);
+      const canvas = view.container.querySelector('.konvajs-content canvas');
+      const context = canvas.getContext('2d');
+      expect(Array.from(context.getImageData(4, 4, 1, 1).data)).toEqual([255, 255, 255, 255]);
     } finally {
       view.unmount();
     }
@@ -170,8 +195,14 @@ describe('Konva viewport-sized stage', () => {
         expect(paperRect.top).toBeLessThan(viewportRect.top);
         expect(paperRect.bottom).toBeGreaterThan(viewportRect.bottom);
       });
-      expect(getComputedStyle(paper).backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(paper).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
+      expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      const canvas = view.container.querySelector('.konvajs-content canvas');
+      expect(canvas).toBeTruthy();
+      const hit = document.elementFromPoint(viewportRect.left + 8, viewportRect.top + 8);
+      expect(hit?.parentElement?.classList.contains('konvajs-content')).toBe(true);
+      expect(Array.from(canvas.getContext('2d').getImageData(4, 4, 1, 1).data)).toEqual([255, 255, 255, 255]);
     } finally {
       view.unmount();
     }
@@ -214,7 +245,7 @@ describe('Konva viewport-sized stage', () => {
         );
         await waitFor(() => {
           const canvas = view.container.querySelector('.stagecraft-konva-scroll-viewport canvas');
-          view.stage = Konva.stages.find(candidate => candidate.container().contains(canvas));
+          view.stage = getStageForContainer(Konva, view.container);
           expect(view.stage?.scaleX()).toBeCloseTo(0.75);
         });
       }
@@ -274,7 +305,7 @@ describe('Konva viewport-sized stage', () => {
         return found;
       });
       const viewport = view.container.querySelector('.stagecraft-konva-scroll-viewport');
-      const stage = Konva.stages.find(candidate => candidate.container().contains(canvas));
+      const stage = getStageForContainer(Konva, view.container);
       fireEvent.click(view.getByRole('tab', { name: 'View' }));
       const zoom = view.getByLabelText('Zoom');
       fireEvent.change(zoom, { target: { value: '400' } });
@@ -331,7 +362,7 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
-  it('coalesces repeated scroll offsets into one layer draw per frame', async () => {
+  it('coalesces repeated scroll offsets into one direct stage draw in the scroll frame', async () => {
     const onRender = vi.fn();
     const view = await mountShell({ zoom: 200, onRender });
     try {
@@ -339,7 +370,7 @@ describe('Konva viewport-sized stage', () => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const rendersBeforeScroll = onRender.mock.calls.length;
       const batchDraw = vi.spyOn(view.stage, 'batchDraw');
-      const draws = view.stage.getLayers().map(layer => vi.spyOn(layer, 'draw'));
+      const directDraw = vi.spyOn(view.stage, 'draw');
       view.viewport.scrollLeft = 20;
       view.viewport.dispatchEvent(new Event('scroll'));
       view.viewport.scrollLeft = 40;
@@ -349,13 +380,11 @@ describe('Konva viewport-sized stage', () => {
       expect(view.stage.x()).toBeCloseTo(0);
       expect(view.stage.y()).toBeCloseTo(0);
       expect(onRender).toHaveBeenCalledTimes(rendersBeforeScroll);
-      draws.forEach(draw => expect(draw).not.toHaveBeenCalled());
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
       expect(view.stage.x()).toBe(-80);
       expect(view.stage.y()).toBeCloseTo(0);
-      expect(batchDraw).toHaveBeenCalledTimes(1);
-      await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      draws.forEach(draw => expect(draw).toHaveBeenCalledTimes(1));
+      expect(batchDraw).not.toHaveBeenCalled();
+      expect(directDraw).toHaveBeenCalledTimes(1);
     } finally {
       view.unmount();
     }

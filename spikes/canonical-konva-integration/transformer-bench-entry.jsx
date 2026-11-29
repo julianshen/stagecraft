@@ -5,7 +5,8 @@ import Konva from 'konva/lib/Core.js';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
-import KonvaStage from '../../packages/react/src/konva/KonvaStage.jsx';
+import { BenchKonvaSurface, createKonvaShellBenchMount } from './konva-shell-bench.jsx';
+import { stageViewportLayout } from '../../packages/react/src/konva/stageViewportLayout.js';
 import { EditorProvider } from '../../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../../packages/react/src/PresentationEditor.jsx';
 
@@ -14,26 +15,7 @@ const ZOOM_1600 = (1600 / 960) * 100;
 const VIEWPORT = { width: 1600, height: 900 };
 
 function createViewportMount(zoom, scene) {
-  const slideWidth = 960 * zoom / 100;
-  const slideHeight = scene.height * slideWidth / scene.width;
-  const viewport = document.createElement('div');
-  Object.assign(viewport.style, { width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, overflow: 'auto', margin: '0', padding: '0' });
-  const spacer = document.createElement('div');
-  Object.assign(spacer.style, { position: 'relative', width: `${Math.max(VIEWPORT.width, slideWidth)}px`, height: `${Math.max(VIEWPORT.height, slideHeight)}px` });
-  const stageHost = document.createElement('div');
-  Object.assign(stageHost.style, { position: 'sticky', top: '0', left: '0', width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' });
-  const paper = document.createElement('div');
-  paper.className = 'stagecraft-konva-stage-center stagecraft-konva-paper';
-  Object.assign(paper.style, { width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' });
-  stageHost.appendChild(paper);
-  spacer.appendChild(stageHost);
-  viewport.appendChild(spacer);
-  document.body.appendChild(viewport);
-  const viewportSize = {
-    width: Math.max(1, Math.round(Math.min(VIEWPORT.width, slideWidth))),
-    height: Math.max(1, Math.round(Math.min(VIEWPORT.height, slideHeight))),
-  };
-  return { viewport, paper, viewportSize, scrollContainerRef: { current: viewport } };
+  return createKonvaShellBenchMount({ width: VIEWPORT.width, height: VIEWPORT.height, scene, zoom });
 }
 
 async function revealPoint(viewport, getPoint) {
@@ -149,21 +131,19 @@ window.__runKonvaTransformerBench = async () => {
 
   const measureCase = async (label, selectionIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
     const mount = createViewportMount(zoom, built.scene);
-    const root = createRoot(mount.paper);
+    const root = createRoot(mount.host);
     let commitCalls = 0;
 
     try {
       flushSync(() => {
         root.render(
-          <KonvaStage
+          <BenchKonvaSurface
             scene={built.scene}
             revision={0}
             ownerKey={{}}
             policyKey={{}}
             selectionId={objects[selectionIdx].id}
             zoom={zoom}
-            viewportSize={mount.viewportSize}
-            scrollContainerRef={mount.scrollContainerRef}
             readOnly={false}
             canMove={() => true}
             canRotate={() => true}
@@ -173,11 +153,11 @@ window.__runKonvaTransformerBench = async () => {
         );
       });
 
-      const stage = Konva.stages.at(-1);
+      const stage = mount.stage;
       const tr = stage.findOne('Transformer');
       if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
-      if (stage.width() !== mount.viewportSize.width || stage.height() !== mount.viewportSize.height) {
-        throw new Error(`Expected viewport stage ${mount.viewportSize.width}x${mount.viewportSize.height}, got ${stage.width()}x${stage.height()}`);
+      if (stage.width() !== mount.layout.stageWidth || stage.height() !== mount.layout.stageHeight) {
+        throw new Error(`Expected viewport stage ${mount.layout.stageWidth}x${mount.layout.stageHeight}, got ${stage.width()}x${stage.height()}`);
       }
       if (disableCache) {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
@@ -333,7 +313,7 @@ window.__runKonvaTransformerBench = async () => {
       };
     } finally {
       flushSync(() => root.unmount());
-      mount.viewport.remove();
+      mount.remove();
     }
   };
 
@@ -379,6 +359,11 @@ window.__runKonvaTransformerBench = async () => {
   // recorded in the result.
   const measureUnselectedPressCase = async (label, initialIdx, targetIdx, zoom = ZOOM_1600, { disableCache = false, surface = 'stage' } = {}) => {
     const host = document.createElement('div');
+    host.className = 'stagecraft-bench-host';
+    Object.assign(host.style, {
+      position: 'fixed', top: '0', left: '0', width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`,
+      margin: '0', padding: '0', overflow: 'hidden',
+    });
     document.body.appendChild(host);
     const root = createRoot(host);
 
@@ -393,7 +378,7 @@ window.__runKonvaTransformerBench = async () => {
       const renderStage = selId => {
         flushSync(() => {
           root.render(
-            <KonvaStage
+            <BenchKonvaSurface
               scene={built.scene}
               revision={0}
               ownerKey={ownerKey}
@@ -455,7 +440,7 @@ window.__runKonvaTransformerBench = async () => {
       // The stage that owns the canvas we dispatch on, proven to live inside this case's host,
       // so a stage left behind by an earlier case (or a second canvas) can never be timed.
       const stage = await waitFor(() => stageForCanvas(host, canvas), 'exactly one stage for the bench canvas');
-      const expectedStageWidth = Math.round(960 * zoom / 100);
+      const expectedStageWidth = stageViewportLayout(zoom, built.scene, VIEWPORT).stageWidth;
       if (stage.width() !== expectedStageWidth) {
         throw new Error(`Expected a ${expectedStageWidth}px stage for zoom ${zoom}, got ${stage.width()}`);
       }

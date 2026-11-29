@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef } from 'react';
 import Konva from 'konva/lib/Core.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
 import 'konva/lib/DragAndDrop.js';
@@ -6,6 +6,7 @@ import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image.js';
 import { createCanonicalPaintEnvironment, paintCanonicalNode } from '@stagecraft/renderer/canonical';
+import { stageViewportLayout } from './stageViewportLayout.js';
 import {
   EMU_PER_PX,
   MIN_OBJECT_SIZE_PX,
@@ -46,6 +47,7 @@ export default function KonvaStage({
   policyKey,
   selectionId,
   zoom = 100,
+  layout: suppliedLayout,
   viewportSize,
   scrollContainerRef,
   readOnly = false,
@@ -116,11 +118,12 @@ export default function KonvaStage({
     }
   }, [fontEpochBump]);
 
-  const paperWidth = 960 * zoom / 100;
-  const scale = paperWidth / scene.width;
-  const stageWidth = Math.max(1, Math.round(viewportSize?.width ?? paperWidth));
-  const stageHeight = Math.max(1, Math.round(viewportSize?.height ?? scene.height * scale));
-  const initialScroll = scrollContainerRef?.current;
+  const layout = suppliedLayout ?? stageViewportLayout(zoom, scene, viewportSize);
+  const { scale, stageWidth, stageHeight } = {
+    scale: layout.scale,
+    stageWidth: layout.stageWidth,
+    stageHeight: layout.stageHeight,
+  };
 
   function clearStaticCache({ draw = true } = {}) {
     const cache = staticCacheRef.current;
@@ -373,21 +376,19 @@ export default function KonvaStage({
 
   useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = scrollContainerRef?.current;
     const stage = stageRef.current;
     if (!viewport || !stage) return undefined;
     let frame = 0;
     let lastLeft = viewport.scrollLeft;
     let lastTop = viewport.scrollTop;
-    let pendingOffset = { left: lastLeft, top: lastTop };
     const onScroll = () => {
       const left = viewport.scrollLeft;
       const top = viewport.scrollTop;
       if (left === lastLeft && top === lastTop) return;
       lastLeft = left;
       lastTop = top;
-      pendingOffset = { left, top };
       if (gestureRef.current) cancelGesture({ restoreStart: true, draw: false });
       else clearStaticCache({ draw: false });
       if (frame) return;
@@ -396,11 +397,11 @@ export default function KonvaStage({
         const autoDrawEnabled = Konva.autoDrawEnabled;
         Konva.autoDrawEnabled = false;
         try {
-          stage.position({ x: -pendingOffset.left, y: -pendingOffset.top });
+          stage.position({ x: -lastLeft, y: -lastTop });
         } finally {
           Konva.autoDrawEnabled = autoDrawEnabled;
         }
-        stage.batchDraw();
+        stage.draw();
       });
     };
     stage.position({ x: -lastLeft, y: -lastTop });
@@ -671,8 +672,6 @@ export default function KonvaStage({
         ref={stageRef}
         width={stageWidth}
         height={stageHeight}
-        x={-(initialScroll?.scrollLeft ?? 0)}
-        y={-(initialScroll?.scrollTop ?? 0)}
         scaleX={scale}
         scaleY={scale}
         onPointerDown={handleStagePointerDown}

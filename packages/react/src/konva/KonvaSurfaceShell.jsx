@@ -1,5 +1,6 @@
 import { Component, useLayoutEffect, useRef, useState } from 'react';
 import KonvaStage from './KonvaStage.jsx';
+import { stageViewportLayout } from './stageViewportLayout.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -46,40 +47,31 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const slideWidth = 960 * zoom / 100;
-  const slideHeight = (scene.height * slideWidth) / scene.width;
+  const fallbackLayout = stageViewportLayout(zoom, scene);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
-    let frame = 0;
     const measure = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const next = { width: viewport.clientWidth, height: viewport.clientHeight };
-        setViewportSize(current => (
-          current?.width === next.width && current?.height === next.height ? current : next
-        ));
-      });
+      const next = { width: viewport.clientWidth, height: viewport.clientHeight };
+      setViewportSize(current => (
+        current?.width === next.width && current?.height === next.height ? current : next
+      ));
     };
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(viewport);
-    window.addEventListener('resize', measure);
+    if (!observer) window.addEventListener('resize', measure);
     return () => {
-      if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
-      window.removeEventListener('resize', measure);
+      if (!observer) window.removeEventListener('resize', measure);
     };
   }, []);
 
-  const measuredWidth = viewportSize?.width || slideWidth;
-  const measuredHeight = viewportSize?.height || slideHeight;
-  const stageWidth = Math.max(1, Math.round(Math.min(measuredWidth, slideWidth)));
-  const stageHeight = Math.max(1, Math.round(Math.min(measuredHeight, slideHeight)));
-  const spacerWidth = Math.max(measuredWidth, slideWidth);
-  const spacerHeight = Math.max(measuredHeight, slideHeight);
+  const layout = stageViewportLayout(zoom, scene, viewportSize ?? {
+    width: fallbackLayout.slideWidth,
+    height: fallbackLayout.slideHeight,
+  });
 
   return (
     <div className="stagecraft-konva-surface">
@@ -108,20 +100,18 @@ export default function KonvaSurfaceShell({
         </div>
       </div>
       <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
-        <div className="stagecraft-konva-scroll-spacer" style={{ width: `${spacerWidth}px`, height: `${spacerHeight}px` }}>
+        <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
           <div
             className="stagecraft-konva-paper-rect"
             aria-hidden="true"
             style={{
-              left: `${Math.max(0, (measuredWidth - slideWidth) / 2)}px`,
-              top: `${Math.max(0, (measuredHeight - slideHeight) / 2)}px`,
-              width: `${slideWidth}px`,
-              height: `${slideHeight}px`,
-              background: scene.background ?? '#ffffff',
+              left: `${layout.paperLeft}px`,
+              top: `${layout.paperTop}px`,
+              width: `${layout.slideWidth}px`,
+              height: `${layout.slideHeight}px`,
             }}
           />
-          <div className="stagecraft-konva-stage-viewport" style={{ width: `${measuredWidth}px`, height: `${measuredHeight}px` }}>
-            <div className="stagecraft-konva-stage-center stagecraft-konva-paper" style={{ width: `${measuredWidth}px`, height: `${measuredHeight}px`, touchAction: 'none' }}>
+          <div className="stagecraft-konva-stage-viewport stagecraft-konva-paper" style={{ width: `${layout.viewportWidth}px`, height: `${layout.viewportHeight}px`, touchAction: 'none' }}>
               <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
                 <KonvaStage
                   scene={scene}
@@ -130,7 +120,7 @@ export default function KonvaSurfaceShell({
                   policyKey={policyKey}
                   selectionId={selectionId}
                   zoom={zoom}
-                  viewportSize={{ width: stageWidth, height: stageHeight }}
+                  layout={layout}
                   scrollContainerRef={viewportRef}
                   readOnly={readOnly}
                   canMove={canMove}
@@ -146,7 +136,6 @@ export default function KonvaSurfaceShell({
                   onError={onError}
                 />
               </KonvaErrorBoundary>
-            </div>
           </div>
         </div>
       </div>

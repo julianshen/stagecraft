@@ -6,6 +6,8 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
+import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { stageViewportLayout } from './stageViewportLayout.js';
 
 const PT = 12700;
 const PX = 9525;
@@ -268,42 +270,6 @@ function selectObject(container, id) {
   });
 }
 
-async function waitForKonvaCanvas(container) {
-  await waitFor(() => {
-    const canvas = container.querySelector('.stagecraft-konva-paper canvas');
-    expect(canvas).toBeTruthy();
-  }, { timeout: 5000 });
-  const canvas = container.querySelector('.stagecraft-konva-paper canvas');
-  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
-  const zoomInput = container.querySelector('input[aria-label="Zoom"]');
-  if (viewport && zoomInput) {
-    await waitFor(() => {
-      const zoom = Number(zoomInput.value) || 100;
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.min(viewport.clientWidth, 960 * zoom / 100);
-      const height = Math.min(viewport.clientHeight, 540 * zoom / 100);
-      if (Math.abs(rect.width - width) > 1 || Math.abs(rect.height - height) > 1) throw new Error('Waiting for viewport-sized stage');
-    }, { timeout: 5000 });
-  }
-  return canvas;
-}
-
-async function revealPoint(canvas, getPoint) {
-  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
-  let point = getPoint();
-  if (!viewport) return point;
-  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
-  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
-  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
-    viewport.scrollLeft = left;
-    viewport.scrollTop = top;
-    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    point = getPoint();
-  }
-  return point;
-}
-
 async function expectCanvasPixelsMatch(canvas, dataUrl) {
   const image = new Image();
   image.src = dataUrl;
@@ -336,11 +302,6 @@ function paintedLeftEdge(layer, frameNode) {
     if (row[i + 3] >= 128) solid.push([row[i], row[i + 1], row[i + 2]]);
   }
   return { ratio, solid };
-}
-
-function getStageForContainer(Konva, container) {
-  const content = container.querySelector('.konvajs-content');
-  return Konva.stages.find(s => s.content === content) ?? null;
 }
 
 async function dragAnchor(canvas, transformer, anchorName, dx, dy, { shiftKey = false, altKey = false } = {}) {
@@ -1276,7 +1237,12 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const zoomInput = within(container).getByLabelText(/Zoom/i);
     fireEvent.change(zoomInput, { target: { value: '200' } });
     fireEvent.blur(zoomInput);
-    await waitFor(() => expect(Math.round(stage.width())).toBe(1920));
+    const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
+    const expectedLayout = stageViewportLayout(200, { width: 16, height: 9 }, {
+      width: viewport.clientWidth,
+      height: viewport.clientHeight,
+    });
+    await waitFor(() => expect(Math.round(stage.width())).toBe(expectedLayout.stageWidth));
 
     selectObject(container, 'r1');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
