@@ -9,6 +9,7 @@ import { PresentationEditor } from '../PresentationEditor.jsx';
 
 const PT = 12700;
 const PX = 9525;
+let nextSyntheticPointerId = 1000;
 
 function makeDoc(objects, { slides } = {}) {
   return createDocument({
@@ -160,11 +161,13 @@ async function mountPointerCacheStage({ selectionId = 'active', canMove = () => 
     return [...backing.getContext('2d').getImageData(0, 0, backing.width, backing.height).data];
   };
   const point = activeNode.getAbsolutePosition();
+  await waitFor(() => expect(stage.getIntersection(point)).toBe(activeNode));
   const rect = canvas.getBoundingClientRect();
+  const pointerId = nextSyntheticPointerId++;
   const pointer = (type, x = point.x, y = point.y, extra = {}) => new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
-    pointerId: 1,
+    pointerId,
     pointerType: 'mouse',
     isPrimary: true,
     button: 0,
@@ -1767,6 +1770,45 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
+  it('prewarms from a selected Transformer anchor pointerdown', async () => {
+    const view = await mountPointerCacheStage();
+    try {
+      const transformer = view.stage.findOne('Transformer');
+      await waitFor(() => expect(transformer.findOne('.top-left')).toBeTruthy());
+      const anchor = transformer.findOne('.top-left');
+      const position = anchor.getAbsolutePosition();
+      await waitFor(() => expect(view.stage.getIntersection(position)).toBe(anchor));
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      act(() => { window.dispatchEvent(view.pointer('pointerup', position.x, position.y)); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('still selects an unselected node on a click without starting a drag', async () => {
+    const onSelect = vi.fn();
+    const view = await mountPointerCacheStage({ selectionId: null, onSelect });
+    try {
+      const rect = view.canvas.getBoundingClientRect();
+      const point = view.activeNode.getAbsolutePosition();
+      act(() => {
+        view.canvas.dispatchEvent(view.pointer('pointerdown'));
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + point.x, clientY: rect.top + point.y,
+        }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(view.pointer('pointerup'));
+      });
+      expect(onSelect).toHaveBeenCalledWith('active');
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('keeps an unselected node prewarm through selection and reuses it for the first drag frame', async () => {
     const onMove = vi.fn(() => true);
     const onSelect = vi.fn();
@@ -1786,8 +1828,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     try {
       const rect = view.canvas.getBoundingClientRect();
       const point = view.activeNode.getAbsolutePosition();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
       act(() => {
-        view.canvas.dispatchEvent(view.pointer('pointerdown'));
         view.canvas.dispatchEvent(new MouseEvent('mousedown', {
           bubbles: true, cancelable: true, button: 0, buttons: 1,
           clientX: rect.left + point.x, clientY: rect.top + point.y,
@@ -1817,12 +1860,18 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
-  it.each(['pointercancel', 'lostpointercapture'])('clears a pointerdown prewarm on %s', async eventType => {
+  it.each(['pointercancel', 'lostpointercapture', 'Escape'])('clears a pointerdown prewarm on %s', async eventType => {
     const view = await mountPointerCacheStage();
     try {
       act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
-      act(() => { window.dispatchEvent(view.pointer(eventType)); });
+      act(() => {
+        if (eventType === 'Escape') {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else {
+          view.stage.content.dispatchEvent(view.pointer(eventType));
+        }
+      });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
       expect(view.activeNode.visible()).toBe(true);
     } finally {
@@ -1837,6 +1886,13 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(rightClick.stage.find('.__konva-static-cache')).toHaveLength(0);
     } finally {
       rightClick.unmount();
+    }
+    const nonPrimary = await mountPointerCacheStage();
+    try {
+      act(() => { nonPrimary.canvas.dispatchEvent(nonPrimary.pointer('pointerdown', undefined, undefined, { isPrimary: false })); });
+      expect(nonPrimary.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      nonPrimary.unmount();
     }
     const locked = await mountPointerCacheStage({ canMove: () => false });
     try {

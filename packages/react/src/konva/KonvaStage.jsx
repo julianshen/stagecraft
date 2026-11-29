@@ -119,6 +119,7 @@ export default function KonvaStage({
     if (!cache) return;
     staticCacheRef.current = null;
     cache.cleanupListeners?.();
+    cache.pointerCleanup?.();
     for (const imgNode of cache.nodes) {
       const canvas = imgNode.image?.();
       if (canvas && 'width' in canvas) {
@@ -169,7 +170,7 @@ export default function KonvaStage({
     return { left, top, right, bottom, scrollTargets };
   }
 
-  function startStaticCache(activeNodeId) {
+  function startStaticCache(activeNodeId, { prewarmPointerId = null } = {}) {
     clearStaticCache();
     const bgRect = bgRectRef.current;
     const layer = bgRect?.getLayer?.();
@@ -308,8 +309,33 @@ export default function KonvaStage({
         nodes: insertedNodes,
         hiddenShapes: slices.flatMap(([s]) => s),
         capturedRect: captureRect,
+        activeNodeId,
+        prewarmed: prewarmPointerId !== null,
         cleanupListeners,
       };
+      if (prewarmPointerId !== null) {
+        const onPointerEnd = event => {
+          if (event.pointerId !== prewarmPointerId) return;
+          const cache = staticCacheRef.current;
+          if (!cache?.prewarmed || cache.activeNodeId !== activeNodeId) return;
+          if (event.type === 'pointerup' && gestureRef.current?.id === activeNodeId) {
+            promotePrewarmedCache(activeNodeId);
+          } else if (event.type === 'pointercancel' || event.type === 'lostpointercapture') {
+            if (gestureRef.current?.id === activeNodeId) cancelGesture({ restoreStart: true });
+            else clearStaticCache();
+          } else if (event.type === 'pointerup' && !gestureRef.current) {
+            clearStaticCache();
+          }
+        };
+        window.addEventListener('pointerup', onPointerEnd, true);
+        window.addEventListener('pointercancel', onPointerEnd, true);
+        window.addEventListener('lostpointercapture', onPointerEnd, true);
+        staticCacheRef.current.pointerCleanup = () => {
+          window.removeEventListener('pointerup', onPointerEnd, true);
+          window.removeEventListener('pointercancel', onPointerEnd, true);
+          window.removeEventListener('lostpointercapture', onPointerEnd, true);
+        };
+      }
     } catch {
       cleanupListeners?.();
       for (const imgNode of insertedNodes) {
@@ -341,8 +367,35 @@ export default function KonvaStage({
     const g = gestureRef.current;
     if (g && !g.cacheStarted) {
       g.cacheStarted = true;
-      startStaticCache(g.id);
+      if (staticCacheRef.current?.prewarmed && staticCacheRef.current.activeNodeId === g.id) {
+        promotePrewarmedCache(g.id);
+      } else {
+        startStaticCache(g.id);
+      }
     }
+  }
+
+  function promotePrewarmedCache(activeNodeId) {
+    const cache = staticCacheRef.current;
+    if (!cache?.prewarmed || cache.activeNodeId !== activeNodeId) return false;
+    cache.prewarmed = false;
+    cache.pointerCleanup?.();
+    cache.pointerCleanup = null;
+    return true;
+  }
+
+  function prewarmStaticCache(nodeId, event) {
+    const pointer = event?.evt;
+    if (
+      !pointer
+      || pointer.button !== 0
+      || pointer.isPrimary === false
+      || gestureRef.current
+    ) return;
+    const node = sceneRef.current?.nodes.find(candidate => candidate.id === nodeId);
+    if (!node || !isMovable(node)) return;
+    if (staticCacheRef.current?.activeNodeId === nodeId) return;
+    startStaticCache(nodeId, { prewarmPointerId: pointer.pointerId });
   }
 
   function endGesture() {
@@ -427,6 +480,11 @@ export default function KonvaStage({
   useEffect(() => {
     if (gestureRef.current && selectionId !== gestureRef.current.id) {
       cancelGesture({ restoreStart: true });
+    } else if (
+      staticCacheRef.current?.prewarmed
+      && selectionId !== staticCacheRef.current.activeNodeId
+    ) {
+      clearStaticCache();
     }
   }, [selectionId]);
 
@@ -478,6 +536,26 @@ export default function KonvaStage({
     }
   }
 
+  function handleStagePointerDown(event) {
+    const pointer = event?.evt;
+    if (!pointer || pointer.button !== 0 || pointer.isPrimary === false) return;
+    const target = event.target;
+    const pressedNode = sceneRef.current?.nodes.find(node => shapeRefs.current.get(node.id) === target);
+    if (pressedNode) {
+      prewarmStaticCache(pressedNode.id, event);
+      return;
+    }
+    if (target?.getParent?.() !== transformerRef.current) return;
+    const name = target.name?.() ?? '';
+    const isResizeAnchor = /(^|\s)(top|middle|bottom)-(left|center|right)(\s|$)/.test(name);
+    const isRotateAnchor = /(^|\s)rotater(\s|$)/.test(name);
+    if (!isResizeAnchor && !isRotateAnchor) return;
+    const selected = sceneRef.current?.nodes.find(node => node.id === selectionId);
+    if (selected && (isResizeAnchor ? isMovable(selected) : isRotatable(selected))) {
+      prewarmStaticCache(selected.id, event);
+    }
+  }
+
   function isRotatable(node) {
     if (!isMovable(node)) return false;
     if (typeof canRotate !== 'function') return true;
@@ -522,6 +600,7 @@ export default function KonvaStage({
         height={stageHeight}
         scaleX={scale}
         scaleY={scale}
+        onPointerDown={handleStagePointerDown}
       >
         <Layer>
           <Rect

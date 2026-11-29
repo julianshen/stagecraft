@@ -146,12 +146,22 @@ window.__runKonvaTransformerBench = async () => {
       const layer0Ctx = canvas.getContext('2d');
       const rect = canvas.getBoundingClientRect();
 
-      // 0. Measure gestureStartMs (20 transform starts + first move frame + draw + flush)
+      // 0. Measure anchor pointerdown capture and the first move frame separately.
       const br = tr.findOne('.bottom-right');
       const brPos = br.getAbsolutePosition();
-      const gestureStartMs = [];
+      const pointerDownFrameMs = [];
+      const firstMoveFrameMs = [];
       for (let i = 0; i < 20; i++) {
-        gestureStartMs.push(timed(() => {
+        const pointerId = i + 100;
+        pointerDownFrameMs.push(timed(() => {
+          canvas.dispatchEvent(new PointerEvent('pointerdown', {
+            bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+            clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
+          }));
+          stage.draw();
+          layer0Ctx.getImageData(0, 0, 1, 1);
+        }).ms);
+        firstMoveFrameMs.push(timed(() => {
           canvas.dispatchEvent(new MouseEvent('mousedown', {
             bubbles: true, cancelable: true, clientX: rect.left + brPos.x, clientY: rect.top + brPos.y, button: 0, buttons: 1,
           }));
@@ -163,6 +173,10 @@ window.__runKonvaTransformerBench = async () => {
         }).ms);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+          clientX: rect.left + brPos.x + 2, clientY: rect.top + brPos.y + 2, button: 0, buttons: 0,
+        }));
         await nextFrame();
       }
 
@@ -260,10 +274,11 @@ window.__runKonvaTransformerBench = async () => {
         count: 256,
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
-        samples: { warmup: 10, gestureStart: 20, drag: 80, resize: 80 },
+        samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
         transformerAttachedNodes: tr.nodes().length,
         wasTransforming,
-        gestureStartMs: stats(gestureStartMs),
+        pointerDownFrameMs: stats(pointerDownFrameMs),
+        firstMoveFrameMs: stats(firstMoveFrameMs),
         memory: {
           layerCount: layers.length,
           cacheImageCount: cacheImgs.length,
