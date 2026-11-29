@@ -276,6 +276,25 @@ async function waitForKonvaCanvas(container) {
   return container.querySelector('.stagecraft-konva-paper canvas');
 }
 
+// Painted width of a selection frame's left edge on the overlay layer, in device px: scans
+// one row at 25% height (clear of the anchors) and keeps the solid (alpha >= 128) pixels.
+// #2563eb, within anti-aliasing (one shade per channel seen in Chromium).
+const isSelectionBlue = rgb => [37, 99, 235].every((c, i) => Math.abs(rgb[i] - c) <= 2);
+
+function paintedLeftEdge(layer, frameNode) {
+  layer.draw();
+  const ratio = layer.getCanvas().getPixelRatio();
+  const box = frameNode.getClientRect({ skipStroke: true });
+  const row = layer.getCanvas()._canvas.getContext('2d').getImageData(
+    Math.round((box.x - 8) * ratio), Math.round((box.y + box.height / 4) * ratio), Math.round(16 * ratio), 1,
+  ).data;
+  const solid = [];
+  for (let i = 0; i < row.length; i += 4) {
+    if (row[i + 3] >= 128) solid.push([row[i], row[i + 1], row[i + 2]]);
+  }
+  return { ratio, solid };
+}
+
 function getStageForContainer(Konva, container) {
   const content = container.querySelector('.konvajs-content');
   return Konva.stages.find(s => s.content === content) ?? null;
@@ -1418,22 +1437,10 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(staticOutline).toBeFalsy();
       expect(tr.nodes()).toHaveLength(1);
 
-      // The Transformer draws in absolute (CSS px) coordinates, so the border is 2 CSS px
-      // at any zoom. Scan one overlay row across the left edge, clear of the anchors.
-      stage1.draw();
-      const ratio = layer1.getCanvas().getPixelRatio();
-      const back = tr.findOne('.back');
-      const backPos = back.getAbsolutePosition();
-      const rowY = Math.round((backPos.y + back.height() / 4) * ratio);
-      const scanFrom = Math.round((backPos.x - 8) * ratio);
-      const row = layer1.getCanvas()._canvas.getContext('2d')
-        .getImageData(scanFrom, rowY, Math.round(16 * ratio), 1).data;
-      const solid = [];
-      for (let i = 0; i < row.length; i += 4) {
-        if (row[i + 3] >= 128) solid.push([row[i], row[i + 1], row[i + 2]]);
-      }
-      expect(solid.length).toBe(2 * ratio);
-      expect(solid[0]).toEqual([37, 99, 235]);
+      // The Transformer draws in absolute (CSS px) coordinates: 2 CSS px at any zoom.
+      const edge = paintedLeftEdge(layer1, tr.findOne('.back'));
+      expect(edge.solid).toHaveLength(2 * edge.ratio);
+      expect(edge.solid.every(isSelectionBlue)).toBe(true);
     } finally {
       u1();
     }
@@ -1457,6 +1464,11 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
         expect(staticOutline.stroke()).toBe('#2563eb');
       });
       expect(stage2.findOne('Transformer').nodes()).toHaveLength(0);
+      // The outline sits in the scaled layer, so it divides by the stage scale to stay 2 CSS px.
+      const layer1 = stage2.getLayers()[1];
+      const edge = paintedLeftEdge(layer1, layer1.findOne('.selection-outline'));
+      expect(edge.solid).toHaveLength(2 * edge.ratio);
+      expect(edge.solid.every(isSelectionBlue)).toBe(true);
     } finally {
       u2();
     }
