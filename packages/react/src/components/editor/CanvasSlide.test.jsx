@@ -338,6 +338,28 @@ describe('CanvasSlide drag', () => {
     expect(onMarqueeSelect).toHaveBeenCalledWith(['a']);
   });
 
+  it('maps marquee selection through a scrolled slide frame', () => {
+    const onMarqueeSelect = vi.fn();
+    const { container } = render(
+      <div style={{ width: 300, height: 180, overflow: 'auto' }}>
+        <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={100}
+          selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />
+      </div>,
+    );
+    const scroller = container.firstChild;
+    scroller.scrollLeft = 200;
+    scroller.scrollTop = 50;
+    const frame = container.querySelector('.slide-frame');
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({
+      left: -200, top: -50, right: 760, bottom: 490, width: 960, height: 540,
+    });
+    const overlay = container.querySelector('.elements-overlay');
+    fire(overlay, 'pointerdown', { clientX: -180, clientY: -10 });
+    fire(window, 'pointermove', { clientX: -30, clientY: 70 });
+    fire(window, 'pointerup', { clientX: -30, clientY: 70 });
+    expect(onMarqueeSelect).toHaveBeenCalledWith(['a']);
+  });
+
   it('shift-marquee adds the swept elements to the current selection (does not replace)', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(

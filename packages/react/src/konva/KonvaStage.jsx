@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef } from 'react';
+import Konva from 'konva/lib/Core.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
-import 'konva/lib/Core.js';
 import 'konva/lib/DragAndDrop.js';
 import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
@@ -380,18 +380,26 @@ export default function KonvaStage({
     let frame = 0;
     let lastLeft = viewport.scrollLeft;
     let lastTop = viewport.scrollTop;
+    let pendingOffset = { left: lastLeft, top: lastTop };
     const onScroll = () => {
       const left = viewport.scrollLeft;
       const top = viewport.scrollTop;
       if (left === lastLeft && top === lastTop) return;
       lastLeft = left;
       lastTop = top;
+      pendingOffset = { left, top };
       if (gestureRef.current) cancelGesture({ restoreStart: true, draw: false });
       else clearStaticCache({ draw: false });
-      stage.position({ x: -left, y: -top });
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
+        const autoDrawEnabled = Konva.autoDrawEnabled;
+        Konva.autoDrawEnabled = false;
+        try {
+          stage.position({ x: -pendingOffset.left, y: -pendingOffset.top });
+        } finally {
+          Konva.autoDrawEnabled = autoDrawEnabled;
+        }
         stage.batchDraw();
       });
     };
