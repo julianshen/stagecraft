@@ -454,11 +454,11 @@ export default function KonvaStage({
     startStaticCache(nodeId, { prewarmPointerId: pointer.pointerId });
   }
 
-  function endGesture({ draw = true } = {}) {
+  function endGesture({ draw = true, clearCache = true } = {}) {
     const g = gestureRef.current;
     gestureRef.current = null;
     setGestureActive(false);
-    clearStaticCache({ draw });
+    if (clearCache) clearStaticCache({ draw });
     return g;
   }
 
@@ -499,8 +499,8 @@ export default function KonvaStage({
     }
   }
 
-  function cancelGesture({ restoreStart = true, draw = true } = {}) {
-    const g = endGesture({ draw });
+  function cancelGesture({ restoreStart = true, draw = true, clearCache = true } = {}) {
+    const g = endGesture({ draw, clearCache });
     if (!g) return;
     const tr = transformerRef.current;
     if (tr?.isTransforming?.()) {
@@ -529,7 +529,12 @@ export default function KonvaStage({
   useEffect(() => {
     cancelGesture({ restoreStart: false });
     return () => cancelGesture({ restoreStart: false });
-  }, [ownerKey, policyKey, revision, scene.slideId, readOnly, zoom, stageWidth, stageHeight]);
+  }, [ownerKey, policyKey, revision, scene.slideId, readOnly]);
+
+  useEffect(() => {
+    cancelGesture({ restoreStart: true, clearCache: false });
+    return () => cancelGesture({ restoreStart: true, clearCache: false });
+  }, [zoom, stageWidth, stageHeight]);
 
   useEffect(() => {
     cancelGesture({ restoreStart: true });
