@@ -789,8 +789,9 @@ export default function KonvaStage({
           })}
         </Layer>
         <Layer listening={selectedMovable}>
-          {selectedNode && (
+          {selectedNode && !selectedMovable && (
             <Rect
+              name="selection-outline"
               x={selectedNode.frame.x + selectedNode.frame.width / 2}
               y={selectedNode.frame.y + selectedNode.frame.height / 2}
               offsetX={selectedNode.frame.width / 2}

@@ -1319,6 +1319,128 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
   });
 
+  it('does not leave a stale selection frame ghost at the start position during drag', async () => {
+    // White background and transparent/no-fill object so the canvas background is clean white
+    const doc = createDocument({
+      slides: [{
+        id: 's1',
+        background: { type: 'solid', color: '#ffffff' },
+        objects: [{
+          id: 'ghost-target',
+          type: 'shape',
+          shape: 'rect',
+          fill: '#ffffff',
+          geometry: { x: 100 * PT, y: 100 * PT, width: 150 * PT, height: 100 * PT, rotation: 0 },
+          extensions: { stagecraftAuthored: true },
+        }],
+        extensions: { stagecraftAuthored: true },
+      }],
+    });
+    const editor = createEditor({
+      document: doc,
+      validateDocument,
+      plugins: [documentPlugin, presentationPlugin],
+    });
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    const canvas = await waitForKonvaCanvas(container);
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const stage = getStageForContainer(Konva, container);
+    const shapeNode = stage.findOne('.ghost-target');
+    const rect = canvas.getBoundingClientRect();
+
+    selectObject(container, 'ghost-target');
+    await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
+
+    let pos;
+    await waitFor(() => {
+      pos = shapeNode.getAbsolutePosition();
+      if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
+    });
+
+    // Sample pixel at left edge of the initial frame (x=100pt -> 133.3px, y=150pt -> 200px)
+    const scale = stage.scaleX();
+    const ratio = stage.getLayers()[0].getCanvas().getPixelRatio();
+    const startX = Math.round((100 * PT / PX) * scale * ratio);
+    const startY = Math.round((150 * PT / PX) * scale * ratio);
+
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0, buttons: 1,
+        clientX: rect.left + pos.x, clientY: rect.top + pos.y,
+      }));
+      window.dispatchEvent(new MouseEvent('mousemove', {
+        bubbles: true, cancelable: true, buttons: 1,
+        clientX: rect.left + pos.x + 80, clientY: rect.top + pos.y + 40,
+      }));
+    });
+    expect(shapeNode.isDragging()).toBe(true);
+
+    stage.draw();
+    const layer1Canvas = stage.getLayers()[1].getCanvas()._canvas;
+    const ctx1 = layer1Canvas.getContext('2d');
+    const midDragPixel = [...ctx1.getImageData(startX, startY, 1, 1).data];
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+    });
+
+    // In Layer 1 (overlay), before fix, the ghost Rect painted blue [37, 99, 235, 255].
+    // With fix, Layer 1 has no Rect at the old position, so pixels are transparent [0, 0, 0, 0].
+    expect(midDragPixel[3]).toBe(0);
+  });
+
+  it('renders blue outline at rest only when selection is read-only or non-movable, and exactly one Transformer border when movable', async () => {
+    // 1. Movable selection: Layer 1 has Transformer border, but no static Rect
+    const movableEditor = makeEditor([makeRect('m1', 100, 100, 150, 100)]);
+    const { container: c1, unmount: u1 } = render(
+      <EditorProvider editor={movableEditor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    try {
+      await waitForKonvaCanvas(c1);
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage1 = getStageForContainer(Konva, c1);
+      selectObject(c1, 'm1');
+      await waitFor(() => expect(stage1.findOne('Transformer').nodes().length).toBe(1));
+      const layer1 = stage1.getLayers()[1];
+      // Transformer is in Layer 1; standalone static selection Rect is NOT rendered
+      const staticOutline = layer1.findOne('.selection-outline');
+      expect(staticOutline).toBeFalsy();
+      expect(stage1.findOne('Transformer').nodes()).toHaveLength(1);
+    } finally {
+      u1();
+    }
+
+    // 2. Read-only selection: Transformer is not attached, but static selection Rect IS rendered
+    const readOnlyEditor = makeEditor([makeRect('ro1', 100, 100, 150, 100)]);
+    const { container: c2, unmount: u2 } = render(
+      <EditorProvider editor={readOnlyEditor}>
+        <PresentationEditor surface="konva" readOnly />
+      </EditorProvider>,
+    );
+    try {
+      await waitForKonvaCanvas(c2);
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage2 = getStageForContainer(Konva, c2);
+      selectObject(c2, 'ro1');
+      await waitFor(() => {
+        const layer1 = stage2.getLayers()[1];
+        const staticOutline = layer1.findOne('.selection-outline');
+        expect(staticOutline).toBeTruthy();
+        expect(staticOutline.stroke()).toBe('#2563eb');
+      });
+      expect(stage2.findOne('Transformer').nodes()).toHaveLength(0);
+    } finally {
+      u2();
+    }
+  });
+
   it('preserves overflowing static text ink outside frame bounds during a drag of another object', async () => {
     const overflowingText = {
       id: 't1',
