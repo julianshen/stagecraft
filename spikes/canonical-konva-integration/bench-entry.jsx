@@ -25,6 +25,44 @@ const timed = fn => {
 };
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(ts => resolve(ts)));
+const VIEWPORT = { width: 1600, height: 900 };
+
+function createViewportMount(zoom, scene) {
+  const slideWidth = 960 * zoom / 100;
+  const slideHeight = scene.height * slideWidth / scene.width;
+  const viewport = document.createElement('div');
+  Object.assign(viewport.style, {
+    position: 'relative', width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`,
+    overflow: 'auto', margin: '0', padding: '0',
+  });
+  const spacer = document.createElement('div');
+  Object.assign(spacer.style, {
+    position: 'relative', width: `${Math.max(VIEWPORT.width, slideWidth)}px`,
+    height: `${Math.max(VIEWPORT.height, slideHeight)}px`,
+  });
+  const stageHost = document.createElement('div');
+  Object.assign(stageHost.style, {
+    position: 'sticky', top: '0', left: '0', width: `${VIEWPORT.width}px`,
+    height: `${VIEWPORT.height}px`, display: 'flex', alignItems: 'center',
+    justifyContent: 'center', overflow: 'hidden',
+  });
+  spacer.appendChild(stageHost);
+  viewport.appendChild(spacer);
+  document.body.appendChild(viewport);
+  const viewportSize = {
+    width: Math.max(1, Math.round(Math.min(VIEWPORT.width, slideWidth))),
+    height: Math.max(1, Math.round(Math.min(VIEWPORT.height, slideHeight))),
+  };
+  return { viewport, stageHost, viewportSize, scrollContainerRef: { current: viewport } };
+}
+
+async function scrollPointIntoViewport(viewport, point) {
+  viewport.scrollLeft = Math.max(0, point.x - VIEWPORT.width + 80);
+  viewport.scrollTop = Math.max(0, point.y - VIEWPORT.height + 80);
+  viewport.dispatchEvent(new Event('scroll'));
+  await nextFrame();
+  await nextFrame();
+}
 
 function makeSceneObjects(count) {
   const objects = [];
@@ -118,7 +156,6 @@ function makeSceneObjects(count) {
 }
 
 async function measureWorkload(count) {
-  const container = document.getElementById('root');
   const objects = makeSceneObjects(count);
   const doc = createDocument({
     id: `bench-${count}`,
@@ -137,6 +174,7 @@ async function measureWorkload(count) {
 
   const ownerKey = {};
   const policyKey = {};
+  const viewportMount = createViewportMount(ZOOM_1600, { width: 1600, height: 900 });
   let root = null;
   let commitCalls = 0;
 
@@ -152,7 +190,7 @@ async function measureWorkload(count) {
     const scene = built.out.scene;
 
     const commit = timed(() => {
-      root = createRoot(container);
+      root = createRoot(viewportMount.stageHost);
       flushSync(() => {
         root.render(
           <KonvaStage
@@ -162,6 +200,8 @@ async function measureWorkload(count) {
             policyKey={policyKey}
             selectionId={objects[0].id}
             zoom={ZOOM_1600}
+            viewportSize={viewportMount.viewportSize}
+            scrollContainerRef={viewportMount.scrollContainerRef}
             readOnly={false}
             canMove={() => true}
             onSelect={() => {}}
@@ -216,6 +256,8 @@ async function measureWorkload(count) {
               policyKey={policyKey}
               selectionId={objects[0].id}
               zoom={ZOOM_1600}
+              viewportSize={viewportMount.viewportSize}
+              scrollContainerRef={viewportMount.scrollContainerRef}
               readOnly={false}
               canMove={() => true}
               onSelect={() => {}}
@@ -334,6 +376,7 @@ async function measureWorkload(count) {
     };
   } finally {
     if (root) flushSync(() => root.unmount());
+    viewportMount.viewport.remove();
   }
 }
 
