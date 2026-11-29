@@ -811,6 +811,7 @@ export default function KonvaStage({
             rotateEnabled={selectedRotatable}
             ignoreStroke
             borderStroke="#2563eb"
+            borderStrokeWidth={2 / Math.max(0.25, scale)}
             anchorStroke="#2563eb"
             anchorFill="#ffffff"
             anchorSize={8}

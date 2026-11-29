@@ -366,18 +366,29 @@ window.__runKonvaTransformerBench = async () => {
             bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
             clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 1,
           }));
-          // Click/pointerdown selects the unselected node and attaches Transformer
-          canvas.dispatchEvent(new MouseEvent('click', {
+          // In real browsers, pointerdown is followed immediately by mousedown which Konva listens to for selection
+          canvas.dispatchEvent(new MouseEvent('mousedown', {
             bubbles: true, cancelable: true,
-            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0,
+            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 1,
           }));
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
+        window.dispatchEvent(new MouseEvent('mouseup', {
+          bubbles: true, cancelable: true,
+          clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
+        }));
         window.dispatchEvent(new PointerEvent('pointerup', {
           bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
           clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
         }));
+        if (currentSelectionId !== objects[targetIdx].id) {
+          throw new Error(`Expected currentSelectionId to be ${objects[targetIdx].id}, got ${currentSelectionId}`);
+        }
+        const attachedNodes = stage.findOne('Transformer')?.nodes() ?? [];
+        if (attachedNodes.length !== 1 || attachedNodes[0] !== stage.findOne(`.${objects[targetIdx].id}`)) {
+          throw new Error(`Expected Transformer to be attached to ${objects[targetIdx].id}`);
+        }
         await nextFrame();
       }
 

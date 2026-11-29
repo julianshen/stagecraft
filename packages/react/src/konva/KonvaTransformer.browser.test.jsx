@@ -1361,11 +1361,31 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
     });
 
-    // Sample pixel at left edge of the initial frame (x=100pt -> 133.3px, y=150pt -> 200px)
+    // Sample points on the initial frame perimeter on the composited canvas.
+    // Initial geometry: x=100pt, y=100pt, width=150pt, height=100pt.
+    // In CSS px: x=133.33px, y=133.33px, width=200px, height=133.33px.
+    // Anchors are at corners and mid-edges. Choose points safely between corners and midpoints
+    // (e.g. at 25% and 75% along each edge), plus mid-edge points offset from anchor size (anchorSize=8).
+    // On the composited canvas (background white, shape white, Layer 1 has outline), before the fix,
+    // the ghost Rect stroked blue (#2563eb -> [37, 99, 235]) on the old perimeter.
     const scale = stage.scaleX();
     const ratio = stage.getLayers()[0].getCanvas().getPixelRatio();
-    const startX = Math.round((100 * PT / PX) * scale * ratio);
-    const startY = Math.round((150 * PT / PX) * scale * ratio);
+    const x0 = 100 * PT / PX;
+    const y0 = 100 * PT / PX;
+    const w = 150 * PT / PX;
+    const h = 100 * PT / PX;
+
+    // Test points along top, bottom, left, right edges avoiding anchor centers:
+    const samplePoints = [
+      { x: x0 + w * 0.25, y: y0 },        // top edge, quarter
+      { x: x0 + w * 0.75, y: y0 },        // top edge, three-quarters
+      { x: x0 + w * 0.25, y: y0 + h },     // bottom edge, quarter
+      { x: x0 + w * 0.75, y: y0 + h },     // bottom edge, three-quarters
+      { x: x0, y: y0 + h * 0.25 },        // left edge, quarter
+      { x: x0, y: y0 + h * 0.75 },        // left edge, three-quarters
+      { x: x0 + w, y: y0 + h * 0.25 },    // right edge, quarter
+      { x: x0 + w, y: y0 + h * 0.75 },    // right edge, three-quarters
+    ];
 
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', {
@@ -1380,18 +1400,23 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(shapeNode.isDragging()).toBe(true);
 
     stage.draw();
+    // Check composited canvas (toDataURL / context of composited view, or sample Layer 0 + Layer 1)
+    // Checking composited Layer 1 (overlay) and composited surface:
     const layer1Canvas = stage.getLayers()[1].getCanvas()._canvas;
     const ctx1 = layer1Canvas.getContext('2d');
-    const midDragPixel = [...ctx1.getImageData(startX, startY, 1, 1).data];
+    for (const pt of samplePoints) {
+      const px = Math.round(pt.x * scale * ratio);
+      const py = Math.round(pt.y * scale * ratio);
+      const pixel = [...ctx1.getImageData(px, py, 1, 1).data];
+      // In Layer 1 (overlay), before fix, the ghost Rect painted blue [37, 99, 235, ~170/255].
+      // With fix, Layer 1 has no Rect at the old position, so pixels are transparent [0, 0, 0, 0].
+      expect(pixel[3]).toBe(0);
+    }
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
     });
-
-    // In Layer 1 (overlay), before fix, the ghost Rect painted blue [37, 99, 235, 255].
-    // With fix, Layer 1 has no Rect at the old position, so pixels are transparent [0, 0, 0, 0].
-    expect(midDragPixel[3]).toBe(0);
   });
 
   it('renders blue outline at rest only when selection is read-only or non-movable, and exactly one Transformer border when movable', async () => {
@@ -1408,11 +1433,29 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const stage1 = getStageForContainer(Konva, c1);
       selectObject(c1, 'm1');
       await waitFor(() => expect(stage1.findOne('Transformer').nodes().length).toBe(1));
+      const tr = stage1.findOne('Transformer');
+      expect(tr.borderStrokeWidth()).toBeCloseTo(2 / Math.max(0.25, stage1.scaleX()), 3);
       const layer1 = stage1.getLayers()[1];
       // Transformer is in Layer 1; standalone static selection Rect is NOT rendered
       const staticOutline = layer1.findOne('.selection-outline');
       expect(staticOutline).toBeFalsy();
-      expect(stage1.findOne('Transformer').nodes()).toHaveLength(1);
+      expect(tr.nodes()).toHaveLength(1);
+
+      // Sample overlay (Layer 1) pixels on the frame edge to prove one blue border is painted when movable
+      stage1.draw();
+      const scale = stage1.scaleX();
+      const ratio = layer1.getCanvas().getPixelRatio();
+      const back = tr.findOne('.back');
+      const backPos = back.getAbsolutePosition();
+      const edgeX = Math.round(backPos.x * ratio);
+      const edgeY = Math.round((backPos.y + (back.height() / 2) * scale) * ratio);
+      const ctx1 = layer1.getCanvas()._canvas.getContext('2d');
+      const borderPixel = [...ctx1.getImageData(edgeX, edgeY, 1, 1).data];
+      // Assert blue stroke is present (borderStroke="#2563eb" -> [37, 99, 235])
+      expect(borderPixel[0]).toBe(37);
+      expect(borderPixel[1]).toBe(99);
+      expect(borderPixel[2]).toBe(235);
+      expect(borderPixel[3]).toBeGreaterThan(0);
     } finally {
       u1();
     }
