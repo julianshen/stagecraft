@@ -1411,25 +1411,29 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       selectObject(c1, 'm1');
       await waitFor(() => expect(stage1.findOne('Transformer').nodes().length).toBe(1));
       const tr = stage1.findOne('Transformer');
-      expect(tr.borderStrokeWidth()).toBeCloseTo(2 / Math.max(0.25, stage1.scaleX()), 3);
+      expect(stage1.scaleX()).not.toBe(1);
       const layer1 = stage1.getLayers()[1];
       // Transformer is in Layer 1; standalone static selection Rect is NOT rendered
       const staticOutline = layer1.findOne('.selection-outline');
       expect(staticOutline).toBeFalsy();
       expect(tr.nodes()).toHaveLength(1);
 
-      // Sample overlay (Layer 1) pixels on the frame edge to prove one blue border is painted when movable
+      // The Transformer draws in absolute (CSS px) coordinates, so the border is 2 CSS px
+      // at any zoom. Scan one overlay row across the left edge, clear of the anchors.
       stage1.draw();
-      const scale = stage1.scaleX();
       const ratio = layer1.getCanvas().getPixelRatio();
       const back = tr.findOne('.back');
       const backPos = back.getAbsolutePosition();
-      const edgeX = Math.round(backPos.x * ratio);
-      const edgeY = Math.round((backPos.y + (back.height() / 2) * scale) * ratio);
-      const ctx1 = layer1.getCanvas()._canvas.getContext('2d');
-      const borderPixel = [...ctx1.getImageData(edgeX, edgeY, 1, 1).data];
-      expect(borderPixel.slice(0, 3)).toEqual([37, 99, 235]);
-      expect(borderPixel[3]).toBeGreaterThan(0);
+      const rowY = Math.round((backPos.y + back.height() / 4) * ratio);
+      const scanFrom = Math.round((backPos.x - 8) * ratio);
+      const row = layer1.getCanvas()._canvas.getContext('2d')
+        .getImageData(scanFrom, rowY, Math.round(16 * ratio), 1).data;
+      const solid = [];
+      for (let i = 0; i < row.length; i += 4) {
+        if (row[i + 3] >= 128) solid.push([row[i], row[i + 1], row[i + 2]]);
+      }
+      expect(solid.length).toBe(2 * ratio);
+      expect(solid[0]).toEqual([37, 99, 235]);
     } finally {
       u1();
     }

@@ -16,6 +16,9 @@ import {
 } from './transformGeometry.js';
 
 const SELECTION_BLUE = '#2563eb';
+// CSS px. The Transformer draws in absolute coordinates; the outline Rect sits in the
+// scaled layer, so it divides by the stage scale.
+const SELECTION_BORDER_PX = 2;
 
 const frameBox = frame => ({
   centerX: frame.x + frame.width / 2,
@@ -581,7 +584,6 @@ export default function KonvaStage({
 
   const selectedNode = scene.nodes.find(n => n.id === selectionId) ?? null;
   const selectedMovable = selectedNode ? isMovable(selectedNode) : false;
-  const selectionStrokeWidth = 2 / Math.max(0.25, scale);
   const selectedRotatable = selectedNode ? isRotatable(selectedNode) : false;
 
   useEffect(() => {
@@ -803,7 +805,7 @@ export default function KonvaStage({
               height={selectedNode.frame.height}
               rotation={selectedNode.frame.rotation}
               stroke={SELECTION_BLUE}
-              strokeWidth={selectionStrokeWidth}
+              strokeWidth={SELECTION_BORDER_PX / Math.max(0.25, scale)}
               listening={false}
             />
           )}
@@ -814,7 +816,7 @@ export default function KonvaStage({
             rotateEnabled={selectedRotatable}
             ignoreStroke
             borderStroke={SELECTION_BLUE}
-            borderStrokeWidth={selectionStrokeWidth}
+            borderStrokeWidth={SELECTION_BORDER_PX}
             anchorStroke={SELECTION_BLUE}
             anchorFill="#ffffff"
             anchorSize={8}
