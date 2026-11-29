@@ -47,8 +47,6 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const fallbackLayout = stageViewportLayout(zoom, scene);
-
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -68,11 +66,7 @@ export default function KonvaSurfaceShell({
     };
   }, []);
 
-  const layout = stageViewportLayout(zoom, scene, viewportSize ?? {
-    width: fallbackLayout.slideWidth,
-    height: fallbackLayout.slideHeight,
-  });
-  const hasMeasuredViewport = viewportSize?.width > 0 && viewportSize?.height > 0;
+  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
 
   return (
     <div className="stagecraft-konva-surface">
@@ -113,32 +107,30 @@ export default function KonvaSurfaceShell({
             }}
           />
           <div className="stagecraft-konva-stage-viewport stagecraft-konva-paper" style={{ width: `${layout.viewportWidth}px`, height: `${layout.viewportHeight}px`, touchAction: 'none' }}>
-              {hasMeasuredViewport && (
-                <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
-                  <KonvaStage
-                    scene={scene}
-                    revision={revision}
-                    ownerKey={ownerKey}
-                    policyKey={policyKey}
-                    selectionId={selectionId}
-                    zoom={zoom}
-                    layout={layout}
-                    scrollContainerRef={viewportRef}
-                    readOnly={readOnly}
-                    canMove={canMove}
-                    canRotate={canRotate}
-                    isGestureActiveRef={isGestureActiveRef}
-                    fontEpochBump={fontEpochBump}
-                    cancelToken={cancelToken}
-                    invalidateGestureRef={invalidateGestureRef}
-                    cancelGestureRef={cancelGestureRef}
-                    onSelect={onSelect}
-                    onMove={onMove}
-                    onRequestTextEdit={onRequestTextEdit}
-                    onError={onError}
-                  />
-                </KonvaErrorBoundary>
-              )}
+            <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
+              <KonvaStage
+                scene={scene}
+                revision={revision}
+                ownerKey={ownerKey}
+                policyKey={policyKey}
+                selectionId={selectionId}
+                zoom={zoom}
+                layout={layout}
+                scrollContainerRef={viewportRef}
+                readOnly={readOnly}
+                canMove={canMove}
+                canRotate={canRotate}
+                isGestureActiveRef={isGestureActiveRef}
+                fontEpochBump={fontEpochBump}
+                cancelToken={cancelToken}
+                invalidateGestureRef={invalidateGestureRef}
+                cancelGestureRef={cancelGestureRef}
+                onSelect={onSelect}
+                onMove={onMove}
+                onRequestTextEdit={onRequestTextEdit}
+                onError={onError}
+              />
+            </KonvaErrorBoundary>
           </div>
         </div>
       </div>

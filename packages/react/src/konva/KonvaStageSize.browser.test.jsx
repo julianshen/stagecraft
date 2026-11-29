@@ -109,8 +109,8 @@ describe('Konva viewport-sized stage', () => {
       const viewport = host.querySelector('.stagecraft-konva-scroll-viewport');
       const stage = getStageForContainer(Konva, host);
       const ratio = window.devicePixelRatio || 1;
-      expect(stage.width()).toBeLessThanOrEqual(viewport.clientWidth);
-      expect(stage.height()).toBeLessThanOrEqual(viewport.clientHeight);
+      expect(stage.width()).toBe(viewport.clientWidth);
+      expect(stage.height()).toBe(viewport.clientHeight);
       expect(Math.max(...widthWrites)).toBeLessThanOrEqual(Math.ceil(viewport.clientWidth * ratio));
       expect(Math.max(...heightWrites)).toBeLessThanOrEqual(Math.ceil(viewport.clientHeight * ratio));
     } finally {
