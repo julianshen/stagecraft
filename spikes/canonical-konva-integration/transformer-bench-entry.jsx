@@ -2,9 +2,12 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import Konva from 'konva/lib/Core.js';
-import { createDocument } from '@stagecraft/core/document';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import KonvaStage from '../../packages/react/src/konva/KonvaStage.jsx';
+import { EditorProvider } from '../../packages/react/src/EditorProvider.jsx';
+import { PresentationEditor } from '../../packages/react/src/PresentationEditor.jsx';
 
 const PT = 12700;
 const ZOOM_1600 = (1600 / 960) * 100;
@@ -246,23 +249,8 @@ window.__runKonvaTransformerBench = async () => {
         resizeRafIntervalMs.push(performance.now() - t0);
       }
       const wasTransforming = tr.isTransforming();
-      const layers = stage.getLayers().map((l, idx) => {
-        const sc = l.getCanvas();
-        const hc = l.getHitCanvas();
-        return {
-          index: idx,
-          sceneBytes: 4 * sc.width * sc.height,
-          hitBytes: 4 * hc.width * hc.height,
-        };
-      });
-      const bufferHitBytes = stage.bufferHitCanvas ? 4 * stage.bufferHitCanvas.width * stage.bufferHitCanvas.height : 0;
-      const layerBackingBytes = layers.reduce((acc, l) => acc + l.sceneBytes + l.hitBytes, 0) + bufferHitBytes;
-      const cacheImgs = stage.find('.__konva-static-cache');
-      const gestureCacheBytes = cacheImgs.reduce((acc, n) => {
-        const img = n.image();
-        return acc + (img ? 4 * img.width * img.height : 0);
-      }, 0);
-      const totalBackingWithCacheBytes = layerBackingBytes + gestureCacheBytes;
+      // Read before the Escape below, which cancels the gesture and clears the cache.
+      const memory = memoryFor(stage);
 
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
@@ -272,6 +260,7 @@ window.__runKonvaTransformerBench = async () => {
         label,
         selectionIndex: selectionIdx,
         count: 256,
+        zoom,
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
@@ -279,14 +268,7 @@ window.__runKonvaTransformerBench = async () => {
         wasTransforming,
         pointerDownFrameMs: stats(pointerDownFrameMs),
         firstMoveFrameMs: stats(firstMoveFrameMs),
-        memory: {
-          layerCount: layers.length,
-          cacheImageCount: cacheImgs.length,
-          layerBackingBytes,
-          gestureCacheBytes,
-          totalBackingWithCacheBytes,
-          totalBackingWithCacheMB: Number((totalBackingWithCacheBytes / (1024 * 1024)).toFixed(2)),
-        },
+        memory,
         drag: {
           handlerMs: stats(dragHandlerMs),
           paintMs: stats(dragPaintMs),
@@ -308,20 +290,59 @@ window.__runKonvaTransformerBench = async () => {
     }
   };
 
-  const measureUnselectedPointerDownCase = async (label, initialIdx, targetIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
+  const memoryFor = stage => {
+    const layers = stage.getLayers();
+    const bufferHitBytes = stage.bufferHitCanvas ? 4 * stage.bufferHitCanvas.width * stage.bufferHitCanvas.height : 0;
+    const layerBackingBytes = layers.reduce((acc, l) => {
+      const sc = l.getCanvas();
+      const hc = l.getHitCanvas();
+      return acc + 4 * sc.width * sc.height + 4 * hc.width * hc.height;
+    }, 0) + bufferHitBytes;
+    const cacheImgs = stage.find('.__konva-static-cache');
+    const gestureCacheBytes = cacheImgs.reduce((acc, n) => {
+      const img = n.image();
+      return acc + (img ? 4 * img.width * img.height : 0);
+    }, 0);
+    const totalBackingWithCacheBytes = layerBackingBytes + gestureCacheBytes;
+    return {
+      layerCount: layers.length,
+      cacheImageCount: cacheImgs.length,
+      layerBackingBytes,
+      gestureCacheBytes,
+      totalBackingWithCacheBytes,
+      totalBackingWithCacheMB: Number((totalBackingWithCacheBytes / (1024 * 1024)).toFixed(2)),
+    };
+  };
+
+  // The stage that owns the canvas we dispatch on, proven to live inside this case's host, so a
+  // stage left behind by an earlier case (or a second canvas in the editor) can never be timed.
+  const stageForCanvas = (host, canvas) => {
+    const content = canvas.closest('.konvajs-content');
+    if (!content || !host.contains(content)) return null;
+    const matches = Konva.stages.filter(s => s.content === content);
+    return matches.length === 1 ? matches[0] : null;
+  };
+
+  // A press on an unselected object selects it without capturing: the capture is deferred to
+  // the first move. Each sample times the press and that move separately, asserts the snapshot
+  // count at both steps, and checks the selection plus Transformer before moving.
+  //
+  // The bench grid overlaps (each object is a transparent hit rect on its frame), so a press
+  // point is only used when Konva hit-tests it to the intended node; the chosen object ids are
+  // recorded in the result.
+  const measureUnselectedPressCase = async (label, initialIdx, targetIdx, zoom = ZOOM_1600, { disableCache = false, surface = 'stage' } = {}) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
 
     try {
-      let currentSelectionId = objects[initialIdx].id;
+      let currentSelectionId = null;
       // Stable identities, as PresentationEditor memoizes them: a fresh ownerKey or
       // policyKey on the selection re-render would cancel the gesture and rebuild the
       // paint environment inside the timed press.
       const ownerKey = {};
       const policyKey = {};
       const allow = () => true;
-      const onSelect = id => { currentSelectionId = id; renderStage(id); };
       const renderStage = selId => {
         flushSync(() => {
           root.render(
@@ -335,15 +356,64 @@ window.__runKonvaTransformerBench = async () => {
               readOnly={false}
               canMove={allow}
               canRotate={allow}
-              onSelect={onSelect}
+              onSelect={id => { currentSelectionId = id; renderStage(id); }}
               onMove={allow}
             />,
           );
         });
       };
-      renderStage(currentSelectionId);
+      const waitFor = async (predicate, what, timeout = 8000) => {
+        const start = performance.now();
+        for (;;) {
+          const value = predicate();
+          if (value) return value;
+          if (performance.now() - start > timeout) throw new Error(`Timed out waiting for ${what}`);
+          await nextFrame();
+        }
+      };
+      if (surface === 'editor') {
+        // Same case through the real editor, which owns its stage, selection state and
+        // memoized ownerKey/policyKey. Its selection render lands on a later task than the press.
+        const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+        flushSync(() => {
+          root.render(<EditorProvider editor={editor}><PresentationEditor surface="konva" /></EditorProvider>);
+        });
+        // Match the stage-only case's zoom, so the two surfaces are measured at the same stage size.
+        const viewTab = [...host.querySelectorAll('button[role="tab"]')].find(b => b.textContent.trim() === 'View');
+        if (!viewTab) throw new Error('Bench editor: View tab not found');
+        viewTab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const zoomInput = await waitFor(
+          () => host.querySelector('input[aria-label="Zoom"]'),
+          'the bench zoom control',
+        );
+        const setInputValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setInputValue.call(zoomInput, String(zoom));
+        zoomInput.dispatchEvent(new Event('input', { bubbles: true }));
+        zoomInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      } else {
+        renderStage(null);
+      }
 
-      const stage = Konva.stages.at(-1);
+      // One task hop without the rAF wait, for bracketing work React schedules. A single channel
+      // serves the whole case so the bracket times React's work, not channel construction.
+      const hopChannel = new MessageChannel();
+      const hopWaiters = [];
+      hopChannel.port1.onmessage = () => { hopWaiters.shift()?.(); };
+      const settleHop = () => new Promise(resolve => { hopWaiters.push(resolve); hopChannel.port2.postMessage(null); });
+      // The editor mounts its Konva surface asynchronously, so the canvas and its stage are awaited.
+      const canvas = await waitFor(
+        () => host.querySelector('.stagecraft-konva-paper canvas') ?? host.querySelector('canvas'),
+        'the bench canvas',
+      );
+      // The stage that owns the canvas we dispatch on, proven to live inside this case's host,
+      // so a stage left behind by an earlier case (or a second canvas) can never be timed.
+      const stage = await waitFor(() => stageForCanvas(host, canvas), 'exactly one stage for the bench canvas');
+      const expectedStageWidth = Math.round(960 * zoom / 100);
+      if (stage.width() !== expectedStageWidth) {
+        throw new Error(`Expected a ${expectedStageWidth}px stage for zoom ${zoom}, got ${stage.width()}`);
+      }
+      const layer0Ctx = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
       if (disableCache) {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
       }
@@ -353,62 +423,189 @@ window.__runKonvaTransformerBench = async () => {
         await nextFrame();
       }
 
-      const canvas = stage.getContent().querySelector('canvas');
-      const layer0Ctx = canvas.getContext('2d');
-      const rect = canvas.getBoundingClientRect();
-      const targetNode = stage.findOne(`.${objects[targetIdx].id}`);
-      const targetPos = targetNode.getAbsolutePosition();
+      const hitPoints = new Map();
+      const hitPointFor = nodeId => {
+        if (hitPoints.has(nodeId)) return hitPoints.get(nodeId);
+        const node = stage.findOne(`.${nodeId}`);
+        let found = null;
+        if (node) {
+          const box = node.getClientRect({ skipStroke: true });
+          const fractions = [
+            [0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75],
+            [0.25, 0.25], [0.75, 0.75], [0.25, 0.75], [0.75, 0.25],
+            [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9],
+          ];
+          for (const [fx, fy] of fractions) {
+            const pos = { x: box.x + box.width * fx, y: box.y + box.height * fy };
+            if (stage.getIntersection(pos) === node) { found = pos; break; }
+          }
+        }
+        hitPoints.set(nodeId, found);
+        return found;
+      };
+
+      // Prefer the requested target; fall back to the next hittable object so the case never
+      // times a press that lands on a neighbour.
+      const pickObject = (from, skipId) => {
+        for (let k = 0; k < objects.length; k++) {
+          const candidate = objects[(from + k) % objects.length];
+          if (candidate.id === skipId) continue;
+          if (hitPointFor(candidate.id)) return candidate.id;
+        }
+        throw new Error(`No hittable bench object for a ${surface} press`);
+      };
+      const initialId = pickObject(initialIdx);
+      const targetId = pickObject(targetIdx, initialId);
+      // Resolved once: the bracket loop must time React's work, not a 256-node lookup.
+      const targetNode = stage.findOne(`.${targetId}`);
+
+      const pressAt = (nodeId, pointerId) => {
+        const pos = hitPointFor(nodeId);
+        if (!pos) throw new Error(`Bench node ${nodeId} is not hittable`);
+        canvas.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+          clientX: rect.left + pos.x, clientY: rect.top + pos.y, button: 0, buttons: 1,
+        }));
+        canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true,
+          clientX: rect.left + pos.x, clientY: rect.top + pos.y, button: 0, buttons: 1,
+        }));
+        return pos;
+      };
+      const release = (pos, pointerId) => {
+        window.dispatchEvent(new MouseEvent('mouseup', {
+          bubbles: true, cancelable: true, clientX: rect.left + pos.x, clientY: rect.top + pos.y, button: 0, buttons: 0,
+        }));
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+          clientX: rect.left + pos.x, clientY: rect.top + pos.y, button: 0, buttons: 0,
+        }));
+      };
+      const transformerTargets = () => stage.findOne('Transformer')?.nodes() ?? [];
+      const selectByPress = async nodeId => {
+        const attached = transformerTargets();
+        if (attached.length === 1 && attached[0] === stage.findOne(`.${nodeId}`)) {
+          currentSelectionId = nodeId;
+          return;
+        }
+        const pos = pressAt(nodeId, 900);
+        release(pos, 900);
+        currentSelectionId = nodeId;
+        await nextFrame();
+      };
+
+      if (surface === 'stage') {
+        renderStage(initialId);
+        await nextFrame();
+      } else {
+        await selectByPress(initialId);
+      }
 
       const pointerDownFrameMs = [];
+      const firstMoveFrameMs = [];
+      const selectionLatencyMs = [];
+      const selectionRenderTaskMs = [];
+      let bracketProbe = null;
+      let memory = null;
       for (let i = 0; i < 20; i++) {
-        // Reset selection back to initialIdx before each pointerdown
-        if (currentSelectionId !== objects[initialIdx].id) {
-          renderStage(objects[initialIdx].id);
-          stage.draw();
-          await nextFrame();
-        }
+        await selectByPress(initialId);
         const pointerId = i + 200;
+        let pos = null;
+        const pressStart = performance.now();
         pointerDownFrameMs.push(timed(() => {
-          canvas.dispatchEvent(new PointerEvent('pointerdown', {
-            bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
-            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 1,
-          }));
-          // In real browsers, pointerdown is followed immediately by mousedown which Konva listens to for selection
-          canvas.dispatchEvent(new MouseEvent('mousedown', {
-            bubbles: true, cancelable: true,
-            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 1,
+          pos = pressAt(targetId, pointerId);
+          stage.draw();
+          layer0Ctx.getImageData(0, 0, 1, 1);
+        }).ms);
+        const pressEndedAt = performance.now();
+        // The bare stage selects inside the press (its host re-renders through flushSync); the
+        // editor routes selection through its own commands, so the re-render and the Transformer
+        // attach land on later tasks, so two numbers are bracketed with MessageChannel hops:
+        //   selectionRenderTaskMs — from the hop that precedes the detection to the detection,
+        //     i.e. the task(s) that committed the selection (the press task is excluded), plus the
+        //     draw and flush that follow. This is the per-frame budget candidate.
+        //   selectionLatencyMs — press start to selection committed and re-drawn. Spans several
+        //     tasks, so it is click-to-selection latency, not a frame budget.
+        if (surface === 'editor') {
+          // The hop is posted, React's commit runs, then our message resolves — so the bracket is
+          // measured from the moment the hop was posted, not from when it resolved.
+          let bracketFrom = performance.now();
+          let renderTaskMs = 0;
+          let detected = false;
+          for (let hop = 0; hop < 240; hop++) {
+            const attachedNow = transformerTargets();
+            if (attachedNow.length === 1 && attachedNow[0] === targetNode) {
+              renderTaskMs = performance.now() - bracketFrom;
+              detected = true;
+              break;
+            }
+            bracketFrom = performance.now();
+            await settleHop();
+          }
+          if (!detected) {
+            throw new Error(`Timed out waiting for the Transformer on ${targetId} after the editor press`);
+          }
+          const detectedMs = performance.now() - pressStart;
+          const drawFlushMs = timed(() => {
+            stage.draw();
+            layer0Ctx.getImageData(0, 0, 1, 1);
+          }).ms;
+          selectionLatencyMs.push(Number((detectedMs + drawFlushMs).toFixed(3)));
+          selectionRenderTaskMs.push(Number((renderTaskMs + drawFlushMs).toFixed(3)));
+          if (!bracketProbe && renderTaskMs > 0.5) {
+            bracketProbe = {
+              sampleIndex: i,
+              pressFrameMs: Number(pointerDownFrameMs[i].toFixed(3)),
+              pressEndedOffsetMs: Number((pressEndedAt - pressStart).toFixed(3)),
+              renderTaskMs: Number(renderTaskMs.toFixed(3)),
+              drawFlushMs: Number(drawFlushMs.toFixed(3)),
+            };
+          }
+        }
+        if (stage.find('.__konva-static-cache').length !== 0) {
+          throw new Error('A press that changes selection must not keep a static snapshot');
+        }
+        const attached = transformerTargets();
+        if (attached.length !== 1 || attached[0] !== targetNode) {
+          const ids = attached.map(n => n.name()).join(', ');
+          throw new Error(`Expected the Transformer on ${targetId} after the ${surface} press, got [${ids}] (selection ${currentSelectionId})`);
+        }
+        currentSelectionId = targetId;
+        firstMoveFrameMs.push(timed(() => {
+          window.dispatchEvent(new MouseEvent('mousemove', {
+            bubbles: true, cancelable: true, buttons: 1,
+            clientX: rect.left + pos.x + 32, clientY: rect.top + pos.y,
           }));
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
         }).ms);
-        const snapshots = stage.find('.__konva-static-cache').length;
-        if (disableCache ? snapshots !== 0 : snapshots === 0) {
-          throw new Error(`Expected ${disableCache ? 'no' : 'a'} static snapshot after the press, got ${snapshots}`);
+        const afterMove = stage.find('.__konva-static-cache').length;
+        if (disableCache ? afterMove !== 0 : afterMove === 0) {
+          throw new Error(`Expected ${disableCache ? 'no' : 'a'} lazy snapshot after the first move, got ${afterMove}`);
         }
-        window.dispatchEvent(new MouseEvent('mouseup', {
-          bubbles: true, cancelable: true,
-          clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
-        }));
-        window.dispatchEvent(new PointerEvent('pointerup', {
-          bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
-          clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
-        }));
-        if (currentSelectionId !== objects[targetIdx].id) {
-          throw new Error(`Expected currentSelectionId to be ${objects[targetIdx].id}, got ${currentSelectionId}`);
-        }
-        const attachedNodes = stage.findOne('Transformer')?.nodes() ?? [];
-        if (attachedNodes.length !== 1 || attachedNodes[0] !== stage.findOne(`.${objects[targetIdx].id}`)) {
-          throw new Error(`Expected Transformer to be attached to ${objects[targetIdx].id}`);
-        }
+        if (!memory) memory = memoryFor(stage);
+        // Cancel rather than commit so the node returns to its start box and the hit points
+        // stay valid across samples.
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        release(pos, pointerId);
         await nextFrame();
       }
 
       return {
         label,
+        surface,
+        zoom,
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
-        samples: { warmup: 10, pointerDown: 20 },
+        samples: { warmup: 10, pointerDown: 20, firstMove: 20 },
+        initialObjectId: initialId,
+        targetObjectId: targetId,
         pointerDownFrameMs: stats(pointerDownFrameMs),
+        firstMoveFrameMs: stats(firstMoveFrameMs),
+        selectionLatencyMs: selectionLatencyMs.length > 0 ? stats(selectionLatencyMs) : null,
+        selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
+        bracketProbe,
+        memory,
       };
     } finally {
       flushSync(() => root.unmount());
@@ -423,8 +620,10 @@ window.__runKonvaTransformerBench = async () => {
     middle: await measureCase('middle-o128', 128),
     middleUncached: await measureCase('middle-o128-uncached', 128, ZOOM_1600, { disableCache: true }),
   };
-  results.unselectedPointerDown = await measureUnselectedPointerDownCase('unselected-o128', 0, 128);
-  results.unselectedPointerDownUncached = await measureUnselectedPointerDownCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
+  results.unselectedPointerDown = await measureUnselectedPressCase('unselected-o128', 0, 128);
+  results.unselectedPointerDownUncached = await measureUnselectedPressCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
+  results.unselectedEditorPointerDown = await measureUnselectedPressCase('unselected-editor-o128', 0, 128, ZOOM_1600, { surface: 'editor' });
+  results.unselectedEditorPointerDownUncached = await measureUnselectedPressCase('unselected-editor-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true, surface: 'editor' });
   if (window.devicePixelRatio >= 2) {
     results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
     results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });

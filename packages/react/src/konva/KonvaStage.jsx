@@ -557,6 +557,16 @@ export default function KonvaStage({
     const target = event.target;
     const pressedNode = sceneRef.current?.nodes.find(node => shapeRefs.current.get(node.id) === target);
     if (pressedNode) {
+      // A press that moves the selection would stack the capture on the press; the selection
+      // re-render is the expensive part there (through PresentationEditor it lands on a later
+      // task). Capture lazily on the first move instead. The anchor branch below always passes
+      // the already-selected id, so it keeps its prewarm. A live gesture keeps its snapshot: a
+      // second primary pointer (a pen is primary for its own pointer type) can press another
+      // node mid-drag.
+      if (pressedNode.id !== selectionId) {
+        if (!gestureRef.current) clearStaticCache();
+        return;
+      }
       prewarmStaticCache(pressedNode.id, event);
       return;
     }

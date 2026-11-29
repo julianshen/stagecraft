@@ -2063,10 +2063,193 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
-  it('keeps an unselected node prewarm through selection and reuses it for the first drag frame', async () => {
+  it('keeps the press snapshot for an already-selected node and does not recapture on the first move', async () => {
+    const onMove = vi.fn(() => true);
+    const view = await mountPointerCacheStage({ selectionId: 'active', onMove });
+    const toCanvas = vi.spyOn(view.layer, 'toCanvas');
+    try {
+      const rect = view.canvas.getBoundingClientRect();
+      const point = view.activeNode.getAbsolutePosition();
+      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      const pressCaptures = toCanvas.mock.calls.length;
+      expect(pressCaptures).toBeGreaterThan(0);
+      act(() => {
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + point.x, clientY: rect.top + point.y,
+        }));
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true, cancelable: true, buttons: 1,
+          clientX: rect.left + point.x + 32, clientY: rect.top + point.y,
+        }));
+      });
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      expect(toCanvas).toHaveBeenCalledTimes(pressCaptures);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(view.pointer('pointerup'));
+      });
+      expect(onMove).toHaveBeenCalledTimes(1);
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not snapshot a press that changes selection, and still selects the pressed node', async () => {
+    const onSelect = vi.fn();
+    let selectedId = 'active';
+    let view;
+    view = await mountPointerCacheStage({
+      selectionId: selectedId,
+      onSelect: id => { selectedId = id; onSelect(id); },
+      children: (KonvaStage, props) => <KonvaStage {...props} selectionId={selectedId} onSelect={id => {
+        selectedId = id;
+        onSelect(id);
+        view?.rerender(<div className="stagecraft-konva-paper"><KonvaStage {...props} selectionId={selectedId} onSelect={id2 => { selectedId = id2; onSelect(id2); }} /></div>);
+      }} />,
+    });
+    const toCanvas = vi.spyOn(view.layer, 'toCanvas');
+    try {
+      const rect = view.canvas.getBoundingClientRect();
+      const staticNode = view.stage.findOne('.static');
+      let pressed;
+      await waitFor(() => {
+        pressed = staticNode.getAbsolutePosition();
+        if (view.stage.getIntersection(pressed) !== staticNode) throw new Error('static hit not ready');
+      });
+      act(() => {
+        view.canvas.dispatchEvent(view.pointer('pointerdown', pressed.x, pressed.y));
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + pressed.x, clientY: rect.top + pressed.y,
+        }));
+      });
+      // The press moves the selection, so the capture is deferred to the first move.
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(toCanvas).not.toHaveBeenCalled();
+      expect(onSelect).toHaveBeenCalledWith('static');
+      await waitFor(() => expect(view.stage.findOne('Transformer').nodes()).toHaveLength(1));
+      expect(view.stage.findOne('Transformer').nodes()[0]).toBe(staticNode);
+      expect(staticNode.visible()).toBe(true);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not drop a live gesture snapshot when a second primary pointer presses another node', async () => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const { default: KonvaStage } = await import('./KonvaStage.jsx');
+    const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+    // Pin DPR too: a leaked ratio from another test would push one slice past the cap and skip
+    // caching entirely instead of taking the reduced-slice path.
+    const prevRatio = Konva.pixelRatio;
+    Konva.pixelRatio = 1;
+    // At zoom 400 the two native slices exceed the 30 MB cap, so only the larger (above) slice is
+    // cached and the below slice's objects stay live and hit-testable mid-gesture — the only place
+    // a second primary pointer (a pen is primary for its own pointer type) can press another node.
+    const scene = buildCanonicalScene(makeDoc([
+      makeRect('live', 100, 100, 120, 80),
+      makeRect('active', 320, 100, 200, 100),
+      makeRect('b', 640, 100, 80, 60),
+      makeRect('far', 1750, 950, 60, 40),
+    ]), 's1').scene;
+    // Pin the viewport so the capture rect (viewport + one viewport of margin) is 3200x1800 px:
+    // two such slices exceed the 30 MB cap while one fits, which is the reduced-slice path.
+    const prevInnerW = window.innerWidth;
+    const prevInnerH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    const onMove = vi.fn(() => true);
+    const { container, unmount } = render(
+      <div className="stagecraft-konva-paper" style={{ position: 'fixed', top: 0, left: 0 }}>
+        <KonvaStage
+          scene={scene}
+          revision={0}
+          ownerKey={{}}
+          policyKey={{}}
+          selectionId="active"
+          zoom={400}
+          canMove={() => true}
+          canRotate={() => true}
+          onSelect={() => {}}
+          onMove={onMove}
+        />
+      </div>,
+    );
+    try {
+      const canvas = await waitForKonvaCanvas(container);
+      const stage = getStageForContainer(Konva, container);
+      const activeNode = stage.findOne('.active');
+      const toCanvas = vi.spyOn(activeNode.getLayer(), 'toCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const start = activeNode.getAbsolutePosition();
+      act(() => {
+        canvas.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', isPrimary: true,
+          button: 0, buttons: 1, clientX: rect.left + start.x, clientY: rect.top + start.y,
+        }));
+        canvas.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1,
+          clientX: rect.left + start.x, clientY: rect.top + start.y,
+        }));
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true, cancelable: true, buttons: 1,
+          clientX: rect.left + start.x + 32, clientY: rect.top + start.y,
+        }));
+      });
+
+      // Identify the gesture's cache image, so a clear-and-recapture cannot look like survival.
+      let cacheImage = null;
+      // The capture at zoom 400 is a large canvas, so allow the first drag frame room to land.
+      await waitFor(() => {
+        const images = stage.find('.__konva-static-cache');
+        expect(images).toHaveLength(1);
+        cacheImage = images[0];
+      }, { timeout: 5000 });
+      const capturesBeforePen = toCanvas.mock.calls.length;
+
+      // The reduced slice leaves this node live, which is what a real pen press could hit; the press
+      // itself is dispatched with an explicit target so the test never depends on hit-graph timing.
+      const liveNode = stage.findOne('.live');
+      expect(liveNode.visible()).toBe(true);
+
+      // Nothing draws or moves between this press and the assertions, so no recapture can hide a clear.
+      act(() => {
+        stage.fire('pointerdown', {
+          evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 4242, pointerType: 'pen' },
+          target: liveNode,
+        });
+      });
+
+      const afterPen = stage.find('.__konva-static-cache');
+      expect(afterPen).toHaveLength(1);
+      expect(afterPen[0]).toBe(cacheImage);
+      expect(cacheImage.getStage()).toBe(stage);
+      expect(toCanvas).toHaveBeenCalledTimes(capturesBeforePen);
+
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', isPrimary: true,
+          button: 0, buttons: 0, clientX: rect.left + start.x + 32, clientY: rect.top + start.y,
+        }));
+      });
+      expect(onMove).toHaveBeenCalledTimes(1);
+      expect(stage.find('.__konva-static-cache')).toHaveLength(0);
+    } finally {
+      unmount();
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevInnerW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerH });
+      Konva.pixelRatio = prevRatio;
+    }
+  });
+
+  it('captures lazily on the first move after a selection-changing press, once per gesture', async () => {
     const onMove = vi.fn(() => true);
     const onSelect = vi.fn();
-    let selectedId = null;
+    let selectedId = 'active';
     let view;
     view = await mountPointerCacheStage({
       selectionId: selectedId,
@@ -2081,28 +2264,41 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const toCanvas = vi.spyOn(view.layer, 'toCanvas');
     try {
       const rect = view.canvas.getBoundingClientRect();
-      const point = view.activeNode.getAbsolutePosition();
-      act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown')); });
-      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
+      const staticNode = view.stage.findOne('.static');
+      let pressed;
+      await waitFor(() => {
+        pressed = staticNode.getAbsolutePosition();
+        if (view.stage.getIntersection(pressed) !== staticNode) throw new Error('static hit not ready');
+      });
       act(() => {
+        view.canvas.dispatchEvent(view.pointer('pointerdown', pressed.x, pressed.y));
         view.canvas.dispatchEvent(new MouseEvent('mousedown', {
           bubbles: true, cancelable: true, button: 0, buttons: 1,
-          clientX: rect.left + point.x, clientY: rect.top + point.y,
+          clientX: rect.left + pressed.x, clientY: rect.top + pressed.y,
         }));
       });
-      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
-      const captureCount = toCanvas.mock.calls.length;
-      expect(captureCount).toBeGreaterThan(0);
-      expect(onSelect).toHaveBeenCalledWith('active');
+      expect(view.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(toCanvas).not.toHaveBeenCalled();
 
       act(() => {
         window.dispatchEvent(new MouseEvent('mousemove', {
           bubbles: true, cancelable: true, buttons: 1,
-          clientX: rect.left + point.x + 32, clientY: rect.top + point.y,
+          clientX: rect.left + pressed.x + 32, clientY: rect.top + pressed.y,
         }));
       });
-      expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
-      expect(toCanvas).toHaveBeenCalledTimes(captureCount);
+      expect(view.stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+      const moveCaptures = toCanvas.mock.calls.length;
+      expect(moveCaptures).toBeGreaterThan(0);
+
+      // A second move must reuse the gesture cache, not capture again.
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mousemove', {
+          bubbles: true, cancelable: true, buttons: 1,
+          clientX: rect.left + pressed.x + 48, clientY: rect.top + pressed.y,
+        }));
+      });
+      expect(toCanvas).toHaveBeenCalledTimes(moveCaptures);
+
       act(() => {
         window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
         window.dispatchEvent(view.pointer('pointerup'));
