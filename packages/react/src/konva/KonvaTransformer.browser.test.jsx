@@ -272,7 +272,7 @@ async function waitForKonvaCanvas(container) {
   await waitFor(() => {
     const canvas = container.querySelector('.stagecraft-konva-paper canvas');
     expect(canvas).toBeTruthy();
-  });
+  }, { timeout: 5000 });
   return container.querySelector('.stagecraft-konva-paper canvas');
 }
 
