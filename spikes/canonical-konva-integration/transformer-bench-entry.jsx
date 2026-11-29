@@ -304,6 +304,7 @@ window.__runKonvaTransformerBench = async () => {
     results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
     results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
     results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
+    results.middleZoom400Uncached = await measureCase('middle-z400-o128-uncached', 128, 400, { disableCache: true });
   }
   return results;
 };

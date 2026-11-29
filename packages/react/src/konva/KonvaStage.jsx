@@ -229,20 +229,31 @@ export default function KonvaStage({
     const captured = [];
     const insertedNodes = [];
     let cleanupListeners = null;
+    const allSliceShapes = [...new Set([...belowShapes, ...aboveShapes])];
+    const visibilityBeforeCapture = new Map([
+      [bgRect, bgRect.visible()],
+      [activeShape, activeShape.visible()],
+      ...allSliceShapes.map(shape => [shape, shape.visible()]),
+    ]);
+    const setSliceVisibility = (shapes, visible) => {
+      for (const shape of shapes) shape.visible(visible && visibilityBeforeCapture.get(shape));
+    };
     bgRect.visible(false);
     activeShape.visible(false);
     try {
       if (slices.length === 2) {
-        for (const s of aboveShapes) s.visible(false);
+        setSliceVisibility(aboveShapes, false);
         captured.push([0, captureSlice()]);
-        for (const s of belowShapes) s.visible(false);
-        for (const s of aboveShapes) s.visible(true);
+        setSliceVisibility(belowShapes, false);
+        setSliceVisibility(aboveShapes, true);
         captured.push([1, captureSlice()]);
-        for (const s of aboveShapes) s.visible(false);
+        setSliceVisibility(aboveShapes, false);
       } else {
         const [onlyShapes, zOffset] = slices[0];
+        const chosenShapes = new Set(onlyShapes);
+        setSliceVisibility(allSliceShapes.filter(shape => !chosenShapes.has(shape)), false);
         captured.push([zOffset, captureSlice()]);
-        for (const s of onlyShapes) s.visible(false);
+        setSliceVisibility(onlyShapes, false);
       }
 
       for (const [zOffset, canvas] of captured) {
@@ -310,13 +321,12 @@ export default function KonvaStage({
           canvas.height = 0;
         }
       }
-      for (const [sliceShapes] of slices) {
-        for (const s of sliceShapes) s.visible(true);
-      }
       staticCacheRef.current = null;
     } finally {
-      bgRect.visible(true);
-      activeShape.visible(true);
+      const cachedShapes = new Set(staticCacheRef.current?.hiddenShapes ?? []);
+      for (const [shape, wasVisible] of visibilityBeforeCapture) {
+        shape.visible(cachedShapes.has(shape) ? false : wasVisible);
+      }
     }
   }
 
