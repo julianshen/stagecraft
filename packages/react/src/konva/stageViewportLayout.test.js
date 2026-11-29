@@ -31,6 +31,24 @@ describe('stageViewportLayout', () => {
     });
   });
 
+  it('clamps an explicitly measured zero-sized viewport to one pixel', () => {
+    expect(stageViewportLayout(100, { width: 16, height: 9 }, { width: 0, height: 0 })).toMatchObject({
+      viewportWidth: 1,
+      viewportHeight: 1,
+      stageWidth: 1,
+      stageHeight: 1,
+      spacerWidth: 1,
+      spacerHeight: 1,
+    });
+  });
+
+  it('uses slide dimensions for absent or null measurements, while preserving valid zero dimensions', () => {
+    const scene = { width: 16, height: 9 };
+    expect(stageViewportLayout(100, scene, null)).toMatchObject({ viewportWidth: 960, viewportHeight: 540 });
+    expect(stageViewportLayout(100, scene, { width: null, height: undefined })).toMatchObject({ viewportWidth: 960, viewportHeight: 540 });
+    expect(stageViewportLayout(100, scene, { width: Number.NaN, height: 0 })).toMatchObject({ viewportWidth: 960, viewportHeight: 1 });
+  });
+
   it('clamps zoom consistently at the public limits', () => {
     expect(clampZoom(0)).toBe(ZOOM_MIN);
     expect(clampZoom(ZOOM_MIN)).toBe(ZOOM_MIN);

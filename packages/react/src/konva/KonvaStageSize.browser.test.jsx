@@ -39,12 +39,11 @@ function testScene() {
   return buildCanonicalScene(doc, 's1').scene;
 }
 
-async function mountShell({ zoom = 100, width = 480, height = 320, onMove = () => true, onRender = () => {} } = {}) {
-  const scene = testScene();
+async function mountShell({ scene = testScene(), zoom = 100, width = 480, height = 320, selectionId = 'target', onMove = () => true, onRender = () => {} } = {}) {
   const ownerKey = {};
   const policyKey = {};
   const shellProps = {
-    scene, revision: 0, ownerKey, policyKey, selectionId: 'target', zoom,
+    scene, revision: 0, ownerKey, policyKey, selectionId, zoom,
     canMove: () => true, canRotate: () => true, onSelect: () => {}, onMove,
   };
   function CountedShell(props) {
@@ -144,6 +143,45 @@ describe('Konva viewport-sized stage', () => {
         clientY: view.canvas.getBoundingClientRect().top + point.y,
       }));
       expect(view.stage.getIntersection(view.stage.getPointerPosition())).toBe(target);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps a cached neighboring shape aligned during a 400% scrolled drag', async () => {
+    const doc = createDocument({ slides: [{
+      id: 'scroll-cache',
+      extensions: { stagecraftAuthored: true },
+      objects: [
+        { id: 'neighbor', type: 'shape', shape: 'rect', fill: '#0ea5e9', geometry: { x: 510 * PX, y: 200 * PX, width: 40 * PX, height: 60 * PX, rotation: 0 }, extensions: { stagecraftAuthored: true } },
+        { id: 'dragged', type: 'shape', shape: 'rect', fill: '#ef4444', geometry: { x: 450 * PX, y: 200 * PX, width: 50 * PX, height: 60 * PX, rotation: 0 }, extensions: { stagecraftAuthored: true } },
+      ],
+    }] });
+    const scene = buildCanonicalScene(doc, 'scroll-cache').scene;
+    const view = await mountShell({ scene, zoom: 400, selectionId: 'dragged' });
+    try {
+      view.viewport.scrollLeft = 700;
+      view.viewport.scrollTop = 400;
+      act(() => view.viewport.dispatchEvent(new Event('scroll')));
+      await waitFor(() => {
+        expect(view.stage.x()).toBe(-700);
+        expect(view.stage.y()).toBe(-400);
+      });
+      const dragged = view.stage.findOne('.dragged');
+      const start = dragged.getAbsolutePosition();
+      const rect = view.canvas.getBoundingClientRect();
+      expect(view.stage.getIntersection(start)).toBe(dragged);
+      act(() => {
+        view.canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 41, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: rect.left + start.x, clientY: rect.top + start.y }));
+        view.canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + start.x, clientY: rect.top + start.y }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + start.x + 24, clientY: rect.top + start.y + 12 }));
+      });
+      const cache = view.stage.findOne('.__konva-static-cache');
+      expect(cache).toBeTruthy();
+      const cacheOrigin = cache.getAbsolutePosition();
+      expect(cacheOrigin.x).toBeCloseTo(0, 5);
+      expect(cacheOrigin.y).toBeCloseTo(0, 5);
+      expect(view.stage.findOne('.neighbor').visible()).toBe(false);
     } finally {
       view.unmount();
     }
