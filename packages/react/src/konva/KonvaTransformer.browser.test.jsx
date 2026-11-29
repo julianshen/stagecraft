@@ -273,7 +273,50 @@ async function waitForKonvaCanvas(container) {
     const canvas = container.querySelector('.stagecraft-konva-paper canvas');
     expect(canvas).toBeTruthy();
   }, { timeout: 5000 });
-  return container.querySelector('.stagecraft-konva-paper canvas');
+  const canvas = container.querySelector('.stagecraft-konva-paper canvas');
+  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+  const zoomInput = container.querySelector('input[aria-label="Zoom"]');
+  if (viewport && zoomInput) {
+    await waitFor(() => {
+      const zoom = Number(zoomInput.value) || 100;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.min(viewport.clientWidth, 960 * zoom / 100);
+      const height = Math.min(viewport.clientHeight, 540 * zoom / 100);
+      if (Math.abs(rect.width - width) > 1 || Math.abs(rect.height - height) > 1) throw new Error('Waiting for viewport-sized stage');
+    }, { timeout: 5000 });
+  }
+  return canvas;
+}
+
+async function revealPoint(canvas, getPoint) {
+  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+  let point = getPoint();
+  if (!viewport) return point;
+  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
+  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
+  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
+    viewport.scrollLeft = left;
+    viewport.scrollTop = top;
+    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    point = getPoint();
+  }
+  return point;
+}
+
+async function expectCanvasPixelsMatch(canvas, dataUrl) {
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode();
+  expect([canvas.width, canvas.height]).toEqual([image.naturalWidth, image.naturalHeight]);
+  const baseline = document.createElement('canvas');
+  baseline.width = image.naturalWidth;
+  baseline.height = image.naturalHeight;
+  const baselineContext = baseline.getContext('2d');
+  baselineContext.drawImage(image, 0, 0);
+  const baselinePixels = baselineContext.getImageData(0, 0, baseline.width, baseline.height).data;
+  const currentPixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  expect(Array.from(currentPixels)).toEqual(Array.from(baselinePixels));
 }
 
 // Painted width of a selection frame's left edge on the overlay layer, in device px: scans
@@ -302,10 +345,9 @@ function getStageForContainer(Konva, container) {
 
 async function dragAnchor(canvas, transformer, anchorName, dx, dy, { shiftKey = false, altKey = false } = {}) {
   const stage = transformer.getStage();
-  let anchor;
-  let pos;
+  const anchor = transformer.findOne(`.${anchorName}`);
+  let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
   await waitFor(() => {
-    anchor = transformer.findOne(`.${anchorName}`);
     if (!anchor) throw new Error(`Anchor ${anchorName} not found`);
     pos = anchor.getAbsolutePosition();
     const hit = stage.getIntersection(pos);
@@ -675,10 +717,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     selectObject(container, 'r1');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
-    let anchor;
-    let pos;
+    const anchor = tr.findOne('.bottom-right');
+    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
     await waitFor(() => {
-      anchor = tr.findOne('.bottom-right');
       if (!anchor) throw new Error('bottom-right not found');
       pos = anchor.getAbsolutePosition();
       if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
@@ -820,7 +861,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const zoomInput = within(container).getByLabelText(/Zoom/i);
       fireEvent.change(zoomInput, { target: { value: String(zoom) } });
       fireEvent.blur(zoomInput);
-      await waitFor(() => expect(Math.round(stage.width())).toBe(Math.round(960 * zoom / 100)));
+      const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
+      await waitFor(() => expect(Math.round(stage.width())).toBe(Math.round(Math.min(viewport.clientWidth, 960 * zoom / 100))));
     };
 
     const runAtZoom = async (zoom, dx, dy) => {
@@ -927,10 +969,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // Blur cancels active transform and makes late mouseup inert
-    let anchor;
-    let pos;
+    const anchor = tr.findOne('.bottom-right');
+    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
     await waitFor(() => {
-      anchor = tr.findOne('.bottom-right');
       pos = anchor.getAbsolutePosition();
       if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
     });
@@ -948,6 +989,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // pointercancel on stage content cancels active transform
+    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       pos = tr.findOne('.bottom-right').getAbsolutePosition();
       if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
@@ -963,6 +1005,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // Selection change mid-transform cancels active transform
+    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       pos = tr.findOne('.bottom-right').getAbsolutePosition();
       if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
@@ -981,6 +1024,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(stage.findOne('.r1').height()).toBeCloseTo(100 * PT / 9525, 2);
 
     // Stale snapshot mutation mid-transform cancels and reports error
+    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       pos = tr.findOne('.bottom-right').getAbsolutePosition();
       if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
@@ -1071,7 +1115,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
 
-    let pos;
+    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       const anchor = tr.findOne('.bottom-right');
       pos = anchor.getAbsolutePosition();
@@ -1115,7 +1159,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const tr = stage.findOne('Transformer');
     const node = stage.findOne('.r1');
 
-    let pos;
+    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       const anchor = tr.findOne('.bottom-right');
       pos = anchor.getAbsolutePosition();
@@ -1164,7 +1208,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.rotation).toBe(33.3333);
 
     // 3. Delete / Backspace ignored during active transform
-    let pos;
+    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     await waitFor(() => {
       pos = tr.findOne('.bottom-right').getAbsolutePosition();
       if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
@@ -1278,12 +1322,12 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const r2Node = stage.findOne('.r2');
     const rect = canvas.getBoundingClientRect();
 
-    stage.draw();
-    const beforePixels = canvas.toDataURL();
-
     // 1. Click-and-drag an UNSELECTED object (r2) in a single gesture
     const r2StartX = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
     let r2Pos;
+    await revealPoint(canvas, () => r2Node.getAbsolutePosition());
+    stage.draw();
+    const beforePixels = canvas.toDataURL();
     await waitFor(() => {
       r2Pos = r2Node.getAbsolutePosition();
       if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
@@ -1306,12 +1350,16 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(editor.getSnapshot().revision).toBe(2));
     expect(editor.getSnapshot().document.slides[0].objects[1].geometry.x).toBe(r2StartX);
     stage.draw();
-    expect(canvas.toDataURL()).toBe(beforePixels);
+    await expectCanvasPixelsMatch(canvas, beforePixels);
     expect(stage.getLayers().length).toBe(2);
 
     // 2. Plain move drag on r1 ignores ArrowRight, Delete, Backspace, Ctrl+Z
     selectObject(container, 'r1');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
+    await revealPoint(canvas, () => r1Node.getAbsolutePosition());
+    stage.draw();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const selectedPixels = canvas.toDataURL();
     const r1StartX = editor.getSnapshot().document.slides[0].objects[0].geometry.x;
     const r1Pos = r1Node.getAbsolutePosition();
     act(() => {
@@ -1335,7 +1383,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(r1Node.isDragging()).toBe(false);
     expect(editor.getSnapshot().revision).toBe(2);
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(r1StartX);
-    await waitFor(() => expect(canvas.toDataURL()).toBe(beforePixels));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await expectCanvasPixelsMatch(canvas, selectedPixels);
   });
 
   it('does not leave a stale selection frame ghost at the start position during drag', async () => {
@@ -1361,7 +1410,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     selectObject(container, 'ghost-target');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
 
-    let pos;
+    let pos = await revealPoint(canvas, () => shapeNode.getAbsolutePosition());
     await waitFor(() => {
       pos = shapeNode.getAbsolutePosition();
       if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
@@ -1498,6 +1547,11 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </EditorProvider>,
     );
     const canvas = await waitForKonvaCanvas(container);
+    const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+    Object.assign(viewport.style, { position: 'fixed', top: '0', left: '0', width: '700px', height: '300px', flex: 'none' });
+    await waitFor(() => {
+      if (Math.abs(canvas.getBoundingClientRect().width - 700) > 1) throw new Error('Waiting for text overflow test viewport');
+    });
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const r2Node = stage.findOne('.r2');
@@ -1517,6 +1571,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
 
     let r2Pos;
+    await revealPoint(canvas, () => r2Node.getAbsolutePosition());
     await waitFor(() => {
       r2Pos = r2Node.getAbsolutePosition();
       if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
@@ -1805,6 +1860,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(tr.nodes()[0]?.name()).toBe('r2'));
     const br = tr.findOne('.bottom-right');
     const r1Node = stage.findOne('.r1');
+    await revealPoint(canvas, () => br.getAbsolutePosition());
     const rect = canvas.getBoundingClientRect();
     stage.draw();
     const brPos = br.getAbsolutePosition();
@@ -2455,7 +2511,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const rect = canvas.getBoundingClientRect();
     const startDrag = async () => {
       stage.draw();
-      let pos;
+      let pos = await revealPoint(canvas, () => r2Node.getAbsolutePosition());
       await waitFor(() => {
         pos = r2Node.getAbsolutePosition();
         if (stage.getIntersection(pos) !== r2Node) throw new Error('r2 hit not ready');

@@ -186,7 +186,7 @@ export default function KonvaSurfaceShell({
       <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
         <div className="stagecraft-konva-scroll-spacer" style={{ width: `${spacerWidth}px`, height: `${spacerHeight}px` }}>
           <div className="stagecraft-konva-stage-viewport" style={{ width: `${measuredWidth}px`, height: `${measuredHeight}px` }}>
-            <div className="stagecraft-konva-stage-center" style={{ width: `${measuredWidth}px`, height: `${measuredHeight}px` }}>
+            <div className="stagecraft-konva-stage-center stagecraft-konva-paper" style={{ width: `${measuredWidth}px`, height: `${measuredHeight}px`, touchAction: 'none' }}>
               <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
                 <KonvaStage
                   scene={scene}

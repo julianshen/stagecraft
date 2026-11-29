@@ -66,11 +66,39 @@ function makeEditor(objects) {
 }
 
 async function waitForKonvaCanvas(container) {
-  return waitFor(() => {
+  const canvas = await waitFor(() => {
     const el = container.querySelector('.stagecraft-konva-paper canvas');
     if (!el) throw new Error('Konva canvas not mounted yet');
     return el;
   }, { timeout: 5000 });
+  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+  const zoomInput = container.querySelector('input[aria-label="Zoom"]');
+  if (viewport && zoomInput) {
+    await waitFor(() => {
+      const zoom = Number(zoomInput.value) || 100;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.min(viewport.clientWidth, 960 * zoom / 100);
+      const height = Math.min(viewport.clientHeight, 540 * zoom / 100);
+      if (Math.abs(rect.width - width) > 1 || Math.abs(rect.height - height) > 1) throw new Error('Waiting for viewport-sized stage');
+    }, { timeout: 5000 });
+  }
+  return canvas;
+}
+
+async function revealPoint(canvas, getPoint) {
+  const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+  let point = getPoint();
+  if (!viewport) return point;
+  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
+  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
+  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
+    viewport.scrollLeft = left;
+    viewport.scrollTop = top;
+    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    point = getPoint();
+  }
+  return point;
 }
 
 function getStageForContainer(Konva, container) {
@@ -81,11 +109,11 @@ function getStageForContainer(Konva, container) {
 
 async function startShapeDrag(konvaCanvas, shapeNode, dx = 60, dy = 40) {
   const stage = shapeNode.getStage();
-  let stagePt = { x: 0, y: 0 };
+  let stagePt = await revealPoint(konvaCanvas, () => shapeNode.getAbsolutePosition());
   await waitFor(() => {
     const rect = konvaCanvas.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) throw new Error('Konva canvas has zero size');
-    stagePt = { x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() };
+    stagePt = shapeNode.getAbsolutePosition();
     const hit = stage?.getIntersection(stagePt);
     if (hit !== shapeNode) throw new Error(`Konva hit=${hit?.className}:${hit?.name()} pt=${stagePt.x},${stagePt.y}`);
   }, { timeout: 5000 });
@@ -212,7 +240,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(textBtnA);
     fireEvent.keyDown(textBtnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(screen.getByText('Text editing is available in the inspector or via Switch to standard view.')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Edit run text' })).toBeInTheDocument();
     });
     expect(editorB.getSnapshot().revision).toBe(0);
   });
@@ -269,8 +297,9 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
       );
       const konvaCanvas = await waitForKonvaCanvas(container);
       const konvaBox = konvaCanvas.getBoundingClientRect();
-      expect(Math.abs(konvaBox.width - svgBox.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(konvaBox.height - svgBox.height)).toBeLessThanOrEqual(1);
+      const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
+      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, viewport.clientWidth))).toBeLessThanOrEqual(1);
+      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, viewport.clientHeight))).toBeLessThanOrEqual(1);
       expect(konvaCanvas.width).toBe(Math.round(konvaBox.width * (window.devicePixelRatio || 1)));
 
       rerender(
@@ -677,7 +706,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit run text');
     });
     unmount();
 
@@ -695,7 +724,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnB);
     fireEvent.keyDown(btnB, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit run text');
     });
   });
 
