@@ -308,6 +308,92 @@ window.__runKonvaTransformerBench = async () => {
     }
   };
 
+  const measureUnselectedPointerDownCase = async (label, initialIdx, targetIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    try {
+      let currentSelectionId = objects[initialIdx].id;
+      const renderStage = selId => {
+        flushSync(() => {
+          root.render(
+            <KonvaStage
+              scene={built.scene}
+              revision={0}
+              ownerKey={{}}
+              policyKey={{}}
+              selectionId={selId}
+              zoom={zoom}
+              readOnly={false}
+              canMove={() => true}
+              canRotate={() => true}
+              onSelect={id => { currentSelectionId = id; renderStage(id); }}
+              onMove={() => true}
+            />,
+          );
+        });
+      };
+      renderStage(currentSelectionId);
+
+      const stage = Konva.stages.at(-1);
+      if (disableCache) {
+        stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
+      }
+
+      for (let i = 0; i < 10; i++) {
+        stage.draw();
+        await nextFrame();
+      }
+
+      const canvas = stage.getContent().querySelector('canvas');
+      const layer0Ctx = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
+      const targetNode = stage.findOne(`.${objects[targetIdx].id}`);
+      const targetPos = targetNode.getAbsolutePosition();
+
+      const pointerDownFrameMs = [];
+      for (let i = 0; i < 20; i++) {
+        // Reset selection back to initialIdx before each pointerdown
+        if (currentSelectionId !== objects[initialIdx].id) {
+          renderStage(objects[initialIdx].id);
+          stage.draw();
+          await nextFrame();
+        }
+        const pointerId = i + 200;
+        pointerDownFrameMs.push(timed(() => {
+          canvas.dispatchEvent(new PointerEvent('pointerdown', {
+            bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 1,
+          }));
+          // Click/pointerdown selects the unselected node and attaches Transformer
+          canvas.dispatchEvent(new MouseEvent('click', {
+            bubbles: true, cancelable: true,
+            clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0,
+          }));
+          stage.draw();
+          layer0Ctx.getImageData(0, 0, 1, 1);
+        }).ms);
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
+          clientX: rect.left + targetPos.x, clientY: rect.top + targetPos.y, button: 0, buttons: 0,
+        }));
+        await nextFrame();
+      }
+
+      return {
+        label,
+        dpr: window.devicePixelRatio,
+        viewportCss: [stage.width(), stage.height()],
+        samples: { warmup: 10, pointerDown: 20 },
+        pointerDownFrameMs: stats(pointerDownFrameMs),
+      };
+    } finally {
+      flushSync(() => root.unmount());
+      host.remove();
+    }
+  };
+
   const results = {
     dpr: window.devicePixelRatio,
     edge: await measureCase('edge-o0', 0),
@@ -316,6 +402,8 @@ window.__runKonvaTransformerBench = async () => {
     middleUncached: await measureCase('middle-o128-uncached', 128, ZOOM_1600, { disableCache: true }),
   };
   if (window.devicePixelRatio >= 2) {
+    results.unselectedPointerDown = await measureUnselectedPointerDownCase('unselected-o128', 0, 128);
+    results.unselectedPointerDownUncached = await measureUnselectedPointerDownCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
     results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
     results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
     results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
