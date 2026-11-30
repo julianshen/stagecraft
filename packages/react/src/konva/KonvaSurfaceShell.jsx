@@ -56,7 +56,7 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
         onCompositionStart={() => { composingRef.current = true; }}
         onCompositionEnd={() => { composingRef.current = false; }}
         onChange={event => onChange?.(event.target.value)}
-        onBlur={() => onCommit?.(false)}
+        onBlur={() => onCommit?.(false, 'blur')}
         onKeyDown={event => {
           event.stopPropagation();
           if (composingRef.current || event.nativeEvent?.isComposing || event.keyCode === 229) return;
@@ -65,7 +65,7 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
             onCancel?.();
           } else if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            onCommit?.();
+            onCommit?.(true, 'enter');
           }
         }}
       />

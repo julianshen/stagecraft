@@ -958,7 +958,7 @@ function InlineRunEditor({ draft, commitOnEnter = false, onChange, onCommit, onC
           skipNextBlurRef.current = false;
           return;
         }
-        onCommit();
+        onCommit(false, 'blur');
       }}
       onKeyDown={event => {
         event.stopPropagation();
@@ -970,11 +970,11 @@ function InlineRunEditor({ draft, commitOnEnter = false, onChange, onCommit, onC
         } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
           event.preventDefault();
           skipNextBlurRef.current = true;
-          onCommit();
+          onCommit(true, 'enter');
         } else if (commitOnEnter && event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           skipNextBlurRef.current = true;
-          onCommit();
+          onCommit(true, 'enter');
         }
       }}
     />
@@ -1282,9 +1282,10 @@ export function PresentationCanvas({
     inlineEditRef.current = next;
     setInlineEdit(next);
   }
-  function finishInlineEdit(commit, restoreFocus = true) {
+  function finishInlineEdit(commit, restoreFocus = true, trigger = 'automatic') {
     const current = inlineEditRef.current;
     if (!current) return;
+    if (commit && current.externalConflict && trigger !== 'enter') return;
     const liveObject = ui.snapshot.document.slides?.flatMap(slide => slide.objects ?? []).find(object => object.id === current.objectId);
     const liveRun = liveObject?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.id === current.runId);
     if (commit && current.editor === ui.editor && current.source === ui.source && !ui.readOnly
@@ -1296,7 +1297,7 @@ export function PresentationCanvas({
     setInlineEdit(null);
     if (restoreFocus) ui.canvasRef.current?.focus();
   }
-  const commitInlineEdit = (restoreFocus = true) => finishInlineEdit(true, restoreFocus);
+  const commitInlineEdit = (restoreFocus = true, trigger = 'automatic') => finishInlineEdit(true, restoreFocus, trigger);
   const cancelInlineEdit = (restoreFocus = true) => finishInlineEdit(false, restoreFocus);
   function changeInlineDraft(draft) {
     const current = inlineEditRef.current;
