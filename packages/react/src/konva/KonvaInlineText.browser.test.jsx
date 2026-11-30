@@ -283,6 +283,36 @@ describe('Konva inline text editing', () => {
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
+  it('keeps non-wrapping text on the Konva inspector fallback without changing canvas ink', async () => {
+    const editor = makeEditor({
+      text: 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
+      bodyLayout: { wrap: 'none' },
+      allowUnsupported: true,
+    });
+    const document = editor.getSnapshot().document;
+    const sceneResult = buildCanonicalScene(document, document.slides[0].id);
+    expect(sceneResult.status).toBe('ready');
+    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
+    try {
+      await waitForKonvaCanvas(view.container, sceneResult.scene);
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
+      let before;
+      await waitFor(() => {
+        before = readCanvasInkBox(objectNode);
+        expect(before.count).toBeGreaterThan(0);
+      });
+      const revision = editor.getSnapshot().revision;
+      act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
+
+      expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+      expect(editor.getSnapshot().revision).toBe(revision);
+      expect(readCanvasInkBox(objectNode).count).toBe(before.count);
+    } finally { act(() => editor.dispose()); view.unmount(); }
+  });
+
   it('keeps per-run editing available in the SVG fallback for a canvas-requested bulleted slide', async () => {
     const paragraphStyle = { level: 1, bullet: { type: 'char', char: '•' } };
     const editor = makeEditor({ paragraphStyle, multiRun: true, allowUnsupported: true });
