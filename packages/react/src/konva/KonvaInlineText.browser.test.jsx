@@ -250,7 +250,7 @@ describe('Konva inline text editing', () => {
     const view = await mount({ paragraphStyle, allowUnsupported: true, surface: 'svg' });
     try {
       fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
-      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Updated bullet text' } });
       fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
       const paragraph = view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0];
@@ -346,7 +346,7 @@ describe('Konva inline text editing', () => {
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Select object text-1' }));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
       expect(editor.value).toBe('Canvas text');
 
       const getStage = async () => {
@@ -611,23 +611,26 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('aligns real textarea pixels with canvas pixels at 50/100/200/400% for Arial and a Calibri theme fallback', async () => {
+  it('aligns textarea pixels with canvas pixels with a missing local alias or no alias', async () => {
     const fontFace = document.createElement('style');
-    fontFace.textContent = '@font-face { font-family: Carlito; src: local("Arial"); }';
     document.head.append(fontFace);
     const Konva = (await import('konva/lib/Core.js')).default;
     const scenarios = [
-      { name: 'Arial', typeface: 'Arial' },
+      { name: 'missing face', typeface: 'Stagecraft Missing Font 918273' },
       { name: 'Calibri theme fallback', typeface: '+mn-lt', themeFonts: {
-        major: { latin: 'Arial', eastAsian: 'Arial', complexScript: 'Arial', supplemental: {} },
-        minor: { latin: 'Calibri', eastAsian: 'Arial', complexScript: 'Arial', supplemental: {} },
+        major: { latin: 'Stagecraft Missing Major 918273', eastAsian: 'Stagecraft Missing EA 918273', complexScript: 'Stagecraft Missing CS 918273', supplemental: {} },
+        minor: { latin: 'Calibri', eastAsian: 'Stagecraft Missing EA 918273', complexScript: 'Stagecraft Missing CS 918273', supplemental: {} },
       } },
+    ];
+    const aliasCases = [
+      { name: 'unavailable local alias', css: '@font-face { font-family: Carlito; src: local("Stagecraft Missing Local Face 918273"); }' },
+      { name: 'no local alias', css: '' },
     ];
     const measurements = [];
     try {
-      expect(canvasFont('Calibri')).toContain('"Carlito"');
-      await document.fonts.load('16px Carlito');
-      for (const scenario of scenarios) for (const zoomValue of [50, 100, 200, 400]) {
+      for (const aliasCase of aliasCases) {
+        fontFace.textContent = aliasCase.css;
+        for (const scenario of scenarios) for (const zoomValue of [50, 100, 200, 400]) {
         const model = makeEditor({
           size: { width: 12192000, height: 6858000 }, fontSizePt: 24, text: 'Text',
           typeface: scenario.typeface, themeFonts: scenario.themeFonts, bodyLayout: { anchor: 'top' }, position: { x: 0, y: 0 },
@@ -674,14 +677,38 @@ describe('Konva inline text editing', () => {
           const overlayInk = await readElementScreenshotInkBox(editor);
           const overlayTop = editorRect.top + overlayInk.top / overlayInk.ratio;
           const deltaDevicePx = Math.round((overlayTop - canvasInk.top) * window.devicePixelRatio);
-          measurements.push({ face: scenario.name, zoomValue, scale: stage.scaleX(), deltaDevicePx, overlayInk, canvasInk, editorRect });
+          measurements.push({ alias: aliasCase.name, face: scenario.name, zoomValue, scale: stage.scaleX(), deltaDevicePx, overlayInk, canvasInk, editorRect });
         } finally {
           model.dispose();
           view.unmount();
         }
       }
+      }
       expect(measurements.filter(item => Math.abs(item.deltaDevicePx) > 1)).toEqual([]);
+      expect(measurements).toHaveLength(16);
     } finally { fontFace.remove(); }
+  });
+
+  it('hides only edited SVG object text while preserving its fill', async () => {
+    const view = await mount({ surface: 'svg', type: 'shape', color: '#172033' });
+    try {
+      const object = view.container.querySelector('[data-object-id="text-1"]');
+      const fill = object.querySelector('rect');
+      const run = object.querySelector('[data-run-id="r1"]');
+      expect(fill).toHaveAttribute('fill', '#ffffff');
+      expect(run).toBeVisible();
+
+      fireEvent.doubleClick(run);
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      await waitFor(() => expect(getComputedStyle(run).visibility).toBe('hidden'));
+      expect(fill).toHaveAttribute('fill', '#ffffff');
+      expect(editor.value).toBe('Canvas text');
+      expect(getComputedStyle(editor).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+
+      fireEvent.keyDown(editor, { key: 'Escape' });
+      await waitFor(() => expect(getComputedStyle(run).visibility).toBe('visible'));
+      expect(fill).toHaveAttribute('fill', '#ffffff');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
   it('hides the Transformer for the edited object and restores it on commit and cancel', async () => {
