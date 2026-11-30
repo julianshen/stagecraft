@@ -268,19 +268,31 @@ describe('Konva inline text editing', () => {
     const editor = makeEditor({ paragraphStyle, allowUnsupported: true });
     const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar showAttributePanel /></EditorProvider>);
     try {
-      const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
-      const paintedRun = artwork.querySelector('[data-run-id="r1"]');
-      expect(paintedRun).toBeVisible();
-      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+      const document = editor.getSnapshot().document;
+      const sceneResult = buildCanonicalScene(document, document.slides[0].id);
+      let inkIsVisible;
+      if (sceneResult.status === 'ready') {
+        await waitForKonvaCanvas(view.container, sceneResult.scene);
+        const Konva = (await import('konva/lib/Core.js')).default;
+        const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
+        await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0));
+        inkIsVisible = () => readCanvasInkBox(objectNode).count > 0;
+        act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
+      } else {
+        await waitFor(() => expect(view.container.querySelector('.stagecraft-konva-fallback-bar')).not.toBeNull());
+        const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
+        const paintedRun = artwork.querySelector('[data-run-id="r1"]');
+        expect(paintedRun).toBeVisible();
+        expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+        inkIsVisible = async () => (await readElementScreenshotInkBox(artwork)).right >= 0;
+        fireEvent.doubleClick(paintedRun);
+      }
       const revision = editor.getSnapshot().revision;
-
-      fireEvent.doubleClick(paintedRun);
       expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
       expect(editor.getSnapshot().revision).toBe(revision);
-      expect(paintedRun).toBeVisible();
-      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+      expect(await inkIsVisible()).toBe(true);
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
