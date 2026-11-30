@@ -5,12 +5,33 @@ import Konva from 'konva/lib/Core.js';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
-import KonvaStage from '../../packages/react/src/konva/KonvaStage.jsx';
+import { BenchKonvaSurface, createKonvaShellBenchMount } from './konva-shell-bench.jsx';
+import { stageViewportLayout } from '../../packages/react/src/konva/stageViewportLayout.js';
 import { EditorProvider } from '../../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../../packages/react/src/PresentationEditor.jsx';
 
 const PT = 12700;
 const ZOOM_1600 = (1600 / 960) * 100;
+const VIEWPORT = { width: 1600, height: 900 };
+
+function createViewportMount(zoom, scene) {
+  return createKonvaShellBenchMount({ width: VIEWPORT.width, height: VIEWPORT.height, scene, zoom });
+}
+
+async function revealPoint(viewport, getPoint) {
+  let point = getPoint();
+  const left = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, viewport.scrollLeft + point.x - viewport.clientWidth / 2));
+  const top = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, viewport.scrollTop + point.y - viewport.clientHeight / 2));
+  if (Math.abs(left - viewport.scrollLeft) > 1 || Math.abs(top - viewport.scrollTop) > 1) {
+    viewport.scrollLeft = left;
+    viewport.scrollTop = top;
+    viewport.dispatchEvent(new Event('scroll', { bubbles: true }));
+    await nextFrame();
+    await nextFrame();
+    point = getPoint();
+  }
+  return point;
+}
 
 const stats = values => {
   const s = [...values].sort((a, b) => a - b);
@@ -109,15 +130,14 @@ window.__runKonvaTransformerBench = async () => {
   const built = buildCanonicalScene(doc, 's1');
 
   const measureCase = async (label, selectionIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const root = createRoot(host);
+    const mount = createViewportMount(zoom, built.scene);
+    const root = createRoot(mount.host);
     let commitCalls = 0;
 
     try {
       flushSync(() => {
         root.render(
-          <KonvaStage
+          <BenchKonvaSurface
             scene={built.scene}
             revision={0}
             ownerKey={{}}
@@ -133,9 +153,12 @@ window.__runKonvaTransformerBench = async () => {
         );
       });
 
-      const stage = Konva.stages.at(-1);
+      const stage = mount.stage;
       const tr = stage.findOne('Transformer');
       if (!tr || tr.nodes().length !== 1) throw new Error('Transformer not attached');
+      if (stage.width() !== mount.layout.stageWidth || stage.height() !== mount.layout.stageHeight) {
+        throw new Error(`Expected viewport stage ${mount.layout.stageWidth}x${mount.layout.stageHeight}, got ${stage.width()}x${stage.height()}`);
+      }
       if (disableCache) {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
       }
@@ -151,11 +174,13 @@ window.__runKonvaTransformerBench = async () => {
 
       // 0. Measure anchor pointerdown capture and the first move frame separately.
       const br = tr.findOne('.bottom-right');
-      const brPos = br.getAbsolutePosition();
+      await revealPoint(mount.viewport, () => br.getAbsolutePosition());
+      let brPos = br.getAbsolutePosition();
       const pointerDownFrameMs = [];
       const firstMoveFrameMs = [];
       for (let i = 0; i < 20; i++) {
         const pointerId = i + 100;
+        brPos = br.getAbsolutePosition();
         pointerDownFrameMs.push(timed(() => {
           canvas.dispatchEvent(new PointerEvent('pointerdown', {
             bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', isPrimary: true,
@@ -185,6 +210,7 @@ window.__runKonvaTransformerBench = async () => {
 
       // 1. Transformer-attached node drag (80 frames)
       const targetNode = stage.findOne(`.${objects[selectionIdx].id}`);
+      await revealPoint(mount.viewport, () => targetNode.getAbsolutePosition());
       const nodePos = targetNode.getAbsolutePosition();
       const dragHandlerMs = [];
       const dragPaintMs = [];
@@ -262,7 +288,8 @@ window.__runKonvaTransformerBench = async () => {
         count: 256,
         zoom,
         dpr: window.devicePixelRatio,
-        viewportCss: [stage.width(), stage.height()],
+        viewportCss: [mount.viewport.clientWidth, mount.viewport.clientHeight],
+        stageCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
         transformerAttachedNodes: tr.nodes().length,
         wasTransforming,
@@ -286,7 +313,7 @@ window.__runKonvaTransformerBench = async () => {
       };
     } finally {
       flushSync(() => root.unmount());
-      host.remove();
+      mount.remove();
     }
   };
 
@@ -332,6 +359,11 @@ window.__runKonvaTransformerBench = async () => {
   // recorded in the result.
   const measureUnselectedPressCase = async (label, initialIdx, targetIdx, zoom = ZOOM_1600, { disableCache = false, surface = 'stage' } = {}) => {
     const host = document.createElement('div');
+    host.className = 'stagecraft-bench-host';
+    Object.assign(host.style, {
+      position: 'fixed', top: '0', left: '0', width: `${VIEWPORT.width}px`, height: `${VIEWPORT.height}px`,
+      margin: '0', padding: '0', overflow: 'hidden',
+    });
     document.body.appendChild(host);
     const root = createRoot(host);
 
@@ -346,7 +378,7 @@ window.__runKonvaTransformerBench = async () => {
       const renderStage = selId => {
         flushSync(() => {
           root.render(
-            <KonvaStage
+            <BenchKonvaSurface
               scene={built.scene}
               revision={0}
               ownerKey={ownerKey}
@@ -408,7 +440,11 @@ window.__runKonvaTransformerBench = async () => {
       // The stage that owns the canvas we dispatch on, proven to live inside this case's host,
       // so a stage left behind by an earlier case (or a second canvas) can never be timed.
       const stage = await waitFor(() => stageForCanvas(host, canvas), 'exactly one stage for the bench canvas');
-      const expectedStageWidth = Math.round(960 * zoom / 100);
+      const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
+      const expectedStageWidth = stageViewportLayout(zoom, built.scene, {
+        width: viewport.clientWidth,
+        height: viewport.clientHeight,
+      }).stageWidth;
       if (stage.width() !== expectedStageWidth) {
         throw new Error(`Expected a ${expectedStageWidth}px stage for zoom ${zoom}, got ${stage.width()}`);
       }

@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import Konva from 'konva/lib/Core.js';
 import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
-import KonvaStage from '../../packages/react/src/konva/KonvaStage.jsx';
+import { BenchKonvaSurface, createKonvaShellBenchMount } from './konva-shell-bench.jsx';
 
 const PT = 12700;
 const ZOOM_1600 = (1600 / 960) * 100;
@@ -25,6 +25,19 @@ const timed = fn => {
 };
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(ts => resolve(ts)));
+const VIEWPORT = { width: 1600, height: 900 };
+
+function createViewportMount(zoom, scene) {
+  return createKonvaShellBenchMount({ width: VIEWPORT.width, height: VIEWPORT.height, scene, zoom });
+}
+
+async function scrollPointIntoViewport(viewport, point) {
+  viewport.scrollLeft = Math.max(0, point.x - VIEWPORT.width + 80);
+  viewport.scrollTop = Math.max(0, point.y - VIEWPORT.height + 80);
+  viewport.dispatchEvent(new Event('scroll'));
+  await nextFrame();
+  await nextFrame();
+}
 
 function makeSceneObjects(count) {
   const objects = [];
@@ -118,7 +131,6 @@ function makeSceneObjects(count) {
 }
 
 async function measureWorkload(count) {
-  const container = document.getElementById('root');
   const objects = makeSceneObjects(count);
   const doc = createDocument({
     id: `bench-${count}`,
@@ -137,6 +149,7 @@ async function measureWorkload(count) {
 
   const ownerKey = {};
   const policyKey = {};
+  const viewportMount = createViewportMount(ZOOM_1600, { width: 1600, height: 900 });
   let root = null;
   let commitCalls = 0;
 
@@ -152,10 +165,10 @@ async function measureWorkload(count) {
     const scene = built.out.scene;
 
     const commit = timed(() => {
-      root = createRoot(container);
+      root = createRoot(viewportMount.host);
       flushSync(() => {
         root.render(
-          <KonvaStage
+          <BenchKonvaSurface
             scene={scene}
             revision={0}
             ownerKey={ownerKey}
@@ -171,7 +184,7 @@ async function measureWorkload(count) {
       });
     });
     const draw = timed(() => {
-      Konva.stages.at(-1).draw();
+      viewportMount.stage.draw();
     });
 
     coldSceneBuild.push(built.ms);
@@ -189,7 +202,7 @@ async function measureWorkload(count) {
   // Also measure cold slide-switch on the ALREADY-MOUNTED Stage (16-obj fresh scene)
   const coldSlideSwitch = [];
   {
-    const stage = Konva.stages.at(-1);
+    const stage = viewportMount.stage;
     for (let i = 0; i < 20; i++) {
       const altDoc = createDocument({
         id: `bench-switch-${count}-${i}`,
@@ -209,7 +222,7 @@ async function measureWorkload(count) {
       const sw = timed(() => {
         flushSync(() => {
           root.render(
-            <KonvaStage
+            <BenchKonvaSurface
               scene={built.out.scene}
               revision={i + 1}
               ownerKey={ownerKey}
@@ -230,7 +243,7 @@ async function measureWorkload(count) {
   }
 
   try {
-    const stage = Konva.stages.at(-1);
+    const stage = viewportMount.stage;
     const layer = stage.getLayers()[0];
 
     // 10 warmups
@@ -334,6 +347,7 @@ async function measureWorkload(count) {
     };
   } finally {
     if (root) flushSync(() => root.unmount());
+    viewportMount.remove();
   }
 }
 

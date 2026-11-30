@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
+import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 
 const PT = 12700;
 
@@ -32,6 +34,11 @@ function makeDoc(objects = []) {
       objects,
     }],
   });
+}
+
+function sceneForEditor(editor) {
+  const document = editor.getSnapshot().document;
+  return buildCanonicalScene(document, document.slides[0].id).scene;
 }
 
 function makeRect(id = 'r1', xPt = 72, yPt = 72, wPt = 120, hPt = 80, extra = {}) {
@@ -65,27 +72,13 @@ function makeEditor(objects) {
   return createEditor({ document: makeDoc(objects), validateDocument, plugins: [documentPlugin, presentationPlugin] });
 }
 
-async function waitForKonvaCanvas(container) {
-  return waitFor(() => {
-    const el = container.querySelector('.stagecraft-konva-paper canvas');
-    if (!el) throw new Error('Konva canvas not mounted yet');
-    return el;
-  }, { timeout: 5000 });
-}
-
-function getStageForContainer(Konva, container) {
-  const stage = Konva.stages.find(s => container.contains(s.content));
-  if (!stage) throw new Error('Could not find Konva stage for container');
-  return stage;
-}
-
 async function startShapeDrag(konvaCanvas, shapeNode, dx = 60, dy = 40) {
   const stage = shapeNode.getStage();
-  let stagePt = { x: 0, y: 0 };
+  let stagePt = await revealPoint(konvaCanvas, () => shapeNode.getAbsolutePosition());
   await waitFor(() => {
     const rect = konvaCanvas.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) throw new Error('Konva canvas has zero size');
-    stagePt = { x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() };
+    stagePt = shapeNode.getAbsolutePosition();
     const hit = stage?.getIntersection(stagePt);
     if (hit !== shapeNode) throw new Error(`Konva hit=${hit?.className}:${hit?.name()} pt=${stagePt.x},${stagePt.y}`);
   }, { timeout: 5000 });
@@ -119,7 +112,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" showAttributePanel={false} onSurfaceChange={onSurfaceChange} />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     expect(canvas.width).toBeGreaterThan(0);
     await waitFor(() => {
       expect(onSurfaceChange).toHaveBeenLastCalledWith(
@@ -136,7 +129,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch to standard view' }));
     expect(container.querySelector('.stagecraft-presentation-canvas svg[aria-label="Slide artwork"]')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Return to canvas view' }));
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
   });
 
   it('drags a shape in Konva, commits one transaction with undo/redo, and moves via keyboard', async () => {
@@ -146,7 +139,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas = await waitForKonvaCanvas(container);
+    const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const box = canvas.getBoundingClientRect();
     const startX = box.left + 140;
     const startY = box.top + 130;
@@ -187,7 +180,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         </div>
       </>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editorA));
     const btnA = screen.getByRole('button', { name: 'Select object r1' });
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'ArrowRight' });
@@ -214,6 +207,10 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     await waitFor(() => {
       expect(screen.getByText('Text editing is available in the inspector or via Switch to standard view.')).toBeInTheDocument();
     });
+    const noticeSection = container.querySelector('.stagecraft-presentation-canvas').getBoundingClientRect();
+    const noticeSurface = container.querySelector('.stagecraft-konva-surface').getBoundingClientRect();
+    const noticeRect = screen.getByText('Text editing is available in the inspector or via Switch to standard view.').getBoundingClientRect();
+    expect(noticeRect.bottom <= noticeSection.bottom, JSON.stringify({ section: noticeSection.toJSON(), surface: noticeSurface.toJSON(), notice: noticeRect.toJSON() })).toBe(true);
     expect(editorB.getSnapshot().revision).toBe(0);
   });
 
@@ -227,7 +224,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         </EditorProvider>
       </div>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     await waitFor(() => {
       expect(onSurfaceChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ active: 'konva', status: 'ready' }),
@@ -267,10 +264,11 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
           <PresentationEditor surface="konva" />
         </EditorProvider>,
       );
-      const konvaCanvas = await waitForKonvaCanvas(container);
+      const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
       const konvaBox = konvaCanvas.getBoundingClientRect();
-      expect(Math.abs(konvaBox.width - svgBox.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(konvaBox.height - svgBox.height)).toBeLessThanOrEqual(1);
+      const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
+      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, viewport.clientWidth))).toBeLessThanOrEqual(1);
+      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, viewport.clientHeight))).toBeLessThanOrEqual(1);
       expect(konvaCanvas.width).toBe(Math.round(konvaBox.width * (window.devicePixelRatio || 1)));
 
       rerender(
@@ -288,7 +286,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const shapeNode = getStageForContainer(Konva, container).findOne('.r1');
     const { startX, startY } = await startShapeDrag(konvaCanvas, shapeNode);
@@ -338,7 +336,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" source={source} />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -357,6 +355,10 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     expect(shapeNode.x()).toBe(initialX);
     expect(shapeNode.y()).toBe(initialY);
     expect(screen.getByRole('alert')).toHaveTextContent('Move could not be applied.');
+    const canvasSection = container.querySelector('.stagecraft-presentation-canvas').getBoundingClientRect();
+    const errorBounds = screen.getByRole('alert').getBoundingClientRect();
+    expect(errorBounds.top).toBeGreaterThanOrEqual(canvasSection.top);
+    expect(errorBounds.bottom).toBeLessThanOrEqual(canvasSection.bottom);
   });
 
   it('cancels an in-progress Konva drag on Escape with 0 dispatches and inert dragend', async () => {
@@ -374,7 +376,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -412,7 +414,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -536,7 +538,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const shapeNode = getStageForContainer(Konva, container).findOne('.r1');
     const { startX, startY } = await startShapeDrag(konvaCanvas, shapeNode);
@@ -566,7 +568,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -646,7 +648,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     fireEvent.click(screen.getByRole('button', { name: 'Select object r1' }));
     const canvas = screen.getByLabelText('Slide canvas');
 
@@ -672,7 +674,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editorA));
     const btnA = screen.getByRole('button', { name: 'Select object t1' });
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'Enter' });
@@ -690,7 +692,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         </PresentationEditorProvider>
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(c2);
+    await waitForKonvaCanvas(c2, sceneForEditor(editorB));
     const btnB = screen.getByRole('button', { name: 'Select object t1' });
     fireEvent.click(btnB);
     fireEvent.keyDown(btnB, { key: 'Enter' });
@@ -706,7 +708,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const paper = container.querySelector('.stagecraft-konva-paper');
     expect(getComputedStyle(paper).touchAction).toBe('none');
 
@@ -836,7 +838,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     const initialChecks = checkSpy.mock.calls.length;
 
     // Unrelated face loads -> ignored, no readiness rerun
@@ -866,7 +868,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas1 = await waitForKonvaCanvas(c1);
+    const canvas1 = await waitForKonvaCanvas(c1, sceneForEditor(editor1));
     const { default: Konva } = await import('konva/lib/Core.js');
     const shape1 = getStageForContainer(Konva, c1).findOne('.r1');
     const { startX: sx1, startY: sy1 } = await startShapeDrag(canvas1, shape1);
@@ -885,7 +887,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const canvas2 = await waitForKonvaCanvas(c2);
+    const canvas2 = await waitForKonvaCanvas(c2, sceneForEditor(editor2));
     const stage2 = getStageForContainer(Konva, c2);
     const shape2 = stage2.findOne('.r1');
 
@@ -932,7 +934,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -1046,7 +1048,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     let checks = checkSpy.mock.calls.length;
 
     // Unrelated face -> ignored
@@ -1124,7 +1126,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     const checks = checkSpy.mock.calls.length;
 
     // Split token 'Foo' must NOT match 'Foo, Bar'
@@ -1155,7 +1157,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         <PresentationEditor surface="konva" />
       </EditorProvider>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -1210,7 +1212,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         </EditorProvider>
       </div>,
     );
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     await waitFor(() => {
       expect(onSurfaceChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ active: 'konva', status: 'ready' }),
@@ -1228,7 +1230,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
 
     // Clearing the unsupported transform restores Konva canvas
     hostRef.current.style.transform = '';
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     await waitFor(() => {
       expect(onSurfaceChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ active: 'konva', status: 'ready' }),
@@ -1252,7 +1254,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
         </EditorProvider>
       </div>,
     );
-    const konvaCanvas = await waitForKonvaCanvas(container);
+    const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
@@ -1312,7 +1314,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
           <PresentationEditor surface="konva" />
         </EditorProvider>,
       );
-      await waitForKonvaCanvas(container);
+      await waitForKonvaCanvas(container, sceneForEditor(editor1));
       const mutDisconnectsBeforeSwap = mutationDisconnectSpy.mock.calls.length;
       const resDisconnectsBeforeSwap = resizeDisconnectSpy.mock.calls.length;
 
@@ -1322,7 +1324,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
           <PresentationEditor surface="konva" />
         </EditorProvider>,
       );
-      await waitForKonvaCanvas(container);
+      await waitForKonvaCanvas(container, sceneForEditor(editor1));
       expect(mutationDisconnectSpy.mock.calls.length).toBeGreaterThan(mutDisconnectsBeforeSwap);
       expect(resizeDisconnectSpy.mock.calls.length).toBeGreaterThan(resDisconnectsBeforeSwap);
 
@@ -1360,7 +1362,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     // Removing transform triggers an 80ms CSS transition; the initial rAF check runs mid-transition
     // (still rotated), so recovery depends on observing transitionend once the transform settles.
     hostRef.current.style.transform = '';
-    await waitForKonvaCanvas(container);
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
     await waitFor(() => {
       expect(onSurfaceChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ active: 'konva', status: 'ready' }),

@@ -1,11 +1,12 @@
-import { Component, useEffect, useRef } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef } from 'react';
+import Konva from 'konva/lib/Core.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
-import 'konva/lib/Core.js';
 import 'konva/lib/DragAndDrop.js';
 import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image.js';
 import { createCanonicalPaintEnvironment, paintCanonicalNode } from '@stagecraft/renderer/canonical';
+import { stageViewportLayout } from './stageViewportLayout.js';
 import {
   EMU_PER_PX,
   MIN_OBJECT_SIZE_PX,
@@ -46,6 +47,9 @@ export default function KonvaStage({
   policyKey,
   selectionId,
   zoom = 100,
+  layout: suppliedLayout,
+  viewportSize,
+  scrollContainerRef,
   readOnly = false,
   canMove,
   canRotate,
@@ -114,12 +118,10 @@ export default function KonvaStage({
     }
   }, [fontEpochBump]);
 
-  const paperWidth = 960 * zoom / 100;
-  const scale = paperWidth / scene.width;
-  const stageWidth = Math.max(1, Math.round(paperWidth));
-  const stageHeight = Math.max(1, Math.round(scene.height * scale));
+  const layout = suppliedLayout ?? stageViewportLayout(zoom, scene, viewportSize);
+  const { scale, stageWidth, stageHeight } = layout;
 
-  function clearStaticCache() {
+  function clearStaticCache({ draw = true } = {}) {
     const cache = staticCacheRef.current;
     if (!cache) return;
     staticCacheRef.current = null;
@@ -136,7 +138,7 @@ export default function KonvaStage({
     for (const shape of cache.hiddenShapes) {
       shape.visible(true);
     }
-    bgRectRef.current?.getLayer()?.batchDraw?.();
+    if (draw) bgRectRef.current?.getLayer()?.batchDraw?.();
   }
 
   function getVisibleViewport() {
@@ -291,8 +293,8 @@ export default function KonvaStage({
 
       for (const [zOffset, canvas] of captured) {
         const imgNode = new KonvaImage({
-          x: captureRect.x / scale,
-          y: captureRect.y / scale,
+          x: (captureRect.x - (stageRef.current?.x() ?? 0)) / scale,
+          y: (captureRect.y - (stageRef.current?.y() ?? 0)) / scale,
           width: canvas.width / (snapshotRatio * scale),
           height: canvas.height / (snapshotRatio * scale),
           image: canvas,
@@ -370,6 +372,42 @@ export default function KonvaStage({
 
   useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
 
+  useLayoutEffect(() => {
+    const viewport = scrollContainerRef?.current;
+    const stage = stageRef.current;
+    if (!viewport || !stage) return undefined;
+    let frame = 0;
+    let lastLeft = viewport.scrollLeft;
+    let lastTop = viewport.scrollTop;
+    const onScroll = () => {
+      const left = viewport.scrollLeft;
+      const top = viewport.scrollTop;
+      if (left === lastLeft && top === lastTop) return;
+      lastLeft = left;
+      lastTop = top;
+      if (gestureRef.current) cancelGesture({ restoreStart: true, draw: false });
+      else clearStaticCache({ draw: false });
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const autoDrawEnabled = Konva.autoDrawEnabled;
+        Konva.autoDrawEnabled = false;
+        try {
+          stage.position({ x: -lastLeft, y: -lastTop });
+        } finally {
+          Konva.autoDrawEnabled = autoDrawEnabled;
+        }
+        stage.draw();
+      });
+    };
+    stage.position({ x: -lastLeft, y: -lastTop });
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      viewport.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [scrollContainerRef, stageWidth, stageHeight, scale]);
+
   function beginGesture(g) {
     gestureRef.current = { ...g, cacheStarted: false };
     setGestureActive(true);
@@ -413,11 +451,11 @@ export default function KonvaStage({
     startStaticCache(nodeId, { prewarmPointerId: pointer.pointerId });
   }
 
-  function endGesture() {
+  function endGesture({ draw = true, clearCache = true } = {}) {
     const g = gestureRef.current;
     gestureRef.current = null;
     setGestureActive(false);
-    clearStaticCache();
+    if (clearCache) clearStaticCache({ draw });
     return g;
   }
 
@@ -444,7 +482,7 @@ export default function KonvaStage({
   }
 
   /** Reset a node to a canonical box (when given) and repaint it together with the Transformer. */
-  function resetNode(node, box) {
+  function resetNode(node, box, { draw = true } = {}) {
     if (box) {
       restoreNodeBox(node, box);
     } else {
@@ -452,12 +490,14 @@ export default function KonvaStage({
     }
     const tr = transformerRef.current;
     tr?.forceUpdate?.();
-    node.getLayer()?.batchDraw();
-    tr?.getLayer()?.batchDraw();
+    if (draw) {
+      node.getLayer()?.batchDraw();
+      tr?.getLayer()?.batchDraw();
+    }
   }
 
-  function cancelGesture({ restoreStart = true } = {}) {
-    const g = endGesture();
+  function cancelGesture({ restoreStart = true, draw = true, clearCache = true } = {}) {
+    const g = endGesture({ draw, clearCache });
     if (!g) return;
     const tr = transformerRef.current;
     if (tr?.isTransforming?.()) {
@@ -469,10 +509,10 @@ export default function KonvaStage({
       node.stopDrag();
     }
     if (restoreStart) {
-      resetNode(node, g.startBox ?? { centerX: g.startCenterX, centerY: g.startCenterY });
+      resetNode(node, g.startBox ?? { centerX: g.startCenterX, centerY: g.startCenterY }, { draw });
     } else {
       const latest = sceneRef.current?.nodes.find(n => n.id === g.id);
-      resetNode(node, latest ? frameBox(latest.frame) : null);
+      resetNode(node, latest ? frameBox(latest.frame) : null, { draw });
     }
     if (g.stale) {
       try {
@@ -486,7 +526,12 @@ export default function KonvaStage({
   useEffect(() => {
     cancelGesture({ restoreStart: false });
     return () => cancelGesture({ restoreStart: false });
-  }, [ownerKey, policyKey, revision, scene.slideId, readOnly, zoom, stageWidth, stageHeight]);
+  }, [ownerKey, policyKey, revision, scene.slideId, readOnly]);
+
+  useEffect(() => {
+    cancelGesture({ restoreStart: true, clearCache: false });
+    return () => cancelGesture({ restoreStart: true, clearCache: false });
+  }, [layout.zoom, stageWidth, stageHeight]);
 
   useEffect(() => {
     cancelGesture({ restoreStart: true });

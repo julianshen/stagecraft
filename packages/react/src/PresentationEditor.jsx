@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, 
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
 import { PresentationChart } from './PresentationChart.jsx';
+import { clampZoom, ZOOM_MAX, ZOOM_MIN } from './konva/stageViewportLayout.js';
 import {
   computeSurfaceDecision,
   hasNonEmptyObjectRenderers,
@@ -531,7 +532,7 @@ export function PresentationEditorProvider({
     selectSlide,
     selectObject,
     setZoom: number => {
-      if (Number.isFinite(number)) setZoomState(Math.min(200, Math.max(25, number)));
+      if (Number.isFinite(number)) setZoomState(clampZoom(number));
     },
     reportError,
     addSlide,
@@ -576,12 +577,12 @@ function ZoomControl({ value, onChange }) {
   function commit() {
     const parsed = Number(draft);
     if (draft.trim() !== '' && Number.isFinite(parsed)) {
-      const next = Math.min(200, Math.max(25, parsed));
+      const next = clampZoom(parsed);
       onChange(next);
       setDraft(String(next));
     } else setDraft(String(value));
   }
-  return <label>Zoom <input aria-label="Zoom" type="number" min="25" max="200" value={draft}
+  return <label>Zoom <input aria-label="Zoom" type="number" min={ZOOM_MIN} max={ZOOM_MAX} value={draft}
     onChange={event => setDraft(event.target.value)} onBlur={commit}
     onKeyDown={event => { if (event.key === 'Enter') { commit(); event.currentTarget.blur(); } }} />%</label>;
 }

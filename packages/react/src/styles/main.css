@@ -2287,7 +2287,6 @@
 .stagecraft-editor .ai-deck-status[role='alert'] { color: var(--danger); }
 
 /* Konva opt-in canvas view */
-.stagecraft-konva-surface { display: flex; flex-direction: column; gap: 8px; }
 .stagecraft-konva-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .stagecraft-konva-object-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .stagecraft-konva-controls button,

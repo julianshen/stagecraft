@@ -1,5 +1,6 @@
-import { Component } from 'react';
+import { Component, useLayoutEffect, useRef, useState } from 'react';
 import KonvaStage from './KonvaStage.jsx';
+import { stageViewportLayout } from './stageViewportLayout.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -44,6 +45,29 @@ export default function KonvaSurfaceShell({
   onRenderError,
   onError,
 }) {
+  const viewportRef = useRef(null);
+  const [viewportSize, setViewportSize] = useState(null);
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return undefined;
+    const measure = () => {
+      const next = { width: viewport.clientWidth, height: viewport.clientHeight };
+      setViewportSize(current => (
+        current?.width === next.width && current?.height === next.height ? current : next
+      ));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(viewport);
+    if (!observer) window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
+
   return (
     <div className="stagecraft-konva-surface">
       <div className="stagecraft-konva-controls">
@@ -70,29 +94,45 @@ export default function KonvaSurfaceShell({
           ))}
         </div>
       </div>
-      <div className="stagecraft-presentation-paper stagecraft-konva-paper" style={{ width: `${960 * zoom / 100}px`, touchAction: 'none' }}>
-        <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
-          <KonvaStage
-            scene={scene}
-            revision={revision}
-            ownerKey={ownerKey}
-            policyKey={policyKey}
-            selectionId={selectionId}
-            zoom={zoom}
-            readOnly={readOnly}
-            canMove={canMove}
-            canRotate={canRotate}
-            isGestureActiveRef={isGestureActiveRef}
-            fontEpochBump={fontEpochBump}
-            cancelToken={cancelToken}
-            invalidateGestureRef={invalidateGestureRef}
-            cancelGestureRef={cancelGestureRef}
-            onSelect={onSelect}
-            onMove={onMove}
-            onRequestTextEdit={onRequestTextEdit}
-            onError={onError}
+      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
+        <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
+          <div
+            className="stagecraft-konva-paper-rect"
+            aria-hidden="true"
+            style={{
+              left: `${layout.paperLeft}px`,
+              top: `${layout.paperTop}px`,
+              width: `${layout.slideWidth}px`,
+              height: `${layout.slideHeight}px`,
+            }}
           />
-        </KonvaErrorBoundary>
+          <div className="stagecraft-konva-stage-viewport stagecraft-konva-paper" style={{ width: `${layout.viewportWidth}px`, height: `${layout.viewportHeight}px`, touchAction: 'none' }}>
+            <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
+              <KonvaStage
+                scene={scene}
+                revision={revision}
+                ownerKey={ownerKey}
+                policyKey={policyKey}
+                selectionId={selectionId}
+                zoom={zoom}
+                layout={layout}
+                scrollContainerRef={viewportRef}
+                readOnly={readOnly}
+                canMove={canMove}
+                canRotate={canRotate}
+                isGestureActiveRef={isGestureActiveRef}
+                fontEpochBump={fontEpochBump}
+                cancelToken={cancelToken}
+                invalidateGestureRef={invalidateGestureRef}
+                cancelGestureRef={cancelGestureRef}
+                onSelect={onSelect}
+                onMove={onMove}
+                onRequestTextEdit={onRequestTextEdit}
+                onError={onError}
+              />
+            </KonvaErrorBoundary>
+          </div>
+        </div>
       </div>
     </div>
   );
