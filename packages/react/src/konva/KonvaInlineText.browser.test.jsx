@@ -361,6 +361,7 @@ describe('Konva inline text editing', () => {
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       expect(currentEditor.value).toBe('Local draft');
       expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
+      expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'native-appearance-proof-missing');
       expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere.*draft is preserved/i);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
 
@@ -381,6 +382,7 @@ describe('Konva inline text editing', () => {
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       expect(currentEditor.value).toBe('Local draft');
       expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
+      expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'native-appearance-proof-missing');
       expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('External other-object edit');
 
       fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
