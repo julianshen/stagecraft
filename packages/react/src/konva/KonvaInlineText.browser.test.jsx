@@ -246,12 +246,18 @@ describe('Konva inline text editing', () => {
   it.each([
     ['bullet', { level: 1, bullet: { type: 'char', char: '•' } }],
     ['indent', { indentStart: 457200, firstLineIndent: -228600 }],
-  ])('routes a single-run %s paragraph to the inspector instead of inline editing', async (_kind, paragraphStyle) => {
+  ])('preserves a single-run %s paragraph when editing in SVG view', async (_kind, paragraphStyle) => {
     const view = await mount({ paragraphStyle, allowUnsupported: true, surface: 'svg' });
     try {
       fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
-      expect(await screen.findByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
-      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      fireEvent.change(editor, { target: { value: 'Updated bullet text' } });
+      fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+      const paragraph = view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0];
+      expect(paragraph.style).toEqual(paragraphStyle);
+      expect(paragraph.runs[0].text).toBe('Updated bullet text');
+      if (paragraphStyle.bullet) expect(view.container.querySelector('.stagecraft-presentation-bullet')).toHaveTextContent('•');
+      else expect(view.container.querySelector('p')).toHaveStyle({ textIndent: '-12px' });
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 

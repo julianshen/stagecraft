@@ -46,7 +46,6 @@ export default function KonvaSurfaceShell({
   onInlineDraftChange,
   onInlineCommit,
   onInlineCancel,
-  onViewportScroll,
   onUseSvg,
   onRenderError,
   onError,
@@ -72,11 +71,6 @@ export default function KonvaSurfaceShell({
       if (!observer) window.removeEventListener('resize', measure);
     };
   }, []);
-
-  function handleViewportScroll() {
-    if (inlineEdit) return;
-    onViewportScroll?.();
-  }
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
   const inlineBaseline = inlineEdit?.textStyle?.baselinePx;
@@ -145,7 +139,7 @@ export default function KonvaSurfaceShell({
           ))}
         </div>
       </div>
-      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport onScroll={handleViewportScroll}>
+      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
         <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
           <div
             className="stagecraft-konva-paper-rect"
@@ -180,7 +174,6 @@ export default function KonvaSurfaceShell({
                 onMove={onMove}
                 onRequestTextEdit={onRequestTextEdit}
                 editingObjectId={inlineEdit?.objectId ?? null}
-                onViewportScroll={handleViewportScroll}
                 onError={onError}
               />
             </KonvaErrorBoundary>

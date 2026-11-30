@@ -1581,7 +1581,7 @@ export function PresentationCanvas({
   }
 
   function handleStartRunTextEdit(object, run) {
-    if (ui.can('existing-run-text') && singleEditableTextRun(object) === run) {
+    if (ui.can('existing-run-text') && (!konvaActive || singleEditableTextRun(object) === run)) {
       startInlineEdit(object, run);
       return;
     }
@@ -1623,9 +1623,6 @@ export function PresentationCanvas({
         onInlineDraftChange={changeInlineDraft}
         onInlineCommit={commitInlineEdit}
         onInlineCancel={cancelInlineEdit}
-        onViewportScroll={() => {
-          if (!inlineEditRef.current) commitInlineEdit(false);
-        }}
         onUseSvg={() => setSvgOverride(true)}
         onRenderError={() => {
           setKonvaRenderError(true);

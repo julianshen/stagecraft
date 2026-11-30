@@ -62,7 +62,6 @@ export default function KonvaStage({
   onMove,
   onRequestTextEdit,
   editingObjectId = null,
-  onViewportScroll,
   onError,
 }) {
   const gestureRef = useRef(null);
@@ -72,8 +71,6 @@ export default function KonvaStage({
   const transformerRef = useRef(null);
   const shapeRefs = useRef(new Map());
   const staticCacheRef = useRef(null);
-  const onViewportScrollRef = useRef(onViewportScroll);
-  onViewportScrollRef.current = onViewportScroll;
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
 
@@ -389,7 +386,6 @@ export default function KonvaStage({
       if (left === lastLeft && top === lastTop) return;
       lastLeft = left;
       lastTop = top;
-      onViewportScrollRef.current?.();
       if (gestureRef.current) cancelGesture({ restoreStart: true, draw: false });
       else clearStaticCache({ draw: false });
       if (frame) return;
