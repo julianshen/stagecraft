@@ -108,6 +108,20 @@ export default function KonvaSurfaceShell({
     : Number.isFinite(inlineEdit?.textStyle?.paddingTopEmu)
       ? inlineEdit.textStyle.paddingTopEmu / 9525 * layout.scale
       : 0;
+  const inlineNode = inlineEdit ? scene.nodes.find(candidate => candidate.id === inlineEdit.objectId) : null;
+  const inlineBody = inlineNode?.paint?.text?.body ?? inlineEdit?.textLayout?.body;
+  const inlineTheme = inlineNode?.paint?.text?.theme ?? inlineEdit?.textLayout?.theme;
+  const inlineParagraphIndex = inlineEdit?.textLayout?.paragraphIndex ?? 0;
+  const inlineRunIndex = inlineEdit?.textLayout?.runIndex ?? 0;
+  const inlineDraftLayout = inlineBody && inlineNode ? {
+    body: inlineBody,
+    width: inlineNode.frame.width,
+    height: inlineNode.frame.height,
+    theme: inlineTheme,
+    paragraphIndex: inlineParagraphIndex,
+    runIndex: inlineRunIndex,
+    scale: layout.scale,
+  } : undefined;
 
   return (
     <div className="stagecraft-konva-surface">
@@ -175,7 +189,7 @@ export default function KonvaSurfaceShell({
             </KonvaErrorBoundary>
           </div>
           {inlineEdit && (() => {
-              const node = scene.nodes.find(candidate => candidate.id === inlineEdit.objectId);
+              const node = inlineNode;
               if (!node || node.type !== 'text') return null;
               return <div className="stagecraft-konva-inline-frame" style={{
                 left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
@@ -208,7 +222,7 @@ export default function KonvaSurfaceShell({
                     } : {}),
                   }}
                   draft={inlineEdit.draft}
-                  draftLayout={inlineEdit.textLayout ? { ...inlineEdit.textLayout, scale: layout.scale } : undefined}
+                  draftLayout={inlineDraftLayout}
                   commitOnEnter
                   onChange={onInlineDraftChange}
                   onCommit={onInlineCommit}

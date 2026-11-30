@@ -52,3 +52,5 @@ export function waitForCanonicalFonts(scene: CanonicalScene, options?: { fonts?:
 export function resolveCanonicalTextFamily(run: { text: string; fontFamily?: string; fontFamilyEastAsia?: string; fontFamilyComplexScript?: string; language?: string }, theme?: unknown): string;
 /** Unique font stacks used by the canonical painter's text layout, including per-grapheme script selection. */
 export function canonicalTextBodyFontFamilies(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): readonly string[];
+/** Resolve a draft's single painter face or ordered Latin/East Asian/complex-script stack for inline editing. */
+export function canonicalInlineTextFontFamily(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme: unknown, paragraphIndex: number, runIndex: number, draft: string): string | null;

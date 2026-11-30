@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
+import { canonicalInlineTextFontFamily, canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
 
 /** Shared local-draft textarea used by the SVG and Konva surfaces. */
 export default function InlineRunEditor({
@@ -26,6 +26,16 @@ export default function InlineRunEditor({
     const context = typeof CanvasRenderingContext2D === 'function'
       ? document.createElement('canvas').getContext('2d') : null;
     return context ? canonicalInlineTextMetrics(context, body, input.width, input.height, input.theme) : null;
+  }, [draftLayout?.body, draftLayout?.paragraphIndex, draftLayout?.runIndex, draftLayout?.width, draftLayout?.height, draftLayout?.theme, value]);
+  const draftFontFamily = useMemo(() => {
+    const input = draftLayout;
+    if (!input?.body || !Number.isInteger(input.paragraphIndex) || !Number.isInteger(input.runIndex)) return null;
+    const context = typeof CanvasRenderingContext2D === 'function'
+      ? document.createElement('canvas').getContext('2d') : null;
+    return context ? canonicalInlineTextFontFamily(
+      context, input.body, input.width, input.height, input.theme,
+      input.paragraphIndex, input.runIndex, value,
+    ) : null;
   }, [draftLayout?.body, draftLayout?.paragraphIndex, draftLayout?.runIndex, draftLayout?.width, draftLayout?.height, draftLayout?.theme, value]);
   const [baselineOffset, setBaselineOffset] = useState(null);
   const draftLayoutTop = draftLayout && draftMetrics
@@ -74,6 +84,7 @@ export default function InlineRunEditor({
   }, [draftLayout?.scale, draftMetrics, draftLayoutTop, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
   const editorStyle = {
     ...style,
+    ...(draftFontFamily ? { fontFamily: draftFontFamily } : {}),
     ...(draftLayout && draftMetrics ? {
       top: `${draftLayoutTop * draftLayout.scale + topCorrection}px`,
       bottom: 'auto',
