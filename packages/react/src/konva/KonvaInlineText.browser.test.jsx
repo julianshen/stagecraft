@@ -11,15 +11,16 @@ import '../PresentationEditor.css';
 
 const PT = 12700;
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, multiRun = false, multiParagraph = false, rotation = 0, authorize } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', color, bold, italic, alignment, bodyLayout } = {}) {
   const object = {
     id: 'text-1',
     type,
     ...(type === 'shape' ? { shape: 'rect', fill: '#ffffff' } : {}),
     geometry: { x: 100 * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
     extensions: { stagecraftAuthored: true },
-    text: { paragraphs: [{ id: 'p1', runs: [
-      { id: 'r1', text: 'Canvas text', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } },
+    ...(bodyLayout ? { bodyLayout } : {}),
+    text: { paragraphs: [{ id: 'p1', ...(alignment ? { style: { alignment } } : {}), runs: [
+      { id: 'r1', text: 'Canvas text', editable: true, style: { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
       ...(multiRun ? [{ id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] : []),
     ] }, ...(multiParagraph ? [{ id: 'p2', runs: [{ id: 'r3', text: 'Second paragraph', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] : [])] },
   };
@@ -122,7 +123,7 @@ async function mount(options) {
 }
 
 async function mountEditor(editor, options = {}) {
-  const result = render(<EditorProvider editor={editor}><PresentationEditor readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
+  const result = render(<EditorProvider editor={editor}><PresentationEditor source={options?.source} readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
   const canvas = await waitForKonvaCanvas(result.container, { width: 960, height: 540 });
   return { ...result, editor, canvas };
 }
@@ -451,6 +452,7 @@ describe('Konva inline text editing', () => {
       await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(revision);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External wins on cancel');
+      expect(screen.queryByRole('alert')).toBeNull();
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
@@ -493,6 +495,163 @@ describe('Konva inline text editing', () => {
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Konva draft');
       expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('Edited second object');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('cancels a conflicted draft and clears its alert when another object is selected', async () => {
+    const view = await mountEditor(makeNativeEditor({ twoObjects: true }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Discard on navigation' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External stays' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select object text-2' }));
+      expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External stays');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('cancels a conflicted draft when another inline target starts and focuses the new editor', async () => {
+    const view = await mountEditor(makeNativeEditor({ twoObjects: true }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const firstEditor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(firstEditor, { target: { value: 'Discard first draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External first' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-2' }), { key: 'Enter' });
+      const secondEditor = await screen.findByRole('textbox', { name: 'Edit text' });
+      expect(secondEditor).not.toBe(firstEditor);
+      expect(secondEditor).toHaveValue('Native text');
+      expect(document.activeElement).toBe(secondEditor);
+      expect(secondEditor.selectionStart).toBe(0);
+      expect(secondEditor.selectionEnd).toBe('Native text'.length);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External first');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('cancels a conflicted draft on slide navigation and clears the alert', async () => {
+    const view = await mount({ twoSlides: true });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Discard on slide change' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External slide text' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Slide 2' }));
+      expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External slide text');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('does not overwrite a second unseen external edit on the first Enter', async () => {
+    const view = await mount();
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'My draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'First external text' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'Second external text' }));
+      const currentEditor = screen.getByRole('textbox', { name: 'Edit text' });
+      const revision = view.editor.getSnapshot().revision;
+
+      fireEvent.keyDown(currentEditor, { key: 'Enter' });
+      expect(screen.getByRole('textbox', { name: 'Edit text' })).toHaveValue('My draft');
+      expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i);
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Second external text');
+
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit text' }), { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('My draft');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('closes quietly when the external same-run text already equals the draft', async () => {
+    const view = await mount();
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Same result' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'Same result' }));
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Same result');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('tracks scroll while a conflicted inline editor remains open', async () => {
+    const view = await mount();
+    try {
+      const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+      fireEvent.change(zoom, { target: { value: '400' } });
+      fireEvent.keyDown(zoom, { key: 'Enter' });
+      const select = screen.getByRole('button', { name: 'Select object text-1' });
+      fireEvent.keyDown(select, { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Draft while scrolling' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External while scrolling' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+
+      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+      viewport.scrollLeft = 120;
+      viewport.scrollTop = 180;
+      fireEvent.scroll(viewport);
+      await waitFor(() => {
+        const Konva = view.container.querySelector('.konvajs-content')?.__konvaStage?.constructor;
+        expect(Konva || view.container.querySelector('.stagecraft-konva-inline-world')?.style.transform).toBeTruthy();
+      });
+      const inline = screen.getByRole('textbox', { name: 'Edit text' });
+      const world = view.container.querySelector('.stagecraft-konva-inline-world');
+      expect(world.style.transform).toContain('translate(');
+      const transform = new DOMMatrixReadOnly(world.style.transform);
+      expect(transform.m41).toBeCloseTo(-120, 0);
+      expect(transform.m42).toBeCloseTo(-180, 0);
+      expect(inline.value).toBe('Draft while scrolling');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('styles the inline editor from the selected run and paragraph at 50% and 400%', async () => {
+    const view = await mount({ fontSizePt: 44, typeface: 'Georgia', color: '#123456', bold: true, italic: true, alignment: 'center', bodyLayout: { insets: { top: 12700, right: 25400, bottom: 38100, left: 50800 } } });
+    try {
+      for (const zoomValue of [50, 400]) {
+        const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
+        fireEvent.keyDown(zoom, { key: 'Enter' });
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+        const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+        const scale = zoomValue / 100;
+        expect(parseFloat(getComputedStyle(editor).fontSize) * scale).toBeCloseTo(44, 1);
+        expect(getComputedStyle(editor).fontFamily).toContain('Georgia');
+        expect(getComputedStyle(editor).textAlign).toBe('center');
+        expect(getComputedStyle(editor).color).toBe('rgb(18, 52, 86)');
+        expect(getComputedStyle(editor).fontWeight).toBe('bold');
+        expect(getComputedStyle(editor).fontStyle).toBe('italic');
+        expect(parseFloat(getComputedStyle(editor).paddingLeft) * scale).toBeCloseTo(4, 1);
+        fireEvent.keyDown(editor, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      }
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('shows the inspector or standard-view notice when inline editing is unavailable', async () => {
+    const view = await mountEditor(makeEditor(), { source: { capabilities: { readOnly: false, edits: ['run-range-format'] } }, showAttributePanel: true });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      expect(await screen.findByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
+      const rangeControl = await screen.findByLabelText('Select text range');
+      await waitFor(() => expect(document.activeElement).toBe(rangeControl));
+      expect(rangeControl).toHaveAttribute('data-range-control');
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
