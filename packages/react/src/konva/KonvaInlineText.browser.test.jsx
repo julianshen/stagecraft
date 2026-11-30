@@ -458,17 +458,19 @@ describe('Konva inline text editing', () => {
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Local draft stays' } });
 
-      act(() => view.editor.dispatch('document.setRunFormat', {
+      await act(async () => view.editor.dispatch('document.setRunFormat', {
         runId: 'r1', format: { fontSize: 36, color: '#cc0000' },
       }));
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].style.sz).toBe('3600');
+      const { buildCanonicalScene } = await import('@stagecraft/renderer/canonical');
+      expect(buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene.nodes[0].paint.text.body.paragraphs[0].runs[0].fontSizePt).toBe(36);
 
-      const Konva = (await import('konva/lib/Core.js')).default;
-      const stage = getStageForContainer(Konva, view.container);
       await waitFor(() => {
-        expect(Number.parseFloat(getComputedStyle(editor).fontSize)).toBeCloseTo(36 * 96 / 72 * stage.scaleX(), 1);
-        expect(getComputedStyle(editor).color).toBe('rgb(204, 0, 0)');
+        const liveEditor = screen.getByRole('textbox', { name: 'Edit text' });
+        expect(liveEditor.style.fontSize).toBe('24px');
+        expect(getComputedStyle(liveEditor).color).toBe('rgb(204, 0, 0)');
+        expect(liveEditor).toHaveValue('Local draft stays');
       });
-      expect(editor).toHaveValue('Local draft stays');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
@@ -950,17 +952,7 @@ describe('Konva inline text editing', () => {
         const node = scene.nodes[0];
         const text = node.paint.text;
         const body = text.body;
-        const paragraph = body.paragraphs[0];
-        const run = paragraph.runs[0];
-        const metrics = canonicalInlineTextMetrics(document.createElement('canvas').getContext('2d'), body, node.frame.width, node.frame.height, text.theme);
-        const textStyle = {
-          fontFamily: resolveCanonicalTextFamily(run, text.theme), fontSizePt: run.fontSizePt,
-          color: run.color, fontWeight: run.bold ? 'bold' : 'normal', fontStyle: run.italic ? 'italic' : 'normal',
-          textAlign: paragraph.align, ...metrics,
-          paddingTopEmu: body.insetTopEmu, paddingRightEmu: body.insetRightEmu,
-          paddingBottomEmu: body.insetBottomEmu, paddingLeftEmu: body.insetLeftEmu,
-        };
-        const inlineEdit = { objectId: node.id, runId: run.id, draft: run.text, textStyle };
+        const inlineEdit = { objectId: node.id, runId: node.textIds[0].runIds[0], draft: body.paragraphs[0].runs[0].text };
         const shell = props => <div style={{ width: 1000, height: 760 }}><KonvaSurfaceShell
           scene={scene} revision={0} ownerKey="baseline-test" policyKey="baseline-test" selectionId={null}
           zoom={zoomValue} onUseSvg={() => {}} onSelect={() => {}} {...props}
@@ -1678,7 +1670,7 @@ describe('Konva inline text editing', () => {
     const scene = buildCanonicalScene(editor.getSnapshot().document, 'slide-1').scene;
     const { container, unmount } = render(<div style={{ width: 900, height: 600 }}><KonvaSurfaceShell
       scene={scene} revision={0} ownerKey="inset-fallback" policyKey="inset-fallback" selectionId="text-1"
-      inlineEdit={{ objectId: 'text-1', slideId: 'slide-1', runId: 'r1', draft: 'Canvas text', textStyle: { fontFamily: 'Arial', fontSizePt: 18, color: '#172033', paddingTopEmu: 914400 } }}
+      inlineEdit={{ objectId: 'text-1', slideId: 'slide-1', runId: 'r1', draft: 'Canvas text' }}
     /></div>);
     try {
       const textarea = await screen.findByRole('textbox', { name: 'Edit text' });

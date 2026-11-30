@@ -2,6 +2,8 @@ import { Component, useLayoutEffect, useRef, useState } from 'react';
 import InlineRunEditor from '../InlineRunEditor.jsx';
 import KonvaStage from './KonvaStage.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
+import { resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
+import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -52,7 +54,6 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const [inlineBaselineOffset, setInlineBaselineOffset] = useState(null);
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -73,46 +74,31 @@ export default function KonvaSurfaceShell({
   }, []);
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
-  const inlineBaseline = inlineEdit?.textStyle?.baselinePx;
-  const inlineLineHeight = inlineEdit?.textStyle?.lineHeightPx;
-  useLayoutEffect(() => {
-    const textarea = viewportRef.current?.querySelector('.stagecraft-konva-inline-editor');
-    if (!textarea || !Number.isFinite(inlineBaseline) || !Number.isFinite(inlineLineHeight)) {
-      setInlineBaselineOffset(null);
-      return;
-    }
-    const style = getComputedStyle(textarea);
-    if (typeof CanvasRenderingContext2D !== 'function') {
-      setInlineBaselineOffset(null);
-      return;
-    }
-    const context = document.createElement('canvas').getContext('2d');
-    if (!context) {
-      setInlineBaselineOffset(null);
-      return;
-    }
-    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const font = context.measureText('Mg');
-    if (![font.fontBoundingBoxAscent, font.fontBoundingBoxDescent].every(Number.isFinite)) {
-      setInlineBaselineOffset(null);
-      return;
-    }
-    const lineHeight = inlineLineHeight * layout.scale;
-    const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
-    const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-    const next = inlineBaseline * layout.scale - lineBaseline + 1 / dpr;
-    setInlineBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
-  }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
-  const inlinePaddingTop = Number.isFinite(inlineBaselineOffset) && inlineBaselineOffset >= 0
-    ? inlineBaselineOffset
-    : Number.isFinite(inlineEdit?.textStyle?.paddingTopEmu)
-      ? inlineEdit.textStyle.paddingTopEmu / 9525 * layout.scale
-      : 0;
   const inlineNode = inlineEdit ? scene.nodes.find(candidate => candidate.id === inlineEdit.objectId) : null;
-  const inlineBody = inlineNode?.paint?.text?.body ?? inlineEdit?.textLayout?.body;
-  const inlineTheme = inlineNode?.paint?.text?.theme ?? inlineEdit?.textLayout?.theme;
-  const inlineParagraphIndex = inlineEdit?.textLayout?.paragraphIndex ?? 0;
-  const inlineRunIndex = inlineEdit?.textLayout?.runIndex ?? 0;
+  const inlineBody = inlineNode?.paint?.text?.body;
+  const inlineTheme = inlineNode?.paint?.text?.theme;
+  const inlineParagraphIndex = inlineEdit
+    ? inlineNode?.textIds?.findIndex(item => item.runIds.includes(inlineEdit.runId)) ?? -1
+    : -1;
+  const inlineRunIndex = inlineParagraphIndex >= 0
+    ? inlineNode.textIds[inlineParagraphIndex].runIds.indexOf(inlineEdit.runId)
+    : -1;
+  const inlineParagraph = inlineBody?.paragraphs?.[inlineParagraphIndex];
+  const inlineRun = inlineParagraph?.runs?.[inlineRunIndex];
+  const inlineInsets = inlineBody ? {
+    top: inlineBody.insetTopEmu ?? 0,
+    right: inlineBody.insetRightEmu ?? 0,
+    bottom: inlineBody.insetBottomEmu ?? 0,
+    left: inlineBody.insetLeftEmu ?? 0,
+  } : null;
+  const inlineTextStyle = inlineRun ? {
+    fontFamily: resolveCanonicalTextFamily(inlineRun, inlineTheme),
+    fontSizePt: inlineRun.fontSizePt,
+    color: inlineRun.color ?? AUTHORED_TEXT_COLOR,
+    fontWeight: inlineRun.bold ? 'bold' : 'normal',
+    fontStyle: inlineRun.italic ? 'italic' : 'normal',
+    textAlign: inlineParagraph.align ?? 'left',
+  } : null;
   const inlineDraftLayout = inlineBody && inlineNode ? {
     body: inlineBody,
     width: inlineNode.frame.width,
@@ -190,7 +176,7 @@ export default function KonvaSurfaceShell({
           </div>
           {inlineEdit && (() => {
               const node = inlineNode;
-              if (!node || node.type !== 'text') return null;
+              if (!node || node.type !== 'text' || !inlineRun || !inlineTextStyle) return null;
               return <div className="stagecraft-konva-inline-frame" style={{
                 left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
                 top: `${layout.paperTop + node.frame.y * layout.scale}px`,
@@ -204,22 +190,13 @@ export default function KonvaSurfaceShell({
                   selectOnMount
                   className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
                   style={{
-                    fontFamily: inlineEdit.textStyle.fontFamily,
-                    fontSize: `${inlineEdit.textStyle.fontSizePt * 96 / 72 * layout.scale}px`,
-                    color: inlineEdit.textStyle.color,
-                    fontWeight: inlineEdit.textStyle.fontWeight,
-                    fontStyle: inlineEdit.textStyle.fontStyle,
-                    textAlign: inlineEdit.textStyle.textAlign,
-                    paddingTop: `${inlinePaddingTop}px`,
-                    ...(Number.isFinite(inlineEdit.textStyle.lineHeightPx)
-                      ? { lineHeight: `${inlineEdit.textStyle.lineHeightPx * layout.scale}px` }
-                      : Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
-                        ? { lineHeight: `${inlineEdit.textStyle.lineSpacingPercent}%` } : {}),
-                    ...(Number.isFinite(inlineEdit.textStyle.paddingTopEmu) ? {
-                      paddingRight: `${inlineEdit.textStyle.paddingRightEmu / 9525 * layout.scale}px`,
-                      paddingBottom: `${inlineEdit.textStyle.paddingBottomEmu / 9525 * layout.scale}px`,
-                      paddingLeft: `${inlineEdit.textStyle.paddingLeftEmu / 9525 * layout.scale}px`,
-                    } : {}),
+                    fontFamily: inlineTextStyle.fontFamily,
+                    fontSize: `${inlineTextStyle.fontSizePt * 96 / 72 * layout.scale}px`,
+                    color: inlineTextStyle.color,
+                    fontWeight: inlineTextStyle.fontWeight,
+                    fontStyle: inlineTextStyle.fontStyle,
+                    textAlign: inlineTextStyle.textAlign,
+                    padding: `${inlineInsets.top / 9525 * layout.scale}px ${inlineInsets.right / 9525 * layout.scale}px ${inlineInsets.bottom / 9525 * layout.scale}px ${inlineInsets.left / 9525 * layout.scale}px`,
                   }}
                   draft={inlineEdit.draft}
                   draftLayout={inlineDraftLayout}

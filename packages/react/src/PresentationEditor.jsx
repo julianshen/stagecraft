@@ -1,6 +1,6 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
-import { buildCanonicalScene, canonicalInlineTextMetrics, canonicalTextBodyFontFamilies, resolveCanonicalTextFamily, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene, canonicalTextBodyFontFamilies, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -1266,52 +1266,12 @@ export function PresentationCanvas({
     }
     cancel();
     ui.selectObject(object.id);
-    const paragraphIndex = object.text?.paragraphs?.findIndex(item => item.runs?.some(candidate => candidate.id === run.id)) ?? -1;
-    const runIndex = paragraphIndex >= 0 ? object.text.paragraphs[paragraphIndex].runs.findIndex(candidate => candidate.id === run.id) : -1;
-    const node = sceneResult?.scene?.nodes?.find(item => item.id === object.id);
-    const paintText = node?.paint?.text;
-    const body = paintText?.body;
-    const paintParagraph = body?.paragraphs?.[paragraphIndex];
-    const paintRun = paintParagraph?.runs?.[runIndex];
-    const runSizePt = Number(run.style?.sz) / 100;
-    const sizePt = paintRun?.fontSizePt ?? (Number.isFinite(runSizePt) && runSizePt > 0 ? runSizePt : 18);
-    const insets = body ? {
-      top: body.insetTopEmu ?? 0, right: body.insetRightEmu ?? 0,
-      bottom: body.insetBottomEmu ?? 0, left: body.insetLeftEmu ?? 0,
-    } : null;
-    const metricsContext = body && typeof CanvasRenderingContext2D === 'function'
-      ? document.createElement('canvas').getContext('2d') : null;
-    const inlineMetrics = metricsContext && node
-      ? canonicalInlineTextMetrics(metricsContext, body, node.frame.width, node.frame.height, paintText?.theme)
-      : null;
-    const paragraphFormat = object.text?.paragraphs?.[paragraphIndex]?.style;
-    const fontFamily = resolveCanonicalTextFamily(paintRun ?? run, paintText?.theme);
-    const fontWeight = paintRun?.bold || run.style?.b === '1' ? 'bold' : 'normal';
-    const fontStyle = paintRun?.italic || run.style?.i === '1' ? 'italic' : 'normal';
-    const textStyle = {
-      fontFamily,
-      fontSizePt: sizePt,
-      color: paintRun?.color ?? run.style?.color ?? AUTHORED_TEXT_COLOR,
-      fontWeight,
-      fontStyle,
-      textAlign: paintParagraph?.align ?? paragraphFormat?.alignment ?? 'left',
-      ...(inlineMetrics ?? {}),
-      ...(paintParagraph?.lineSpacing?.kind === 'percent'
-        ? { lineSpacingPercent: paintParagraph.lineSpacing.value * 100 }
-        : Number.isFinite(paragraphFormat?.lineSpacing) ? { lineSpacingPercent: paragraphFormat.lineSpacing } : {}),
-      ...(insets ? {
-        paddingTopEmu: insets.top, paddingRightEmu: insets.right,
-        paddingBottomEmu: insets.bottom, paddingLeftEmu: insets.left,
-      } : {}),
-    };
     const next = {
       objectId: object.id,
       slideId: ui.activeSlide?.id,
       runId: run.id,
       initialText: run.text ?? '',
       draft: run.text ?? '',
-      textStyle,
-      ...(body && node ? { textLayout: { body, width: node.frame.width, height: node.frame.height, theme: paintText?.theme, paragraphIndex, runIndex } } : {}),
       startRevision: ui.snapshot.revision,
       editor: ui.editor,
       source: ui.source,

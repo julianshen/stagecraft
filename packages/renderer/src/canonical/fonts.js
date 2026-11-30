@@ -17,6 +17,11 @@ export function canonicalTextBodyFontFamilies(ctx, body, width, height, theme) {
   for (const line of layout.lines) for (const segment of line.segments) {
     if (segment.style?.fontFamily) families.add(canvasFont(segment.style.fontFamily));
   }
+  if (!families.size) {
+    for (const paragraph of body.paragraphs ?? []) for (const run of paragraph.runs ?? []) {
+      if ((run.text ?? '') === '') families.add(resolveCanonicalTextFamily({ ...run, text: 'A' }, theme));
+    }
+  }
   return [...families];
 }
 
