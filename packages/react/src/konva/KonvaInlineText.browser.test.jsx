@@ -435,6 +435,43 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it('reopens inline editing after deleting the whole run and committing', async () => {
+    const view = await mount({ text: 'Delete me' });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const firstEditor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(firstEditor, { target: { value: '' } });
+      fireEvent.keyDown(firstEditor, { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('');
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const reopened = await screen.findByRole('textbox', { name: 'Edit text' });
+      expect(reopened).toHaveValue('');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('updates inline overlay typography when the live run is reformatted during a draft', async () => {
+    const view = await mount({ text: 'Format during draft', fontSizePt: 18, typeface: 'Arial' });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Local draft stays' } });
+
+      act(() => view.editor.dispatch('document.setRunFormat', {
+        runId: 'r1', format: { fontSize: 36, color: '#cc0000' },
+      }));
+
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      await waitFor(() => {
+        expect(Number.parseFloat(getComputedStyle(editor).fontSize)).toBeCloseTo(36 * 96 / 72 * stage.scaleX(), 1);
+        expect(getComputedStyle(editor).color).toBe('rgb(204, 0, 0)');
+      });
+      expect(editor).toHaveValue('Local draft stays');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('focuses the inspector run field when Enter routes mixed-script text out of Konva editing', async () => {
     const view = await mount({
       text: 'A漢العربية', typeface: 'Stagecraft Latin Face',
