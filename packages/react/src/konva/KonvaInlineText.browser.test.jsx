@@ -11,7 +11,7 @@ import '../PresentationEditor.css';
 
 const PT = 12700;
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, multiRun = false, multiParagraph = false, rotation = 0 } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, multiRun = false, multiParagraph = false, rotation = 0, authorize } = {}) {
   const object = {
     id: 'text-1',
     type,
@@ -36,7 +36,7 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObj
   const document = createDocument({ slides: [firstSlide, ...(twoSlides ? [{ id: 'slide-2', objects: [], extensions: { stagecraftAuthored: true } }] : [])] });
   const scene = buildCanonicalScene(document, 'slide-1');
   expect(scene.status, JSON.stringify(scene.diagnostics)).toBe('ready');
-  return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly });
+  return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly, authorize });
 }
 
 function makeNativeEditor({ twoObjects = false } = {}) {
@@ -492,6 +492,54 @@ describe('Konva inline text editing', () => {
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Konva draft');
       expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('Edited second object');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps a rejected Enter draft open and commits it once on retry', async () => {
+    let rejectNext = true;
+    const view = await mountEditor(makeEditor({ authorize: () => {
+      if (rejectNext) { rejectNext = false; return false; }
+      return true;
+    } }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Retry this draft' } });
+      const revision = view.editor.getSnapshot().revision;
+      fireEvent.keyDown(editor, { key: 'Enter' });
+      expect(await screen.findByRole('alert')).toHaveTextContent('UNAUTHORIZED');
+      const preservedEditor = screen.getByRole('textbox', { name: 'Edit text' });
+      expect(preservedEditor.value).toBe('Retry this draft');
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+
+      fireEvent.keyDown(preservedEditor, { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Retry this draft');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps a rejected blur draft open and commits it once on blur retry', async () => {
+    let rejectNext = true;
+    const view = await mountEditor(makeEditor({ authorize: () => {
+      if (rejectNext) { rejectNext = false; return false; }
+      return true;
+    } }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Blur retry draft' } });
+      const revision = view.editor.getSnapshot().revision;
+      fireEvent.blur(editor);
+      expect(await screen.findByRole('alert')).toHaveTextContent('UNAUTHORIZED');
+      const preservedEditor = screen.getByRole('textbox', { name: 'Edit text' });
+      expect(preservedEditor.value).toBe('Blur retry draft');
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+
+      fireEvent.blur(preservedEditor);
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blur retry draft');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
