@@ -890,7 +890,7 @@ function Artwork({
               ? <ellipse cx={x + width / 2} cy={y + h / 2} rx={width / 2} ry={h / 2} fill={fill} />
               : <rect x={x} y={y} width={width} height={h} fill={fill} />)}
             {(!primitive || text) && <foreignObject x={x} y={y} width={width} height={h}>
-              <div className="stagecraft-presentation-object" style={{ color: AUTHORED_TEXT_COLOR, ...(text ? textBodyCss(object, scale, (object?.source?.format ?? editorCtx?.snapshot?.document?.extensions?.sourceFormat) !== 'odp') : {}) }}>{text
+              <div className="stagecraft-presentation-object" style={{ color: AUTHORED_TEXT_COLOR, ...(isEditingThis ? { visibility: 'hidden' } : {}), ...(text ? textBodyCss(object, scale, (object?.source?.format ?? editorCtx?.snapshot?.document?.extensions?.sourceFormat) !== 'odp') : {}) }}>{text
                 ? (() => {
                   const numIndices = computeNumberedIndices(object.text.paragraphs);
                   return object.text.paragraphs.map((p, pIdx) => {
