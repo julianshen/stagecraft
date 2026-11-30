@@ -44,7 +44,11 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
         ref={inputRef}
         aria-label="Edit text"
         className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
-        style={{ left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`, transform: rotation ? `rotate(${rotation}deg)` : undefined }}
+        style={{
+          left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`,
+          borderWidth: `${2 / layout.scale}px`,
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+        }}
         value={value}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => event.stopPropagation()}

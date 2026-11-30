@@ -44,11 +44,9 @@ const singleEditableTextRun = object => {
   const runs = paragraphs?.length === 1 ? paragraphs[0]?.runs : null;
   return object?.type === 'text' && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
 };
-const inlineEditRunExists = (document, edit) => document?.slides?.some(slide =>
-  slide.objects?.some(object => object.id === edit.objectId && object.text?.paragraphs?.some(paragraph =>
-    paragraph.runs?.some(run => run.id === edit.runId)
-  ))
-);
+const inlineEditRun = (document, edit) => document?.slides?.flatMap(slide => slide.objects ?? [])
+  .find(object => object.id === edit.objectId)?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? [])
+  .find(run => run.id === edit.runId);
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
 function uuid() {
@@ -1271,6 +1269,7 @@ export function PresentationCanvas({
       runId: run.id,
       initialText: run.text ?? '',
       draft: run.text ?? '',
+      externalConflict: false,
       startRevision: ui.snapshot.revision,
       editor: ui.editor,
       source: ui.source,
@@ -1281,14 +1280,14 @@ export function PresentationCanvas({
   function finishInlineEdit(commit, restoreFocus = true) {
     const current = inlineEditRef.current;
     if (!current) return;
-    inlineEditRef.current = null;
-    setInlineEdit(null);
     const liveObject = ui.snapshot.document.slides?.flatMap(slide => slide.objects ?? []).find(object => object.id === current.objectId);
     const liveRun = liveObject?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.id === current.runId);
     if (commit && current.editor === ui.editor && current.source === ui.source && !ui.readOnly
       && ui.can('existing-run-text') && liveRun && liveRun.editable !== false && current.draft !== current.initialText) {
-      ui.setRunText(current.runId, current.draft, current.startRevision);
+      if (!ui.setRunText(current.runId, current.draft, current.startRevision)) return;
     }
+    inlineEditRef.current = null;
+    setInlineEdit(null);
     if (restoreFocus) ui.canvasRef.current?.focus();
   }
   const commitInlineEdit = (restoreFocus = true) => finishInlineEdit(true, restoreFocus);
@@ -1302,8 +1301,26 @@ export function PresentationCanvas({
   }
   useEffect(() => {
     const current = inlineEditRef.current;
+    const liveRun = current && inlineEditRun(ui.snapshot.document, current);
     if (current && (current.editor !== ui.editor || current.source !== ui.source || ui.readOnly
-      || !inlineEditRunExists(ui.snapshot.document, current))) cancelInlineEdit(false);
+      || !liveRun)) cancelInlineEdit(false);
+    else if (current && !current.externalConflict && ui.snapshot.revision !== current.startRevision) {
+      if (liveRun.text !== current.initialText && current.draft !== current.initialText) {
+        const next = { ...current, externalConflict: true };
+        inlineEditRef.current = next;
+        setInlineEdit(next);
+        ui.reportError(new Error('This text changed elsewhere. Your draft is preserved; commit will be checked against its captured revision.'));
+      } else {
+        const runChanged = liveRun.text !== current.initialText;
+        const next = {
+          ...current,
+          startRevision: ui.snapshot.revision,
+          ...(runChanged ? { initialText: liveRun.text, draft: liveRun.text } : {}),
+        };
+        inlineEditRef.current = next;
+        setInlineEdit(next);
+      }
+    }
   }, [ui.editor, ui.source, ui.readOnly, ui.snapshot.document, ui.snapshot.revision]);
   const previousSlideRef = useRef(ui.activeSlide?.id);
   useEffect(() => {
