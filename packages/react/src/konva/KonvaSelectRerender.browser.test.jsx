@@ -46,6 +46,7 @@ async function mountShell({
   selectionId = null,
   readOnly = false,
   canMove = () => true,
+  isGestureActiveRef,
   onMove = () => true,
   onError = () => {},
 } = {}) {
@@ -53,7 +54,7 @@ async function mountShell({
   const policyKey = {};
   const props = {
     scene, revision: 0, ownerKey, policyKey, selectionId, zoom: 100,
-    readOnly, canMove, canRotate: () => true, onSelect: () => {}, onMove, onError,
+    readOnly, canMove, canRotate: () => true, isGestureActiveRef, onSelect: () => {}, onMove, onError,
   };
   const result = render(
     <div style={{ width: 900, height: 620, position: 'relative' }}>
@@ -110,7 +111,7 @@ describe('Konva selection re-render cost', () => {
     }
   });
 
-  it('repaints the scene layer when the scene changes (inverse)', async () => {
+  it('repaints the scene layer when the scene changes at the same revision', async () => {
     const view = await mountShell({ selectionId: 'a' });
     try {
       const edited = sceneWith([makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60, 'Edited text')]);
@@ -119,7 +120,7 @@ describe('Konva selection re-render cost', () => {
         act(() => {
           view.rerender(
             <div style={{ width: 900, height: 620, position: 'relative' }}>
-              <KonvaSurfaceShell {...view.props} scene={edited} revision={1} />
+              <KonvaSurfaceShell {...view.props} scene={edited} revision={0} />
             </div>,
           );
         });
@@ -128,6 +129,62 @@ describe('Konva selection re-render cost', () => {
       } finally {
         spy.restore();
       }
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('commits a drag at the new revision after a revision-only change', async () => {
+    const moves = [];
+    const view = await mountShell({ selectionId: 'a', onMove: payload => { moves.push(payload); return true; } });
+    try {
+      // Same scene object, new revision: the memoized layer must still re-render so the drag guards
+      // capture the current revision instead of the one from its last render.
+      act(() => {
+        view.rerender(
+          <div style={{ width: 900, height: 620, position: 'relative' }}>
+            <KonvaSurfaceShell {...view.props} revision={7} />
+          </div>,
+        );
+      });
+      await nextFrame();
+      const aNode = view.stage.findOne('.a');
+      act(() => {
+        aNode.fire('dragstart', { evt: { buttons: 1 }, target: aNode });
+        aNode.position({ x: aNode.x() + 40, y: aNode.y() });
+        aNode.fire('dragend', { evt: { buttons: 1 }, target: aNode });
+      });
+      expect(moves).toHaveLength(1);
+      expect(moves[0].objectId).toBe('a');
+      expect(moves[0].expectedRevision).toBe(7);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('creates no gesture when the pressed node is not movable', async () => {
+    const gestureActive = { current: false };
+    const moves = [];
+    const view = await mountShell({
+      selectionId: 'a',
+      canMove: () => false,
+      isGestureActiveRef: gestureActive,
+      onMove: payload => { moves.push(payload); return true; },
+    });
+    try {
+      const aNode = view.stage.findOne('.a');
+      act(() => {
+        aNode.fire('dragstart', { evt: { buttons: 1 }, target: aNode });
+      });
+      // Checked between dragstart and dragend: a missing dragstart guard would only show here,
+      // because dragend rejects the gesture anyway and would hide it.
+      expect(gestureActive.current).toBe(false);
+      act(() => {
+        aNode.position({ x: aNode.x() + 40, y: aNode.y() });
+        aNode.fire('dragend', { evt: { buttons: 1 }, target: aNode });
+      });
+      expect(gestureActive.current).toBe(false);
+      expect(moves).toHaveLength(0);
     } finally {
       view.unmount();
     }
