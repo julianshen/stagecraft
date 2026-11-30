@@ -28,6 +28,22 @@ export default function InlineRunEditor({
     return context ? canonicalInlineTextMetrics(context, body, input.width, input.height, input.theme) : null;
   }, [draftLayout?.body, draftLayout?.paragraphIndex, draftLayout?.runIndex, draftLayout?.width, draftLayout?.height, draftLayout?.theme, value]);
   const [baselineOffset, setBaselineOffset] = useState(null);
+  const draftLayoutTop = draftLayout && draftMetrics
+    ? Math.min(0, draftMetrics.firstLineTopPx)
+    : 0;
+  const draftLayoutBottom = draftLayout && draftMetrics
+    ? Math.max(draftLayout.height, draftMetrics.lastLineBottomPx)
+    : draftLayout?.height ?? 0;
+  const hasDraftOverflow = draftLayout && draftMetrics
+    && (draftLayoutTop < 0 || draftLayoutBottom > draftLayout.height);
+  const baselineCorrection = Number.isFinite(baselineOffset) ? baselineOffset : 0;
+  const topCorrection = hasDraftOverflow ? Math.min(0, baselineCorrection) : 0;
+  const bottomCorrection = hasDraftOverflow ? Math.max(0, baselineCorrection) : 0;
+  // Native textarea scrollHeight rounds its final line beyond the painter line box.
+  const overflowSafety = hasDraftOverflow ? 4 * draftLayout.scale : 0;
+  const requestedPaddingTop = Number.isFinite(baselineOffset)
+    ? baselineOffset
+    : Number.parseFloat(style?.paddingTop) || 0;
   useLayoutEffect(() => {
     const textarea = ref.current;
     if (!draftLayout || !draftMetrics || !textarea || !Number.isFinite(draftLayout.scale)) {
@@ -53,14 +69,21 @@ export default function InlineRunEditor({
     const lineHeight = draftMetrics.lineHeightPx * draftLayout.scale;
     const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
     const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-    const next = draftMetrics.baselinePx * draftLayout.scale - lineBaseline + 1 / dpr;
+    const next = draftMetrics.baselinePx * draftLayout.scale - draftLayoutTop * draftLayout.scale - lineBaseline + 1 / dpr;
     setBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
-  }, [draftLayout?.scale, draftMetrics, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
+  }, [draftLayout?.scale, draftMetrics, draftLayoutTop, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
   const editorStyle = {
     ...style,
+    ...(draftLayout && draftMetrics ? {
+      top: `${draftLayoutTop * draftLayout.scale + topCorrection}px`,
+      bottom: 'auto',
+      height: `${(draftLayoutBottom - draftLayoutTop) * draftLayout.scale + bottomCorrection - topCorrection + overflowSafety}px`,
+    } : {}),
     ...(draftMetrics && draftLayout && Number.isFinite(draftMetrics.lineHeightPx)
       ? { lineHeight: `${draftMetrics.lineHeightPx * draftLayout.scale}px` } : {}),
-    ...(Number.isFinite(baselineOffset) && baselineOffset >= 0 ? { paddingTop: `${baselineOffset}px` } : {}),
+    ...(draftLayout && draftMetrics
+      ? { paddingTop: `${Math.max(0, requestedPaddingTop)}px` }
+      : Number.isFinite(baselineOffset) ? { paddingTop: `${baselineOffset}px` } : {}),
   };
 
   useEffect(() => {

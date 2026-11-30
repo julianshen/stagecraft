@@ -28,9 +28,10 @@ export function layoutCanonicalTextBody(ctx,body,width,height,theme) {
 }
 /** First-line CSS metrics for an in-place textarea aligned to canonical canvas ink. */
 export function canonicalInlineTextMetrics(ctx,body,width,height,theme) {
- const line=layoutCanonicalTextBody(ctx,body,width,height,theme).lines[0];
+ const lines=layoutCanonicalTextBody(ctx,body,width,height,theme).lines;
+ const line=lines[0],last=lines.at(-1);
  if(!line||![line.height,line.baseline].every(Number.isFinite))return null;
- return { baselinePx:line.baseline, lineHeightPx:line.height };
+ return { baselinePx:line.baseline, lineHeightPx:line.height, firstLineTopPx:line.y, lastLineBottomPx:last.y+last.height };
 }
 /** Local pixels; the stage owns placement and center rotation. */
 export function paintCanonicalNode(ctx,node,environment,{omitText=false}={}) {

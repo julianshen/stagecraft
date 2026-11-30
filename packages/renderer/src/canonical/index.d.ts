@@ -42,7 +42,7 @@ export function paintCanonicalNode(ctx: CanvasRenderingContext2D, node: Canonica
 /** Use the canonical painter's text layout and font resolver for in-place editor alignment. */
 export function layoutCanonicalTextBody(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { lines: readonly { readonly height: number; readonly baseline: number }[]; height: number };
 /** First line height and baseline position from the canonical canvas text layout. */
-export function canonicalInlineTextMetrics(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { baselinePx: number; lineHeightPx: number } | null;
+export function canonicalInlineTextMetrics(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { baselinePx: number; lineHeightPx: number; firstLineTopPx: number; lastLineBottomPx: number } | null;
 /** Background and ordered nodes including placement/center rotation; caller applies viewport/DPR transform. */
 export function paintCanonicalScene(ctx: CanvasRenderingContext2D, scene: CanonicalScene, environment: CanonicalPaintEnvironment): void;
 export type CanonicalFontReadiness = {status:'ready'} | {status:'skipped';reason:'fonts-unavailable'|'fonts-timeout'} | {status:'failed';reason:'error';message:string};
