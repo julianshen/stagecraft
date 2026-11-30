@@ -78,7 +78,6 @@ export default function KonvaSurfaceShell({
   }
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
-  const baselineZoomCorrection = Math.max(0, layout.scale - (960 / scene.width));
   const inlineBaseline = inlineEdit?.textStyle?.baselinePx;
   const inlineLineHeight = inlineEdit?.textStyle?.lineHeightPx;
   useLayoutEffect(() => {
@@ -103,26 +102,14 @@ export default function KonvaSurfaceShell({
       setInlineBaselineOffset(0);
       return;
     }
-    const probe = document.createElement('div');
-    const line = document.createElement('span');
-    line.textContent = textarea.value || ' ';
-    Object.assign(probe.style, {
-      position: 'fixed', left: '-10000px', top: '0', margin: '0', padding: '0', border: '0',
-      width: `${Math.max(1, textarea.clientWidth)}px`, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
-      fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight,
-      fontStyle: style.fontStyle, lineHeight: style.lineHeight,
-    });
-    probe.append(line);
-    document.body.append(probe);
-    const range = document.createRange();
-    range.selectNodeContents(line);
-    const lineBoxTop = range.getBoundingClientRect().top - probe.getBoundingClientRect().top;
-    probe.remove();
     const lineHeight = inlineLineHeight * layout.scale;
     const fontAscent = font.fontBoundingBoxAscent;
     const fontDescent = font.fontBoundingBoxDescent;
     const lineBaseline = (lineHeight - fontAscent - fontDescent) / 2 + fontAscent;
-    const next = inlineBaseline * layout.scale - lineBoxTop - lineBaseline;
+    const devicePixelRatio = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    // Textarea glyphs start one device pixel below the equivalent canvas baseline.
+    const textareaBaselineInset = 1 / devicePixelRatio;
+    const next = inlineBaseline * layout.scale - lineBaseline + textareaBaselineInset;
     setInlineBaselineOffset(current => Math.abs(current - next) < 0.01 ? current : next);
   }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
 
@@ -214,8 +201,7 @@ export default function KonvaSurfaceShell({
                     fontWeight: inlineEdit.textStyle.fontWeight,
                     fontStyle: inlineEdit.textStyle.fontStyle,
                     textAlign: inlineEdit.textStyle.textAlign,
-                    // Match the browser's text raster phase to the scene's 100% scale.
-                    paddingTop: `${inlineBaselineOffset + baselineZoomCorrection}px`,
+                    paddingTop: `${inlineBaselineOffset}px`,
                     ...(Number.isFinite(inlineEdit.textStyle.lineHeightPx)
                       ? { lineHeight: `${inlineEdit.textStyle.lineHeightPx * layout.scale}px` }
                       : Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
