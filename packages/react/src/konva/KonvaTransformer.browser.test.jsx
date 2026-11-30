@@ -1364,6 +1364,27 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await expectCanvasPixelsMatch(canvas, selectedPixels);
   });
 
+  it('keeps the canvas viewport height stable when the responsive inspector expands after selection', async () => {
+    const editor = makeEditor([makeRect('r1'), makeRect('r2', 350, 100, 160, 80)]);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" />
+      </EditorProvider>,
+    );
+    await waitForKonvaCanvas(container, sceneForEditor(editor));
+    const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
+    const attributes = container.querySelector('.stagecraft-presentation-attributes');
+    const initialViewportHeight = viewport.clientHeight;
+    const initialInspectorHeight = attributes.getBoundingClientRect().height;
+
+    selectObject(container, 'r2');
+    await waitFor(() => expect(container.querySelector('button[aria-label="Select object r2"]')).toHaveAttribute('aria-pressed', 'true'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    expect(attributes.getBoundingClientRect().height).toBeGreaterThan(initialInspectorHeight);
+    expect(viewport.clientHeight).toBe(initialViewportHeight);
+  });
+
   it('does not leave a stale selection frame ghost at the start position during drag', async () => {
     const editor = makeEditor([], {
       slides: [{
