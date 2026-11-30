@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const spikeDir = path.dirname(fileURLToPath(import.meta.url));
+const loadAverage = () => os.loadavg().map(value => Number(value.toFixed(2)));
 const outDir = mkdtempSync(path.join(os.tmpdir(), 'stagecraft-konva-transformer-bench-'));
 
 try {
@@ -40,6 +41,7 @@ try {
     const browser = await chromium.launch(launchOpts);
     try {
       const results = [];
+  const loadAverageBefore = loadAverage();
       for (const dpr of [1, 2]) {
         const context = await browser.newContext({
           viewport: { width: 1600, height: 900 },
@@ -58,6 +60,8 @@ try {
         // Identifies the exact source measured even when only that file is swapped for an A/B run.
         konvaStageBlob: execSync('git hash-object packages/react/src/konva/KonvaStage.jsx', { cwd: path.resolve(spikeDir, '../..') }).toString().trim(),
         workingTreeDirty: execSync('git status --porcelain', { cwd: spikeDir }).toString().trim().length > 0,
+        loadAverageBefore,
+        loadAverageAfter: loadAverage(),
         platform: process.platform,
         arch: process.arch,
         cpus: os.cpus()[0]?.model,
