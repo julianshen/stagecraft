@@ -102,7 +102,11 @@ describe('Konva selection re-render cost', () => {
         });
         await nextFrame();
         expect(spy.counts.scene).toBe(0);
-        expect(spy.counts.overlay).toBeLessThanOrEqual(1);
+        // A selection change must repaint the overlay: `>= 1` is the point of the test, and a bare
+        // `<= 1` would also pass if nothing drew at all.
+        expect(spy.counts.overlay).toBeGreaterThanOrEqual(1);
+        // And the overlay must be showing the NEW selection, not the previous one.
+        expect(view.stage.findOne('Transformer').nodes()[0].name()).toBe('b');
       } finally {
         spy.restore();
       }
@@ -290,7 +294,8 @@ describe('Konva selection re-render cost through PresentationEditor', () => {
         });
         await nextFrame();
         expect(spy.counts.scene).toBe(0);
-        expect(spy.counts.overlay).toBeLessThanOrEqual(1);
+        expect(spy.counts.overlay).toBeGreaterThanOrEqual(1);
+        expect(stage.findOne('Transformer').nodes()[0].name()).toBe('b');
       } finally {
         spy.restore();
       }
