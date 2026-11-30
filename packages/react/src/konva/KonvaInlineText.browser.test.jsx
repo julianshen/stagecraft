@@ -258,7 +258,7 @@ describe('Konva inline text editing', () => {
       expect(paragraph.runs[0].text).toBe('Updated bullet text');
       if (paragraphStyle.bullet) expect(view.container.querySelector('.stagecraft-presentation-bullet')).toHaveTextContent('•');
       else expect(view.container.querySelector('p')).toHaveStyle({ textIndent: '-12px' });
-    } finally { act(() => editor.dispose()); view.unmount(); }
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
   it('keeps indented text on the Konva inspector fallback when the scene is ready', async () => {
@@ -292,7 +292,7 @@ describe('Konva inline text editing', () => {
       const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
       const firstRun = artwork.querySelector('[data-run-id="r1"]');
       expect(firstRun).toBeVisible();
-      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+      expect((await readElementScreenshotInkBox(firstRun)).right).toBeGreaterThanOrEqual(0);
 
       fireEvent.doubleClick(firstRun);
       const runEditor = await screen.findByRole('textbox', { name: 'Edit run text' });
