@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { eachObject, findObject } from './index.js';
+
+describe('document object walk', () => {
+  it('finds and visits nested text objects inside a group', () => {
+    const nested = { id: 'nested-text', type: 'text', text: { paragraphs: [{ id: 'p', runs: [{ id: 'r', text: 'inside' }] }] } };
+    const document = {
+      slides: [{ id: 'slide', objects: [{ id: 'group', type: 'group', children: [nested] }] }],
+      layouts: [],
+      masters: [],
+    };
+    const visited = [];
+    eachObject(document, object => visited.push(object.id));
+    expect(visited).toEqual(['group', 'nested-text']);
+    expect(findObject(document, 'nested-text')).toBe(nested);
+  });
+});
