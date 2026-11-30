@@ -55,6 +55,9 @@ try {
 
       console.log(JSON.stringify({
         headSha: execSync('git rev-parse HEAD', { cwd: spikeDir }).toString().trim(),
+        // Identifies the exact source measured even when only that file is swapped for an A/B run.
+        konvaStageBlob: execSync('git hash-object packages/react/src/konva/KonvaStage.jsx', { cwd: path.resolve(spikeDir, '../..') }).toString().trim(),
+        workingTreeDirty: execSync('git status --porcelain', { cwd: spikeDir }).toString().trim().length > 0,
         platform: process.platform,
         arch: process.arch,
         cpus: os.cpus()[0]?.model,
