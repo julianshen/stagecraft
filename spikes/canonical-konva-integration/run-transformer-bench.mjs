@@ -41,7 +41,7 @@ try {
     const browser = await chromium.launch(launchOpts);
     try {
       const results = [];
-  const loadAverageBefore = loadAverage();
+      const loadAverageBefore = loadAverage();
       for (const dpr of [1, 2]) {
         const context = await browser.newContext({
           viewport: { width: 1600, height: 900 },

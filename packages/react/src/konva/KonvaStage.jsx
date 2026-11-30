@@ -58,180 +58,180 @@ const SceneContent = memo(function SceneContent({
   editingObjectId,
 }) {
   return (<>
-          <Rect
-            ref={bgRectRef}
-            x={0}
-            y={0}
-            width={scene.width}
-            height={scene.height}
-            fill={scene.background}
-            onClick={() => latest.current.onSelect?.(null)}
-            onTap={() => latest.current.onSelect?.(null)}
-          />
-          {scene.nodes.map((node, index) => {
-            const centerX = node.frame.x + node.frame.width / 2;
-            const centerY = node.frame.y + node.frame.height / 2;
-            const draggable = movableSignature[index] === '1';
-            return (
-              <Shape
-                key={node.id}
-                ref={instance => {
-                  if (instance) shapeRefs.current.set(node.id, instance);
-                  else shapeRefs.current.delete(node.id);
-                }}
-                name={node.id}
-                x={centerX}
-                y={centerY}
-                offsetX={node.frame.width / 2}
-                offsetY={node.frame.height / 2}
-                width={node.frame.width}
-                height={node.frame.height}
-                rotation={node.frame.rotation}
-                fill="transparent"
-                draggable={draggable}
-                onMouseDown={e => {
-                  if (e.evt?.button !== undefined && e.evt.button !== 0) return;
-                  e.cancelBubble = true;
-                  latest.current.onSelect?.(node.id);
-                }}
-                onTouchStart={e => {
-                  if (e.evt?.touches && e.evt.touches.length > 1) return;
-                  e.cancelBubble = true;
-                  latest.current.onSelect?.(node.id);
-                }}
-                onTap={e => {
-                  e.cancelBubble = true;
-                  latest.current.onSelect?.(node.id);
-                }}
-                onDblClick={e => {
-                  e.cancelBubble = true;
-                  if (node.type === 'text' || node.textIds.length > 0) {
-                    latest.current.onRequestTextEdit?.(node.id);
-                  }
-                }}
-                onDragStart={e => {
-                  if (
-                    gestureRef.current !== null
-                    || transformerRef.current?.isTransforming?.()
-                    || (e.evt?.buttons !== undefined && (e.evt.buttons & 1) === 0)
-                    || (e.evt?.touches && e.evt.touches.length > 1)
-                    || !latest.current.isMovable(node)
-                  ) {
-                    e.target.stopDrag();
-                    e.target.position({ x: centerX, y: centerY });
-                    return;
-                  }
-                  latest.current.beginGesture({
-                    kind: 'drag',
-                    id: node.id,
-                    slideId: scene.slideId,
-                    ownerKey,
-                    policyKey,
-                    revision,
-                    geometry: { ...node.geometry },
-                    startCenterX: centerX,
-                    startCenterY: centerY,
-                    konvaNode: e.target,
-                  });
-                }}
-                onDragMove={() => {
-                  latest.current.ensureGestureCache();
-                }}
-                onDragEnd={e => {
-                  if (gestureRef.current?.kind !== 'drag' || gestureRef.current.konvaNode !== e.target) {
-                    return;
-                  }
-                  const g = latest.current.endGesture();
-                  if (!e.target.getStage() || !g) {
-                    return;
-                  }
-                  if (
-                    g.stale
-                    || g.id !== node.id
-                    || g.id !== latest.current.selectionId
-                    || g.ownerKey !== ownerKey
-                    || g.policyKey !== policyKey
-                    || g.slideId !== scene.slideId
-                    || g.revision !== revision
-                    || !latest.current.isMovable(node)
-                  ) {
-                    e.target.position({ x: centerX, y: centerY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      latest.current.onError?.(new Error('Move could not be applied.'));
-                    } catch {
-                      return;
-                    }
-                    return;
-                  }
-                  const dx = Math.round((e.target.x() - g.startCenterX) * EMU_PER_PX);
-                  const dy = Math.round((e.target.y() - g.startCenterY) * EMU_PER_PX);
-                  if (dx === 0 && dy === 0) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.getLayer()?.batchDraw();
-                    return;
-                  }
-                  const nextX = g.geometry.x + dx;
-                  const nextY = g.geometry.y + dy;
-                  if (!Number.isSafeInteger(nextX) || !Number.isSafeInteger(nextY)) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      latest.current.onError?.(new Error('Invalid geometry coordinates.'));
-                    } catch {
-                      return;
-                    }
-                    return;
-                  }
-                  let committed = false;
-                  try {
-                    const result = latest.current.onMove?.({
-                      slideId: g.slideId,
-                      objectId: g.id,
-                      geometry: { ...g.geometry, x: nextX, y: nextY },
-                      expectedRevision: g.revision,
-                    });
-                    committed = isCommitted(result);
-                  } catch {
-                    committed = false;
-                  }
-                  if (!committed) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      latest.current.onError?.(new Error('Move could not be applied.'));
-                    } catch {
-                      return;
-                    }
-                  }
-                }}
-                sceneFunc={ctx => {
-                  paintCanonicalNode(ctx._context, node, latest.current.getEnv(), { omitText: node.id === editingObjectId });
-                }}
-                hitFunc={(ctx, shape) => {
-                  ctx.beginPath();
-                  if (node.hitShape === 'ellipse') {
-                    ctx.ellipse(
-                      node.frame.width / 2,
-                      node.frame.height / 2,
-                      node.frame.width / 2,
-                      node.frame.height / 2,
-                      0,
-                      0,
-                      Math.PI * 2,
-                    );
-                  } else {
-                    ctx.rect(0, 0, node.frame.width, node.frame.height);
-                  }
-                  ctx.closePath();
-                  ctx.fillStrokeShape(shape);
-                }}
-              />
-            );
-          })}
+    <Rect
+      ref={bgRectRef}
+      x={0}
+      y={0}
+      width={scene.width}
+      height={scene.height}
+      fill={scene.background}
+      onClick={() => latest.current.onSelect?.(null)}
+      onTap={() => latest.current.onSelect?.(null)}
+    />
+    {scene.nodes.map((node, index) => {
+      const centerX = node.frame.x + node.frame.width / 2;
+      const centerY = node.frame.y + node.frame.height / 2;
+      const draggable = movableSignature[index] === '1';
+      return (
+        <Shape
+          key={node.id}
+          ref={instance => {
+            if (instance) shapeRefs.current.set(node.id, instance);
+            else shapeRefs.current.delete(node.id);
+          }}
+          name={node.id}
+          x={centerX}
+          y={centerY}
+          offsetX={node.frame.width / 2}
+          offsetY={node.frame.height / 2}
+          width={node.frame.width}
+          height={node.frame.height}
+          rotation={node.frame.rotation}
+          fill="transparent"
+          draggable={draggable}
+          onMouseDown={e => {
+            if (e.evt?.button !== undefined && e.evt.button !== 0) return;
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onTouchStart={e => {
+            if (e.evt?.touches && e.evt.touches.length > 1) return;
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onTap={e => {
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onDblClick={e => {
+            e.cancelBubble = true;
+            if (node.type === 'text' || node.textIds.length > 0) {
+              latest.current.onRequestTextEdit?.(node.id);
+            }
+          }}
+          onDragStart={e => {
+            if (
+              gestureRef.current !== null
+              || transformerRef.current?.isTransforming?.()
+              || (e.evt?.buttons !== undefined && (e.evt.buttons & 1) === 0)
+              || (e.evt?.touches && e.evt.touches.length > 1)
+              || !latest.current.isMovable(node)
+            ) {
+              e.target.stopDrag();
+              e.target.position({ x: centerX, y: centerY });
+              return;
+            }
+            latest.current.beginGesture({
+              kind: 'drag',
+              id: node.id,
+              slideId: scene.slideId,
+              ownerKey,
+              policyKey,
+              revision,
+              geometry: { ...node.geometry },
+              startCenterX: centerX,
+              startCenterY: centerY,
+              konvaNode: e.target,
+            });
+          }}
+          onDragMove={() => {
+            latest.current.ensureGestureCache();
+          }}
+          onDragEnd={e => {
+            if (gestureRef.current?.kind !== 'drag' || gestureRef.current.konvaNode !== e.target) {
+              return;
+            }
+            const g = latest.current.endGesture();
+            if (!e.target.getStage() || !g) {
+              return;
+            }
+            if (
+              g.stale
+              || g.id !== node.id
+              || g.id !== latest.current.selectionId
+              || g.ownerKey !== ownerKey
+              || g.policyKey !== policyKey
+              || g.slideId !== scene.slideId
+              || g.revision !== revision
+              || !latest.current.isMovable(node)
+            ) {
+              e.target.position({ x: centerX, y: centerY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Move could not be applied.'));
+              } catch {
+                return;
+              }
+              return;
+            }
+            const dx = Math.round((e.target.x() - g.startCenterX) * EMU_PER_PX);
+            const dy = Math.round((e.target.y() - g.startCenterY) * EMU_PER_PX);
+            if (dx === 0 && dy === 0) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.getLayer()?.batchDraw();
+              return;
+            }
+            const nextX = g.geometry.x + dx;
+            const nextY = g.geometry.y + dy;
+            if (!Number.isSafeInteger(nextX) || !Number.isSafeInteger(nextY)) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Invalid geometry coordinates.'));
+              } catch {
+                return;
+              }
+              return;
+            }
+            let committed = false;
+            try {
+              const result = latest.current.onMove?.({
+                slideId: g.slideId,
+                objectId: g.id,
+                geometry: { ...g.geometry, x: nextX, y: nextY },
+                expectedRevision: g.revision,
+              });
+              committed = isCommitted(result);
+            } catch {
+              committed = false;
+            }
+            if (!committed) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Move could not be applied.'));
+              } catch {
+                return;
+              }
+            }
+          }}
+          sceneFunc={ctx => {
+            paintCanonicalNode(ctx._context, node, latest.current.getEnv(), { omitText: node.id === editingObjectId });
+          }}
+          hitFunc={(ctx, shape) => {
+            ctx.beginPath();
+            if (node.hitShape === 'ellipse') {
+              ctx.ellipse(
+                node.frame.width / 2,
+                node.frame.height / 2,
+                node.frame.width / 2,
+                node.frame.height / 2,
+                0,
+                0,
+                Math.PI * 2,
+              );
+            } else {
+              ctx.rect(0, 0, node.frame.width, node.frame.height);
+            }
+            ctx.closePath();
+            ctx.fillStrokeShape(shape);
+          }}
+        />
+      );
+    })}
   </>);
 });
 
