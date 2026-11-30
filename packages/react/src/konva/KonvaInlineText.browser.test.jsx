@@ -454,7 +454,7 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('replaces an external same-run edit when the conflicted draft blurs', async () => {
+  it('keeps the external same-run edit and draft open when a conflicted draft blurs', async () => {
     const view = await mountEditor(makeNativeEditor());
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
@@ -466,9 +466,10 @@ describe('Konva inline text editing', () => {
       const revision = view.editor.getSnapshot().revision;
 
       fireEvent.blur(currentEditor);
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
-      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blurred local draft');
+      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Blurred local draft');
+      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External latest text');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 

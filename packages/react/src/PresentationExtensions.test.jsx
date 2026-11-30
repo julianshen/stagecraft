@@ -806,7 +806,8 @@ describe('Direct canvas inline run editing', () => {
       editor.dispatch('document.setRunText', { runId: 'r1', text: 'Newer external' });
     });
     fireEvent.blur(ta2);
-    expect(screen.getByRole('alert')).toHaveTextContent(/STALE_REVISION/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+    expect(screen.getByLabelText('Edit run text')).toHaveValue('Stale edit');
     expect(editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Newer external');
 
     // readOnly cancels active inline edit
