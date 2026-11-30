@@ -51,6 +51,7 @@ function makeNativeEditor({ twoObjects = false } = {}) {
     source,
     geometry: { x: x * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT },
     extensions: { editableGeometry: true, pptxTextMetrics: { supported: true } },
+    bodyLayout: { autofit: 'shrink', fit: { fontScale: 100000, lnSpcReduction: 0 }, anchor: 'top', wrap: 'square' },
     text: { paragraphs: [{
       id: `p-${id}`,
       source,
@@ -359,7 +360,8 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External same-run edit' }));
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       expect(currentEditor.value).toBe('Local draft');
-      expect(screen.getByRole('status').textContent).toMatch(/standard view|matches PowerPoint/);
+      expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
+      expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere.*draft is preserved/i);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
 
       fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
@@ -378,12 +380,13 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r2', text: 'External other-object edit' }));
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       expect(currentEditor.value).toBe('Local draft');
+      expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
       expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('External other-object edit');
 
       fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
       await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
       expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Canvas text');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Native text');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
