@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from '../EditorProvider.jsx';
-import { PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
+import { PresentationEditor } from '../PresentationEditor.jsx';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import '../PresentationEditor.css';
 
 const PT = 12700;
 
-function makeEditor({ readOnly = false, type = 'text' } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false } = {}) {
   const object = {
     id: 'text-1',
     type,
@@ -22,19 +22,23 @@ function makeEditor({ readOnly = false, type = 'text' } = {}) {
       { id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } },
     ] }] },
   };
-  const document = createDocument({ slides: [{ id: 'slide-1', objects: [object], extensions: { stagecraftAuthored: true } }] });
+  const firstSlide = { id: 'slide-1', objects: [object], extensions: { stagecraftAuthored: true } };
+  const document = createDocument({ slides: [firstSlide, ...(twoSlides ? [{ id: 'slide-2', objects: [], extensions: { stagecraftAuthored: true } }] : [])] });
   expect(buildCanonicalScene(document, 'slide-1').status).toBe('ready');
   return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly });
 }
 
 async function mount(options) {
   const editor = makeEditor(options);
-  const result = render(<EditorProvider editor={editor}><PresentationEditorProvider readOnly={options?.readOnly}><PresentationEditor surface="konva" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></PresentationEditorProvider></EditorProvider>);
+  const result = render(<EditorProvider editor={editor}><PresentationEditor readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
   const canvas = await waitForKonvaCanvas(result.container, { width: 960, height: 540 });
   return { ...result, editor, canvas };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  hostStyle.remove();
+});
 
 const hostStyle = document.createElement('style');
 hostStyle.textContent = '.stagecraft-presentation-workspace { height: 700px !important; } .stagecraft-presentation-canvas { height: 700px !important; }';
@@ -46,7 +50,7 @@ describe('Konva inline text editing', () => {
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Select object text-1' }));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const editor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      const editor = await screen.findByRole('textbox', { name: 'Text run 1' });
       expect(editor.value).toBe('Canvas text');
 
       const getStage = async () => {
@@ -56,7 +60,12 @@ describe('Konva inline text editing', () => {
       const stage = await getStage();
       const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
       const konvaNode = stage.findOne('.text-1');
-      const expectedRect = () => konvaNode.getClientRect({ relativeTo: stage.container() });
+      const stageCanvas = stage.container();
+      const expectedRect = () => {
+        const rect = konvaNode.getClientRect();
+        const stageRect = stageCanvas.getBoundingClientRect();
+        return { x: stageRect.left + rect.x, y: stageRect.top + rect.y, width: rect.width, height: rect.height };
+      };
       const overlayRect = () => editor.getBoundingClientRect();
       const assertAligned = () => {
         const expected = expectedRect();
@@ -67,21 +76,45 @@ describe('Konva inline text editing', () => {
         expect(Math.abs(actual.height - expected.height)).toBeLessThanOrEqual(1);
       };
       await waitFor(() => assertAligned());
-      expect(konvaNode.isVisible()).toBe(false);
+      stage.draw();
+      const layer = konvaNode.getLayer().getCanvas()._canvas;
+      const darkPixels = () => {
+        const pixels = layer.getContext('2d').getImageData(0, 0, layer.width, layer.height).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80 && pixels[i + 3] > 0) count += 1;
+        return count;
+      };
+      expect(darkPixels()).toBe(0);
 
       fireEvent.keyDown(editor, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text object' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
       fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+      fireEvent.change(zoom, { target: { value: '25' } });
+      fireEvent.keyDown(zoom, { key: 'Enter' });
+      await waitFor(() => expect(stage.scaleX()).toBeCloseTo(0.125));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const smallEditor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      await waitFor(() => {
+        const expected = expectedRect();
+        const actual = smallEditor.getBoundingClientRect();
+        expect(Math.abs(actual.left - expected.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(actual.top - expected.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(actual.width - expected.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(actual.height - expected.height)).toBeLessThanOrEqual(1);
+      });
+      fireEvent.keyDown(smallEditor, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       fireEvent.change(zoom, { target: { value: '400' } });
       fireEvent.keyDown(zoom, { key: 'Enter' });
-      await waitFor(() => expect(stage.scaleX()).toBe(4));
+      await waitFor(() => expect(stage.scaleX()).toBe(2));
       viewport.scrollLeft = 200;
       viewport.scrollTop = 100;
       fireEvent.scroll(viewport);
       await waitFor(() => expect(stage.x()).toBe(-200));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const scrolledEditor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      const scrolledEditor = await screen.findByRole('textbox', { name: 'Text run 1' });
       await waitFor(() => {
         const expected = expectedRect();
         const actual = scrolledEditor.getBoundingClientRect();
@@ -99,33 +132,70 @@ describe('Konva inline text editing', () => {
   it('commits once on Enter or blur, inserts a newline on Shift+Enter, and Escape cancels without a revision', async () => {
     const view = await mount();
     try {
-      const item = screen.getByRole('button', { name: 'Select object text-1' });
-      fireEvent.keyDown(item, { key: 'Enter' });
-      let editor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      let editor = await screen.findByRole('textbox', { name: 'Text run 1' });
       fireEvent.change(editor, { target: { value: 'Updated\nsecond line' } });
       fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
-      expect(screen.getByRole('textbox', { name: 'Edit text object' }).value).toBe('Updated\nsecond line');
+      expect(screen.getByRole('textbox', { name: 'Text run 1' }).value).toBe('Updated\nsecond line');
       const before = view.editor.getSnapshot().revision;
       fireEvent.keyDown(editor, { key: 'Enter' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text object' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(before + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Updated\nsecond line');
       act(() => view.editor.undo());
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Canvas text');
 
-      fireEvent.keyDown(item, { key: 'Enter' });
-      editor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
       fireEvent.change(editor, { target: { value: 'Cancelled' } });
       const cancelRevision = view.editor.getSnapshot().revision;
       fireEvent.keyDown(editor, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text object' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(cancelRevision);
 
-      fireEvent.keyDown(item, { key: 'Enter' });
-      editor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
       fireEvent.change(editor, { target: { value: 'Blur commit' } });
       fireEvent.blur(editor);
       await waitFor(() => expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blur commit'));
+    } finally {
+      act(() => view.editor.dispose());
+      view.unmount();
+    }
+  });
+
+  it('opens by double-click and cancels drafts on zoom, viewport scroll, and slide change', async () => {
+    const view = await mount({ twoSlides: true });
+    try {
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const node = stage.findOne('.text-1');
+      act(() => node.fire('dblclick', { evt: new MouseEvent('dblclick') }));
+      let editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      fireEvent.change(editor, { target: { value: 'Cancel on zoom' } });
+      const startRevision = view.editor.getSnapshot().revision;
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+      const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+      fireEvent.change(zoom, { target: { value: '200' } });
+      fireEvent.keyDown(zoom, { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(startRevision);
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      fireEvent.change(editor, { target: { value: 'Cancel on scroll' } });
+      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+      viewport.scrollLeft = 20;
+      fireEvent.scroll(viewport);
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(startRevision);
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      fireEvent.change(editor, { target: { value: 'Cancel on slide change' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Slide 2' }));
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(startRevision);
     } finally {
       act(() => view.editor.dispose());
       view.unmount();
@@ -136,23 +206,23 @@ describe('Konva inline text editing', () => {
     const readonly = await mount({ readOnly: true });
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      expect(screen.queryByRole('textbox', { name: 'Edit text object' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull();
     } finally { act(() => readonly.editor.dispose()); readonly.unmount(); }
 
     const shape = await mount({ type: 'shape' });
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      expect(screen.queryByRole('textbox', { name: 'Edit text object' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull();
     } finally { act(() => shape.editor.dispose()); shape.unmount(); }
 
     const view = await mount();
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const editor = await screen.findByRole('textbox', { name: 'Edit text object' });
+      const editor = await screen.findByRole('textbox', { name: 'Text run 1' });
       fireEvent.change(editor, { target: { value: ' composing' } });
       fireEvent.compositionStart(editor);
       fireEvent.keyDown(editor, { key: 'Enter', keyCode: 229, isComposing: true });
-      expect(screen.getByRole('textbox', { name: 'Edit text object' })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: 'Text run 1' })).toBeTruthy();
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Canvas text');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });

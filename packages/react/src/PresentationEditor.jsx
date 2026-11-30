@@ -987,6 +987,7 @@ export function PresentationCanvas({
     gesture = useRef(null),
     [preview, setPreview] = useState(null),
     [inlineEdit, setInlineEdit] = useState(null),
+    inlineEditRef = useRef(null),
     [svgOverride, setSvgOverride] = useState(false),
     [KonvaShell, setKonvaShell] = useState(null),
     [konvaLoadError, setKonvaLoadError] = useState(false),
@@ -994,7 +995,6 @@ export function PresentationCanvas({
     [fontState, setFontState] = useState({ key: null, owner: null, status: 'loading', epoch: 0 }),
     [fontRetrySeq, setFontRetrySeq] = useState(0),
     [outerTransformUnsupported, setOuterTransformUnsupported] = useState(false),
-    [surfaceNotice, setSurfaceNotice] = useState(''),
     konvaGestureInvalidateRef = useRef(null),
     konvaCancelGestureRef = useRef(null),
     konvaGestureActiveRef = useRef(false),
@@ -1008,13 +1008,11 @@ export function PresentationCanvas({
     setSvgOverride(false);
     setKonvaLoadError(false);
     setKonvaRenderError(false);
-    setSurfaceNotice('');
   }, [surface, ui.editor, ui.source]);
 
   useEffect(() => {
     setKonvaLoadError(false);
     setKonvaRenderError(false);
-    setSurfaceNotice('');
   }, [ui.activeSlide?.id, ui.snapshot.revision]);
 
   const wantsKonva = surface === 'konva' && !svgOverride;
@@ -1257,40 +1255,55 @@ export function PresentationCanvas({
     if (!ui.can('existing-run-text') || !object || !run || run.editable === false) return;
     cancel();
     ui.selectObject(object.id);
-    setInlineEdit({
+    const next = {
       objectId: object.id,
-      slideId: ui.selection.slideId,
+      slideId: ui.activeSlide?.id,
       runId: run.id,
       initialText: run.text ?? '',
       draft: run.text ?? '',
       startRevision: ui.snapshot.revision,
       editor: ui.editor,
       source: ui.source,
-    });
+    };
+    inlineEditRef.current = next;
+    setInlineEdit(next);
   }
-  function commitInlineEdit() {
-    if (!inlineEdit) return;
-    if (inlineEdit.editor === ui.editor && inlineEdit.source === ui.source && inlineEdit.draft !== inlineEdit.initialText) {
-      ui.setRunText(inlineEdit.runId, inlineEdit.draft, inlineEdit.startRevision);
+  function finishInlineEdit(commit) {
+    const current = inlineEditRef.current;
+    if (!current) return;
+    inlineEditRef.current = null;
+    setInlineEdit(null);
+    if (commit && current.editor === ui.editor && current.source === ui.source && current.draft !== current.initialText) {
+      ui.setRunText(current.runId, current.draft, current.startRevision);
     }
-    setInlineEdit(null);
     ui.canvasRef.current?.focus();
   }
-  function cancelInlineEdit() {
-    setInlineEdit(null);
-    ui.canvasRef.current?.focus();
+  const commitInlineEdit = () => finishInlineEdit(true);
+  const cancelInlineEdit = () => finishInlineEdit(false);
+  function changeInlineDraft(draft) {
+    const current = inlineEditRef.current;
+    if (!current) return;
+    const next = { ...current, draft };
+    inlineEditRef.current = next;
+    setInlineEdit(next);
   }
   useEffect(() => {
-    setInlineEdit(prev => (
-      prev && (
-        prev.editor !== ui.editor ||
-        prev.source !== ui.source ||
-        prev.slideId !== ui.selection.slideId ||
-        prev.objectId !== ui.selection.objectId ||
-        ui.readOnly
-      ) ? null : prev
-    ));
+    const current = inlineEditRef.current;
+    if (current && (
+      current.editor !== ui.editor || current.source !== ui.source || current.slideId !== ui.selection.slideId
+      || current.objectId !== ui.selection.objectId || ui.readOnly
+    )) {
+      inlineEditRef.current = null;
+      setInlineEdit(null);
+    }
   }, [ui.editor, ui.source, ui.selection.slideId, ui.selection.objectId, ui.readOnly]);
+  const previousZoomRef = useRef(ui.zoom);
+  useEffect(() => {
+    if (previousZoomRef.current !== ui.zoom) {
+      previousZoomRef.current = ui.zoom;
+      cancelInlineEdit();
+    }
+  }, [ui.zoom]);
   const [konvaCancelToken, setKonvaCancelToken] = useState(0);
   function cancel() {
     const active = gesture.current;
@@ -1436,23 +1449,10 @@ export function PresentationCanvas({
     && ui.activeSlide && ui.can('slide-properties') && ui.hasCommand('presentation.setSlideProperties');
 
   function handleRequestTextEdit(objectId) {
-    ui.selectObject(objectId);
-    setSurfaceNotice('Text editing is available in the inspector or via Switch to standard view.');
-    requestAnimationFrame(() => {
-      const panels = [
-        ...(editorPanelRefs.get(ui.editor) ?? []),
-        ui.canvasRef.current?.closest('.stagecraft-presentation')?.querySelector('.stagecraft-presentation-attributes'),
-      ].filter(Boolean);
-      for (const panel of panels) {
-        const target = panel.querySelector('.stagecraft-presentation-run textarea:not([disabled]):not([readonly])')
-          ?? panel.querySelector('.stagecraft-presentation-run textarea:not([disabled])')
-          ?? panel.querySelector('[data-range-control]:not([disabled])');
-        if (target) {
-          target.focus();
-          return;
-        }
-      }
-    });
+    const object = ui.activeSlide?.objects.find(candidate => candidate.id === objectId);
+    if (object?.type !== 'text' || !ui.can('existing-run-text')) return;
+    const firstRun = object.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.editable !== false);
+    if (firstRun) startInlineEdit(object, firstRun);
   }
 
   return <section ref={ui.canvasRef} aria-label="Slide canvas" tabIndex="0" className={`stagecraft-presentation-canvas ${className}`} style={style} onKeyDown={keyboard} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}>
@@ -1478,6 +1478,11 @@ export function PresentationCanvas({
         onSelect={ui.selectObject}
         onMove={({ slideId, objectId, geometry, expectedRevision }) => ui.setGeometry(geometry, expectedRevision, objectId, slideId)}
         onRequestTextEdit={handleRequestTextEdit}
+        inlineEdit={inlineEdit}
+        onInlineDraftChange={changeInlineDraft}
+        onInlineCommit={commitInlineEdit}
+        onInlineCancel={cancelInlineEdit}
+        onViewportScroll={cancelInlineEdit}
         onUseSvg={() => setSvgOverride(true)}
         onRenderError={() => {
           setKonvaRenderError(true);
@@ -1488,7 +1493,7 @@ export function PresentationCanvas({
     ) : <div className="stagecraft-presentation-paper" style={{
       width: `${960 * ui.zoom / 100}px`,
       ...(slideBackground(ui.activeSlide) ? { background: slideBackground(ui.activeSlide) } : {})
-    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={inlineEdit} onStartInlineEdit={ui.can('existing-run-text') ? startInlineEdit : undefined} onInlineDraftChange={draft => setInlineEdit(prev => (prev ? { ...prev, draft } : prev))} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={ui.selectObject} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
+    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={inlineEdit} onStartInlineEdit={ui.can('existing-run-text') ? startInlineEdit : undefined} onInlineDraftChange={changeInlineDraft} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={ui.selectObject} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
     {surface === 'konva' && svgOverride && (
       <div className="stagecraft-konva-fallback-bar">
         <button type="button" onClick={() => {
@@ -1508,7 +1513,6 @@ export function PresentationCanvas({
         )}
       </div>
     )}
-    {surfaceNotice && <p role="status">{surfaceNotice}</p>}
     {ui.source && <p className="stagecraft-presentation-notice">Simplified preview: native themes, masters, assets and group transforms may not be shown. This is not an Office fidelity preview.</p>}
     {ui.error && <p role="alert">{ui.error}</p>}{ui.exportedRevision !== null && <p role="status">Exported revision {ui.exportedRevision}</p>}
   </section>;

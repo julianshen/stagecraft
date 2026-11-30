@@ -56,4 +56,6 @@
 .stagecraft-konva-paper-rect { position:absolute; z-index:0; pointer-events:none; box-shadow:0 4px 20px #17203320; }
 .stagecraft-konva-stage-viewport { position:sticky; top:0; left:0; z-index:1; display:flex; align-items:center; justify-content:center; overflow:hidden; pointer-events:none; }
 .stagecraft-konva-stage-viewport canvas { pointer-events:auto; }
+.stagecraft-konva-inline-world { position:absolute; left:0; top:0; z-index:2; transform-origin:top left; overflow:visible; pointer-events:none; }
+.stagecraft-konva-inline-editor { position:absolute; box-sizing:border-box; min-width:0; min-height:0; resize:none; transform-origin:center; pointer-events:auto; }
 @media(max-width:800px) { .stagecraft-presentation-workspace { flex-wrap:wrap; align-content:flex-start; } .stagecraft-presentation-slides { flex-basis:120px; } .stagecraft-presentation-attributes { flex-basis:100%; max-height:none; } .stagecraft-presentation-canvas { padding:12px; } }

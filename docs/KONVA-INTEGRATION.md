@@ -31,7 +31,7 @@ Native PPTX shrink text is painted from stored `fontScale`/`lnSpcReduction` valu
 
 - **Selection & drag translation**: Single-pointer / single-touch drag on eligible authored shapes/text boxes commits one `document.setGeometry` command with `expectedRevision` and `origin: 'react'`. Multi-touch gestures are ignored.
 - **Cancellation**: `Escape`, `blur`, `pointercancel`, `lostpointercapture`, context/revision changes, and embedding fallback cancel the active gesture, restore to the latest scene geometry, and dispatch 0 commands. Denied/stale dragend commits roll back and report `"Move could not be applied."`.
-- **Keyboard & text editing**: Arrow keys nudge by `1pt` (`12700` EMU), `Shift+Arrow` nudges by `10pt`; `Ctrl`/`Meta`/`Alt` combos are not intercepted except undo/redo. `Enter` or double-click on a text box focuses the inspector text run control.
+- **Keyboard & text editing**: Arrow keys nudge by `1pt` (`12700` EMU), `Shift+Arrow` nudges by `10pt`; `Ctrl`/`Meta`/`Alt` combos are not intercepted except undo/redo. In canvas view, double-clicking a text object or pressing Enter while its object-list item is focused opens a textarea over the object's frame. The canvas text paint is suppressed while the overlay is open. The overlay edits the first editable run in that object through one revision-checked `document.setRunText` command; Enter or ordinary blur commits once, Shift+Enter inserts a newline, Escape cancels, and Enter during IME composition does not commit. Leaving the overlay for a canvas gesture commits through blur. Scrolling, zooming, changing slides, changing editor/source, or entering read-only mode cancels the draft. The SVG surface retains run-level inline editing.
 
 ## 4. Bundle Inventory (`b7bcf2f`)
 

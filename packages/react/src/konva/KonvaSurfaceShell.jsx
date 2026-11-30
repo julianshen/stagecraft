@@ -23,6 +23,56 @@ class KonvaErrorBoundary extends Component {
   }
 }
 
+function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft = 0, scrollTop = 0, value, onChange, onCommit, onCancel }) {
+  const inputRef = useRef(null);
+  const composingRef = useRef(false);
+  useLayoutEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+  return (
+    <div
+      className="stagecraft-konva-inline-world"
+      data-konva-inline-world
+      style={{
+        width: `${scene.width}px`,
+        height: `${scene.height}px`,
+        transform: `translate(${layout.paperLeft - scrollLeft}px, ${layout.paperTop - scrollTop}px) scale(${layout.scale})`,
+      }}
+    >
+      <textarea
+        ref={inputRef}
+        aria-label="Text run 1"
+        className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
+        style={{ left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`, transform: rotation ? `rotate(${rotation}deg)` : undefined }}
+        value={value}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={event => event.stopPropagation()}
+        onDoubleClick={event => event.stopPropagation()}
+        onCompositionStart={() => { composingRef.current = true; }}
+        onCompositionEnd={() => { composingRef.current = false; }}
+        onChange={event => onChange?.(event.target.value)}
+        onBlur={event => {
+          const target = event.relatedTarget;
+          if (target?.closest?.('.stagecraft-presentation-toolbar, .stagecraft-presentation-slides, .stagecraft-konva-controls')) onCancel?.();
+          else onCommit?.();
+        }}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (composingRef.current || event.nativeEvent?.isComposing || event.keyCode === 229) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onCancel?.();
+          } else if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            onCommit?.();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 export default function KonvaSurfaceShell({
   scene,
   revision,
@@ -41,6 +91,11 @@ export default function KonvaSurfaceShell({
   onSelect,
   onMove,
   onRequestTextEdit,
+  inlineEdit = null,
+  onInlineDraftChange,
+  onInlineCommit,
+  onInlineCancel,
+  onViewportScroll,
   onUseSvg,
   onRenderError,
   onError,
@@ -83,7 +138,7 @@ export default function KonvaSurfaceShell({
               aria-pressed={selectionId === node.id}
               onClick={() => onSelect?.(node.id)}
               onKeyDown={event => {
-                if (event.key === 'Enter' && (node.type === 'text' || node.textIds.length > 0)) {
+                if (event.key === 'Enter' && node.type === 'text') {
                   event.preventDefault();
                   onRequestTextEdit?.(node.id);
                 }
@@ -128,9 +183,27 @@ export default function KonvaSurfaceShell({
                 onSelect={onSelect}
                 onMove={onMove}
                 onRequestTextEdit={onRequestTextEdit}
+                editingObjectId={inlineEdit?.objectId ?? null}
+                onViewportScroll={onViewportScroll}
                 onError={onError}
               />
             </KonvaErrorBoundary>
+            {inlineEdit && (() => {
+              const node = scene.nodes.find(candidate => candidate.id === inlineEdit.objectId);
+              if (!node || node.type !== 'text') return null;
+              return <KonvaInlineTextEditor
+                scene={scene}
+                layout={layout}
+                frame={node.frame}
+                rotation={node.frame.rotation}
+                scrollLeft={viewportRef.current?.scrollLeft ?? 0}
+                scrollTop={viewportRef.current?.scrollTop ?? 0}
+                value={inlineEdit.draft}
+                onChange={onInlineDraftChange}
+                onCommit={onInlineCommit}
+                onCancel={onInlineCancel}
+              />;
+            })()}
           </div>
         </div>
       </div>
