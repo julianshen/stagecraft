@@ -242,19 +242,7 @@ const SceneContent = memo(function SceneContent({
             );
           })}
   </>);
-}, (prev, next) => (
-  prev.scene === next.scene
-  && prev.movableSignature === next.movableSignature
-  && prev.revision === next.revision
-  && prev.ownerKey === next.ownerKey
-  && prev.policyKey === next.policyKey
-  && prev.latest === next.latest
-  && prev.shapeRefs === next.shapeRefs
-  && prev.bgRectRef === next.bgRectRef
-  && prev.gestureRef === next.gestureRef
-  && prev.transformerRef === next.transformerRef
-  && prev.editingObjectId === next.editingObjectId
-));
+});
 
 export default function KonvaStage({
   scene,
