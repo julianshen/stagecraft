@@ -258,46 +258,51 @@ describe('Konva inline text editing', () => {
       expect(paragraph.runs[0].text).toBe('Updated bullet text');
       if (paragraphStyle.bullet) expect(view.container.querySelector('.stagecraft-presentation-bullet')).toHaveTextContent('•');
       else expect(view.container.querySelector('p')).toHaveStyle({ textIndent: '-12px' });
-    } finally { act(() => view.editor.dispose()); view.unmount(); }
+    } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
-  it.each([
-    ['bullet', { level: 1, bullet: { type: 'char', char: '•' } }],
-    ['indent', { indentStart: 457200, firstLineIndent: -228600 }],
-  ])('uses inspector fallback for %s text in canvas view without losing canvas ink', async (_kind, paragraphStyle) => {
+  it('keeps indented text on the Konva inspector fallback when the scene is ready', async () => {
+    const paragraphStyle = { indentStart: 457200, firstLineIndent: -228600 };
     const editor = makeEditor({ paragraphStyle, allowUnsupported: true });
     const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
     try {
       const document = editor.getSnapshot().document;
       const sceneResult = buildCanonicalScene(document, document.slides[0].id);
-      let inkIsVisible;
-      if (sceneResult.status === 'ready') {
-        await waitForKonvaCanvas(view.container, sceneResult.scene);
-        const Konva = (await import('konva/lib/Core.js')).default;
-        const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
-        await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0));
-        inkIsVisible = () => readCanvasInkBox(objectNode).count > 0;
-        act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
-      } else {
-        await waitFor(() => expect(view.container.querySelector('.stagecraft-konva-fallback-bar')).not.toBeNull());
-        const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
-        const paintedRun = artwork.querySelector('[data-run-id="r1"]');
-        expect(paintedRun).toBeVisible();
-        expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
-        inkIsVisible = async () => {
-          const currentArtwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
-          const currentRun = currentArtwork?.querySelector('[data-run-id="r1"]');
-          const rect = currentRun?.getBoundingClientRect();
-          return !!currentRun?.isConnected && !!rect && rect.width > 0 && rect.height > 0;
-        };
-        fireEvent.doubleClick(paintedRun);
-      }
+      expect(sceneResult.status).toBe('ready');
+      await waitForKonvaCanvas(view.container, sceneResult.scene);
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
+      await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0));
+      act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
       const revision = editor.getSnapshot().revision;
       expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
       expect(editor.getSnapshot().revision).toBe(revision);
-      expect(await inkIsVisible()).toBe(true);
+      expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0);
+    } finally { act(() => editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps per-run editing available in the SVG fallback for a canvas-requested bulleted slide', async () => {
+    const paragraphStyle = { level: 1, bullet: { type: 'char', char: '•' } };
+    const editor = makeEditor({ paragraphStyle, multiRun: true, allowUnsupported: true });
+    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
+    try {
+      expect(view.container.querySelector('.stagecraft-konva-fallback-bar')).not.toBeNull();
+      const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
+      const firstRun = artwork.querySelector('[data-run-id="r1"]');
+      expect(firstRun).toBeVisible();
+      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+
+      fireEvent.doubleClick(firstRun);
+      const runEditor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      fireEvent.change(runEditor, { target: { value: 'Updated first run' } });
+      fireEvent.keyDown(runEditor, { key: 'Enter', ctrlKey: true });
+
+      const paragraph = editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0];
+      expect(paragraph.runs.map(run => run.text)).toEqual(['Updated first run', ' sibling']);
+      expect(paragraph.style).toEqual(paragraphStyle);
+      expect(view.container.querySelector('.stagecraft-presentation-bullet')).toHaveTextContent('•');
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
