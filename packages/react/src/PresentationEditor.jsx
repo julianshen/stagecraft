@@ -1,6 +1,6 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
-import { buildCanonicalScene, canonicalInlineTextMetrics, resolveCanonicalTextFamily, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene, canonicalInlineTextMetrics, canonicalTextBodyFontFamilies, resolveCanonicalTextFamily, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -1311,6 +1311,7 @@ export function PresentationCanvas({
       initialText: run.text ?? '',
       draft: run.text ?? '',
       textStyle,
+      ...(body && node ? { textLayout: { body, width: node.frame.width, height: node.frame.height, theme: paintText?.theme, paragraphIndex, runIndex } } : {}),
       startRevision: ui.snapshot.revision,
       editor: ui.editor,
       source: ui.source,
@@ -1557,6 +1558,21 @@ export function PresentationCanvas({
     if (!object) return;
     const singleRun = singleEditableTextRun(object);
     if (singleRun && ui.can('existing-run-text')) {
+      if (konvaActive) {
+        const node = sceneResult?.scene?.nodes?.find(item => item.id === object.id);
+        const paintText = node?.paint?.text;
+        const body = paintText?.body;
+        const context = body && typeof CanvasRenderingContext2D === 'function'
+          ? document.createElement('canvas').getContext('2d') : null;
+        const families = context && node
+          ? canonicalTextBodyFontFamilies(context, body, node.frame.width, node.frame.height, paintText?.theme)
+          : [];
+        if (families.length !== 1) {
+          handleCanvasSelect(object.id);
+          setSurfaceNotice('Text editing is available in the inspector or the standard view.');
+          return;
+        }
+      }
       startInlineEdit(object, singleRun);
       return;
     }

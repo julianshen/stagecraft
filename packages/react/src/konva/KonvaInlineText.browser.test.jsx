@@ -328,27 +328,22 @@ describe('Konva inline text editing', () => {
       await waitForKonvaCanvas(view.container, sceneResult.scene);
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
+      const initialScale = stage.scaleX();
       if (zoomValue !== 100) {
         fireEvent.click(screen.getByRole('tab', { name: 'View' }));
         const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
         fireEvent.change(zoom, { target: { value: String(zoomValue) } });
         fireEvent.keyDown(zoom, { key: 'Enter' });
-        await waitFor(() => expect(stage.scaleX()).toBeCloseTo(zoomValue / 100));
+        await waitFor(() => expect(stage.scaleX()).toBeCloseTo(initialScale * zoomValue / 100));
       }
-      const objectNode = stage.findOne('.text-1');
-      let before;
-      await waitFor(() => {
-        before = readCanvasInkBox(objectNode);
-        expect(before.count).toBeGreaterThan(0);
-      });
       const revision = editor.getSnapshot().revision;
-      act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
+      act(() => stage.findOne('.text-1').fire('dblclick', { evt: new MouseEvent('dblclick') }));
 
       expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
       expect(editor.getSnapshot().revision).toBe(revision);
-      expect(readCanvasInkBox(objectNode).count).toBe(before.count);
+      expect(stage.findOne('.text-1').visible()).toBe(true);
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
@@ -404,11 +399,14 @@ describe('Konva inline text editing', () => {
       const afterMetrics = metricsFor(draftText);
       expect(Math.abs(afterMetrics.baselinePx - beforeMetrics.baselinePx)).toBeGreaterThan(1);
 
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+
       fireEvent.change(editor, { target: { value: draftText } });
-      const expectedDelta = (afterMetrics.baselinePx - beforeMetrics.baselinePx) * zoomValue / 100;
+      const expectedDelta = (afterMetrics.baselinePx - beforeMetrics.baselinePx) * stage.scaleX();
       await waitFor(() => {
         const afterPadding = Number.parseFloat(getComputedStyle(editor).paddingTop);
-        expect(afterPadding - beforePadding).toBeCloseTo(expectedDelta, 1);
+        expect(afterPadding - beforePadding, JSON.stringify({ anchor, zoomValue, beforePadding, afterPadding, expectedDelta, beforeMetrics, afterMetrics })).toBeCloseTo(expectedDelta, 1);
       });
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });

@@ -1,15 +1,67 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
 
 /** Shared local-draft textarea used by the SVG and Konva surfaces. */
 export default function InlineRunEditor({
   draft, commitOnEnter = false, onChange, onCommit, onCancel,
-  className = 'stagecraft-presentation-inline-editor', style, ariaLabel = 'Edit run text', selectOnMount = false,
+  className = 'stagecraft-presentation-inline-editor', style, ariaLabel = 'Edit run text', selectOnMount = false, draftLayout,
 }) {
   const ref = useRef(null);
   const composingRef = useRef(false);
   const skipNextBlurRef = useRef(false);
   const lastPropDraft = useRef(draft);
   const [value, setValue] = useState(draft);
+  const draftMetrics = useMemo(() => {
+    const input = draftLayout;
+    if (!input?.body || !Number.isInteger(input.paragraphIndex) || !Number.isInteger(input.runIndex)) return null;
+    const paragraph = input.body.paragraphs?.[input.paragraphIndex];
+    if (!paragraph?.runs?.[input.runIndex]) return null;
+    const body = {
+      ...input.body,
+      paragraphs: input.body.paragraphs.map((item, paragraphIndex) => paragraphIndex !== input.paragraphIndex ? item : {
+        ...item,
+        runs: item.runs.map((run, runIndex) => runIndex !== input.runIndex ? run : { ...run, text: value }),
+      }),
+    };
+    const context = typeof CanvasRenderingContext2D === 'function'
+      ? document.createElement('canvas').getContext('2d') : null;
+    return context ? canonicalInlineTextMetrics(context, body, input.width, input.height, input.theme) : null;
+  }, [draftLayout?.body, draftLayout?.paragraphIndex, draftLayout?.runIndex, draftLayout?.width, draftLayout?.height, draftLayout?.theme, value]);
+  const [baselineOffset, setBaselineOffset] = useState(null);
+  useLayoutEffect(() => {
+    const textarea = ref.current;
+    if (!draftLayout || !draftMetrics || !textarea || !Number.isFinite(draftLayout.scale)) {
+      setBaselineOffset(null);
+      return;
+    }
+    if (typeof CanvasRenderingContext2D !== 'function') {
+      setBaselineOffset(null);
+      return;
+    }
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) {
+      setBaselineOffset(null);
+      return;
+    }
+    const css = getComputedStyle(textarea);
+    context.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+    const font = context.measureText('Mg');
+    if (![font.fontBoundingBoxAscent, font.fontBoundingBoxDescent].every(Number.isFinite)) {
+      setBaselineOffset(null);
+      return;
+    }
+    const lineHeight = draftMetrics.lineHeightPx * draftLayout.scale;
+    const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
+    const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const next = draftMetrics.baselinePx * draftLayout.scale - lineBaseline + 1 / dpr;
+    setBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
+  }, [draftLayout?.scale, draftMetrics, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
+  const editorStyle = {
+    ...style,
+    ...(draftMetrics && draftLayout && Number.isFinite(draftMetrics.lineHeightPx)
+      ? { lineHeight: `${draftMetrics.lineHeightPx * draftLayout.scale}px` } : {}),
+    ...(Number.isFinite(baselineOffset) && baselineOffset >= 0 ? { paddingTop: `${baselineOffset}px` } : {}),
+  };
 
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
@@ -27,7 +79,7 @@ export default function InlineRunEditor({
       ref={ref}
       aria-label={ariaLabel}
       className={className}
-      style={style}
+      style={editorStyle}
       value={value}
       onPointerDown={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}

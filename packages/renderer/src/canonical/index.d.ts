@@ -50,3 +50,5 @@ export type CanonicalFontReadiness = {status:'ready'} | {status:'skipped';reason
 export function waitForCanonicalFonts(scene: CanonicalScene, options?: { fonts?: Pick<FontFaceSet,'load'|'check'>; timeoutMs?: number; fontAvailability?: FontAvailability; canvas?: HTMLCanvasElement }): Promise<CanonicalFontReadiness>;
 /** Resolve the same writing-script font face used by the canvas painter. */
 export function resolveCanonicalTextFamily(run: { text: string; fontFamily?: string; fontFamilyEastAsia?: string; fontFamilyComplexScript?: string; language?: string }, theme?: unknown): string;
+/** Unique font stacks used by the canonical painter's text layout, including per-grapheme script selection. */
+export function canonicalTextBodyFontFamilies(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): readonly string[];

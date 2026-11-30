@@ -1,10 +1,22 @@
 import { collectFontQueries, createFontAvailability } from '../text/fontReadiness.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { canvasFont } from '../canvas/paint.js';
+import { layoutCanonicalTextBody } from './paint.js';
 
 /** Resolve the face the canonical canvas text painter uses for one run. */
 export function resolveCanonicalTextFamily(run, theme) {
   return canvasFont(resolveTextFamily(run, theme));
+}
+
+/** Unique font stacks used by the canonical painter's laid-out text body. */
+export function canonicalTextBodyFontFamilies(ctx, body, width, height, theme) {
+  if (!ctx || !body || !Number.isFinite(width) || !Number.isFinite(height)) return [];
+  const layout = layoutCanonicalTextBody(ctx, body, width, height, theme);
+  const families = new Set();
+  for (const line of layout.lines) for (const segment of line.segments) {
+    if (segment.style?.fontFamily) families.add(canvasFont(segment.style.fontFamily));
+  }
+  return [...families];
 }
 
 export async function waitForCanonicalFonts(scene, { fonts = globalThis.document?.fonts, timeoutMs = 2000, fontAvailability, canvas } = {}) {

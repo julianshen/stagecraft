@@ -98,14 +98,10 @@ export default function KonvaSurfaceShell({
       return;
     }
     const lineHeight = inlineLineHeight * layout.scale;
-    const fontAscent = font.fontBoundingBoxAscent;
-    const fontDescent = font.fontBoundingBoxDescent;
-    const lineBaseline = (lineHeight - fontAscent - fontDescent) / 2 + fontAscent;
-    const devicePixelRatio = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-    // Textarea glyphs start one device pixel below the equivalent canvas baseline.
-    const textareaBaselineInset = 1 / devicePixelRatio;
-    const next = inlineBaseline * layout.scale - lineBaseline + textareaBaselineInset;
-    setInlineBaselineOffset(current => Math.abs(current - next) < 0.01 ? current : next);
+    const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
+    const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const next = inlineBaseline * layout.scale - lineBaseline + 1 / dpr;
+    setInlineBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
   }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
   const inlinePaddingTop = Number.isFinite(inlineBaselineOffset) && inlineBaselineOffset >= 0
     ? inlineBaselineOffset
@@ -212,6 +208,7 @@ export default function KonvaSurfaceShell({
                     } : {}),
                   }}
                   draft={inlineEdit.draft}
+                  draftLayout={inlineEdit.textLayout ? { ...inlineEdit.textLayout, scale: layout.scale } : undefined}
                   commitOnEnter
                   onChange={onInlineDraftChange}
                   onCommit={onInlineCommit}
