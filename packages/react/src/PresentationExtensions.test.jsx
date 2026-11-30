@@ -728,7 +728,7 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
 });
 
 describe('Direct canvas inline run editing', () => {
-  it('routes multi-run text to the inspector instead of hiding sibling runs during inline editing', () => {
+  it('double-clicks a targeted run to edit via document.setRunText without flattening sibling runs, commits once on Ctrl+Enter', () => {
     const spy = vi.fn();
     const doc = makeCanonicalDoc([{
       id: 's1',
@@ -759,13 +759,19 @@ describe('Direct canvas inline run editing', () => {
     const run2Span = canvas.querySelector('[data-run-id="r2"]');
     fireEvent.doubleClick(run2Span);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
-    expect(screen.queryByLabelText('Edit run text')).toBeNull();
-    expect(spy).not.toHaveBeenCalled();
+    const textarea = screen.getByLabelText('Edit run text');
+    expect(textarea).toHaveValue('Target');
+    fireEvent.change(textarea, { target: { value: 'Updated' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', ctrlKey: true });
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('document.setRunText', { runId: 'r2', text: 'Updated' });
     const runs = editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs;
     expect(runs).toHaveLength(2);
     expect(runs[0].text).toBe('Keep ');
-    expect(runs[1].text).toBe('Target');
+    expect(runs[1].text).toBe('Updated');
+    expect(screen.queryByLabelText('Edit run text')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('supports Enter to start, IME composition guard, Escape cancel, stale revision rejection, and readOnly/selection cancel', () => {
