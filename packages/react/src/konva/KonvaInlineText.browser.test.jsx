@@ -365,7 +365,7 @@ describe('Konva inline text editing', () => {
       expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere.*draft is preserved/i);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
 
-      fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
+      fireEvent.keyDown(currentEditor, { key: 'Enter' });
       await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
       expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
@@ -413,6 +413,84 @@ describe('Konva inline text editing', () => {
       const transform = getComputedStyle(editor).transform.match(/matrix\(([^)]+)\)/)?.[1].split(',').map(Number);
       expect(transform).toBeTruthy();
       expect(Math.atan2(transform[1], transform[0]) * 180 / Math.PI).toBeCloseTo(30, 1);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('replaces an external same-run edit when the conflicted draft is committed with Enter', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'My local draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External latest text' }));
+      const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      const revision = view.editor.getSnapshot().revision;
+
+      fireEvent.keyDown(currentEditor, { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('My local draft');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps the external same-run edit when a conflicted draft is cancelled with Escape', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Discard this draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External wins on cancel' }));
+      const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+      const revision = view.editor.getSnapshot().revision;
+
+      fireEvent.keyDown(currentEditor, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External wins on cancel');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('replaces an external same-run edit when the conflicted draft blurs', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Blurred local draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External latest text' }));
+      const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
+      const revision = view.editor.getSnapshot().revision;
+
+      fireEvent.blur(currentEditor);
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blurred local draft');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps the Konva editor mounted and commits after an authored other-object edit', async () => {
+    const view = await mount({ twoObjects: true });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Konva draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r2', text: 'Edited second object' }));
+
+      const currentEditor = await screen.findByRole('textbox', { name: 'Edit text' });
+      expect(currentEditor).toHaveAttribute('aria-label', 'Edit text');
+      expect(view.container.querySelector('.stagecraft-konva-stage-viewport canvas')).not.toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+      expect(currentEditor.value).toBe('Konva draft');
+      const revision = view.editor.getSnapshot().revision;
+      fireEvent.keyDown(currentEditor, { key: 'Enter' });
+
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Konva draft');
+      expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('Edited second object');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
