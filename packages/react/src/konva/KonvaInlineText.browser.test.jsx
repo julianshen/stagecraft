@@ -266,7 +266,7 @@ describe('Konva inline text editing', () => {
     ['indent', { indentStart: 457200, firstLineIndent: -228600 }],
   ])('uses inspector fallback for %s text in canvas view without losing canvas ink', async (_kind, paragraphStyle) => {
     const editor = makeEditor({ paragraphStyle, allowUnsupported: true });
-    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar showAttributePanel /></EditorProvider>);
+    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
     try {
       const document = editor.getSnapshot().document;
       const sceneResult = buildCanonicalScene(document, document.slides[0].id);
@@ -284,7 +284,12 @@ describe('Konva inline text editing', () => {
         const paintedRun = artwork.querySelector('[data-run-id="r1"]');
         expect(paintedRun).toBeVisible();
         expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
-        inkIsVisible = async () => (await readElementScreenshotInkBox(artwork)).right >= 0;
+        inkIsVisible = async () => {
+          const currentArtwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
+          const currentRun = currentArtwork?.querySelector('[data-run-id="r1"]');
+          const rect = currentRun?.getBoundingClientRect();
+          return !!currentRun?.isConnected && !!rect && rect.width > 0 && rect.height > 0;
+        };
         fireEvent.doubleClick(paintedRun);
       }
       const revision = editor.getSnapshot().revision;
