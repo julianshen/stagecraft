@@ -69,7 +69,7 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObj
   return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly, authorize });
 }
 
-function makeNativeEditor({ twoObjects = false } = {}) {
+function makeNativeEditor({ twoObjects = false, filled = false } = {}) {
   const source = { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] };
   const resolved = {
     color: '#112233', fontFamily: 'Arial', fontFamilyEastAsia: 'Arial',
@@ -122,7 +122,7 @@ function makeNativeEditor({ twoObjects = false } = {}) {
       sourceFormat: 'pptx',
       appearanceResolved: true,
       input: '',
-      fill: { kind: 'none' },
+      fill: filled ? { kind: 'solid', color: '#E53935' } : { kind: 'none' },
       stroke: { kind: 'none' },
       text: { paragraphs: [{
         id: object.text.paragraphs[0].id,
@@ -790,6 +790,62 @@ describe('Konva inline text editing', () => {
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('measures the fallback font stack as the canvas painter does', async () => {
+    const missingFace = 'Stagecraft Missing Font 918273';
+    const view = await mount({ fontSizePt: 37, typeface: missingFace });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const style = getComputedStyle(editor);
+      const measureDom = family => {
+        const span = document.createElement('span');
+        span.textContent = 'Wiiii WWWW iiiii';
+        Object.assign(span.style, {
+          position: 'fixed', left: '-10000px', top: '0', whiteSpace: 'pre',
+          fontFamily: family, fontSize: style.fontSize, fontWeight: style.fontWeight, fontStyle: style.fontStyle,
+          letterSpacing: style.letterSpacing,
+        });
+        document.body.append(span);
+        const width = span.getBoundingClientRect().width;
+        span.remove();
+        return width;
+      };
+      const painterWidth = measureDom(canvasFont(missingFace));
+      const bareFaceWidth = measureDom(missingFace);
+      const overlayWidth = measureDom(style.fontFamily);
+      expect(Math.abs(painterWidth - bareFaceWidth)).toBeGreaterThan(1);
+      expect(overlayWidth).toBeCloseTo(painterWidth, 1);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps a native text-box fill visible and uses transparent, token-driven editor chrome', async () => {
+    const view = await mountEditor(makeNativeEditor({ filled: true }));
+    try {
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const node = stage.findOne('.text-1');
+      const layerCanvas = node.getLayer().getCanvas()._canvas;
+      const ratio = node.getLayer().getCanvas().getPixelRatio();
+      const point = node.getAbsoluteTransform().point({ x: node.width() - 12, y: node.height() - 12 });
+      const readFill = () => Array.from(layerCanvas.getContext('2d').getImageData(Math.round(point.x * ratio), Math.round(point.y * ratio), 1, 1).data);
+      stage.draw();
+      const before = readFill();
+      expect(before).toEqual([229, 57, 53, 255]);
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(readFill()).toEqual(before));
+      const style = getComputedStyle(editor);
+      expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style.resize).toBe('none');
+      expect(style.overflow).toBe('hidden');
+      expect(style.appearance).toBe('none');
+      expect(style.caretColor).toBe('rgb(17, 34, 51)');
+      expect(style.borderTopWidth).toBe('1px');
+      expect(style.borderTopColor).toBe(getComputedStyle(editor.closest('.stagecraft-presentation')).getPropertyValue('--stagecraft-presentation-accent').trim());
+      fireEvent.keyDown(editor, { key: 'Escape' });
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
