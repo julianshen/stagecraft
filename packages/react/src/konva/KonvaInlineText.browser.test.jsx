@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
@@ -10,26 +11,116 @@ import '../PresentationEditor.css';
 
 const PT = 12700;
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, multiRun = false, multiParagraph = false } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, multiRun = false, multiParagraph = false, rotation = 0 } = {}) {
   const object = {
     id: 'text-1',
     type,
     ...(type === 'shape' ? { shape: 'rect', fill: '#ffffff' } : {}),
-    geometry: { x: 100 * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT },
+    geometry: { x: 100 * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
     extensions: { stagecraftAuthored: true },
     text: { paragraphs: [{ id: 'p1', runs: [
       { id: 'r1', text: 'Canvas text', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } },
       ...(multiRun ? [{ id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] : []),
     ] }, ...(multiParagraph ? [{ id: 'p2', runs: [{ id: 'r3', text: 'Second paragraph', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] : [])] },
   };
-  const firstSlide = { id: 'slide-1', objects: [object], extensions: { stagecraftAuthored: true } };
+  const objects = [object];
+  if (twoObjects) {
+    const second = structuredClone(object);
+    second.id = 'text-2';
+    second.geometry.x = 420 * PT;
+    second.text.paragraphs[0].id = 'p2';
+    second.text.paragraphs[0].runs[0].id = 'r2';
+    objects.push(second);
+  }
+  const firstSlide = { id: 'slide-1', objects, extensions: { stagecraftAuthored: true } };
   const document = createDocument({ slides: [firstSlide, ...(twoSlides ? [{ id: 'slide-2', objects: [], extensions: { stagecraftAuthored: true } }] : [])] });
-  expect(buildCanonicalScene(document, 'slide-1').status).toBe('ready');
+  const scene = buildCanonicalScene(document, 'slide-1');
+  expect(scene.status, JSON.stringify(scene.diagnostics)).toBe('ready');
   return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly });
 }
 
+function makeNativeEditor({ twoObjects = false } = {}) {
+  const source = { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] };
+  const resolved = {
+    color: '#112233', fontFamily: 'Arial', fontFamilyEastAsia: 'Arial',
+    fontFamilyComplexScript: 'Arial', fontSizePt: 18, bold: false, italic: false,
+  };
+  const makeNativeObject = (id, runId, x) => ({
+    id,
+    type: 'text',
+    source,
+    geometry: { x: x * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT },
+    extensions: { editableGeometry: true, pptxTextMetrics: { supported: true } },
+    text: { paragraphs: [{
+      id: `p-${id}`,
+      source,
+      style: {},
+      extensions: { pptxEndRunAppearance: { ...resolved } },
+      runs: [{
+      id: runId,
+      text: 'Native text',
+      editable: true,
+      source,
+      style: { sz: '1800', typeface: 'Arial' },
+      extensions: { pptxAppearance: { script: 'Latn', resolved: { ...resolved } } },
+    }] }] },
+  });
+  const first = makeNativeObject('text-1', 'r1', 100);
+  const objects = [first];
+  if (twoObjects) objects.push(makeNativeObject('text-2', 'r2', 420));
+  const document = createDocument({
+    extensions: { sourceFormat: 'pptx' },
+    slides: [{
+      id: 'slide-1',
+      source,
+      objects,
+      extensions: {
+        stagecraftSlideAppearance: {
+          version: 1,
+          appearanceResolved: true,
+          input: '',
+          background: { kind: 'solid', color: '#FFFFFF' },
+          inheritedArtworkCount: 0,
+        },
+      },
+    }],
+  });
+  for (const object of document.slides[0].objects) {
+    object.extensions.stagecraftNativeAppearance = {
+      version: 1,
+      sourceFormat: 'pptx',
+      appearanceResolved: true,
+      input: '',
+      fill: { kind: 'none' },
+      stroke: { kind: 'none' },
+      text: { paragraphs: [{
+        id: object.text.paragraphs[0].id,
+        runIds: [object.text.paragraphs[0].runs[0].id],
+        alignment: 'left',
+        spaceBeforePt: 0,
+        spaceAfterPt: 0,
+        lineSpacingPct: 100,
+        indentStartEmu: 0,
+        indentEndEmu: 0,
+        firstLineIndentEmu: 0,
+        endRun: { ...resolved },
+      }] },
+    };
+    object.extensions.stagecraftNativeAppearance.input = nativeObjectAppearanceInput(object, {
+      theme: undefined, colorMap: undefined, document, slide: document.slides[0],
+    });
+  }
+  document.slides[0].extensions.stagecraftSlideAppearance.input = nativeSlideAppearanceInput(document.slides[0], document);
+  const scene = buildCanonicalScene(document, 'slide-1');
+  expect(scene.status, JSON.stringify(scene.diagnostics)).toBe('ready');
+  return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+}
+
 async function mount(options) {
-  const editor = makeEditor(options);
+  return mountEditor(makeEditor(options), options);
+}
+
+async function mountEditor(editor, options = {}) {
   const result = render(<EditorProvider editor={editor}><PresentationEditor readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
   const canvas = await waitForKonvaCanvas(result.container, { width: 960, height: 540 });
   return { ...result, editor, canvas };
@@ -172,7 +263,7 @@ describe('Konva inline text editing', () => {
       const node = stage.findOne('.text-1');
       act(() => node.fire('dblclick', { evt: new MouseEvent('dblclick') }));
       let editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      fireEvent.change(editor, { target: { value: 'Cancel on zoom' } });
+      fireEvent.change(editor, { target: { value: 'Commit on zoom' } });
       const startRevision = view.editor.getSnapshot().revision;
       fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
@@ -180,29 +271,141 @@ describe('Konva inline text editing', () => {
       fireEvent.keyDown(zoom, { key: 'Enter' });
       await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(startRevision + 1);
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Cancel on zoom');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Commit on zoom');
 
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      fireEvent.change(editor, { target: { value: 'Cancel on scroll' } });
+      fireEvent.change(editor, { target: { value: 'Commit on scroll' } });
       const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
       viewport.scrollLeft = 20;
       fireEvent.scroll(viewport);
       await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(startRevision + 2);
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Cancel on scroll');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Commit on scroll');
 
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      fireEvent.change(editor, { target: { value: 'Cancel on slide change' } });
+      fireEvent.change(editor, { target: { value: 'Commit on slide change' } });
       fireEvent.click(screen.getByRole('button', { name: 'Slide 2' }));
       await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(startRevision + 3);
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Cancel on slide change');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Commit on slide change');
     } finally {
       act(() => view.editor.dispose());
       view.unmount();
     }
+  });
+
+  it('keeps the inline editor border at two CSS pixels through 50% and 400% zoom', async () => {
+    const view = await mount();
+    try {
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const baseScale = stage.scaleX();
+      for (const zoomValue of ['50', '400']) {
+        fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+        const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+        fireEvent.change(zoom, { target: { value: zoomValue } });
+        fireEvent.keyDown(zoom, { key: 'Enter' });
+        await waitFor(() => expect(stage.scaleX()).toBeCloseTo(baseScale * Number(zoomValue) / 100));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+        const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+        const borderDevicePx = Number.parseFloat(getComputedStyle(editor).borderTopWidth)
+          * stage.scaleX() * window.devicePixelRatio;
+        expect(borderDevicePx).toBeCloseTo(2 * window.devicePixelRatio, 1);
+        fireEvent.keyDown(editor, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      }
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('hides the Transformer for the edited object and restores it on commit and cancel', async () => {
+    const view = await mount();
+    try {
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const transformer = () => getStageForContainer(Konva, view.container).findOne('Transformer');
+      fireEvent.click(screen.getByRole('button', { name: 'Select object text-1' }));
+      await waitFor(() => expect(transformer().nodes()).toHaveLength(1));
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      let editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(transformer().nodes()).toEqual([]));
+      fireEvent.keyDown(editor, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      await waitFor(() => {
+        const currentStage = getStageForContainer(Konva, view.container);
+        expect(currentStage.findOne('Transformer').nodes()).toEqual([currentStage.findOne('.text-1')]);
+      });
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(transformer().nodes()).toEqual([]));
+      fireEvent.change(editor, { target: { value: 'Committed without handles' } });
+      fireEvent.keyDown(editor, { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      await waitFor(() => {
+        const currentStage = getStageForContainer(Konva, view.container);
+        expect(currentStage.findOne('Transformer').nodes()).toEqual([currentStage.findOne('.text-1')]);
+      });
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps an inline draft visible when an external edit changes the same run', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Local draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External same-run edit' }));
+      const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
+      expect(currentEditor.value).toBe('Local draft');
+      expect(screen.getByRole('status').textContent).toMatch(/standard view|matches PowerPoint/);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
+
+      fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
+      await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps an unrelated-change draft visible and reports the checked commit conflict', async () => {
+    const view = await mountEditor(makeNativeEditor({ twoObjects: true }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Local draft' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r2', text: 'External other-object edit' }));
+      const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
+      expect(currentEditor.value).toBe('Local draft');
+      expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('External other-object edit');
+
+      fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
+      await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Canvas text');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('matches a rotated text node centre, angle and rotated bounding box', async () => {
+    const view = await mount({ rotation: 30 });
+    try {
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const node = stage.findOne('.text-1');
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const actual = editor.getBoundingClientRect();
+      const nodeRect = node.getClientRect();
+      const stageRect = stage.container().getBoundingClientRect();
+      expect(Math.abs((actual.left + actual.width / 2) - (stageRect.left + nodeRect.x + nodeRect.width / 2))).toBeLessThanOrEqual(1.5);
+      expect(Math.abs((actual.top + actual.height / 2) - (stageRect.top + nodeRect.y + nodeRect.height / 2))).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(actual.width - nodeRect.width)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(actual.height - nodeRect.height)).toBeLessThanOrEqual(1.5);
+      const transform = getComputedStyle(editor).transform.match(/matrix\(([^)]+)\)/)?.[1].split(',').map(Number);
+      expect(transform).toBeTruthy();
+      expect(Math.atan2(transform[1], transform[0]) * 180 / Math.PI).toBeCloseTo(30, 1);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
   it('does not open for read-only or non-text objects and does not commit during IME composition', async () => {
