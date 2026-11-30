@@ -362,13 +362,14 @@ describe('Konva inline text editing', () => {
       expect(currentEditor.value).toBe('Local draft');
       expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
       expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'native-appearance-proof-missing');
-      expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere.*draft is preserved/i);
+      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
 
+      const revision = view.editor.getSnapshot().revision;
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
-      await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Local draft');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
