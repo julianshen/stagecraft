@@ -23,7 +23,7 @@ class KonvaErrorBoundary extends Component {
   }
 }
 
-function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft = 0, scrollTop = 0, value, onChange, onCommit, onCancel }) {
+function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft = 0, scrollTop = 0, textStyle, value, onChange, onCommit, onCancel }) {
   const inputRef = useRef(null);
   const composingRef = useRef(false);
   useLayoutEffect(() => {
@@ -47,6 +47,7 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
         style={{
           left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`,
           borderWidth: `${2 / layout.scale}px`,
+          ...textStyle,
           transform: rotation ? `rotate(${rotation}deg)` : undefined,
         }}
         value={value}
@@ -102,6 +103,7 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
+  const [scrollOffset, setScrollOffset] = useState({ left: 0, top: 0 });
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -120,6 +122,23 @@ export default function KonvaSurfaceShell({
       if (!observer) window.removeEventListener('resize', measure);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (!inlineEdit) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    setScrollOffset(current => current.left === viewport.scrollLeft && current.top === viewport.scrollTop
+      ? current
+      : { left: viewport.scrollLeft, top: viewport.scrollTop });
+  }, [inlineEdit?.objectId, inlineEdit?.runId]);
+
+  function handleViewportScroll(event) {
+    if (inlineEdit) {
+      const next = { left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
+      setScrollOffset(current => current.left === next.left && current.top === next.top ? current : next);
+    }
+    onViewportScroll?.();
+  }
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
 
@@ -149,7 +168,7 @@ export default function KonvaSurfaceShell({
           ))}
         </div>
       </div>
-      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
+      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport onScroll={handleViewportScroll}>
         <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
           <div
             className="stagecraft-konva-paper-rect"
@@ -192,12 +211,14 @@ export default function KonvaSurfaceShell({
               const node = scene.nodes.find(candidate => candidate.id === inlineEdit.objectId);
               if (!node || node.type !== 'text') return null;
               return <KonvaInlineTextEditor
+                key={`${inlineEdit.objectId}:${inlineEdit.runId}`}
                 scene={scene}
                 layout={layout}
                 frame={node.frame}
                 rotation={node.frame.rotation}
-                scrollLeft={viewportRef.current?.scrollLeft ?? 0}
-                scrollTop={viewportRef.current?.scrollTop ?? 0}
+                scrollLeft={scrollOffset.left}
+                scrollTop={scrollOffset.top}
+                textStyle={inlineEdit.textStyle}
                 value={inlineEdit.draft}
                 onChange={onInlineDraftChange}
                 onCommit={onInlineCommit}

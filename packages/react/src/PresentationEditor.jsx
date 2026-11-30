@@ -543,6 +543,7 @@ export function PresentationEditorProvider({
       if (Number.isFinite(number)) setZoomState(clampZoom(number));
     },
     reportError,
+    clearError: () => setError(null),
     addSlide,
     removeSlide,
     moveSlide,
@@ -1008,6 +1009,7 @@ export function PresentationCanvas({
     [fontState, setFontState] = useState({ key: null, owner: null, status: 'loading', epoch: 0 }),
     [fontRetrySeq, setFontRetrySeq] = useState(0),
     [outerTransformUnsupported, setOuterTransformUnsupported] = useState(false),
+    [surfaceNotice, setSurfaceNotice] = useState(''),
     konvaGestureInvalidateRef = useRef(null),
     konvaCancelGestureRef = useRef(null),
     konvaGestureActiveRef = useRef(false),
@@ -1021,11 +1023,13 @@ export function PresentationCanvas({
     setSvgOverride(false);
     setKonvaLoadError(false);
     setKonvaRenderError(false);
+    setSurfaceNotice('');
   }, [surface, ui.editor, ui.source]);
 
   useEffect(() => {
     setKonvaLoadError(false);
     setKonvaRenderError(false);
+    setSurfaceNotice('');
   }, [ui.activeSlide?.id, ui.snapshot.revision]);
 
   const wantsKonva = surface === 'konva' && !svgOverride;
@@ -1168,7 +1172,14 @@ export function PresentationCanvas({
   const sceneFontKey = canAttemptKonva ? `${ui.activeSlide?.id}:${ui.snapshot.revision}` : null;
   const sceneFontSignature = useMemo(() => {
     if (!canAttemptKonva || !sceneResult?.scene) return '';
-    return JSON.stringify(sceneResult.scene.nodes.map(n => n.paint.text?.body ?? null));
+    return JSON.stringify(sceneResult.scene.nodes.map(node => {
+      const body = node.paint.text?.body;
+      if (!body) return null;
+      return (body.paragraphs ?? []).map(paragraph => ({
+        runs: (paragraph.runs ?? []).map(run => [run.fontFamily, run.fontSizePt, run.bold, run.italic]),
+        end: paragraph.endProperties && [paragraph.endProperties.fontFamily, paragraph.endProperties.fontSizePt, paragraph.endProperties.bold, paragraph.endProperties.italic],
+      }));
+    }));
   }, [canAttemptKonva, sceneResult]);
   useEffect(() => {
     if (!canAttemptKonva || !sceneResult?.scene) return;
@@ -1266,14 +1277,32 @@ export function PresentationCanvas({
   });
   function startInlineEdit(object, run) {
     if (!ui.can('existing-run-text') || !object || !run || run.editable === false) return;
+    const current = inlineEditRef.current;
+    if (current?.externalConflict) {
+      if (current.objectId === object.id && current.runId === run.id) return;
+      cancelInlineEdit(false);
+    }
     cancel();
     ui.selectObject(object.id);
+    const scale = 960 / ui.snapshot.document.size.width;
+    const paragraph = object.text?.paragraphs?.find(item => item.runs?.some(candidate => candidate.id === run.id));
+    const paragraphCss = paragraphStyleCss(paragraph?.style, scale) ?? {};
+    const bodyCss = textBodyCss(object, scale, (object?.source?.format ?? ui.snapshot.document?.extensions?.sourceFormat) !== 'odp') ?? {};
+    const textStyle = {
+      ...runStyle(run, scale),
+      ...(paragraphCss.textAlign ? { textAlign: paragraphCss.textAlign } : {}),
+      ...(paragraphCss.lineHeight ? { lineHeight: paragraphCss.lineHeight } : {}),
+      ...Object.fromEntries(['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']
+        .filter(key => bodyCss[key] !== undefined)
+        .map(key => [key, bodyCss[key]])),
+    };
     const next = {
       objectId: object.id,
       slideId: ui.activeSlide?.id,
       runId: run.id,
       initialText: run.text ?? '',
       draft: run.text ?? '',
+      textStyle,
       externalConflict: false,
       startRevision: ui.snapshot.revision,
       editor: ui.editor,
@@ -1285,9 +1314,30 @@ export function PresentationCanvas({
   function finishInlineEdit(commit, restoreFocus = true, trigger = 'automatic') {
     const current = inlineEditRef.current;
     if (!current) return;
-    if (commit && current.externalConflict && trigger !== 'enter') return;
     const liveObject = ui.snapshot.document.slides?.flatMap(slide => slide.objects ?? []).find(object => object.id === current.objectId);
     const liveRun = liveObject?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.id === current.runId);
+    if (current.externalConflict) {
+      if (liveRun?.text === current.draft) {
+        inlineEditRef.current = null;
+        setInlineEdit(null);
+        ui.clearError();
+        return;
+      }
+      if (commit && trigger === 'enter' && liveRun && liveRun.text !== current.conflictText) {
+        const next = { ...current, conflictText: liveRun.text, conflictNeedsConfirmation: true, startRevision: ui.snapshot.revision };
+        inlineEditRef.current = next;
+        setInlineEdit(next);
+        ui.reportError(new Error('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.'));
+        return;
+      }
+      if (commit && trigger === 'enter' && current.conflictNeedsConfirmation) {
+        const next = { ...current, conflictNeedsConfirmation: false, startRevision: ui.snapshot.revision };
+        inlineEditRef.current = next;
+        setInlineEdit(next);
+        return;
+      }
+      if (commit && trigger !== 'enter') return;
+    }
     if (commit && current.editor === ui.editor && current.source === ui.source && !ui.readOnly
       && ui.can('existing-run-text') && liveRun && liveRun.editable !== false && current.draft !== current.initialText) {
       const expectedRevision = current.externalConflict ? ui.snapshot.revision : current.startRevision;
@@ -1298,7 +1348,11 @@ export function PresentationCanvas({
     if (restoreFocus) ui.canvasRef.current?.focus();
   }
   const commitInlineEdit = (restoreFocus = true, trigger = 'automatic') => finishInlineEdit(true, restoreFocus, trigger);
-  const cancelInlineEdit = (restoreFocus = true) => finishInlineEdit(false, restoreFocus);
+  const cancelInlineEdit = (restoreFocus = true) => {
+    const wasConflict = inlineEditRef.current?.externalConflict;
+    finishInlineEdit(false, restoreFocus);
+    if (wasConflict) ui.clearError();
+  };
   function changeInlineDraft(draft) {
     const current = inlineEditRef.current;
     if (!current) return;
@@ -1313,10 +1367,16 @@ export function PresentationCanvas({
       || !liveRun)) cancelInlineEdit(false);
     else if (current && !current.externalConflict && ui.snapshot.revision !== current.startRevision) {
       if (liveRun.text !== current.initialText && current.draft !== current.initialText) {
-        const next = { ...current, externalConflict: true };
-        inlineEditRef.current = next;
-        setInlineEdit(next);
-        ui.reportError(new Error('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.'));
+        if (liveRun.text === current.draft) {
+          inlineEditRef.current = null;
+          setInlineEdit(null);
+          ui.clearError();
+        } else {
+          const next = { ...current, externalConflict: true, conflictText: liveRun.text, conflictNeedsConfirmation: false };
+          inlineEditRef.current = next;
+          setInlineEdit(next);
+          ui.reportError(new Error('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.'));
+        }
       } else {
         const runChanged = liveRun.text !== current.initialText;
         const next = {
@@ -1327,13 +1387,25 @@ export function PresentationCanvas({
         inlineEditRef.current = next;
         setInlineEdit(next);
       }
+    } else if (current?.externalConflict && ui.snapshot.revision !== current.startRevision && liveRun) {
+      if (liveRun.text === current.draft) {
+        inlineEditRef.current = null;
+        setInlineEdit(null);
+        ui.clearError();
+      } else if (liveRun.text !== current.conflictText) {
+        const next = { ...current, conflictText: liveRun.text, conflictNeedsConfirmation: true, startRevision: ui.snapshot.revision };
+        inlineEditRef.current = next;
+        setInlineEdit(next);
+        ui.reportError(new Error('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.'));
+      }
     }
   }, [ui.editor, ui.source, ui.readOnly, ui.snapshot.document, ui.snapshot.revision]);
   const previousSlideRef = useRef(ui.activeSlide?.id);
   useEffect(() => {
     if (previousSlideRef.current !== ui.activeSlide?.id) {
       previousSlideRef.current = ui.activeSlide?.id;
-      commitInlineEdit(false);
+      if (inlineEditRef.current?.externalConflict) cancelInlineEdit(false);
+      else commitInlineEdit(false);
     }
   }, [ui.activeSlide?.id]);
   const previousZoomRef = useRef(ui.zoom);
@@ -1495,21 +1567,29 @@ export function PresentationCanvas({
       startInlineEdit(object, singleRun);
       return;
     }
-    ui.selectObject(object.id);
+    handleCanvasSelect(object.id);
+    setSurfaceNotice('Text editing is available in the inspector or the standard view.');
     requestAnimationFrame(() => {
       const panels = [
         ...(editorPanelRefs.get(ui.editor) ?? []),
         ui.canvasRef.current?.closest('.stagecraft-presentation')?.querySelector('.stagecraft-presentation-attributes'),
       ].filter(Boolean);
       for (const panel of panels) {
-        const target = panel.querySelector('.stagecraft-presentation-run textarea:not([disabled]):not([readonly])')
-          ?? panel.querySelector('.stagecraft-presentation-run textarea:not([disabled])');
-        if (target) {
-          target.focus();
+        const rangeTarget = panel.querySelector('[data-range-control]:not(:disabled)');
+        const target = panel.querySelector('.stagecraft-presentation-run textarea:not(:disabled):not([readonly])');
+        const focusTarget = target ?? rangeTarget;
+        if (focusTarget) {
+          focusTarget.focus();
           return;
         }
       }
     });
+  }
+
+  function handleCanvasSelect(objectId) {
+    const current = inlineEditRef.current;
+    if (current?.externalConflict && current.objectId !== objectId) cancelInlineEdit(false);
+    ui.selectObject(objectId);
   }
 
   return <section ref={ui.canvasRef} aria-label="Slide canvas" tabIndex="0" className={`stagecraft-presentation-canvas ${className}`} style={style} onKeyDown={keyboard} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}>
@@ -1532,7 +1612,7 @@ export function PresentationCanvas({
         cancelToken={konvaCancelToken}
         invalidateGestureRef={konvaGestureInvalidateRef}
         cancelGestureRef={konvaCancelGestureRef}
-        onSelect={ui.selectObject}
+        onSelect={handleCanvasSelect}
         onMove={({ slideId, objectId, geometry, expectedRevision }) => ui.setGeometry(geometry, expectedRevision, objectId, slideId)}
         onRequestTextEdit={handleRequestTextEdit}
         inlineEdit={inlineEdit}
@@ -1550,7 +1630,7 @@ export function PresentationCanvas({
     ) : <div className="stagecraft-presentation-paper" style={{
       width: `${960 * ui.zoom / 100}px`,
       ...(slideBackground(ui.activeSlide) ? { background: slideBackground(ui.activeSlide) } : {})
-    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={inlineEdit} onStartInlineEdit={ui.can('existing-run-text') ? startInlineEdit : undefined} onInlineDraftChange={changeInlineDraft} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={ui.selectObject} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
+    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={inlineEdit} onStartInlineEdit={ui.can('existing-run-text') ? startInlineEdit : undefined} onInlineDraftChange={changeInlineDraft} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={handleCanvasSelect} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
     {surface === 'konva' && svgOverride && (
       <div className="stagecraft-konva-fallback-bar">
         <button type="button" onClick={() => {
@@ -1570,6 +1650,7 @@ export function PresentationCanvas({
         )}
       </div>
     )}
+    {surfaceNotice && <p role="status">{surfaceNotice}</p>}
     {ui.source && <p className="stagecraft-presentation-notice">Simplified preview: native themes, masters, assets and group transforms may not be shown. This is not an Office fidelity preview.</p>}
     {ui.error && <p role="alert">{ui.error}</p>}{ui.exportedRevision !== null && <p role="status">Exported revision {ui.exportedRevision}</p>}
   </section>;
@@ -2308,6 +2389,7 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
         <textarea
           ref={textareaRef}
           aria-label="Select text range"
+          data-range-control
           readOnly
           value={fullText}
           onSelect={handleSelect}
