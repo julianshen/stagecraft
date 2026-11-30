@@ -95,15 +95,52 @@ const rerenderShell = (view, overrides = {}) => act(() => {
 
 function spyDraws(stage) {
   const layers = stage.getLayers();
-  const counts = { scene: 0, overlay: 0 };
+  // A capture draws the same layer into an offscreen canvas (Node.toCanvas passes it as the first
+  // argument), so the target canvas — not a stack trace — says whether a draw reached the screen.
+  const counts = { scene: 0, overlay: 0, sceneCapture: 0, overlayCapture: 0 };
   const original = Konva.Layer.prototype.drawScene;
   const spy = vi.spyOn(Konva.Layer.prototype, 'drawScene').mockImplementation(function patched(...args) {
     const index = layers.indexOf(this);
-    if (index === 0) counts.scene += 1;
-    else if (index === 1) counts.overlay += 1;
+    if (index === 0 || index === 1) {
+      const key = index === 0 ? 'scene' : 'overlay';
+      const target = args[0];
+      if (target && target !== this.getCanvas()) counts[`${key}Capture`] += 1;
+      else counts[key] += 1;
+    }
     return original.apply(this, args);
   });
   return { counts, restore: () => spy.mockRestore() };
+}
+
+/** Press a node through real events at a point that hit-tests to it; release stays optional. */
+function pressOnNode(stage, node, pointerId = 91, { release = true } = {}) {
+  const box = node.getClientRect();
+  let point = null;
+  for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+    for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      const candidate = { x: box.x + box.width * fx, y: box.y + box.height * fy };
+      if (stage.getIntersection(candidate) === node) { point = candidate; break; }
+    }
+    if (point) break;
+  }
+  if (!point) throw new Error(`No hit-tested point on ${node.name()}`);
+  // Konva turns a client point into its hit-test space as (client - contentRect) / cssScale, where
+  // cssScale is the content element's CSS size over the stage's own width — not the stage scale.
+  // It also binds its DOM listeners on the inner content element, not on the container it was given.
+  const content = stage.content.getBoundingClientRect();
+  const cssScaleX = content.width / stage.width();
+  const cssScaleY = content.height / stage.height();
+  const clientX = content.left + point.x * cssScaleX;
+  const clientY = content.top + point.y * cssScaleY;
+  const base = { bubbles: true, cancelable: true, clientX, clientY, pointerId, pointerType: 'mouse', isPrimary: true };
+  act(() => {
+    stage.content.dispatchEvent(new PointerEvent('pointerdown', { ...base, button: 0, buttons: 1 }));
+    stage.content.dispatchEvent(new MouseEvent('mousedown', { ...base, button: 0, buttons: 1, detail: 1 }));
+    if (!release) return;
+    stage.content.dispatchEvent(new PointerEvent('pointerup', { ...base, button: 0, buttons: 0 }));
+    stage.content.dispatchEvent(new MouseEvent('mouseup', { ...base, button: 0, buttons: 0, detail: 1 }));
+  });
+  return point;
 }
 
 describe('Konva selection re-render cost', () => {
@@ -332,6 +369,94 @@ describe('Konva selection re-render cost through PresentationEditor', () => {
     } finally {
       act(() => editor.dispose());
       view.unmount();
+    }
+  });
+});
+
+describe('Konva selection repaint through a canvas press', () => {
+  // The request's path: a press on the canvas goes through handleStagePointerDown and its
+  // clearStaticCache() branch, not through the object list or a selection prop.
+  async function mountEditorAt(objects) {
+    const { createEditor } = await import('@stagecraft/core/editor');
+    const { documentPlugin, presentationPlugin, validateDocument } = await import('@stagecraft/core/document');
+    const { EditorProvider } = await import('../EditorProvider.jsx');
+    const { PresentationEditor } = await import('../PresentationEditor.jsx');
+    const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects }] });
+    const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    const view = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" showNotesPanel={false} style={{ width: 900, height: 620 }} />
+      </EditorProvider>,
+    );
+    const stage = await waitForStage(view.container, sceneWith(objects));
+    return { view, editor, stage, dispose: () => { act(() => editor.dispose()); view.unmount(); } };
+  }
+
+  it('selects an unselected node from a canvas press without repainting the scene layer', async () => {
+    const objects = [makeRect('a', 60, 60, 100, 80), makeRect('b', 560, 60, 100, 80), makeText('c', 1060, 60)];
+    const session = await mountEditorAt(objects);
+    try {
+      const bNode = session.stage.findOne('.b');
+      const spy = spyDraws(session.stage);
+      try {
+        const point = pressOnNode(session.stage, bNode);
+        // The press really landed on b, not on a neighbour.
+        expect(session.stage.getIntersection(point)).toBe(bNode);
+        await nextFrame();
+        expect(session.stage.findOne('Transformer').nodes()[0].name()).toBe('b');
+        expect(spy.counts.overlay).toBeGreaterThanOrEqual(1);
+        // Nothing about the selection may repaint the 256-object scene layer on screen.
+        expect(spy.counts.scene).toBe(0);
+        expect(spy.counts.sceneCapture).toBe(0);
+      } finally {
+        spy.restore();
+      }
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it('retires a live snapshot with one scene repaint when a canvas press moves the selection', async () => {
+    const objects = [makeRect('a', 60, 60, 100, 80), makeRect('b', 560, 60, 100, 80), makeText('c', 1060, 60)];
+    const session = await mountEditorAt(objects);
+    try {
+      const aNode = session.stage.findOne('.a');
+      const bNode = session.stage.findOne('.b');
+      pressOnNode(session.stage, aNode, 92);
+      await nextFrame();
+      expect(session.stage.findOne('Transformer').nodes()[0].name()).toBe('a');
+      // Pressing the selected node is the prewarm path, and it snapshots the scene into cache
+      // slices — but only while the pointer is down: a click without a drag discards them again, so
+      // the press has to stay held for the snapshot to be live when the next press arrives.
+      pressOnNode(session.stage, aNode, 93, { release: false });
+      await nextFrame();
+      expect(session.stage.find('.__konva-static-cache').length).toBeGreaterThan(0);
+
+      // While the snapshot is live the real shapes are hidden and the cache images do not listen,
+      // so the rest of the scene is not hit-testable: a second pointer's press arrives as a targeted
+      // event rather than a hit-tested one. That is the multi-pointer case the guard protects.
+      const bBox = bNode.getClientRect();
+      expect(session.stage.getIntersection({ x: bBox.x + bBox.width / 2, y: bBox.y + bBox.height / 2 })).not.toBe(bNode);
+
+      const spy = spyDraws(session.stage);
+      try {
+        act(() => {
+          session.stage.fire('pointerdown', { evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 94 }, target: bNode });
+          bNode.fire('mousedown', { evt: { button: 0, buttons: 1, isPrimary: true, pointerId: 94 } });
+        });
+        await nextFrame();
+        expect(session.stage.findOne('Transformer').nodes()[0].name()).toBe('b');
+        // Retiring a live snapshot must restore the shapes it hid, so exactly one on-screen scene
+        // repaint is correct here — and it is the only one: the selection itself adds nothing.
+        expect(session.stage.find('.__konva-static-cache')).toHaveLength(0);
+        expect(spy.counts.scene).toBe(1);
+        expect(spy.counts.sceneCapture).toBe(0);
+        expect(spy.counts.overlay).toBeGreaterThanOrEqual(1);
+      } finally {
+        spy.restore();
+      }
+    } finally {
+      session.dispose();
     }
   });
 });
