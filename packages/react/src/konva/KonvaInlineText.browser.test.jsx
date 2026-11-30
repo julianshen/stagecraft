@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
@@ -27,12 +28,9 @@ const readCanvasInkBox = node => {
   const layer = node.getLayer();
   const canvas = layer.getCanvas()._canvas;
   const ratio = layer.getCanvas().getPixelRatio();
-  const rect = node.getClientRect();
-  const left = Math.max(0, Math.floor(rect.x * ratio));
-  const top = Math.max(0, Math.floor(rect.y * ratio));
-  const width = Math.min(canvas.width - left, Math.ceil(rect.width * ratio));
-  const height = Math.min(canvas.height - top, Math.ceil(rect.height * ratio));
-  const pixels = canvas.getContext('2d').getImageData(left, top, width, height).data;
+  const width = canvas.width;
+  const height = canvas.height;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
   let count = 0;
   let firstX = Infinity;
   let firstY = Infinity;
@@ -49,11 +47,43 @@ const readCanvasInkBox = node => {
   const canvasRect = canvas.getBoundingClientRect();
   return {
     count,
-    left: canvasRect.left + (left + firstX) / ratio,
-    top: canvasRect.top + (top + firstY) / ratio,
+    left: canvasRect.left + firstX / ratio,
+    top: canvasRect.top + firstY / ratio,
     ratio,
   };
 };
+async function readElementScreenshotInkBox(element) {
+  const elementRect = element.getBoundingClientRect();
+  const base64 = await page.screenshot({ save: false });
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const ratio = canvas.width / window.innerWidth;
+  const cropLeft = Math.max(0, Math.floor(elementRect.left * ratio));
+  const cropTop = Math.max(0, Math.floor(elementRect.top * ratio));
+  const cropWidth = Math.min(canvas.width - cropLeft, Math.ceil(elementRect.width * ratio));
+  const cropHeight = Math.min(canvas.height - cropTop, Math.ceil(elementRect.height * ratio));
+  const pixels = context.getImageData(cropLeft, cropTop, cropWidth, cropHeight).data;
+  let left = Infinity;
+  let top = Infinity;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < cropHeight; y++) {
+    for (let x = 0; x < cropWidth; x++) {
+      const i = (y * cropWidth + x) * 4;
+      if (pixels[i + 3] > 100 && pixels[i] < 100 && pixels[i + 1] < 100 && pixels[i + 2] < 100) {
+        left = Math.min(left, x); top = Math.min(top, y);
+        right = Math.max(right, x); bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  return { left, top, right, bottom, width: cropWidth, height: cropHeight, ratio };
+}
 const luminance = hex => {
   const rgb = hex.match(/[\da-f]{2}/gi).map(value => parseInt(value, 16) / 255);
   const linear = rgb.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -397,7 +427,7 @@ describe('Konva inline text editing', () => {
     }
   });
 
-  it('keeps the inline editor frame at one CSS pixel through 50% and 400% zoom', async () => {
+  it('keeps the inline editor focus frame at a constant CSS width through 50% and 400% zoom', async () => {
     const view = await mount();
     try {
       const Konva = (await import('konva/lib/Core.js')).default;
@@ -412,12 +442,12 @@ describe('Konva inline text editing', () => {
         fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
         const editor = await screen.findByRole('textbox', { name: 'Edit text' });
         const frame = view.container.querySelector('.stagecraft-konva-inline-frame');
-        const borderDevicePx = Number.parseFloat(getComputedStyle(frame).borderTopWidth) * window.devicePixelRatio;
-        expect(borderDevicePx).toBeCloseTo(window.devicePixelRatio, 1);
+        const outlineDevicePx = Number.parseFloat(getComputedStyle(frame).outlineWidth) * window.devicePixelRatio;
+        expect(outlineDevicePx).toBeCloseTo(2 * window.devicePixelRatio, 1);
         if (zoomValue === '400') {
           expect(editor.matches(':focus-visible')).toBe(true);
           const style = getComputedStyle(frame);
-          expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.borderTopWidth));
+          expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.outlineWidth));
         }
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
@@ -432,9 +462,10 @@ describe('Konva inline text editing', () => {
       editor.focus();
       await waitFor(() => expect(editor.matches(':focus-visible')).toBe(true));
       const style = getComputedStyle(editor);
-      expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.borderTopWidth));
+      expect(Number.parseFloat(style.outlineOffset)).toBe(-1);
       expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(style.borderTopWidth).toBe('1px');
+      expect(style.outlineWidth).toBe('2px');
+      expect(style.borderTopWidth).toBe('0px');
       expect(style.overflow).toBe('hidden');
       expect(style.appearance).toBe('none');
     } finally { unmount(); }
@@ -501,22 +532,29 @@ describe('Konva inline text editing', () => {
         expect(Math.abs(editorRect.width - nodeRect.width)).toBeLessThanOrEqual(tolerance);
         expect(Math.abs(editorRect.height - nodeRect.height)).toBeLessThanOrEqual(tolerance);
 
-        const rangeText = document.createElement('span');
-        rangeText.textContent = editor.value;
-        Object.assign(rangeText.style, {
+        const overlayText = document.createElement('span');
+        overlayText.textContent = editor.value;
+        Object.assign(overlayText.style, {
           position: 'fixed', display: 'inline-block', margin: '0', padding: '0', border: '0',
           left: `${editorRect.left + Number.parseFloat(style.paddingLeft)}px`,
           top: `${editorRect.top + Number.parseFloat(style.paddingTop)}px`,
+          width: `${Math.max(1, editorRect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight))}px`,
           fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle, lineHeight: style.lineHeight, whiteSpace: 'pre',
+          fontStyle: style.fontStyle, color: style.color, lineHeight: style.lineHeight, whiteSpace: 'pre',
         });
-        document.body.append(rangeText);
-        const range = document.createRange();
-        range.selectNodeContents(rangeText);
-        const domRange = range.getBoundingClientRect();
-        rangeText.remove();
-        expect(Math.abs(domRange.left - canvasInk.left), JSON.stringify({ zoomValue, scale, domRange, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(domRange.top - canvasInk.top), JSON.stringify({ zoomValue, scale, domRange, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
+        document.body.append(overlayText);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const overlayTextRect = overlayText.getBoundingClientRect();
+        let overlayInk;
+        try {
+          overlayInk = await readElementScreenshotInkBox(overlayText);
+        } finally {
+          overlayText.remove();
+        }
+        const overlayLeft = overlayTextRect.left + overlayInk.left / overlayInk.ratio;
+        const overlayTop = overlayTextRect.top + overlayInk.top / overlayInk.ratio;
+        expect(Math.abs(overlayLeft - canvasInk.left), JSON.stringify({ zoomValue, scale, overlayInk, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(overlayTop - canvasInk.top), JSON.stringify({ zoomValue, scale, overlayInk, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
@@ -987,8 +1025,8 @@ describe('Konva inline text editing', () => {
       expect(style.caretColor).toBe('rgb(17, 34, 51)');
       expect(getComputedStyle(editor, '::selection').backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
       const frameStyle = getComputedStyle(view.container.querySelector('.stagecraft-konva-inline-frame'));
-      expect(frameStyle.borderTopWidth).toBe('1px');
-      expect(frameStyle.borderTopColor).toBe('rgb(37, 99, 235)');
+      expect(frameStyle.outlineWidth).toBe('2px');
+      expect(frameStyle.outlineColor).toBe('rgb(37, 99, 235)');
       const outlineHex = `#${frameStyle.outlineColor.match(/\d+/g).map(value => Number(value).toString(16).padStart(2, '0')).join('')}`;
       expect((1.05) / (luminance(outlineHex) + 0.05)).toBeGreaterThanOrEqual(3);
       fireEvent.keyDown(editor, { key: 'Escape' });

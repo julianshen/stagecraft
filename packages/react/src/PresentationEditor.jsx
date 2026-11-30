@@ -834,6 +834,10 @@ function Artwork({
         ? object.text.paragraphs.flatMap(p => p.runs).find(r => r.editable !== false)
         : null;
       const isEditingThis = inlineEdit && inlineEdit.objectId === object.id && inlineEdit.slideId === slide.id;
+      const inlineParagraph = isEditingThis
+        ? object.text?.paragraphs.find(p => p.runs.some(run => run.id === inlineEdit.runId))
+        : null;
+      const inlineRun = inlineParagraph?.runs.find(run => run.id === inlineEdit.runId);
       return <g key={object.id} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-pressed={onSelect ? selected : undefined} onKeyDown={event => {
         if (isEditingThis) return;
         if (selected && event.key === 'Enter' && firstEditableRun && onStartInlineEdit) {
@@ -921,6 +925,19 @@ function Artwork({
             <InlineRunEditor
               draft={inlineEdit.draft}
               commitOnEnter={inlineEdit.externalConflict}
+              style={{
+                ...(inlineRun ? runStyle(inlineRun, scale) : {}),
+                ...(inlineParagraph?.style?.alignment ? { textAlign: inlineParagraph.style.alignment } : {}),
+                ...(() => {
+                  const bodyStyle = textBodyCss(object, scale, (object?.source?.format ?? editorCtx?.snapshot?.document?.extensions?.sourceFormat) !== 'odp');
+                  return bodyStyle ? {
+                    paddingTop: bodyStyle.paddingTop,
+                    paddingRight: bodyStyle.paddingRight,
+                    paddingBottom: bodyStyle.paddingBottom,
+                    paddingLeft: bodyStyle.paddingLeft,
+                  } : {};
+                })(),
+              }}
               onChange={onInlineDraftChange}
               onCommit={onInlineCommit}
               onCancel={onInlineCancel}

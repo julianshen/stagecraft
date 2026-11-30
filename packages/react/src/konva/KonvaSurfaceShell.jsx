@@ -78,6 +78,7 @@ export default function KonvaSurfaceShell({
   }
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
+  const baselineZoomCorrection = Math.max(0, layout.scale - (960 / scene.width));
   const inlineBaseline = inlineEdit?.textStyle?.baselinePx;
   const inlineLineHeight = inlineEdit?.textStyle?.lineHeightPx;
   useLayoutEffect(() => {
@@ -121,7 +122,7 @@ export default function KonvaSurfaceShell({
     const fontAscent = font.fontBoundingBoxAscent;
     const fontDescent = font.fontBoundingBoxDescent;
     const lineBaseline = (lineHeight - fontAscent - fontDescent) / 2 + fontAscent;
-    const next = inlineBaseline * layout.scale - lineBoxTop - lineBaseline - 1;
+    const next = inlineBaseline * layout.scale - lineBoxTop - lineBaseline;
     setInlineBaselineOffset(current => Math.abs(current - next) < 0.01 ? current : next);
   }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
 
@@ -213,6 +214,8 @@ export default function KonvaSurfaceShell({
                     fontWeight: inlineEdit.textStyle.fontWeight,
                     fontStyle: inlineEdit.textStyle.fontStyle,
                     textAlign: inlineEdit.textStyle.textAlign,
+                    // Match the browser's text raster phase to the scene's 100% scale.
+                    paddingTop: `${inlineBaselineOffset + baselineZoomCorrection}px`,
                     ...(Number.isFinite(inlineEdit.textStyle.lineHeightPx)
                       ? { lineHeight: `${inlineEdit.textStyle.lineHeightPx * layout.scale}px` }
                       : Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
@@ -222,7 +225,6 @@ export default function KonvaSurfaceShell({
                       paddingBottom: `${inlineEdit.textStyle.paddingBottomEmu / 9525 * layout.scale}px`,
                       paddingLeft: `${inlineEdit.textStyle.paddingLeftEmu / 9525 * layout.scale}px`,
                     } : {}),
-                    translate: `0 ${inlineBaselineOffset}px`,
                   }}
                   draft={inlineEdit.draft}
                   commitOnEnter
