@@ -367,6 +367,9 @@ window.__runKonvaTransformerBench = async () => {
     document.body.appendChild(host);
     const root = createRoot(host);
 
+    // The paint spy must come off even when a sample throws, or a later case in the same page
+    // measures through a patch that was never restored.
+    let restoreDrawScene = null;
     try {
       let currentSelectionId = null;
       // Stable identities, as PresentationEditor memoizes them: a fresh ownerKey or
@@ -552,6 +555,7 @@ window.__runKonvaTransformerBench = async () => {
       let paintWindowStart = 0;
       let inForcedDraw = false;
       const originalDrawScene = Konva.Layer.prototype.drawScene;
+      restoreDrawScene = () => { Konva.Layer.prototype.drawScene = originalDrawScene; };
       Konva.Layer.prototype.drawScene = function patchedDrawScene(...args) {
         const stage = this.getStage?.();
         const layerIndex = stage ? stage.getLayers().indexOf(this) : -1;
@@ -670,7 +674,6 @@ window.__runKonvaTransformerBench = async () => {
         await nextFrame();
       }
 
-      Konva.Layer.prototype.drawScene = originalDrawScene;
       return {
         label,
         surface,
@@ -696,6 +699,7 @@ window.__runKonvaTransformerBench = async () => {
         memory,
       };
     } finally {
+      restoreDrawScene?.();
       flushSync(() => root.unmount());
       host.remove();
     }
