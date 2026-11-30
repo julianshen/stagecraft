@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eachObject, findObject } from './index.js';
+import { eachObject, findObject, findObjectInSlide } from './index.js';
 
 describe('document object walk', () => {
   it('finds and visits nested text objects inside a group', () => {
@@ -21,5 +21,16 @@ describe('document object walk', () => {
     eachObject({ slides: [{ objects: [object] }] }, item => visited.push(item));
     expect(visited).toEqual([object]);
     expect(findObject({ slides: [{ objects: [object] }] }, object.id)).toBe(object);
+  });
+
+  it('finds nested objects only inside the supplied slide', () => {
+    const nested = { id: 'nested-in-slide', type: 'text' };
+    const slide = { id: 'active', objects: [{ id: 'group', type: 'group', children: [nested] }] };
+    const document = { slides: [slide, { id: 'other', objects: [{ id: 'foreign', type: 'text' }] }], layouts: [{ id: 'layout', objects: [{ id: 'layout-object', type: 'text' }] }], masters: [] };
+    expect(findObjectInSlide(slide, 'nested-in-slide')).toBe(nested);
+    expect(findObjectInSlide(slide, 'foreign')).toBeNull();
+    expect(findObjectInSlide(slide, 'layout-object')).toBeNull();
+    expect(findObjectInSlide(null, 'nested-in-slide')).toBeNull();
+    expect(document.slides).toContain(slide);
   });
 });

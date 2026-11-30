@@ -6,6 +6,7 @@ import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagec
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '../PresentationEditor.jsx';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
+import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import '../PresentationEditor.css';
 
@@ -157,8 +158,9 @@ async function mountEditor(editor, options = {}) {
   const renderToolbar = options?.selectionHarness
     ? () => <><PresentationToolbar /><SelectionHarness /></>
     : undefined;
-  const result = render(<EditorProvider editor={editor}><PresentationEditor source={options?.source} readOnly={options?.readOnly} surface="konva" showToolbar renderToolbar={renderToolbar} showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
-  const canvas = await waitForKonvaCanvas(result.container, { width: 960, height: 540 });
+  const surface = options?.surface ?? 'konva';
+  const result = render(<EditorProvider editor={editor}><PresentationEditor source={options?.source} readOnly={options?.readOnly} surface={surface} showToolbar renderToolbar={renderToolbar} showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
+  const canvas = surface === 'konva' ? await waitForKonvaCanvas(result.container, { width: 960, height: 540 }) : result.container.querySelector('svg');
   return { ...result, editor, canvas };
 }
 
@@ -358,12 +360,23 @@ describe('Konva inline text editing', () => {
         expect(borderDevicePx).toBeCloseTo(2 * window.devicePixelRatio, 1);
         if (zoomValue === '400') {
           expect(editor.matches(':focus-visible')).toBe(true);
-          const outlineDevicePx = Number.parseFloat(getComputedStyle(editor).outlineWidth) * window.devicePixelRatio;
-          expect(outlineDevicePx).toBeCloseTo(2 * window.devicePixelRatio, 1);
+          const style = getComputedStyle(editor);
+          expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.borderTopWidth));
         }
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('keeps the focused inline editor outline on its border in the SVG surface', async () => {
+    const view = await mountEditor(makeEditor(), { surface: 'svg' });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(editor.matches(':focus-visible')).toBe(true));
+      const style = getComputedStyle(editor);
+      expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.borderTopWidth));
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
@@ -706,8 +719,38 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it('keeps text styling in slide units when a conflicted draft is zoomed', async () => {
+    const view = await mount({ fontSizePt: 22, bodyLayout: { insets: { left: 19050, top: 9525 } } });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Draft across zoom' } });
+      act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External across zoom' }));
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/changed elsewhere/i));
+      const initialFontSize = Number.parseFloat(getComputedStyle(editor).fontSize);
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+      const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+      fireEvent.change(zoom, { target: { value: '400' } });
+      fireEvent.keyDown(zoom, { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Edit text' })).toBe(editor));
+      expect(Number.parseFloat(getComputedStyle(editor).fontSize)).toBeCloseTo(initialFontSize * 4, 1);
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const node = stage.findOne('.text-1');
+      await waitFor(() => {
+        const box = editor.getBoundingClientRect();
+        const nodeBox = node.getClientRect();
+        const stageBox = stage.container().getBoundingClientRect();
+        expect(box.width).toBeCloseTo(nodeBox.width, 0);
+        expect(box.height).toBeCloseTo(nodeBox.height, 0);
+        expect(box.left + box.width / 2).toBeCloseTo(stageBox.left + nodeBox.x + nodeBox.width / 2, 0);
+      });
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('styles the inline editor from the selected run and paragraph at 50% and 400%', async () => {
-    const view = await mount({ fontSizePt: 44, typeface: 'Georgia', color: '#123456', bold: true, italic: true, alignment: 'center', bodyLayout: { insets: { top: 12700, right: 25400, bottom: 38100, left: 50800 } } });
+    const missingFace = 'Stagecraft Missing Font 918273';
+    const view = await mount({ fontSizePt: 44, typeface: missingFace, color: '#123456', bold: true, italic: true, alignment: 'center', bodyLayout: { insets: { top: 12700, right: 25400, bottom: 38100, left: 50800 } } });
     try {
       fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       for (const zoomValue of [50, 400]) {
@@ -719,7 +762,13 @@ describe('Konva inline text editing', () => {
         const Konva = (await import('konva/lib/Core.js')).default;
         const stage = getStageForContainer(Konva, view.container);
         expect(parseFloat(getComputedStyle(editor).fontSize)).toBeCloseTo(44 * 96 / 72 * stage.scaleX(), 1);
-        expect(getComputedStyle(editor).fontFamily).toContain('Georgia');
+        const style = getComputedStyle(editor);
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const overlayWidth = context.measureText(editor.value).width;
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${canvasFont(missingFace)}`;
+        expect(overlayWidth).toBeCloseTo(context.measureText(editor.value).width, 3);
         expect(getComputedStyle(editor).textAlign).toBe('center');
         expect(getComputedStyle(editor).color).toBe('rgb(18, 52, 86)');
         expect(getComputedStyle(editor).fontWeight).toBe('700');
@@ -795,6 +844,18 @@ describe('Konva inline text editing', () => {
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External text stays');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('shows a dispatch failure as an alert and preserves the Enter draft', async () => {
+    const view = await mountEditor(makeEditor({ authorize: () => { throw new Error('STALE_REVISION'); } }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Keep this failed draft' } });
+      fireEvent.keyDown(editor, { key: 'Enter' });
+      expect(await screen.findByRole('alert')).toHaveTextContent('STALE_REVISION');
+      expect(screen.getByRole('textbox', { name: 'Edit text' })).toHaveValue('Keep this failed draft');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
