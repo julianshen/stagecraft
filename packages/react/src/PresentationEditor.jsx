@@ -1557,22 +1557,19 @@ export function PresentationCanvas({
     const object = findObjectInSlide(ui.activeSlide, objectId);
     if (!object) return;
     const singleRun = singleEditableTextRun(object);
-    if (singleRun && ui.can('existing-run-text')) {
-      if (konvaActive) {
-        const node = sceneResult?.scene?.nodes?.find(item => item.id === object.id);
-        const paintText = node?.paint?.text;
-        const body = paintText?.body;
-        const context = body && typeof CanvasRenderingContext2D === 'function'
-          ? document.createElement('canvas').getContext('2d') : null;
-        const families = context && node
-          ? canonicalTextBodyFontFamilies(context, body, node.frame.width, node.frame.height, paintText?.theme)
-          : [];
-        if (families.length !== 1) {
-          handleCanvasSelect(object.id);
-          setSurfaceNotice('Text editing is available in the inspector or the standard view.');
-          return;
-        }
-      }
+    let canInlineEdit = !!singleRun && ui.can('existing-run-text');
+    if (canInlineEdit && konvaActive) {
+      const node = sceneResult?.scene?.nodes?.find(item => item.id === object.id);
+      const paintText = node?.paint?.text;
+      const body = paintText?.body;
+      const context = body && typeof CanvasRenderingContext2D === 'function'
+        ? document.createElement('canvas').getContext('2d') : null;
+      const families = context && node
+        ? canonicalTextBodyFontFamilies(context, body, node.frame.width, node.frame.height, paintText?.theme)
+        : [];
+      canInlineEdit = families.length === 1;
+    }
+    if (canInlineEdit) {
       startInlineEdit(object, singleRun);
       return;
     }
