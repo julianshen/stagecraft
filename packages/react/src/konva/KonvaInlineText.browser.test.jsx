@@ -385,10 +385,13 @@ describe('Konva inline text editing', () => {
       expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'native-appearance-proof-missing');
       expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('External other-object edit');
 
+      const revision = view.editor.getSnapshot().revision;
       fireEvent.keyDown(currentEditor, { key: 'Enter', ctrlKey: true });
-      await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Local draft');
-      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Native text');
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Local draft');
+      expect(view.editor.getSnapshot().document.slides[0].objects[1].text.paragraphs[0].runs[0].text).toBe('External other-object edit');
+      expect(screen.queryByRole('alert')).toBeNull();
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
