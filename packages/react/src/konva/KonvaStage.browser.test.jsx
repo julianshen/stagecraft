@@ -669,7 +669,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(72 * PT + 11 * PT);
   });
 
-  it('B7: Enter/double-click focuses actual Text run 1 textarea in both PresentationEditor and standalone sibling composition', async () => {
+  it('B7: Enter/double-click opens the canvas editor in both PresentationEditor and standalone sibling composition', async () => {
     const editorA = makeEditor([makeText('t1', 72, 72, 'Alpha')]);
     const { container, unmount } = render(
       <EditorProvider editor={editorA}>
@@ -681,7 +681,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit text');
     });
     unmount();
 
@@ -699,7 +699,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnB);
     fireEvent.keyDown(btnB, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit text');
     });
   });
 
