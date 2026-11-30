@@ -1372,8 +1372,11 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       </EditorProvider>,
     );
     await waitForKonvaCanvas(container, sceneForEditor(editor));
+    const workspace = container.querySelector('.stagecraft-presentation-workspace');
     const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
     const attributes = container.querySelector('.stagecraft-presentation-attributes');
+    expect(window.matchMedia('(max-width:800px)').matches).toBe(true);
+    expect(getComputedStyle(workspace).flexWrap).toBe('wrap');
     const initialViewportHeight = viewport.clientHeight;
     const initialInspectorHeight = attributes.getBoundingClientRect().height;
 
