@@ -1,4 +1,4 @@
-import { Component, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Component, memo, useEffect, useLayoutEffect, useRef } from 'react';
 import Konva from 'konva/lib/Core.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
 import 'konva/lib/DragAndDrop.js';
@@ -40,14 +40,10 @@ class GestureUnmountGuard extends Component {
   }
 }
 
-// Scene layer content. Its rendered output depends only on the scene, the movability signature and
-// the values a drag captures (ownerKey/policyKey/revision). selectionId is deliberately NOT part of the
-// memo key: a selection change must repaint only the Transformer overlay, never the 256-object scene
-// layer (KONVA-SELECT-RERENDER). Everything per-gesture that can change without a scene re-render is
-// read through `latest` at event time, so the stale-closure hazard is removed rather than tolerated.
-// scale, canRotate and fontEpochBump are not read here: scale lives on the Stage, canRotate on the
-// Transformer, and fonts are resolved at paint time, so a font-epoch change repaints through the
-// existing batchDraw effect without re-rendering this subtree.
+// The scene layer. selectionId is deliberately NOT a memo input: a selection change must repaint
+// only the Transformer overlay, never these 256 shapes (KONVA-SELECT-RERENDER). Anything a gesture
+// needs that can change without a scene re-render is read from `latest` at event time, so a stale
+// closure is impossible rather than tolerated.
 const SceneContent = memo(function SceneContent({
   scene,
   movableSignature,
@@ -61,11 +57,6 @@ const SceneContent = memo(function SceneContent({
   transformerRef,
   editingObjectId,
 }) {
-  const movable = useMemo(
-    () => new Set(scene.nodes.filter((_node, index) => movableSignature[index] === '1').map(node => node.id)),
-    [scene, movableSignature],
-  );
-  const nodeMovable = node => movable.has(node.id);
   return (<>
           <Rect
             ref={bgRectRef}
@@ -77,10 +68,10 @@ const SceneContent = memo(function SceneContent({
             onClick={() => latest.current.onSelect?.(null)}
             onTap={() => latest.current.onSelect?.(null)}
           />
-          {scene.nodes.map(node => {
+          {scene.nodes.map((node, index) => {
             const centerX = node.frame.x + node.frame.width / 2;
             const centerY = node.frame.y + node.frame.height / 2;
-            const movable = nodeMovable(node);
+            const draggable = movableSignature[index] === '1';
             return (
               <Shape
                 key={node.id}
@@ -97,7 +88,7 @@ const SceneContent = memo(function SceneContent({
                 height={node.frame.height}
                 rotation={node.frame.rotation}
                 fill="transparent"
-                draggable={movable}
+                draggable={draggable}
                 onMouseDown={e => {
                   if (e.evt?.button !== undefined && e.evt.button !== 0) return;
                   e.cancelBubble = true;
@@ -991,7 +982,8 @@ export default function KonvaStage({
               if (gestureRef.current?.kind !== 'transform') {
                 return;
               }
-              const g = latest.current.endGesture();
+              // The parent reads its own functions directly; only the memoized layer needs the ref.
+              const g = endGesture();
               const target = e.target;
               if (!target?.getStage?.()) {
                 return;
