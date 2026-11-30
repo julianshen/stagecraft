@@ -554,6 +554,19 @@ export const findObject = (d, objectId) => {
   eachObject(d, object => { if (!found && object.id === objectId) found = object; });
   return found;
 };
+/** Find an object recursively within one slide, excluding sibling slides and inherited entities. */
+export function findObjectInSlide(slide, objectId) {
+  let found = null;
+  const walk = nodes => {
+    for (const object of nodes ?? []) {
+      if (found) return;
+      if (object?.id === objectId) { found = object; return; }
+      walk(object?.children);
+    }
+  };
+  walk(slide?.objects);
+  return found;
+}
 const findParagraph = (d, paragraphId) => {
   let found = null;
   eachObject(d, object => {

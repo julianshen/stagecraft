@@ -7,6 +7,7 @@ import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalE
 import { PresentationChart } from './PresentationChart.jsx';
 import InlineRunEditor from './InlineRunEditor.jsx';
 import { transitionInlineEdit } from './inlineEditState.js';
+import { findInlineEditRun } from './inlineEditSelectors.js';
 import { clampZoom, ZOOM_MAX, ZOOM_MIN } from './konva/stageViewportLayout.js';
 import {
   computeSurfaceDecision,
@@ -31,7 +32,7 @@ export {
   usePresentationPlugins,
   createPresentationPluginRegistry,
 } from './presentationPlugins.jsx';
-import { findObject, isParagraphFormatValue } from '@stagecraft/core/document';
+import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
@@ -46,8 +47,7 @@ const singleEditableTextRun = object => {
   const runs = paragraphs?.length === 1 ? paragraphs[0]?.runs : null;
   return object?.type === 'text' && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
 };
-const inlineEditRun = (document, edit) => findObject(document, edit.objectId)?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? [])
-  .find(run => run.id === edit.runId);
+const inlineEditRun = (slide, edit) => findInlineEditRun(slide, edit);
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
 function uuid() {
@@ -134,7 +134,7 @@ export function PresentationEditorProvider({
   const slides = canonical ? doc.slides : [];
   const activeSlide = slides.find(s => selected.editor === editor && selected.source === source && s.id === selected.slideId) ?? slides[0] ?? null;
   const selectedObject = selected.editor === editor && selected.source === source && activeSlide?.id === selected.slideId
-    ? findObject(snapshot.document, selected.objectId)
+    ? findObjectInSlide(activeSlide, selected.objectId)
     : null;
   const selection = {
     slideId: activeSlide?.id ?? null,
@@ -196,7 +196,7 @@ export function PresentationEditorProvider({
     });
   }
   function selectObject(id) {
-    if (id === null || activeSlide?.objects.some(o => o.id === id)) setSelected({
+    if (id === null || findObjectInSlide(activeSlide, id)) setSelected({
       editor,
       source,
       slideId: activeSlide?.id ?? null,
@@ -1245,27 +1245,27 @@ export function PresentationCanvas({
     const body = paintText?.body;
     const paintParagraph = body?.paragraphs?.[paragraphIndex];
     const paintRun = paintParagraph?.runs?.[runIndex];
-    const scale = sceneResult?.scene ? (960 * ui.zoom / 100) / sceneResult.scene.width : 960 / ui.snapshot.document.size.width;
-    const sizePt = paintRun?.fontSizePt ?? Number(run.style?.sz) / 100;
+    const runSizePt = Number(run.style?.sz) / 100;
+    const sizePt = paintRun?.fontSizePt ?? (Number.isFinite(runSizePt) && runSizePt > 0 ? runSizePt : 18);
     const insets = body ? {
       top: body.insetTopEmu ?? 0, right: body.insetRightEmu ?? 0,
       bottom: body.insetBottomEmu ?? 0, left: body.insetLeftEmu ?? 0,
     } : null;
-    const textStyle = paintRun ? {
-      fontFamily: resolveCanonicalTextFamily(paintRun, paintText.theme),
-      fontSize: `${sizePt * 96 / 72 * scale}px`,
-      color: paintRun.color ?? AUTHORED_TEXT_COLOR,
-      fontWeight: paintRun.bold ? 'bold' : 'normal',
-      fontStyle: paintRun.italic ? 'italic' : 'normal',
-      textAlign: paintParagraph.align ?? 'left',
-      ...(paintParagraph.lineSpacing?.kind === 'percent' ? { lineHeight: `${paintParagraph.lineSpacing.value * 100}%` } : {}),
+    const paragraphFormat = object.text?.paragraphs?.[paragraphIndex]?.style;
+    const textStyle = {
+      fontFamily: resolveCanonicalTextFamily(paintRun ?? run, paintText?.theme),
+      fontSizePt: sizePt,
+      color: paintRun?.color ?? run.style?.color ?? AUTHORED_TEXT_COLOR,
+      fontWeight: paintRun?.bold || run.style?.b === '1' ? 'bold' : 'normal',
+      fontStyle: paintRun?.italic || run.style?.i === '1' ? 'italic' : 'normal',
+      textAlign: paintParagraph?.align ?? paragraphFormat?.alignment ?? 'left',
+      ...(paintParagraph?.lineSpacing?.kind === 'percent'
+        ? { lineSpacingPercent: paintParagraph.lineSpacing.value * 100 }
+        : Number.isFinite(paragraphFormat?.lineSpacing) ? { lineSpacingPercent: paragraphFormat.lineSpacing } : {}),
       ...(insets ? {
-        paddingTop: `${insets.top / 9525 * scale}px`, paddingRight: `${insets.right / 9525 * scale}px`,
-        paddingBottom: `${insets.bottom / 9525 * scale}px`, paddingLeft: `${insets.left / 9525 * scale}px`,
+        paddingTopEmu: insets.top, paddingRightEmu: insets.right,
+        paddingBottomEmu: insets.bottom, paddingLeftEmu: insets.left,
       } : {}),
-    } : {
-      ...runStyle(run, scale),
-      ...paragraphStyleCss(object.text?.paragraphs?.[paragraphIndex]?.style, scale),
     };
     const next = {
       objectId: object.id,
@@ -1339,8 +1339,7 @@ export function PresentationCanvas({
       previousSlideRef.current = ui.activeSlide?.id;
       const current = inlineEditRef.current;
       const transition = transitionInlineEdit(current, { type: 'slideChanged', slideId: ui.activeSlide?.id });
-      if (transition.effects.some(effect => effect.type === 'commitDraft')) commitInlineEdit(false);
-      else applyInlineTransition(transition);
+      applyInlineTransition(transition);
     }
   }, [ui.activeSlide?.id]);
   const previousZoomRef = useRef(ui.zoom);
@@ -1349,8 +1348,7 @@ export function PresentationCanvas({
       previousZoomRef.current = ui.zoom;
       const current = inlineEditRef.current;
       const transition = transitionInlineEdit(current, { type: 'zoomChanged' });
-      if (transition.effects.some(effect => effect.type === 'commitDraft')) commitInlineEdit(false);
-      else applyInlineTransition(transition);
+      applyInlineTransition(transition);
     }
   }, [ui.zoom]);
   const [konvaCancelToken, setKonvaCancelToken] = useState(0);
@@ -1498,6 +1496,11 @@ export function PresentationCanvas({
     && ui.activeSlide && ui.can('slide-properties') && ui.hasCommand('presentation.setSlideProperties');
 
   function applyInlineTransition(transition) {
+    const commitDraft = transition.effects.find(effect => effect.type === 'commitDraft');
+    if (commitDraft) {
+      finishInlineEdit(true, false, commitDraft.trigger);
+      return inlineEditRef.current;
+    }
     if (transition.state !== inlineEditRef.current) {
       inlineEditRef.current = transition.state;
       setInlineEdit(transition.state);
@@ -1510,7 +1513,7 @@ export function PresentationCanvas({
   }
 
   function handleRequestTextEdit(objectId) {
-    const object = findObject(ui.snapshot.document, objectId);
+    const object = findObjectInSlide(ui.activeSlide, objectId);
     if (!object) return;
     const singleRun = singleEditableTextRun(object);
     if (singleRun && ui.can('existing-run-text')) {
@@ -1555,7 +1558,7 @@ export function PresentationCanvas({
         zoom={ui.zoom}
         readOnly={ui.readOnly}
         canMove={node => {
-          const object = findObject(ui.snapshot.document, node.id);
+          const object = findObjectInSlide(ui.activeSlide, node.id);
           return ui.can('object-geometry') && geometryEligible(object);
         }}
         canRotate={() => !isOdpDoc}

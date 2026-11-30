@@ -1,6 +1,6 @@
-export const INLINE_TEXT_CONFLICT_MESSAGE = 'This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.';
-export const INLINE_TEXT_REVIEW_MESSAGE = 'The text changed again. Press Enter to review the latest change, or Escape to keep it.';
-export const INLINE_TEXT_CONFIRM_MESSAGE = 'This text changed again. Press Enter once more to replace it with your text, or Escape to keep the newer change.';
+export const INLINE_TEXT_CONFLICT_MESSAGE = 'This text was changed elsewhere. Press Enter to replace it with your draft, or Escape to keep the other change.';
+export const INLINE_TEXT_ACKNOWLEDGE_MESSAGE = 'The text changed again while you were deciding. Press Enter to confirm replacing it with your draft, or Escape to keep the newer text.';
+export const INLINE_TEXT_CONFIRM_MESSAGE = 'Press Enter once more to replace the newer text with your draft, or Escape to keep the newer text.';
 
 const editingState = edit => ({ ...edit, mode: 'editing', externalConflict: false, conflictNeedsConfirmation: false });
 const conflictState = (edit, mode, conflictText, revision) => ({
@@ -30,7 +30,7 @@ export function transitionInlineEdit(state, event) {
         if (liveText === state.draft) return result(null, { type: 'clearError' });
         if (liveText !== state.conflictText) {
           return result(conflictState(state, 'needsConfirmation', liveText, event.revision), {
-            type: 'reportConflict', message: INLINE_TEXT_REVIEW_MESSAGE,
+            type: 'reportConflict', message: INLINE_TEXT_ACKNOWLEDGE_MESSAGE,
           });
         }
         return result(state);
@@ -75,9 +75,8 @@ export function transitionInlineEdit(state, event) {
       return result(null, ...(state?.externalConflict ? [{ type: 'clearError' }] : []));
     case 'selectionChanged':
       if (!state) return result(null);
-      if (state.externalConflict && (event.objectId !== state.objectId || event.slideId !== state.slideId)) {
-        return result(null, { type: 'clearError' });
-      }
+      if (event.objectId === state.objectId && event.slideId === state.slideId) return result(state);
+      if (state.externalConflict) return result(null, { type: 'clearError' });
       return result(null, { type: 'commitDraft', trigger: 'automatic' });
     case 'slideChanged':
       if (!state) return result(null);
@@ -86,8 +85,6 @@ export function transitionInlineEdit(state, event) {
     case 'zoomChanged':
       if (!state) return result(null);
       return state.externalConflict ? result(state) : result(null, { type: 'commitDraft', trigger: 'automatic' });
-    case 'commitRejected':
-      return result(state);
     default:
       return result(state);
   }

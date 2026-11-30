@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
 import { EditorProvider } from './EditorProvider.jsx';
+import { INLINE_TEXT_CONFLICT_MESSAGE } from './inlineEditState.js';
 import {
   PresentationEditor,
   PresentationEditorProvider,
@@ -806,7 +807,7 @@ describe('Direct canvas inline run editing', () => {
       editor.dispatch('document.setRunText', { runId: 'r1', text: 'Newer external' });
     });
     fireEvent.blur(ta2);
-    expect(screen.getByRole('alert')).toHaveTextContent('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+    expect(screen.getByRole('alert')).toHaveTextContent(INLINE_TEXT_CONFLICT_MESSAGE);
     expect(screen.getByLabelText('Edit run text')).toHaveValue('Stale edit');
     expect(editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Newer external');
 

@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { transitionInlineEdit, INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from './inlineEditState.js';
 
-const conflictMessage = 'This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.';
-const reviewMessage = 'The text changed again. Press Enter to review the latest change, or Escape to keep it.';
-const confirmationMessage = 'This text changed again. Press Enter once more to replace it with your text, or Escape to keep the newer change.';
 
 describe('inline text edit state transitions', () => {
-  it('requires review and then a second Enter after an unseen external edit', () => {
+  it('acknowledges each unseen external edit before allowing replacement', () => {
     let result = transitionInlineEdit(null, { type: 'start', edit: { objectId: 'o1', runId: 'r1', initialText: 'old', draft: 'mine', startRevision: 1 } });
     result = transitionInlineEdit(result.state, { type: 'documentChanged', contextValid: true, liveTextPresent: true, liveText: 'external 1', revision: 2 });
     expect(result.state.mode).toBe('conflict');

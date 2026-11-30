@@ -10,7 +10,7 @@ export * from './editor/index.js';
 export type * from './document/index.js';
 export { createDocument, validateDocument, DocumentError, migrateLegacyDeck, toLegacyDeck,
   documentPlugin, presentationPlugin, validateAuthoredObject, validateAuthoredSlide,
-  validateChart, chartSchema, eachObject, findObject } from './document/index.js';
+  validateChart, chartSchema, eachObject, findObject, findObjectInSlide } from './document/index.js';
 
 export interface AccentDefinition {
   name: string;

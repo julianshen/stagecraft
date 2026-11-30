@@ -158,7 +158,20 @@ export default function KonvaSurfaceShell({
                   width: `${node.frame.width * layout.scale}px`,
                   height: `${node.frame.height * layout.scale}px`,
                   transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
-                  ...inlineEdit.textStyle,
+                  fontFamily: inlineEdit.textStyle.fontFamily,
+                  fontSize: `${inlineEdit.textStyle.fontSizePt * 96 / 72 * layout.scale}px`,
+                  color: inlineEdit.textStyle.color,
+                  fontWeight: inlineEdit.textStyle.fontWeight,
+                  fontStyle: inlineEdit.textStyle.fontStyle,
+                  textAlign: inlineEdit.textStyle.textAlign,
+                  ...(Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
+                    ? { lineHeight: `${inlineEdit.textStyle.lineSpacingPercent}%` } : {}),
+                  ...(Number.isFinite(inlineEdit.textStyle.paddingTopEmu) ? {
+                    paddingTop: `${inlineEdit.textStyle.paddingTopEmu / 9525 * layout.scale}px`,
+                    paddingRight: `${inlineEdit.textStyle.paddingRightEmu / 9525 * layout.scale}px`,
+                    paddingBottom: `${inlineEdit.textStyle.paddingBottomEmu / 9525 * layout.scale}px`,
+                    paddingLeft: `${inlineEdit.textStyle.paddingLeftEmu / 9525 * layout.scale}px`,
+                  } : {}),
                 }}
                 draft={inlineEdit.draft}
                 commitOnEnter

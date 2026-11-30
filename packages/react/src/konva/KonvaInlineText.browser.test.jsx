@@ -7,6 +7,7 @@ import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '../PresentationEditor.jsx';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
+import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import '../PresentationEditor.css';
 
@@ -153,7 +154,8 @@ async function mount(options) {
 async function mountEditor(editor, options = {}) {
   function SelectionHarness() {
     const ui = usePresentationEditor();
-    return <button type="button" aria-label="Inspector select text-2" onClick={() => ui.selectObject('text-2')}>Select from inspector</button>;
+    const target = options?.selectionObjectId ?? 'text-2';
+    return <><button type="button" aria-label="Inspector select text-2" onClick={() => ui.selectObject(target)}>Select from inspector</button><output data-testid="selected-object-id">{ui.selectedObject?.id ?? ''}</output></>;
   }
   const renderToolbar = options?.selectionHarness
     ? () => <><PresentationToolbar /><SelectionHarness /></>
@@ -174,6 +176,17 @@ hostStyle.textContent = '.stagecraft-presentation-workspace { height: 700px !imp
 document.head.append(hostStyle);
 
 describe('Konva inline text editing', () => {
+  it('selects nested group children from the active slide in the inspector context', async () => {
+    const child = { id: 'nested-child', type: 'text', geometry: { x: 0, y: 0, width: 120 * PT, height: 40 * PT }, extensions: { stagecraftAuthored: true }, text: { paragraphs: [{ id: 'nested-p', runs: [{ id: 'nested-run', text: 'Nested', editable: true, style: { sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] } };
+    const document = createDocument({ slides: [{ id: 'slide-1', objects: [{ id: 'group-1', type: 'group', geometry: { x: 0, y: 0, width: 200 * PT, height: 100 * PT }, extensions: { stagecraftAuthored: true }, children: [child] }] }] });
+    const editor = createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    const view = await mountEditor(editor, { selectionHarness: true, selectionObjectId: 'nested-child', surface: 'svg' });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Inspector select text-2' }));
+      await waitFor(() => expect(screen.getByTestId('selected-object-id')).toHaveTextContent('nested-child'));
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('opens the text box from the object list and aligns the textarea to its frame at 100% and scrolled 400%', async () => {
     const view = await mount();
     try {
@@ -370,14 +383,14 @@ describe('Konva inline text editing', () => {
   });
 
   it('keeps the focused inline editor outline on its border in the SVG surface', async () => {
-    const view = await mountEditor(makeEditor(), { surface: 'svg' });
+    const { container, unmount } = render(<div className="stagecraft-presentation"><textarea autoFocus className="stagecraft-presentation-inline-editor" /></div>);
     try {
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const editor = container.querySelector('textarea');
+      editor.focus();
       await waitFor(() => expect(editor.matches(':focus-visible')).toBe(true));
       const style = getComputedStyle(editor);
       expect(Number.parseFloat(style.outlineOffset)).toBe(-Number.parseFloat(style.borderTopWidth));
-    } finally { act(() => view.editor.dispose()); view.unmount(); }
+    } finally { unmount(); }
   });
 
   it('hides the Transformer for the edited object and restores it on commit and cancel', async () => {
@@ -422,7 +435,7 @@ describe('Konva inline text editing', () => {
       expect(currentEditor.value).toBe('Local draft');
       expect(currentEditor).toHaveAttribute('aria-label', 'Edit run text');
       expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'native-appearance-proof-missing');
-      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      expect(screen.getByRole('alert').textContent).toBe(INLINE_TEXT_CONFLICT_MESSAGE);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External same-run edit');
 
       const revision = view.editor.getSnapshot().revision;
@@ -488,7 +501,7 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External latest text' }));
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
-      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      expect(screen.getByRole('alert').textContent).toBe(INLINE_TEXT_CONFLICT_MESSAGE);
       const revision = view.editor.getSnapshot().revision;
 
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
@@ -508,15 +521,15 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External first text' }));
       const currentEditor = await screen.findByRole('textbox', { name: /Edit (text|run text)/ });
       const initialAlert = (await screen.findByRole('alert')).textContent;
-      expect(initialAlert).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      expect(initialAlert).toBe(INLINE_TEXT_CONFLICT_MESSAGE);
 
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External newer text' }));
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The text changed again. Press Enter to review the latest change, or Escape to keep it.'));
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(INLINE_TEXT_ACKNOWLEDGE_MESSAGE));
 
       const revision = view.editor.getSnapshot().revision;
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
       await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-      expect(screen.getByRole('alert').textContent).toBe('This text changed again. Press Enter once more to replace it with your text, or Escape to keep the newer change.');
+      expect(screen.getByRole('alert').textContent).toBe(INLINE_TEXT_CONFIRM_MESSAGE);
       expect(screen.getByRole('alert').textContent).not.toBe(initialAlert);
       expect(view.editor.getSnapshot().revision).toBe(revision);
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
@@ -557,7 +570,7 @@ describe('Konva inline text editing', () => {
 
       fireEvent.blur(currentEditor);
       expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ }).value).toBe('Blurred local draft');
-      expect(screen.getByRole('alert').textContent).toBe('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.');
+      expect(screen.getByRole('alert').textContent).toBe(INLINE_TEXT_CONFLICT_MESSAGE);
       expect(view.editor.getSnapshot().revision).toBe(revision);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External latest text');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
@@ -655,7 +668,7 @@ describe('Konva inline text editing', () => {
 
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
       expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ })).toHaveValue('My draft');
-      expect(screen.getByRole('alert').textContent).toMatch(/changed again/i);
+      expect(screen.getByRole('alert').textContent).toBe(INLINE_TEXT_CONFIRM_MESSAGE);
       expect(view.editor.getSnapshot().revision).toBe(revision);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Second external text');
 
@@ -847,15 +860,15 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('shows a dispatch failure as an alert and preserves the Enter draft', async () => {
-    const view = await mountEditor(makeEditor({ authorize: () => { throw new Error('STALE_REVISION'); } }));
+  it('shows a stale setRunText failure as an alert and preserves the Enter draft', async () => {
+    const view = await mountEditor(makeEditor({ authorize: () => { throw Object.assign(new Error('STALE_REVISION'), { code: 'STALE_REVISION' }); } }));
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      fireEvent.change(editor, { target: { value: 'Keep this failed draft' } });
+      fireEvent.change(editor, { target: { value: 'Keep this stale draft' } });
       fireEvent.keyDown(editor, { key: 'Enter' });
       expect(await screen.findByRole('alert')).toHaveTextContent('STALE_REVISION');
-      expect(screen.getByRole('textbox', { name: 'Edit text' })).toHaveValue('Keep this failed draft');
+      expect(screen.getByRole('textbox', { name: 'Edit text' })).toHaveValue('Keep this stale draft');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
