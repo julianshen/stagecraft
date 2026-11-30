@@ -365,6 +365,76 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it('reflows a bottom-anchored inline draft after the live object width narrows', async () => {
+    const view = await mount({
+      text: 'Short', fontSizePt: 18, objectFrameHeightPt: 30, bodyLayout: { anchor: 'bottom' },
+    });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const draft = 'one two three four five six seven eight nine ten eleven twelve';
+      fireEvent.change(editor, { target: { value: draft } });
+
+      const object = view.editor.getSnapshot().document.slides[0].objects[0];
+      act(() => view.editor.dispatch('presentation.setGeometry', {
+        slideId: 'slide-1', objectId: object.id,
+        geometry: { ...object.geometry, width: 80 * PT },
+      }));
+
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      const currentScene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      const node = currentScene.nodes[0];
+      const context = document.createElement('canvas').getContext('2d');
+      const draftBody = {
+        ...node.paint.text.body,
+        paragraphs: node.paint.text.body.paragraphs.map((paragraph, paragraphIndex) => ({
+          ...paragraph,
+          runs: paragraph.runs.map((run, runIndex) => paragraphIndex === 0 && runIndex === 0 ? { ...run, text: draft } : run),
+        })),
+      };
+      const layout = layoutCanonicalTextBody(context, draftBody, node.frame.width, node.frame.height, node.paint.text.theme);
+      expect(layout.lines.length).toBeGreaterThan(1);
+      const frame = editor.closest('.stagecraft-konva-inline-frame');
+      await waitFor(() => {
+        const editorRect = editor.getBoundingClientRect();
+        const frameRect = frame.getBoundingClientRect();
+        expect(editor.scrollHeight).toBeLessThanOrEqual(editor.clientHeight);
+        expect(editorRect.top).toBeLessThan(frameRect.top);
+        expect(frameRect.width).toBeCloseTo(node.frame.width * stage.scaleX(), 0);
+        expect(editorRect.width).toBeCloseTo(frameRect.width, 0);
+      });
+      expect(editor).toHaveValue(draft);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].geometry.width).toBe(80 * PT);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it.each([
+    { name: 'single-face East Asian draft', draft: '漢字', expected: ['Yu Gothic'], absent: ['Georgia'] },
+    { name: 'mixed-script draft', draft: 'A漢العربية', expected: ['Georgia', 'Yu Gothic', 'Amiri', 'Inter'], absent: [] },
+  ])('updates the overlay font from the canonical painter for a $name', async ({ draft, expected, absent }) => {
+    const view = await mount({
+      text: 'A', typeface: 'Georgia', eastAsianTypeface: 'Yu Gothic', complexScriptTypeface: 'Amiri',
+    });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      stageRenderProbe.renders = 0;
+      fireEvent.change(editor, { target: { value: draft } });
+      await waitFor(() => {
+        const family = getComputedStyle(editor).fontFamily;
+        for (const face of expected) expect(family.toLowerCase()).toContain(face.toLowerCase());
+        for (const face of absent) expect(family.toLowerCase()).not.toContain(face.toLowerCase());
+        for (let index = 1; index < expected.length; index++) {
+          expect(family.toLowerCase().indexOf(expected[index - 1].toLowerCase()))
+            .toBeLessThan(family.toLowerCase().indexOf(expected[index].toLowerCase()));
+        }
+      });
+      expect(editor).toHaveValue(draft);
+      expect(stageRenderProbe.renders).toBe(0);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('focuses the inspector run field when Enter routes mixed-script text out of Konva editing', async () => {
     const view = await mount({
       text: 'A漢العربية', typeface: 'Stagecraft Latin Face',
