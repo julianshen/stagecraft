@@ -1581,7 +1581,7 @@ export function PresentationCanvas({
   }
 
   function handleStartRunTextEdit(object, run) {
-    if (ui.can('existing-run-text') && (surface !== 'konva' || singleEditableTextRun(object) === run)) {
+    if (ui.can('existing-run-text') && (!konvaActive || singleEditableTextRun(object) === run)) {
       startInlineEdit(object, run);
       return;
     }
