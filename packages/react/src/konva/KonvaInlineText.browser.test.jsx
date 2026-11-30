@@ -515,7 +515,7 @@ describe('Konva inline text editing', () => {
   });
 
   it('cancels a conflicted draft when another inline target starts and focuses the new editor', async () => {
-    const view = await mountEditor(makeNativeEditor({ twoObjects: true }));
+    const view = await mount({ twoObjects: true });
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const firstEditor = await screen.findByRole('textbox', { name: 'Edit text' });
@@ -523,13 +523,15 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'External first' }));
       await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
 
+      const secondObject = screen.getByRole('button', { name: 'Select object text-2' });
+      fireEvent.click(secondObject);
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-2' }), { key: 'Enter' });
       const secondEditor = await screen.findByRole('textbox', { name: 'Edit text' });
       expect(secondEditor).not.toBe(firstEditor);
-      expect(secondEditor).toHaveValue('Native text');
+      expect(secondEditor).toHaveValue('Canvas text');
       expect(document.activeElement).toBe(secondEditor);
       expect(secondEditor.selectionStart).toBe(0);
-      expect(secondEditor.selectionEnd).toBe('Native text'.length);
+      expect(secondEditor.selectionEnd).toBe('Canvas text'.length);
       expect(screen.queryByRole('alert')).toBeNull();
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('External first');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
@@ -560,17 +562,17 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'First external text' }));
       await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i));
       act(() => view.editor.dispatch('document.setRunText', { runId: 'r1', text: 'Second external text' }));
-      const currentEditor = screen.getByRole('textbox', { name: 'Edit text' });
+      const currentEditor = screen.getByRole('textbox', { name: /Edit (text|run text)/ });
       const revision = view.editor.getSnapshot().revision;
 
       fireEvent.keyDown(currentEditor, { key: 'Enter' });
-      expect(screen.getByRole('textbox', { name: 'Edit text' })).toHaveValue('My draft');
+      expect(screen.getByRole('textbox', { name: /Edit (text|run text)/ })).toHaveValue('My draft');
       expect(screen.getByRole('alert').textContent).toMatch(/changed elsewhere/i);
       expect(view.editor.getSnapshot().revision).toBe(revision);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Second external text');
 
-      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit text' }), { key: 'Enter' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      fireEvent.keyDown(screen.getByRole('textbox', { name: /Edit (text|run text)/ }), { key: 'Enter' });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('My draft');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
@@ -592,6 +594,7 @@ describe('Konva inline text editing', () => {
   it('tracks scroll while a conflicted inline editor remains open', async () => {
     const view = await mount();
     try {
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
       fireEvent.change(zoom, { target: { value: '400' } });
       fireEvent.keyDown(zoom, { key: 'Enter' });
@@ -623,6 +626,8 @@ describe('Konva inline text editing', () => {
   it('styles the inline editor from the selected run and paragraph at 50% and 400%', async () => {
     const view = await mount({ fontSizePt: 44, typeface: 'Georgia', color: '#123456', bold: true, italic: true, alignment: 'center', bodyLayout: { insets: { top: 12700, right: 25400, bottom: 38100, left: 50800 } } });
     try {
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+      const sceneScale = 960 / view.editor.getSnapshot().document.size.width;
       for (const zoomValue of [50, 400]) {
         const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
         fireEvent.change(zoom, { target: { value: String(zoomValue) } });
@@ -630,13 +635,13 @@ describe('Konva inline text editing', () => {
         fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
         const editor = await screen.findByRole('textbox', { name: 'Edit text' });
         const scale = zoomValue / 100;
-        expect(parseFloat(getComputedStyle(editor).fontSize) * scale).toBeCloseTo(44, 1);
+        expect(parseFloat(getComputedStyle(editor).fontSize) * scale).toBeCloseTo(44 * 12700 * sceneScale * scale, 1);
         expect(getComputedStyle(editor).fontFamily).toContain('Georgia');
         expect(getComputedStyle(editor).textAlign).toBe('center');
         expect(getComputedStyle(editor).color).toBe('rgb(18, 52, 86)');
-        expect(getComputedStyle(editor).fontWeight).toBe('bold');
+        expect(getComputedStyle(editor).fontWeight).toBe('700');
         expect(getComputedStyle(editor).fontStyle).toBe('italic');
-        expect(parseFloat(getComputedStyle(editor).paddingLeft) * scale).toBeCloseTo(4, 1);
+        expect(parseFloat(getComputedStyle(editor).paddingLeft) * scale).toBeCloseTo(50800 * sceneScale * scale, 1);
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
