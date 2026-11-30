@@ -5,7 +5,7 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '../PresentationEditor.jsx';
-import { buildCanonicalScene, canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
@@ -23,6 +23,37 @@ vi.mock('./KonvaStage.jsx', async importOriginal => {
 });
 
 const PT = 12700;
+const readCanvasInkBox = node => {
+  const layer = node.getLayer();
+  const canvas = layer.getCanvas()._canvas;
+  const ratio = layer.getCanvas().getPixelRatio();
+  const rect = node.getClientRect();
+  const left = Math.max(0, Math.floor(rect.x * ratio));
+  const top = Math.max(0, Math.floor(rect.y * ratio));
+  const width = Math.min(canvas.width - left, Math.ceil(rect.width * ratio));
+  const height = Math.min(canvas.height - top, Math.ceil(rect.height * ratio));
+  const pixels = canvas.getContext('2d').getImageData(left, top, width, height).data;
+  let count = 0;
+  let firstX = Infinity;
+  let firstY = Infinity;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4;
+      if (pixels[offset + 3] > 100 && pixels[offset] < 100 && pixels[offset + 1] < 100 && pixels[offset + 2] < 100) {
+        count++;
+        firstX = Math.min(firstX, x);
+        firstY = Math.min(firstY, y);
+      }
+    }
+  }
+  const canvasRect = canvas.getBoundingClientRect();
+  return {
+    count,
+    left: canvasRect.left + (left + firstX) / ratio,
+    top: canvasRect.top + (top + firstY) / ratio,
+    ratio,
+  };
+};
 const luminance = hex => {
   const rgb = hex.match(/[\da-f]{2}/gi).map(value => parseInt(value, 16) / 255);
   const linear = rgb.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -409,51 +440,83 @@ describe('Konva inline text editing', () => {
     } finally { unmount(); }
   });
 
-  it('aligns textarea line height and first ink baseline to the painter at 100% and 400%', async () => {
-    const view = await mount({ fontSizePt: 24, typeface: 'Arial', bodyLayout: { insets: { top: 12700, left: 19050 } } });
+  it('styles the SVG inline editor with the selected run and body insets', async () => {
+    const view = await mount({
+      surface: 'svg', fontSizePt: 32, typeface: 'Georgia', color: '#123456', bold: true, italic: true,
+      bodyLayout: { insets: { top: 12700, right: 25400, bottom: 38100, left: 50800 } },
+    });
     try {
-      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
-      const node = scene.nodes[0];
-      const body = node.paint.text.body;
-      const measurementContext = document.createElement('canvas').getContext('2d');
-      const metrics = canonicalInlineTextMetrics(measurementContext, body, node.frame.width, node.frame.height, node.paint.text.theme);
-      expect(metrics).not.toBeNull();
+      const run = view.container.querySelector('[data-run-id="r1"]');
+      const body = run.closest('.stagecraft-presentation-object');
+      const runStyle = getComputedStyle(run);
+      const bodyStyle = getComputedStyle(body);
+      fireEvent.doubleClick(run);
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      const style = getComputedStyle(editor);
+      expect(style.fontFamily).toBe(runStyle.fontFamily);
+      expect(style.fontSize).toBe(runStyle.fontSize);
+      expect(style.fontWeight).toBe(runStyle.fontWeight);
+      expect(style.fontStyle).toBe(runStyle.fontStyle);
+      expect(style.color).toBe(runStyle.color);
+      expect(style.paddingTop).toBe(bodyStyle.paddingTop);
+      expect(style.paddingRight).toBe(bodyStyle.paddingRight);
+      expect(style.paddingBottom).toBe(bodyStyle.paddingBottom);
+      expect(style.paddingLeft).toBe(bodyStyle.paddingLeft);
+      fireEvent.keyDown(editor, { key: 'Escape' });
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('aligns the textarea box and measured glyph pixels to the canvas at 100% and 400%', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+      viewport.style.height = '540px';
+      viewport.style.flex = 'none';
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      await waitFor(() => expect(stage.height()).toBe(540));
       fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
-      for (const value of [100, 400]) {
-        fireEvent.change(zoom, { target: { value: String(value) } });
+      for (const zoomValue of [100, 400]) {
+        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
         fireEvent.keyDown(zoom, { key: 'Enter' });
+        const node = stage.findOne('.text-1');
+        stage.draw();
+        let canvasInk;
+        await waitFor(() => {
+          canvasInk = readCanvasInkBox(node);
+          expect(canvasInk.count).toBeGreaterThan(0);
+        });
         fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
         const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-        const scale = getStageForContainer((await import('konva/lib/Core.js')).default, view.container).scaleX();
+        await waitFor(() => expect(readCanvasInkBox(node).count).toBe(0));
+        const scale = stage.scaleX();
         const style = getComputedStyle(editor);
-        expect(Number.parseFloat(style.lineHeight)).toBeCloseTo(metrics.lineHeightPx * scale, 1);
-        const [, translateY] = style.translate.split(' ').map(Number.parseFloat);
+        const editorRect = editor.getBoundingClientRect();
+        const nodeRect = node.getClientRect();
+        const stageRect = stage.container().getBoundingClientRect();
+        const tolerance = 1 / window.devicePixelRatio;
+        expect(Math.abs(editorRect.left - (stageRect.left + nodeRect.x))).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(editorRect.top - (stageRect.top + nodeRect.y))).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(editorRect.width - nodeRect.width)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(editorRect.height - nodeRect.height)).toBeLessThanOrEqual(tolerance);
 
-        measurementContext.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const fontBox = measurementContext.measureText('Mg');
-        const ink = measurementContext.measureText('Canvas text');
-        const lineHeight = Number.parseFloat(style.lineHeight);
-        const browserLineBaseline = (lineHeight - fontBox.fontBoundingBoxAscent - fontBox.fontBoundingBoxDescent) / 2 + fontBox.fontBoundingBoxAscent;
-        const frame = editor.closest('.stagecraft-konva-inline-frame');
-        const frameRect = frame.getBoundingClientRect();
-        const mirror = document.createElement('div');
-        const text = document.createElement('span');
-        text.textContent = editor.value;
-        Object.assign(mirror.style, {
-          position: 'fixed', left: '-10000px', top: `${frameRect.top + 1 + translateY}px`,
+        const rangeText = document.createElement('span');
+        rangeText.textContent = editor.value;
+        Object.assign(rangeText.style, {
+          position: 'fixed', display: 'inline-block', margin: '0', padding: '0', border: '0',
+          left: `${editorRect.left + Number.parseFloat(style.paddingLeft)}px`,
+          top: `${editorRect.top + Number.parseFloat(style.paddingTop)}px`,
           fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle, lineHeight: style.lineHeight, whiteSpace: 'pre-wrap',
+          fontStyle: style.fontStyle, lineHeight: style.lineHeight, whiteSpace: 'pre',
         });
-        mirror.append(text);
-        document.body.append(mirror);
+        document.body.append(rangeText);
         const range = document.createRange();
-        range.selectNodeContents(text);
-        const glyphLine = range.getBoundingClientRect();
-        const domInkTop = glyphLine.top + browserLineBaseline - ink.actualBoundingBoxAscent;
-        const canvasInkTop = frameRect.top + metrics.baselinePx * scale - ink.actualBoundingBoxAscent;
-        mirror.remove();
-        expect(Math.abs(domInkTop - canvasInkTop), JSON.stringify({ value, scale, domInkTop, canvasInkTop, metrics, translateY })).toBeLessThanOrEqual(1);
+        range.selectNodeContents(rangeText);
+        const domRange = range.getBoundingClientRect();
+        rangeText.remove();
+        expect(Math.abs(domRange.left - canvasInk.left), JSON.stringify({ zoomValue, scale, domRange, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(domRange.top - canvasInk.top), JSON.stringify({ zoomValue, scale, domRange, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
@@ -864,6 +927,7 @@ describe('Konva inline text editing', () => {
     const missingFace = 'Stagecraft Missing Font 918273';
     const view = await mount({ fontSizePt: 37, typeface: missingFace });
     try {
+      view.container.querySelector('.stagecraft-presentation').style.fontFamily = 'serif';
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       const style = getComputedStyle(editor);
@@ -883,7 +947,9 @@ describe('Konva inline text editing', () => {
       const painterWidth = measureDom(canvasFont(missingFace));
       const bareFaceWidth = measureDom(missingFace);
       const overlayWidth = measureDom(style.fontFamily);
+      const inheritedSerifWidth = measureDom('serif');
       expect(Math.abs(painterWidth - bareFaceWidth)).toBeGreaterThan(1);
+      expect(Math.abs(painterWidth - inheritedSerifWidth)).toBeGreaterThan(1);
       expect(overlayWidth).toBeCloseTo(painterWidth, 1);
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
@@ -908,8 +974,10 @@ describe('Konva inline text editing', () => {
       const readFill = () => readPixels().some(pixel => pixel?.[0] === 229 && pixel[1] === 57 && pixel[2] === 53 && pixel[3] === 255);
       stage.draw();
       await waitFor(() => expect(readFill()).toBe(true));
+      expect(readCanvasInkBox(node).count).toBeGreaterThan(0);
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(readCanvasInkBox(node).count).toBe(0));
       await waitFor(() => expect(readFill()).toBe(true));
       const style = getComputedStyle(editor);
       expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
@@ -924,6 +992,24 @@ describe('Konva inline text editing', () => {
       const outlineHex = `#${frameStyle.outlineColor.match(/\d+/g).map(value => Number(value).toString(16).padStart(2, '0')).join('')}`;
       expect((1.05) / (luminance(outlineHex) + 0.05)).toBeGreaterThanOrEqual(3);
       fireEvent.keyDown(editor, { key: 'Escape' });
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('redraws a plain inline-edited text node without its old canvas glyphs', async () => {
+    const view = await mountEditor(makeNativeEditor());
+    try {
+      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+      viewport.style.height = '540px';
+      viewport.style.flex = 'none';
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      await waitFor(() => expect(stage.height()).toBe(540));
+      const node = stage.findOne('.text-1');
+      stage.draw();
+      await waitFor(() => expect(readCanvasInkBox(node).count).toBeGreaterThan(0));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      await screen.findByRole('textbox', { name: 'Edit text' });
+      await waitFor(() => expect(readCanvasInkBox(node).count).toBe(0));
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
