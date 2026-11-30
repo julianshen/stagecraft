@@ -1361,6 +1361,16 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it('does not show an inline-edit fallback notice for read-only SVG double-click', async () => {
+    const view = await mount({ surface: 'svg', readOnly: true });
+    try {
+      fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
+      expect(screen.queryByText('Text editing is available in the inspector or the standard view.')).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('keeps a rejected blur draft open and commits it once on blur retry', async () => {
     let rejectNext = true;
     const view = await mountEditor(makeEditor({ authorize: () => {
