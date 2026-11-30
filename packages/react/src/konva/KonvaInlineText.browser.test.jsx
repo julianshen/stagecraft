@@ -365,6 +365,24 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it('focuses the inspector run field when Enter routes mixed-script text out of Konva editing', async () => {
+    const view = await mount({
+      text: 'A漢العربية', typeface: 'Stagecraft Latin Face',
+      eastAsianTypeface: 'Stagecraft East Asian Face',
+      complexScriptTypeface: 'Stagecraft Complex Script Face',
+      showAttributePanel: true,
+    });
+    try {
+      const item = screen.getByRole('button', { name: 'Select object text-1' });
+      fireEvent.keyDown(item, { key: 'Enter' });
+
+      expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
+      const runField = await screen.findByRole('textbox', { name: 'Text run 1' });
+      await waitFor(() => expect(document.activeElement).toBe(runField));
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it.each([
     { anchor: 'middle', zoomValue: 100 }, { anchor: 'middle', zoomValue: 400 },
     { anchor: 'bottom', zoomValue: 100 }, { anchor: 'bottom', zoomValue: 400 },
