@@ -546,6 +546,12 @@ window.__runKonvaTransformerBench = async () => {
       const selectionRenderTaskMs = [];
       const attributedPaintMs = [];
       const selectionAttachMs = [];
+      // KonvaStage schedules the overlay repaint (Transformer batchDraw) for the next frame, so the
+      // Transformer attaching does not mean the selection's overlay draw has landed. Samples that
+      // needed an extra wait, and samples where the bounded wait timed out, are counted here.
+      let overlayWaitSamples = 0;
+      let overlayWaitTimeouts = 0;
+      const overlayWaitReasons = [];
       const selectionPaintMs = [];
       const forcedDrawMs = [];
       let bracketProbe = null;
@@ -619,7 +625,29 @@ window.__runKonvaTransformerBench = async () => {
           }
           const detectedMs = performance.now() - pressStart;
           selectionAttachMs.push(Number(detectedMs.toFixed(3)));
+          // The attribution window must stay open until the overlay repaint the selection caused has
+          // actually been drawn to the on-screen overlay canvas — the Transformer attaching only
+          // schedules it. Wait on frames (draws run in rAF), bounded, and count both outcomes; this
+          // happens before the bench's own forced draw so nothing is confused with it.
+          const overlayDrawn = () => paintLog.some(entry => !entry.forced && !entry.capture && entry.layer === 1);
+          if (!overlayDrawn()) {
+            overlayWaitSamples += 1;
+            let waited = 0;
+            for (let frame = 0; frame < 8 && !overlayDrawn(); frame++) {
+              await nextFrame();
+              waited += 1;
+            }
+            if (!overlayDrawn()) {
+              overlayWaitTimeouts += 1;
+              overlayWaitReasons.push(`sample ${i}: no on-screen overlay draw within ${waited} frames`);
+            }
+          }
           const paint = paintLog.filter(entry => !entry.forced && !entry.capture);
+          // Invariant: a selection sample that never repainted the overlay would silently hold an
+          // attributed paint that excludes the draw the selection exists to cause.
+          if (paint.filter(entry => entry.layer === 1).length < 1) {
+            throw new Error(`Selection sample ${i} recorded no on-screen overlay draw`);
+          }
           const sceneMs = Number(paint.filter(entry => entry.layer === 0).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
           const overlayMs = Number(paint.filter(entry => entry.layer === 1).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
           selectionPaintMs.push({
@@ -702,6 +730,9 @@ window.__runKonvaTransformerBench = async () => {
         selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
         // renderTaskMs + the scene and overlay paint the selection actually caused.
         attributedPaintMs: attributedPaintMs.length > 0 ? stats(attributedPaintMs) : null,
+        // Samples whose attribution window had to wait for the selection's overlay draw, and the
+        // ones where the bounded wait expired (with the reason).
+        overlayWait: { samples: overlayWaitSamples, timeouts: overlayWaitTimeouts, reasons: overlayWaitReasons },
         selectionAttachMs: selectionAttachMs.length > 0 ? stats(selectionAttachMs) : null,
         selectionPaint: selectionPaintMs.length > 0 ? {
           sceneMs: stats(selectionPaintMs.map(sample => sample.sceneMs)),
