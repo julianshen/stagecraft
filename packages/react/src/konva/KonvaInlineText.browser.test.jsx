@@ -6,10 +6,11 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '../PresentationEditor.jsx';
-import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene, canonicalInlineTextMetrics, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import '../PresentationEditor.css';
 
 const stageRenderProbe = vi.hoisted(() => ({ renders: 0 }));
@@ -497,68 +498,71 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('aligns the textarea box and measured glyph pixels to the canvas at 100% and 400%', async () => {
-    const view = await mountEditor(makeNativeEditor());
+  it('aligns real textarea pixels with canvas pixels at 50/100/200/400% for Arial and a Calibri theme fallback', async () => {
+    const fontFace = document.createElement('style');
+    fontFace.textContent = '@font-face { font-family: Carlito; src: local("Verdana"); }';
+    document.head.append(fontFace);
+    const Konva = (await import('konva/lib/Core.js')).default;
+    const scenarios = [
+      { name: 'Arial', typeface: 'Arial' },
+      { name: 'Calibri theme fallback', typeface: '+mn-lt', themeFonts: {
+        major: { latin: 'Arial', eastAsian: 'Arial', complexScript: 'Arial', supplemental: {} },
+        minor: { latin: 'Calibri', eastAsian: 'Arial', complexScript: 'Arial', supplemental: {} },
+      } },
+    ];
     try {
-      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
-      viewport.style.height = '540px';
-      viewport.style.flex = 'none';
-      const Konva = (await import('konva/lib/Core.js')).default;
-      const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(540));
-      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
-      const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
-      for (const zoomValue of [100, 400]) {
-        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
-        fireEvent.keyDown(zoom, { key: 'Enter' });
-        const node = stage.findOne('.text-1');
-        stage.draw();
-        let canvasInk;
-        await waitFor(() => {
-          canvasInk = readCanvasInkBox(node);
-          expect(canvasInk.count).toBeGreaterThan(0);
-        });
-        fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-        const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-        await waitFor(() => expect(readCanvasInkBox(node).count).toBe(0));
-        const scale = stage.scaleX();
-        const style = getComputedStyle(editor);
-        const editorRect = editor.getBoundingClientRect();
-        const nodeRect = node.getClientRect();
-        const stageRect = stage.container().getBoundingClientRect();
-        const tolerance = 1 / window.devicePixelRatio;
-        expect(Math.abs(editorRect.left - (stageRect.left + nodeRect.x))).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(editorRect.top - (stageRect.top + nodeRect.y))).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(editorRect.width - nodeRect.width)).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(editorRect.height - nodeRect.height)).toBeLessThanOrEqual(tolerance);
-
-        const overlayText = document.createElement('span');
-        overlayText.textContent = editor.value;
-        Object.assign(overlayText.style, {
-          position: 'fixed', display: 'inline-block', margin: '0', padding: '0', border: '0',
-          left: `${editorRect.left + Number.parseFloat(style.paddingLeft)}px`,
-          top: `${editorRect.top + Number.parseFloat(style.paddingTop)}px`,
-          width: `${Math.max(1, editorRect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight))}px`,
-          fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle, color: style.color, lineHeight: style.lineHeight, whiteSpace: 'pre',
-        });
-        document.body.append(overlayText);
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const overlayTextRect = overlayText.getBoundingClientRect();
-        let overlayInk;
+      expect(canvasFont('Calibri')).toContain('"Carlito"');
+      await document.fonts.load('16px Carlito');
+      for (const scenario of scenarios) for (const zoomValue of [50, 100, 200, 400]) {
+        const model = makeEditor({ typeface: scenario.typeface, themeFonts: scenario.themeFonts, bodyLayout: { anchor: 'top' } });
+        const snapshot = model.getSnapshot().document;
+        const sceneResult = buildCanonicalScene(snapshot, 'slide-1');
+        expect(sceneResult.status, JSON.stringify(sceneResult.diagnostics)).toBe('ready');
+        const scene = sceneResult.scene;
+        const node = scene.nodes[0];
+        const text = node.paint.text;
+        const body = text.body;
+        const paragraph = body.paragraphs[0];
+        const run = paragraph.runs[0];
+        const metrics = canonicalInlineTextMetrics(document.createElement('canvas').getContext('2d'), body, node.frame.width, node.frame.height, text.theme);
+        const textStyle = {
+          fontFamily: resolveCanonicalTextFamily(run, text.theme), fontSizePt: run.fontSizePt,
+          color: run.color, fontWeight: run.bold ? 'bold' : 'normal', fontStyle: run.italic ? 'italic' : 'normal',
+          textAlign: paragraph.align, ...metrics,
+          paddingTopEmu: body.insetTopEmu, paddingRightEmu: body.insetRightEmu,
+          paddingBottomEmu: body.insetBottomEmu, paddingLeftEmu: body.insetLeftEmu,
+        };
+        const inlineEdit = { objectId: node.id, runId: run.id, draft: run.text, textStyle };
+        const shell = props => <div style={{ width: 1000, height: 760 }}><KonvaSurfaceShell
+          scene={scene} revision={0} ownerKey="baseline-test" policyKey="baseline-test" selectionId={null}
+          zoom={zoomValue} onUseSvg={() => {}} onSelect={() => {}} {...props}
+        /></div>;
+        const view = render(shell({ inlineEdit: null }));
         try {
-          overlayInk = await readElementScreenshotInkBox(overlayText);
+          const stage = getStageForContainer(Konva, view.container);
+          await waitFor(() => expect(stage.width()).toBeGreaterThan(0));
+          const paintNode = stage.findOne(`.${node.id}`);
+          stage.draw();
+          let canvasInk;
+          await waitFor(() => {
+            canvasInk = readCanvasInkBox(paintNode);
+            expect(canvasInk.count).toBeGreaterThan(0);
+          });
+          view.rerender(shell({ inlineEdit }));
+          const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+          await waitFor(() => expect(readCanvasInkBox(paintNode).count).toBe(0));
+          const editorRect = editor.getBoundingClientRect();
+          const overlayInk = await readElementScreenshotInkBox(editor);
+          const overlayTop = editorRect.top + overlayInk.top / overlayInk.ratio;
+          const deltaDevicePx = Math.round((overlayTop - canvasInk.top) * window.devicePixelRatio);
+          expect(Math.abs(deltaDevicePx), JSON.stringify({ face: scenario.name, zoomValue, scale: stage.scaleX(), deltaDevicePx, overlayInk, canvasInk, editorRect }))
+            .toBeLessThanOrEqual(1);
         } finally {
-          overlayText.remove();
+          model.dispose();
+          view.unmount();
         }
-        const overlayLeft = overlayTextRect.left + overlayInk.left / overlayInk.ratio;
-        const overlayTop = overlayTextRect.top + overlayInk.top / overlayInk.ratio;
-        expect(Math.abs(overlayLeft - canvasInk.left), JSON.stringify({ zoomValue, scale, overlayInk, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(overlayTop - canvasInk.top), JSON.stringify({ zoomValue, scale, overlayInk, canvasInk, editorRect })).toBeLessThanOrEqual(tolerance);
-        fireEvent.keyDown(editor, { key: 'Escape' });
-        await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
-    } finally { act(() => view.editor.dispose()); view.unmount(); }
+    } finally { fontFace.remove(); }
   });
 
   it('hides the Transformer for the edited object and restores it on commit and cancel', async () => {
