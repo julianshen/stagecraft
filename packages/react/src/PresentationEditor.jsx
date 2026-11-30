@@ -44,8 +44,13 @@ const authored = object => object?.extensions?.stagecraftAuthored === true;
 const geometryEligible = object => !!object && ['text', 'shape', 'table', 'image', 'chart'].includes(object.type) && !!object.geometry && (authored(object) || object.extensions?.editableGeometry === true);
 const singleEditableTextRun = object => {
   const paragraphs = object?.text?.paragraphs;
-  const runs = paragraphs?.length === 1 ? paragraphs[0]?.runs : null;
-  return object?.type === 'text' && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
+  const paragraph = paragraphs?.length === 1 ? paragraphs[0] : null;
+  const style = paragraph?.style ?? {};
+  const hasUnsupportedLayout = (style.bullet && style.bullet.type !== 'none')
+    || (style.level ?? 0) > 0
+    || ['indentStart', 'indentEnd', 'firstLineIndent'].some(key => Number.isFinite(style[key]) && style[key] !== 0);
+  const runs = paragraph?.runs;
+  return object?.type === 'text' && !hasUnsupportedLayout && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
 };
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
@@ -607,6 +612,7 @@ export function PresentationToolbar({
     imageInputRef = useRef(null),
     imageLifecycleRef = useRef(null);
   const index = ui.activeSlide?.objects.findIndex(o => o.id === ui.selection.objectId) ?? -1;
+  const hasTopLevelSelection = index >= 0;
   const reportPredicateError = usePluginErrorReporter(ui.reportError);
   const pluginActions = collectToolbarActions(ui.plugins ?? [], tab, ui, reportPredicateError);
   const canImage = !!ui.activeSlide && ui.can('object-image') && typeof ui.source?.registerImage === 'function';
@@ -644,7 +650,7 @@ export function PresentationToolbar({
         }
       }} onClick={() => setTab(name)}>{name}</button>)}</div>
     <div role="tabpanel" id={`${ribbonId}-panel`} aria-labelledby={`${ribbonId}-${tab}`}><div role="toolbar" aria-label={`${tab} toolbar`}>
-      {tab === 'Home' && <><button disabled={ui.readOnly || !ui.snapshot.canUndo} onClick={ui.undo}>Undo</button><button disabled={ui.readOnly || !ui.snapshot.canRedo} onClick={ui.redo}>Redo</button><button disabled={!ui.can('object-structure') || !ui.selectedObject} onClick={ui.removeObject}>Delete object</button><button disabled={!ui.can('object-structure') || index < 0 || index >= ui.activeSlide.objects.length - 1} onClick={() => ui.moveObject(index + 1)}>Bring forward</button><button disabled={!ui.can('object-structure') || index <= 0} onClick={() => ui.moveObject(index - 1)}>Send backward</button></>}
+      {tab === 'Home' && <><button disabled={ui.readOnly || !ui.snapshot.canUndo} onClick={ui.undo}>Undo</button><button disabled={ui.readOnly || !ui.snapshot.canRedo} onClick={ui.redo}>Redo</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection} onClick={ui.removeObject}>Delete object</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection || index >= ui.activeSlide.objects.length - 1} onClick={() => ui.moveObject(index + 1)}>Bring forward</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection || index <= 0} onClick={() => ui.moveObject(index - 1)}>Send backward</button></>}
       {tab === 'Insert' && <>
         {[['text', 'Text box'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse']].map(([kind, label]) => <button key={kind} disabled={!ui.activeSlide || !ui.can('object-structure')} onClick={() => ui.addObject(kind)}>{label}</button>)}
         <button disabled={!ui.activeSlide || !ui.can('object-table')} onClick={() => ui.addTable(2, 2)}>Table</button>
@@ -838,6 +844,7 @@ function Artwork({
         ? object.text?.paragraphs.find(p => p.runs.some(run => run.id === inlineEdit.runId))
         : null;
       const inlineRun = inlineParagraph?.runs.find(run => run.id === inlineEdit.runId);
+      const inlineRunStyle = inlineRun ? runStyle(inlineRun, scale) : {};
       return <g key={object.id} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-pressed={onSelect ? selected : undefined} onKeyDown={event => {
         if (isEditingThis) return;
         if (selected && event.key === 'Enter' && firstEditableRun && onStartInlineEdit) {
@@ -926,7 +933,10 @@ function Artwork({
               draft={inlineEdit.draft}
               commitOnEnter={inlineEdit.externalConflict}
               style={{
-                ...(inlineRun ? runStyle(inlineRun, scale) : {}),
+                ...inlineRunStyle,
+                fontSize: inlineRunStyle.fontSize ?? '16px',
+                fontFamily: inlineRunStyle.fontFamily ?? 'sans-serif',
+                color: inlineRunStyle.color ?? AUTHORED_TEXT_COLOR,
                 ...(inlineParagraph?.style?.alignment ? { textAlign: inlineParagraph.style.alignment } : {}),
                 ...(() => {
                   const bodyStyle = textBodyCss(object, scale, (object?.source?.format ?? editorCtx?.snapshot?.document?.extensions?.sourceFormat) !== 'odp');
@@ -1247,6 +1257,7 @@ export function PresentationCanvas({
   });
   function startInlineEdit(object, run) {
     if (!ui.can('existing-run-text') || !object || !run || run.editable === false) return;
+    setSurfaceNotice('');
     const current = inlineEditRef.current;
     if (current?.externalConflict) {
       if (current.objectId === object.id && current.runId === run.id) return;
@@ -1307,7 +1318,7 @@ export function PresentationCanvas({
   }
   function finishInlineEdit(commit, restoreFocus = true, trigger = 'automatic') {
     const current = inlineEditRef.current;
-    if (!current) return;
+    if (!current) return false;
     const liveRun = findInlineEditRun(ui.snapshot.document, current);
     const transition = transitionInlineEdit(current, commit ? {
       type: 'commit', trigger, liveText: liveRun?.text, revision: ui.snapshot.revision,
@@ -1315,9 +1326,10 @@ export function PresentationCanvas({
         && ui.can('existing-run-text') && liveRun?.editable !== false && !!liveRun,
     } : { type: 'cancel' });
     const write = transition.effects.find(effect => effect.type === 'setRunText');
-    if (write && !ui.setRunText(write.runId, write.text, write.expectedRevision)) return;
+    if (write && !ui.setRunText(write.runId, write.text, write.expectedRevision)) return false;
     applyInlineTransition(transition);
     if (restoreFocus && !transition.state) ui.canvasRef.current?.focus();
+    return !transition.state;
   }
   const commitInlineEdit = (restoreFocus = true, trigger = 'automatic') => finishInlineEdit(true, restoreFocus, trigger);
   const cancelInlineEdit = (restoreFocus = true) => finishInlineEdit(false, restoreFocus);
@@ -1338,18 +1350,19 @@ export function PresentationCanvas({
       revision: ui.snapshot.revision,
     }));
   }, [ui.editor, ui.source, ui.readOnly, ui.snapshot.document, ui.snapshot.revision]);
-  const previousInlineSelection = useRef({ slideId: ui.selection.slideId, objectId: ui.selection.objectId });
+  const inlineSelectionSlideId = ui.selection.slideId ?? ui.activeSlide?.id ?? null;
+  const previousInlineSelection = useRef({ slideId: inlineSelectionSlideId, objectId: ui.selection.objectId });
   useEffect(() => {
     const previous = previousInlineSelection.current;
-    const next = { slideId: ui.selection.slideId, objectId: ui.selection.objectId };
+    const next = { slideId: inlineSelectionSlideId, objectId: ui.selection.objectId };
     previousInlineSelection.current = next;
     const current = inlineEditRef.current;
-    if (current?.externalConflict && (previous.slideId !== next.slideId || previous.objectId !== next.objectId)
-      && (current.slideId !== next.slideId || current.objectId !== next.objectId)) {
+    if ((previous.slideId !== next.slideId || previous.objectId !== next.objectId)
+      && (current?.slideId !== next.slideId || current?.objectId !== next.objectId)) {
       const transition = transitionInlineEdit(current, { type: 'selectionChanged', ...next });
       applyInlineTransition(transition);
     }
-  }, [ui.selection.slideId, ui.selection.objectId]);
+  }, [inlineSelectionSlideId, ui.selection.objectId]);
   const previousSlideRef = useRef(ui.activeSlide?.id);
   const slideEffectInitializedRef = useRef(Boolean(ui.activeSlide?.id));
   useEffect(() => {
@@ -1470,7 +1483,8 @@ export function PresentationCanvas({
       ui.selectObject(null);
       return;
     }
-    if (['Delete', 'Backspace'].includes(event.key) && ui.selectedObject) {
+    const selectedIsTopLevel = ui.activeSlide?.objects.some(object => object.id === ui.selectedObject?.id) ?? false;
+    if (['Delete', 'Backspace'].includes(event.key) && selectedIsTopLevel) {
       event.preventDefault();
       ui.removeObject();
       return;
@@ -1481,7 +1495,7 @@ export function PresentationCanvas({
       ArrowUp: [0, -1],
       ArrowDown: [0, 1]
     }[event.key];
-    if (direction && geometryEligible(ui.selectedObject) && ui.can('object-geometry')) {
+    if (direction && selectedIsTopLevel && geometryEligible(ui.selectedObject) && ui.can('object-geometry')) {
       event.preventDefault();
       const g = ui.selectedObject.geometry,
         step = PT * (event.shiftKey ? 10 : 1);
@@ -1548,6 +1562,7 @@ export function PresentationCanvas({
     handleCanvasSelect(object.id);
     setSurfaceNotice('Text editing is available in the inspector or the standard view.');
     requestAnimationFrame(() => {
+      if (inlineEditRef.current) return;
       const panels = [
         ...(editorPanelRefs.get(ui.editor) ?? []),
         ui.canvasRef.current?.closest('.stagecraft-presentation')?.querySelector('.stagecraft-presentation-attributes'),
@@ -1555,13 +1570,22 @@ export function PresentationCanvas({
       for (const panel of panels) {
         const rangeTarget = panel.querySelector('[data-range-control]:not(:disabled)');
         const target = panel.querySelector('.stagecraft-presentation-run textarea:not(:disabled):not([readonly])');
-        const focusTarget = target ?? rangeTarget;
+        const readOnlyTarget = ui.readOnly ? panel.querySelector('.stagecraft-presentation-run textarea:not(:disabled)[readonly]') : null;
+        const focusTarget = target ?? rangeTarget ?? readOnlyTarget;
         if (focusTarget) {
           focusTarget.focus();
           return;
         }
       }
     });
+  }
+
+  function handleStartRunTextEdit(object, run) {
+    if (ui.can('existing-run-text') && singleEditableTextRun(object) === run) {
+      startInlineEdit(object, run);
+      return;
+    }
+    handleRequestTextEdit(object.id);
   }
 
   function handleCanvasSelect(objectId) {
@@ -1599,7 +1623,9 @@ export function PresentationCanvas({
         onInlineDraftChange={changeInlineDraft}
         onInlineCommit={commitInlineEdit}
         onInlineCancel={cancelInlineEdit}
-        onViewportScroll={() => commitInlineEdit(false)}
+        onViewportScroll={() => {
+          if (!inlineEditRef.current) commitInlineEdit(false);
+        }}
         onUseSvg={() => setSvgOverride(true)}
         onRenderError={() => {
           setKonvaRenderError(true);
@@ -1610,7 +1636,7 @@ export function PresentationCanvas({
     ) : <div className="stagecraft-presentation-paper" style={{
       width: `${960 * ui.zoom / 100}px`,
       ...(slideBackground(ui.activeSlide) ? { background: slideBackground(ui.activeSlide) } : {})
-    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={visibleInlineEdit} onStartInlineEdit={ui.can('existing-run-text') ? startInlineEdit : undefined} onInlineDraftChange={changeInlineDraft} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={handleCanvasSelect} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
+    }}><Artwork slide={ui.activeSlide} size={ui.snapshot.document.size} selectedId={ui.selection.objectId} preview={preview} editorCtx={ui} inlineEdit={visibleInlineEdit} onStartInlineEdit={handleStartRunTextEdit} onInlineDraftChange={changeInlineDraft} onInlineCommit={commitInlineEdit} onInlineCancel={cancelInlineEdit} onSelect={handleCanvasSelect} onPointerDown={start} onResize={ui.can('object-geometry') ? (event, object) => start(event, object, true) : undefined} /></div>}
     {surface === 'konva' && svgOverride && (
       <div className="stagecraft-konva-fallback-bar">
         <button type="button" onClick={() => {
@@ -2490,7 +2516,8 @@ export function AttributePanel({
 }) {
   const ui = usePresentationEditor(),
     object = ui.selectedObject,
-    eligible = geometryEligible(object),
+    selectedIsTopLevel = ui.activeSlide?.objects.some(candidate => candidate.id === object?.id) ?? false,
+    eligible = selectedIsTopLevel && geometryEligible(object),
     isAuthoredText = authored(object) && ['text', 'shape'].includes(object?.type) && Array.isArray(object.text?.paragraphs),
     paragraphs = isAuthoredText ? object.text.paragraphs : [],
     runs = ['text', 'shape'].includes(object?.type) ? (object.text?.paragraphs ?? []).flatMap(p => p.runs) : [],

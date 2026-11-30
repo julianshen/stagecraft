@@ -209,15 +209,16 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const textBtnA = screen.getByRole('button', { name: 'Select object t1' });
     fireEvent.click(textBtnA);
     fireEvent.keyDown(textBtnA, { key: 'Enter' });
-    await waitFor(() => expect(container.querySelector('.stagecraft-konva-inline-editor')).not.toBeNull());
-    const inlineEditor = container.querySelector('.stagecraft-konva-inline-editor');
+    const inlineEditorSelector = '.stagecraft-konva-inline-editor, .stagecraft-presentation-inline-editor';
+    await waitFor(() => expect(container.querySelector(inlineEditorSelector)).not.toBeNull());
+    const inlineEditor = container.querySelector(inlineEditorSelector);
     const noticeSection = container.querySelector('.stagecraft-presentation-canvas').getBoundingClientRect();
     const noticeSurface = container.querySelector('.stagecraft-konva-surface').getBoundingClientRect();
     const editorRect = inlineEditor.getBoundingClientRect();
     expect(editorRect.width).toBeGreaterThan(0);
     expect(editorRect.height).toBeGreaterThan(0);
     expect(editorRect.bottom <= noticeSection.bottom, JSON.stringify({ section: noticeSection.toJSON(), surface: noticeSurface.toJSON(), editor: editorRect.toJSON() })).toBe(true);
-    expect(screen.queryByText('Text editing is available in the inspector or the standard view.')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Text editing is available in the inspector or the standard view.')).toBeNull());
     expect(editorB.getSnapshot().revision).toBe(0);
   });
 

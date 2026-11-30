@@ -53,7 +53,7 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const [inlineBaselineOffset, setInlineBaselineOffset] = useState(0);
+  const [inlineBaselineOffset, setInlineBaselineOffset] = useState(null);
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -73,7 +73,8 @@ export default function KonvaSurfaceShell({
     };
   }, []);
 
-  function handleViewportScroll(event) {
+  function handleViewportScroll() {
+    if (inlineEdit) return;
     onViewportScroll?.();
   }
 
@@ -83,23 +84,23 @@ export default function KonvaSurfaceShell({
   useLayoutEffect(() => {
     const textarea = viewportRef.current?.querySelector('.stagecraft-konva-inline-editor');
     if (!textarea || !Number.isFinite(inlineBaseline) || !Number.isFinite(inlineLineHeight)) {
-      setInlineBaselineOffset(0);
+      setInlineBaselineOffset(null);
       return;
     }
     const style = getComputedStyle(textarea);
     if (typeof CanvasRenderingContext2D !== 'function') {
-      setInlineBaselineOffset(0);
+      setInlineBaselineOffset(null);
       return;
     }
     const context = document.createElement('canvas').getContext('2d');
     if (!context) {
-      setInlineBaselineOffset(0);
+      setInlineBaselineOffset(null);
       return;
     }
     context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const font = context.measureText('Mg');
     if (![font.fontBoundingBoxAscent, font.fontBoundingBoxDescent].every(Number.isFinite)) {
-      setInlineBaselineOffset(0);
+      setInlineBaselineOffset(null);
       return;
     }
     const lineHeight = inlineLineHeight * layout.scale;
@@ -112,6 +113,11 @@ export default function KonvaSurfaceShell({
     const next = inlineBaseline * layout.scale - lineBaseline + textareaBaselineInset;
     setInlineBaselineOffset(current => Math.abs(current - next) < 0.01 ? current : next);
   }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
+  const inlinePaddingTop = Number.isFinite(inlineBaselineOffset) && inlineBaselineOffset >= 0
+    ? inlineBaselineOffset
+    : Number.isFinite(inlineEdit?.textStyle?.paddingTopEmu)
+      ? inlineEdit.textStyle.paddingTopEmu / 9525 * layout.scale
+      : 0;
 
   return (
     <div className="stagecraft-konva-surface">
@@ -201,7 +207,7 @@ export default function KonvaSurfaceShell({
                     fontWeight: inlineEdit.textStyle.fontWeight,
                     fontStyle: inlineEdit.textStyle.fontStyle,
                     textAlign: inlineEdit.textStyle.textAlign,
-                    paddingTop: `${inlineBaselineOffset}px`,
+                    paddingTop: `${inlinePaddingTop}px`,
                     ...(Number.isFinite(inlineEdit.textStyle.lineHeightPx)
                       ? { lineHeight: `${inlineEdit.textStyle.lineHeightPx * layout.scale}px` }
                       : Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)

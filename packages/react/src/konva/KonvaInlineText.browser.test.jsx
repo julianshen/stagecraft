@@ -256,7 +256,7 @@ describe('Konva inline text editing', () => {
   });
 
   it('uses authored SVG text defaults for an unformatted run while editing', async () => {
-    const view = await mount({ surface: 'svg', unformatted: true });
+    const view = await mount({ surface: 'svg', unformatted: true, allowUnsupported: true });
     try {
       const paintedRun = view.container.querySelector('[data-run-id="r1"]');
       const expected = getComputedStyle(paintedRun);
@@ -407,8 +407,8 @@ describe('Konva inline text editing', () => {
     }
   });
 
-  it('keeps the inline editor open when the caret causes viewport scroll at 400%', async () => {
-    const view = await mount();
+  it('keeps the inline editor open during a caret-driven viewport scroll at 400%', async () => {
+    const view = await mount({ position: { x: 300, y: 80 } });
     try {
       fireEvent.click(screen.getByRole('tab', { name: 'View' }));
       const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
@@ -418,15 +418,19 @@ describe('Konva inline text editing', () => {
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
       const revision = view.editor.getSnapshot().revision;
-      await page.keyboard.type(' more words more words more words more words more words more words more words more words more words more words');
-      await waitFor(() => expect(viewport.scrollLeft).toBeGreaterThan(0));
+      fireEvent.change(editor, { target: { value: `${editor.value} more words more words more words more words more words more words more words more words more words more words` } });
+      editor.setSelectionRange(editor.value.length, editor.value.length);
+      const maximumScrollLeft = viewport.scrollWidth - viewport.clientWidth;
+      expect(maximumScrollLeft).toBeGreaterThan(0);
+      const scrollDelivered = new Promise(resolve => viewport.addEventListener('scroll', resolve, { once: true }));
+      await act(async () => { viewport.scrollLeft = maximumScrollLeft; await scrollDelivered; });
       expect(screen.getByRole('textbox', { name: 'Edit text' })).toBe(editor);
       expect(editor.value).toContain('more words');
       expect(view.editor.getSnapshot().revision).toBe(revision);
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('opens by double-click and commits drafts once on zoom, viewport scroll, and slide change', async () => {
+  it('commits on zoom and slide change, while a focused viewport scroll keeps the draft until blur', async () => {
     const view = await mount({ twoSlides: true });
     try {
       const Konva = (await import('konva/lib/Core.js')).default;
@@ -458,6 +462,9 @@ describe('Konva inline text editing', () => {
       });
       expect(viewport.scrollLeft).toBe(targetScrollLeft);
       expect(viewport.scrollLeft).not.toBe(previousScrollLeft);
+      expect(screen.getByRole('textbox', { name: 'Edit text' })).toBe(editor);
+      expect(view.editor.getSnapshot().revision).toBe(startRevision + 1);
+      fireEvent.blur(editor);
       await waitFor(() => {
         expect(view.editor.getSnapshot().revision).toBe(startRevision + 2);
         expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();

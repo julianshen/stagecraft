@@ -52,11 +52,11 @@ export default function InlineRunEditor({
         } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
           event.preventDefault();
           skipNextBlurRef.current = true;
-          onCommit(true, 'enter');
+          if (onCommit(true, 'enter') === false) skipNextBlurRef.current = false;
         } else if (commitOnEnter && event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           skipNextBlurRef.current = true;
-          onCommit(true, 'enter');
+          if (onCommit(true, 'enter') === false) skipNextBlurRef.current = false;
         }
       }}
     />
