@@ -12,6 +12,10 @@ export interface DocumentObject extends DocumentEntity {
   text?: { paragraphs: TextParagraph[]; [key: string]: unknown };
   children?: DocumentObject[];
 }
+/** Visit every object in slides, layouts, masters and nested group children. */
+export function eachObject(document: CanonicalDocument, visit: (object: DocumentObject) => void): void;
+/** Find an object recursively across the whole canonical document. */
+export function findObject(document: CanonicalDocument, objectId: string): DocumentObject | null;
 export interface DocumentSlide extends DocumentEntity { name?: string; layoutId?: string; objects: DocumentObject[] }
 export interface DocumentLayout extends DocumentEntity { masterId?: string; objects?: DocumentObject[] }
 export interface DocumentMaster extends DocumentEntity { themeId?: string; objects?: DocumentObject[] }

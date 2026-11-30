@@ -1,4 +1,5 @@
 import { Component, useLayoutEffect, useRef, useState } from 'react';
+import InlineRunEditor from '../InlineRunEditor.jsx';
 import KonvaStage from './KonvaStage.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
 
@@ -21,57 +22,6 @@ class KonvaErrorBoundary extends Component {
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft = 0, scrollTop = 0, textStyle, value, onChange, onCommit, onCancel }) {
-  const inputRef = useRef(null);
-  const composingRef = useRef(false);
-  useLayoutEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, []);
-  return (
-    <div
-      className="stagecraft-konva-inline-world"
-      data-konva-inline-world
-      style={{
-        width: `${scene.width}px`,
-        height: `${scene.height}px`,
-        transform: `translate(${layout.paperLeft - scrollLeft}px, ${layout.paperTop - scrollTop}px) scale(${layout.scale})`,
-      }}
-    >
-      <textarea
-        ref={inputRef}
-        aria-label="Edit text"
-        className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
-        style={{
-          left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`,
-          borderWidth: `${2 / layout.scale}px`,
-          ...textStyle,
-          transform: rotation ? `rotate(${rotation}deg)` : undefined,
-        }}
-        value={value}
-        onPointerDown={event => event.stopPropagation()}
-        onClick={event => event.stopPropagation()}
-        onDoubleClick={event => event.stopPropagation()}
-        onCompositionStart={() => { composingRef.current = true; }}
-        onCompositionEnd={() => { composingRef.current = false; }}
-        onChange={event => onChange?.(event.target.value)}
-        onBlur={() => onCommit?.(false, 'blur')}
-        onKeyDown={event => {
-          event.stopPropagation();
-          if (composingRef.current || event.nativeEvent?.isComposing || event.keyCode === 229) return;
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onCancel?.();
-          } else if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            onCommit?.(true, 'enter');
-          }
-        }}
-      />
-    </div>
-  );
 }
 
 export default function KonvaSurfaceShell({
@@ -103,7 +53,6 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const [scrollOffset, setScrollOffset] = useState({ left: 0, top: 0 });
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -123,20 +72,7 @@ export default function KonvaSurfaceShell({
     };
   }, []);
 
-  useLayoutEffect(() => {
-    if (!inlineEdit) return;
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    setScrollOffset(current => current.left === viewport.scrollLeft && current.top === viewport.scrollTop
-      ? current
-      : { left: viewport.scrollLeft, top: viewport.scrollTop });
-  }, [inlineEdit?.objectId, inlineEdit?.runId]);
-
   function handleViewportScroll(event) {
-    if (inlineEdit) {
-      const next = { left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
-      setScrollOffset(current => current.left === next.left && current.top === next.top ? current : next);
-    }
     onViewportScroll?.();
   }
 
@@ -203,29 +139,34 @@ export default function KonvaSurfaceShell({
                 onMove={onMove}
                 onRequestTextEdit={onRequestTextEdit}
                 editingObjectId={inlineEdit?.objectId ?? null}
-                onViewportScroll={onViewportScroll}
+                onViewportScroll={handleViewportScroll}
                 onError={onError}
               />
             </KonvaErrorBoundary>
-            {inlineEdit && (() => {
+          </div>
+          {inlineEdit && (() => {
               const node = scene.nodes.find(candidate => candidate.id === inlineEdit.objectId);
               if (!node || node.type !== 'text') return null;
-              return <KonvaInlineTextEditor
+              return <InlineRunEditor
                 key={`${inlineEdit.objectId}:${inlineEdit.runId}`}
-                scene={scene}
-                layout={layout}
-                frame={node.frame}
-                rotation={node.frame.rotation}
-                scrollLeft={scrollOffset.left}
-                scrollTop={scrollOffset.top}
-                textStyle={inlineEdit.textStyle}
-                value={inlineEdit.draft}
+                ariaLabel="Edit text"
+                selectOnMount
+                className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
+                style={{
+                  left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
+                  top: `${layout.paperTop + node.frame.y * layout.scale}px`,
+                  width: `${node.frame.width * layout.scale}px`,
+                  height: `${node.frame.height * layout.scale}px`,
+                  transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
+                  ...inlineEdit.textStyle,
+                }}
+                draft={inlineEdit.draft}
+                commitOnEnter
                 onChange={onInlineDraftChange}
                 onCommit={onInlineCommit}
                 onCancel={onInlineCancel}
               />;
             })()}
-          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,10 @@
 import { collectFontQueries, createFontAvailability } from '../text/fontReadiness.js';
+import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
+
+/** Resolve the face the canonical canvas text painter uses for one run. */
+export function resolveCanonicalTextFamily(run, theme) {
+  return resolveTextFamily(run, theme);
+}
 
 export async function waitForCanonicalFonts(scene, { fonts = globalThis.document?.fonts, timeoutMs = 2000, fontAvailability, canvas } = {}) {
   const bodies = (scene?.nodes ?? []).flatMap(node => node.paint?.text ? [{

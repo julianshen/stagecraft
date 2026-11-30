@@ -14,4 +14,12 @@ describe('document object walk', () => {
     expect(visited).toEqual(['group', 'nested-text']);
     expect(findObject(document, 'nested-text')).toBe(nested);
   });
+
+  it('walks available object roots when optional layout and master arrays are absent', () => {
+    const object = { id: 'slide-object', type: 'shape' };
+    const visited = [];
+    eachObject({ slides: [{ objects: [object] }] }, item => visited.push(item));
+    expect(visited).toEqual([object]);
+    expect(findObject({ slides: [{ objects: [object] }] }, object.id)).toBe(object);
+  });
 });

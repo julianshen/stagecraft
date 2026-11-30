@@ -44,3 +44,5 @@ export function paintCanonicalScene(ctx: CanvasRenderingContext2D, scene: Canoni
 export type CanonicalFontReadiness = {status:'ready'} | {status:'skipped';reason:'fonts-unavailable'|'fonts-timeout'} | {status:'failed';reason:'error';message:string};
 /** One bounded pass over scene fonts only. Host invalidates environment's font epoch after relevant font changes and suppresses obsolete completions. */
 export function waitForCanonicalFonts(scene: CanonicalScene, options?: { fonts?: Pick<FontFaceSet,'load'|'check'>; timeoutMs?: number; fontAvailability?: FontAvailability; canvas?: HTMLCanvasElement }): Promise<CanonicalFontReadiness>;
+/** Resolve the same writing-script font face used by the canvas painter. */
+export function resolveCanonicalTextFamily(run: { text: string; fontFamily?: string; fontFamilyEastAsia?: string; fontFamilyComplexScript?: string; language?: string }, theme?: unknown): string;
