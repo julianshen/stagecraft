@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useRef } from 'react';
+import { Component, memo, useEffect, useLayoutEffect, useRef } from 'react';
 import Konva from 'konva/lib/Core.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
 import 'konva/lib/DragAndDrop.js';
@@ -40,6 +40,201 @@ class GestureUnmountGuard extends Component {
   }
 }
 
+// The scene layer. selectionId is deliberately NOT a memo input: a selection change must repaint
+// only the Transformer overlay, never these 256 shapes (KONVA-SELECT-RERENDER). Anything a gesture
+// needs that can change without a scene re-render is read from `latest` at event time, so a stale
+// closure is impossible rather than tolerated.
+const SceneContent = memo(function SceneContent({
+  scene,
+  movableSignature,
+  revision,
+  ownerKey,
+  policyKey,
+  latest,
+  shapeRefs,
+  bgRectRef,
+  gestureRef,
+  transformerRef,
+  editingObjectId,
+}) {
+  return (<>
+    <Rect
+      ref={bgRectRef}
+      x={0}
+      y={0}
+      width={scene.width}
+      height={scene.height}
+      fill={scene.background}
+      onClick={() => latest.current.onSelect?.(null)}
+      onTap={() => latest.current.onSelect?.(null)}
+    />
+    {scene.nodes.map((node, index) => {
+      const centerX = node.frame.x + node.frame.width / 2;
+      const centerY = node.frame.y + node.frame.height / 2;
+      const draggable = movableSignature[index] === '1';
+      return (
+        <Shape
+          key={node.id}
+          ref={instance => {
+            if (instance) shapeRefs.current.set(node.id, instance);
+            else shapeRefs.current.delete(node.id);
+          }}
+          name={node.id}
+          x={centerX}
+          y={centerY}
+          offsetX={node.frame.width / 2}
+          offsetY={node.frame.height / 2}
+          width={node.frame.width}
+          height={node.frame.height}
+          rotation={node.frame.rotation}
+          fill="transparent"
+          draggable={draggable}
+          onMouseDown={e => {
+            if (e.evt?.button !== undefined && e.evt.button !== 0) return;
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onTouchStart={e => {
+            if (e.evt?.touches && e.evt.touches.length > 1) return;
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onTap={e => {
+            e.cancelBubble = true;
+            latest.current.onSelect?.(node.id);
+          }}
+          onDblClick={e => {
+            e.cancelBubble = true;
+            if (node.type === 'text' || node.textIds.length > 0) {
+              latest.current.onRequestTextEdit?.(node.id);
+            }
+          }}
+          onDragStart={e => {
+            if (
+              gestureRef.current !== null
+              || transformerRef.current?.isTransforming?.()
+              || (e.evt?.buttons !== undefined && (e.evt.buttons & 1) === 0)
+              || (e.evt?.touches && e.evt.touches.length > 1)
+              || !latest.current.isMovable(node)
+            ) {
+              e.target.stopDrag();
+              e.target.position({ x: centerX, y: centerY });
+              return;
+            }
+            latest.current.beginGesture({
+              kind: 'drag',
+              id: node.id,
+              slideId: scene.slideId,
+              ownerKey,
+              policyKey,
+              revision,
+              geometry: { ...node.geometry },
+              startCenterX: centerX,
+              startCenterY: centerY,
+              konvaNode: e.target,
+            });
+          }}
+          onDragMove={() => {
+            latest.current.ensureGestureCache();
+          }}
+          onDragEnd={e => {
+            if (gestureRef.current?.kind !== 'drag' || gestureRef.current.konvaNode !== e.target) {
+              return;
+            }
+            const g = latest.current.endGesture();
+            if (!e.target.getStage() || !g) {
+              return;
+            }
+            if (
+              g.stale
+              || g.id !== node.id
+              || g.id !== latest.current.selectionId
+              || g.ownerKey !== ownerKey
+              || g.policyKey !== policyKey
+              || g.slideId !== scene.slideId
+              || g.revision !== revision
+              || !latest.current.isMovable(node)
+            ) {
+              e.target.position({ x: centerX, y: centerY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Move could not be applied.'));
+              } catch {
+                return;
+              }
+              return;
+            }
+            const dx = Math.round((e.target.x() - g.startCenterX) * EMU_PER_PX);
+            const dy = Math.round((e.target.y() - g.startCenterY) * EMU_PER_PX);
+            if (dx === 0 && dy === 0) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.getLayer()?.batchDraw();
+              return;
+            }
+            const nextX = g.geometry.x + dx;
+            const nextY = g.geometry.y + dy;
+            if (!Number.isSafeInteger(nextX) || !Number.isSafeInteger(nextY)) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Invalid geometry coordinates.'));
+              } catch {
+                return;
+              }
+              return;
+            }
+            let committed = false;
+            try {
+              const result = latest.current.onMove?.({
+                slideId: g.slideId,
+                objectId: g.id,
+                geometry: { ...g.geometry, x: nextX, y: nextY },
+                expectedRevision: g.revision,
+              });
+              committed = isCommitted(result);
+            } catch {
+              committed = false;
+            }
+            if (!committed) {
+              e.target.position({ x: g.startCenterX, y: g.startCenterY });
+              e.target.scale({ x: 1, y: 1 });
+              e.target.getLayer()?.batchDraw();
+              try {
+                latest.current.onError?.(new Error('Move could not be applied.'));
+              } catch {
+                return;
+              }
+            }
+          }}
+          sceneFunc={ctx => {
+            paintCanonicalNode(ctx._context, node, latest.current.getEnv(), { omitText: node.id === editingObjectId });
+          }}
+          hitFunc={(ctx, shape) => {
+            ctx.beginPath();
+            if (node.hitShape === 'ellipse') {
+              ctx.ellipse(
+                node.frame.width / 2,
+                node.frame.height / 2,
+                node.frame.width / 2,
+                node.frame.height / 2,
+                0,
+                0,
+                Math.PI * 2,
+              );
+            } else {
+              ctx.rect(0, 0, node.frame.width, node.frame.height);
+            }
+            ctx.closePath();
+            ctx.fillStrokeShape(shape);
+          }}
+        />
+      );
+    })}
+  </>);
+});
+
 export default function KonvaStage({
   scene,
   revision,
@@ -70,6 +265,10 @@ export default function KonvaStage({
   const bgRectRef = useRef(null);
   const transformerRef = useRef(null);
   const shapeRefs = useRef(new Map());
+  const latest = useRef(null);
+  // Movability is the only per-node render input that comes from callbacks whose identity changes every
+  // render (readOnly/canMove), so the layer keys on a value signature instead of those functions.
+  const movableSignature = scene.nodes.map(node => (isMovable(node) ? '1' : '0')).join('');
   const staticCacheRef = useRef(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
@@ -638,6 +837,29 @@ export default function KonvaStage({
     }
   }
 
+  // Latest-props ref: every handler inside the memoized scene layer reads live values from here
+  // instead of closing over them, so a selection change never needs to re-render that layer.
+  // Refreshed after commit instead of during render: React can run this body and then discard the
+  // render (a transition that suspends), and a handler must never act on props that never committed.
+  // The first render seeds the ref because react-konva's own layout effects paint the scene before
+  // this component's effects run — and that seed is only ever replaced by committed values.
+  const latestProps = {
+    selectionId,
+    getEnv,
+    isMovable,
+    onSelect,
+    onRequestTextEdit,
+    onMove,
+    onError,
+    beginGesture,
+    endGesture,
+    ensureGestureCache,
+  };
+  if (latest.current === null) latest.current = latestProps;
+  useLayoutEffect(() => {
+    latest.current = latestProps;
+  });
+
   const selectedNode = scene.nodes.find(n => n.id === selectionId) ?? null;
   const selectedMovable = selectedNode ? isMovable(selectedNode) : false;
   const selectedRotatable = selectedNode ? isRotatable(selectedNode) : false;
@@ -676,180 +898,19 @@ export default function KonvaStage({
         onPointerDown={handleStagePointerDown}
       >
         <Layer>
-          <Rect
-            ref={bgRectRef}
-            x={0}
-            y={0}
-            width={scene.width}
-            height={scene.height}
-            fill={scene.background}
-            onClick={() => onSelect?.(null)}
-            onTap={() => onSelect?.(null)}
+          <SceneContent
+            scene={scene}
+            movableSignature={movableSignature}
+            revision={revision}
+            ownerKey={ownerKey}
+            policyKey={policyKey}
+            latest={latest}
+            shapeRefs={shapeRefs}
+            bgRectRef={bgRectRef}
+            gestureRef={gestureRef}
+            transformerRef={transformerRef}
+            editingObjectId={editingObjectId}
           />
-          {scene.nodes.map(node => {
-            const centerX = node.frame.x + node.frame.width / 2;
-            const centerY = node.frame.y + node.frame.height / 2;
-            const movable = isMovable(node);
-            return (
-              <Shape
-                key={node.id}
-                ref={instance => {
-                  if (instance) shapeRefs.current.set(node.id, instance);
-                  else shapeRefs.current.delete(node.id);
-                }}
-                name={node.id}
-                x={centerX}
-                y={centerY}
-                offsetX={node.frame.width / 2}
-                offsetY={node.frame.height / 2}
-                width={node.frame.width}
-                height={node.frame.height}
-                rotation={node.frame.rotation}
-                fill="transparent"
-                draggable={movable}
-                onMouseDown={e => {
-                  if (e.evt?.button !== undefined && e.evt.button !== 0) return;
-                  e.cancelBubble = true;
-                  onSelect?.(node.id);
-                }}
-                onTouchStart={e => {
-                  if (e.evt?.touches && e.evt.touches.length > 1) return;
-                  e.cancelBubble = true;
-                  onSelect?.(node.id);
-                }}
-                onTap={e => {
-                  e.cancelBubble = true;
-                  onSelect?.(node.id);
-                }}
-                onDblClick={e => {
-                  e.cancelBubble = true;
-                  if (node.type === 'text' || node.textIds.length > 0) {
-                    onRequestTextEdit?.(node.id);
-                  }
-                }}
-                onDragStart={e => {
-                  if (
-                    gestureRef.current !== null
-                    || transformerRef.current?.isTransforming?.()
-                    || (e.evt?.buttons !== undefined && (e.evt.buttons & 1) === 0)
-                    || (e.evt?.touches && e.evt.touches.length > 1)
-                    || !isMovable(node)
-                  ) {
-                    e.target.stopDrag();
-                    e.target.position({ x: centerX, y: centerY });
-                    return;
-                  }
-                  beginGesture({
-                    kind: 'drag',
-                    id: node.id,
-                    slideId: scene.slideId,
-                    ownerKey,
-                    policyKey,
-                    revision,
-                    geometry: { ...node.geometry },
-                    startCenterX: centerX,
-                    startCenterY: centerY,
-                    konvaNode: e.target,
-                  });
-                }}
-                onDragMove={() => {
-                  ensureGestureCache();
-                }}
-                onDragEnd={e => {
-                  if (gestureRef.current?.kind !== 'drag' || gestureRef.current.konvaNode !== e.target) {
-                    return;
-                  }
-                  const g = endGesture();
-                  if (!e.target.getStage() || !g) {
-                    return;
-                  }
-                  if (
-                    g.stale
-                    || g.id !== node.id
-                    || g.id !== selectionId
-                    || g.ownerKey !== ownerKey
-                    || g.policyKey !== policyKey
-                    || g.slideId !== scene.slideId
-                    || g.revision !== revision
-                    || !isMovable(node)
-                  ) {
-                    e.target.position({ x: centerX, y: centerY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      onError?.(new Error('Move could not be applied.'));
-                    } catch {
-                      return;
-                    }
-                    return;
-                  }
-                  const dx = Math.round((e.target.x() - g.startCenterX) * EMU_PER_PX);
-                  const dy = Math.round((e.target.y() - g.startCenterY) * EMU_PER_PX);
-                  if (dx === 0 && dy === 0) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.getLayer()?.batchDraw();
-                    return;
-                  }
-                  const nextX = g.geometry.x + dx;
-                  const nextY = g.geometry.y + dy;
-                  if (!Number.isSafeInteger(nextX) || !Number.isSafeInteger(nextY)) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      onError?.(new Error('Invalid geometry coordinates.'));
-                    } catch {
-                      return;
-                    }
-                    return;
-                  }
-                  let committed = false;
-                  try {
-                    const result = onMove?.({
-                      slideId: g.slideId,
-                      objectId: g.id,
-                      geometry: { ...g.geometry, x: nextX, y: nextY },
-                      expectedRevision: g.revision,
-                    });
-                    committed = isCommitted(result);
-                  } catch {
-                    committed = false;
-                  }
-                  if (!committed) {
-                    e.target.position({ x: g.startCenterX, y: g.startCenterY });
-                    e.target.scale({ x: 1, y: 1 });
-                    e.target.getLayer()?.batchDraw();
-                    try {
-                      onError?.(new Error('Move could not be applied.'));
-                    } catch {
-                      return;
-                    }
-                  }
-                }}
-                sceneFunc={ctx => {
-                  paintCanonicalNode(ctx._context, node, getEnv(), { omitText: node.id === editingObjectId });
-                }}
-                hitFunc={(ctx, shape) => {
-                  ctx.beginPath();
-                  if (node.hitShape === 'ellipse') {
-                    ctx.ellipse(
-                      node.frame.width / 2,
-                      node.frame.height / 2,
-                      node.frame.width / 2,
-                      node.frame.height / 2,
-                      0,
-                      0,
-                      Math.PI * 2,
-                    );
-                  } else {
-                    ctx.rect(0, 0, node.frame.width, node.frame.height);
-                  }
-                  ctx.closePath();
-                  ctx.fillStrokeShape(shape);
-                }}
-              />
-            );
-          })}
         </Layer>
         <Layer listening={selectedMovable}>
           {selectedNode && !selectedMovable && (
@@ -921,6 +982,7 @@ export default function KonvaStage({
               if (gestureRef.current?.kind !== 'transform') {
                 return;
               }
+              // The parent reads its own functions directly; only the memoized layer needs the ref.
               const g = endGesture();
               const target = e.target;
               if (!target?.getStage?.()) {

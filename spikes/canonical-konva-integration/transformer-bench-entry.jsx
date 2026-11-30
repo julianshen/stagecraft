@@ -367,6 +367,9 @@ window.__runKonvaTransformerBench = async () => {
     document.body.appendChild(host);
     const root = createRoot(host);
 
+    // The paint spy must come off even when a sample throws, or a later case in the same page
+    // measures through a patch that was never restored.
+    let restoreDrawScene = null;
     try {
       let currentSelectionId = null;
       // Stable identities, as PresentationEditor memoizes them: a fresh ownerKey or
@@ -541,17 +544,56 @@ window.__runKonvaTransformerBench = async () => {
       const firstMoveFrameMs = [];
       const selectionLatencyMs = [];
       const selectionRenderTaskMs = [];
+      const attributedPaintMs = [];
+      const selectionAttachMs = [];
+      // KonvaStage schedules the overlay repaint (Transformer batchDraw) for the next frame, so the
+      // Transformer attaching does not mean the selection's overlay draw has landed. Samples that
+      // needed an extra wait, and samples where the bounded wait timed out, are counted here.
+      let overlayWaitSamples = 0;
+      let overlayWaitTimeouts = 0;
+      const overlayWaitReasons = [];
+      const selectionPaintMs = [];
+      const forcedDrawMs = [];
       let bracketProbe = null;
+
+      // Per-layer paint attribution: every layer.drawScene during the selection window is recorded,
+      // and the bench's own forced draw+flush is tagged so it can be excluded from the paint number.
+      const paintLog = [];
+      let paintWindowStart = 0;
+      let inForcedDraw = false;
+      const originalDrawScene = Konva.Layer.prototype.drawScene;
+      restoreDrawScene = () => { Konva.Layer.prototype.drawScene = originalDrawScene; };
+      Konva.Layer.prototype.drawScene = function patchedDrawScene(...args) {
+        const stage = this.getStage?.();
+        const layerIndex = stage ? stage.getLayers().indexOf(this) : -1;
+        const started = paintWindowStart && layerIndex >= 0 ? performance.now() : 0;
+        try {
+          return originalDrawScene.apply(this, args);
+        } finally {
+          if (started) {
+            // A capture (gesture prewarm / static slice) draws this layer into an offscreen canvas:
+            // Node.toCanvas passes that canvas as the first argument, so the target canvas says
+            // which kind of draw it is — no stack sniffing.
+            const capture = Boolean(args[0]) && args[0] !== this.getCanvas();
+            paintLog.push({ layer: layerIndex, ms: performance.now() - started, forced: inForcedDraw, capture });
+          }
+        }
+      };
       let memory = null;
       for (let i = 0; i < 20; i++) {
         await selectByPress(initialId);
         const pointerId = i + 200;
         let pos = null;
         const pressStart = performance.now();
+        paintLog.length = 0;
+        paintWindowStart = pressStart;
         pointerDownFrameMs.push(timed(() => {
           pos = pressAt(targetId, pointerId);
+          // This draw is the bench's own: tag it so it is never attributed to the selection.
+          inForcedDraw = true;
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
+          inForcedDraw = false;
         }).ms);
         const pressEndedAt = performance.now();
         // The bare stage selects inside the press (its host re-renders through flushSync); the
@@ -582,10 +624,53 @@ window.__runKonvaTransformerBench = async () => {
             throw new Error(`Timed out waiting for the Transformer on ${targetId} after the editor press`);
           }
           const detectedMs = performance.now() - pressStart;
+          selectionAttachMs.push(Number(detectedMs.toFixed(3)));
+          // The attribution window must stay open until the overlay repaint the selection caused has
+          // actually been drawn to the on-screen overlay canvas — the Transformer attaching only
+          // schedules it. Wait on frames (draws run in rAF), bounded, and count both outcomes; this
+          // happens before the bench's own forced draw so nothing is confused with it.
+          const overlayDrawn = () => paintLog.some(entry => !entry.forced && !entry.capture && entry.layer === 1);
+          if (!overlayDrawn()) {
+            overlayWaitSamples += 1;
+            let waited = 0;
+            for (let frame = 0; frame < 8 && !overlayDrawn(); frame++) {
+              await nextFrame();
+              waited += 1;
+            }
+            if (!overlayDrawn()) {
+              overlayWaitTimeouts += 1;
+              overlayWaitReasons.push(`sample ${i}: no on-screen overlay draw within ${waited} frames`);
+            }
+          }
+          const paint = paintLog.filter(entry => !entry.forced && !entry.capture);
+          // Invariant: a selection sample that never repainted the overlay would silently hold an
+          // attributed paint that excludes the draw the selection exists to cause.
+          if (paint.filter(entry => entry.layer === 1).length < 1) {
+            throw new Error(`Selection sample ${i} recorded no on-screen overlay draw`);
+          }
+          const sceneMs = Number(paint.filter(entry => entry.layer === 0).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
+          const overlayMs = Number(paint.filter(entry => entry.layer === 1).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
+          selectionPaintMs.push({
+            sceneMs,
+            overlayMs,
+            sceneDraws: paint.filter(entry => entry.layer === 0).length,
+            overlayDraws: paint.filter(entry => entry.layer === 1).length,
+            // Called out separately so a capture (KONVA-CACHE) or the bench's own forced draw can
+            // never be read as a selection repaint.
+            captureDraws: paintLog.filter(entry => entry.capture && !entry.forced).length,
+            forcedDraws: paintLog.filter(entry => entry.forced).length,
+          });
+          // The real work a selection costs, next to selectionRenderTaskMs (which adds the bench's
+          // own forced draw+flush and therefore is not a pure figure).
+          attributedPaintMs.push(Number((renderTaskMs + sceneMs + overlayMs).toFixed(3)));
+          inForcedDraw = true;
           const drawFlushMs = timed(() => {
             stage.draw();
             layer0Ctx.getImageData(0, 0, 1, 1);
           }).ms;
+          inForcedDraw = false;
+          forcedDrawMs.push(Number(drawFlushMs.toFixed(3)));
+          paintWindowStart = 0;
           selectionLatencyMs.push(Number((detectedMs + drawFlushMs).toFixed(3)));
           selectionRenderTaskMs.push(Number((renderTaskMs + drawFlushMs).toFixed(3)));
           if (!bracketProbe && renderTaskMs > 0.5) {
@@ -624,6 +709,9 @@ window.__runKonvaTransformerBench = async () => {
         // stay valid across samples.
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         release(pos, pointerId);
+        // Two frames so a repaint queued by the cancel (clearStaticCache batchDraws the scene layer)
+        // cannot land inside the next sample's paint window.
+        await nextFrame();
         await nextFrame();
       }
 
@@ -640,10 +728,26 @@ window.__runKonvaTransformerBench = async () => {
         firstMoveFrameMs: stats(firstMoveFrameMs),
         selectionLatencyMs: selectionLatencyMs.length > 0 ? stats(selectionLatencyMs) : null,
         selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
+        // renderTaskMs + the scene and overlay paint the selection actually caused.
+        attributedPaintMs: attributedPaintMs.length > 0 ? stats(attributedPaintMs) : null,
+        // Samples whose attribution window had to wait for the selection's overlay draw, and the
+        // ones where the bounded wait expired (with the reason).
+        overlayWait: { samples: overlayWaitSamples, timeouts: overlayWaitTimeouts, reasons: overlayWaitReasons },
+        selectionAttachMs: selectionAttachMs.length > 0 ? stats(selectionAttachMs) : null,
+        selectionPaint: selectionPaintMs.length > 0 ? {
+          sceneMs: stats(selectionPaintMs.map(sample => sample.sceneMs)),
+          overlayMs: stats(selectionPaintMs.map(sample => sample.overlayMs)),
+          sceneDraws: stats(selectionPaintMs.map(sample => sample.sceneDraws)),
+          overlayDraws: stats(selectionPaintMs.map(sample => sample.overlayDraws)),
+          captureDraws: stats(selectionPaintMs.map(sample => sample.captureDraws)),
+          forcedDraws: stats(selectionPaintMs.map(sample => sample.forcedDraws)),
+        } : null,
+        forcedDrawMs: forcedDrawMs.length > 0 ? stats(forcedDrawMs) : null,
         bracketProbe,
         memory,
       };
     } finally {
+      restoreDrawScene?.();
       flushSync(() => root.unmount());
       host.remove();
     }
