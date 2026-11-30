@@ -91,7 +91,7 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', text = 'Canvas text', color, bold, italic, alignment, paragraphStyle, bodyLayout, size, themeFonts, position = { x: 100, y: 80 }, allowUnsupported = false, unformatted = false } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', eastAsianTypeface, complexScriptTypeface, text = 'Canvas text', color, bold, italic, alignment, paragraphStyle, bodyLayout, size, themeFonts, position = { x: 100, y: 80 }, allowUnsupported = false, unformatted = false } = {}) {
   const object = {
     id: 'text-1',
     type,
@@ -100,7 +100,7 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObj
     extensions: { stagecraftAuthored: true },
     ...(bodyLayout ? { bodyLayout } : {}),
     text: { paragraphs: [{ id: 'p1', ...(alignment || paragraphStyle ? { style: { ...(paragraphStyle ?? {}), ...(alignment ? { alignment } : {}) } } : {}), runs: [
-      { id: 'r1', text, editable: true, style: unformatted ? {} : { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
+      { id: 'r1', text, editable: true, style: unformatted ? {} : { typeface, ...(eastAsianTypeface ? { eastAsian: eastAsianTypeface } : {}), ...(complexScriptTypeface ? { complexScript: complexScriptTypeface } : {}), sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
       ...(multiRun ? [{ id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] : []),
     ] }, ...(multiParagraph ? [{ id: 'p2', runs: [{ id: 'r3', text: 'Second paragraph', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] : [])] },
   };
@@ -311,6 +311,106 @@ describe('Konva inline text editing', () => {
       expect(editor.getSnapshot().revision).toBe(revision);
       expect(readCanvasInkBox(objectNode).count).toBe(before.count);
     } finally { act(() => editor.dispose()); view.unmount(); }
+  });
+
+  it.each([{ zoomValue: 100 }, { zoomValue: 400 }])('routes a mixed-script run to the Konva inspector at $zoomValue% zoom', async ({ zoomValue }) => {
+    const editor = makeEditor({
+      text: 'A漢العربية',
+      typeface: 'Stagecraft Latin Face',
+      eastAsianTypeface: 'Stagecraft East Asian Face',
+      complexScriptTypeface: 'Stagecraft Complex Script Face',
+    });
+    const document = editor.getSnapshot().document;
+    const sceneResult = buildCanonicalScene(document, document.slides[0].id);
+    expect(sceneResult.status).toBe('ready');
+    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
+    try {
+      await waitForKonvaCanvas(view.container, sceneResult.scene);
+      const Konva = (await import('konva/lib/Core.js')).default;
+      const stage = getStageForContainer(Konva, view.container);
+      if (zoomValue !== 100) {
+        fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+        const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
+        fireEvent.keyDown(zoom, { key: 'Enter' });
+        await waitFor(() => expect(stage.scaleX()).toBeCloseTo(zoomValue / 100));
+      }
+      const objectNode = stage.findOne('.text-1');
+      let before;
+      await waitFor(() => {
+        before = readCanvasInkBox(objectNode);
+        expect(before.count).toBeGreaterThan(0);
+      });
+      const revision = editor.getSnapshot().revision;
+      act(() => objectNode.fire('dblclick', { evt: new MouseEvent('dblclick') }));
+
+      expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+      expect(editor.getSnapshot().revision).toBe(revision);
+      expect(readCanvasInkBox(objectNode).count).toBe(before.count);
+    } finally { act(() => editor.dispose()); view.unmount(); }
+  });
+
+  it.each([{ zoomValue: 100 }, { zoomValue: 400 }])('keeps a pure CJK run inline with its East Asian face at $zoomValue% zoom', async ({ zoomValue }) => {
+    const view = await mount({
+      text: '漢字', typeface: 'Stagecraft Latin Face', eastAsianTypeface: 'Stagecraft East Asian Face',
+      complexScriptTypeface: 'Stagecraft Complex Script Face',
+    });
+    try {
+      if (zoomValue !== 100) {
+        fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+        const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
+        fireEvent.keyDown(zoom, { key: 'Enter' });
+      }
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      expect(getComputedStyle(editor).fontFamily).toContain('Stagecraft East Asian Face');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it.each([
+    { anchor: 'middle', zoomValue: 100 }, { anchor: 'middle', zoomValue: 400 },
+    { anchor: 'bottom', zoomValue: 100 }, { anchor: 'bottom', zoomValue: 400 },
+  ])('recomputes the $anchor-anchored inline baseline from the draft at $zoomValue% zoom', async ({ anchor, zoomValue }) => {
+    const view = await mount({ text: 'Short', bodyLayout: { anchor } });
+    try {
+      if (zoomValue !== 100) {
+        fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+        const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+        fireEvent.change(zoom, { target: { value: String(zoomValue) } });
+        fireEvent.keyDown(zoom, { key: 'Enter' });
+      }
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const beforePadding = Number.parseFloat(getComputedStyle(editor).paddingTop);
+      const docSnapshot = view.editor.getSnapshot().document;
+      const scene = buildCanonicalScene(docSnapshot, docSnapshot.slides[0].id).scene;
+      const node = scene.nodes[0];
+      const paintText = node.paint.text;
+      const draftText = 'This longer draft wraps onto a second line in this text frame';
+      const metricsFor = value => {
+        const body = {
+          ...paintText.body,
+          paragraphs: paintText.body.paragraphs.map(paragraph => ({
+            ...paragraph,
+            runs: paragraph.runs.map((run, index) => index === 0 ? { ...run, text: value } : run),
+          })),
+        };
+        return canonicalInlineTextMetrics(globalThis.document.createElement('canvas').getContext('2d'), body, node.frame.width, node.frame.height, paintText.theme);
+      };
+      const beforeMetrics = metricsFor('Short');
+      const afterMetrics = metricsFor(draftText);
+      expect(Math.abs(afterMetrics.baselinePx - beforeMetrics.baselinePx)).toBeGreaterThan(1);
+
+      fireEvent.change(editor, { target: { value: draftText } });
+      const expectedDelta = (afterMetrics.baselinePx - beforeMetrics.baselinePx) * zoomValue / 100;
+      await waitFor(() => {
+        const afterPadding = Number.parseFloat(getComputedStyle(editor).paddingTop);
+        expect(afterPadding - beforePadding).toBeCloseTo(expectedDelta, 1);
+      });
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
   it('keeps per-run editing available in the SVG fallback for a canvas-requested bulleted slide', async () => {
