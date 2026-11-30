@@ -49,8 +49,9 @@ const singleEditableTextRun = object => {
   const hasUnsupportedLayout = (style.bullet && style.bullet.type !== 'none')
     || (style.level ?? 0) > 0
     || ['indentStart', 'indentEnd', 'firstLineIndent'].some(key => Number.isFinite(style[key]) && style[key] !== 0);
+  const hasNonWrappingBody = object?.bodyLayout?.wrap === 'none';
   const runs = paragraph?.runs;
-  return object?.type === 'text' && !hasUnsupportedLayout && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
+  return object?.type === 'text' && !hasUnsupportedLayout && !hasNonWrappingBody && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
 };
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
