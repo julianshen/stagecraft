@@ -917,6 +917,7 @@ function Artwork({
           <foreignObject x={x} y={y} width={width} height={h}>
             <InlineRunEditor
               draft={inlineEdit.draft}
+              commitOnEnter={inlineEdit.externalConflict}
               onChange={onInlineDraftChange}
               onCommit={onInlineCommit}
               onCancel={onInlineCancel}
@@ -931,7 +932,7 @@ function Artwork({
     })}
   </svg>;
 }
-function InlineRunEditor({ draft, onChange, onCommit, onCancel }) {
+function InlineRunEditor({ draft, commitOnEnter = false, onChange, onCommit, onCancel }) {
   const ref = useRef(null);
   const composingRef = useRef(false);
   const skipNextBlurRef = useRef(false);
@@ -967,6 +968,10 @@ function InlineRunEditor({ draft, onChange, onCommit, onCancel }) {
           skipNextBlurRef.current = true;
           onCancel();
         } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault();
+          skipNextBlurRef.current = true;
+          onCommit();
+        } else if (commitOnEnter && event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           skipNextBlurRef.current = true;
           onCommit();
@@ -1284,7 +1289,8 @@ export function PresentationCanvas({
     const liveRun = liveObject?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.id === current.runId);
     if (commit && current.editor === ui.editor && current.source === ui.source && !ui.readOnly
       && ui.can('existing-run-text') && liveRun && liveRun.editable !== false && current.draft !== current.initialText) {
-      if (!ui.setRunText(current.runId, current.draft, current.startRevision)) return;
+      const expectedRevision = current.externalConflict ? ui.snapshot.revision : current.startRevision;
+      if (!ui.setRunText(current.runId, current.draft, expectedRevision)) return;
     }
     inlineEditRef.current = null;
     setInlineEdit(null);
@@ -1309,7 +1315,7 @@ export function PresentationCanvas({
         const next = { ...current, externalConflict: true };
         inlineEditRef.current = next;
         setInlineEdit(next);
-        ui.reportError(new Error('This text changed elsewhere. Your draft is preserved; commit will be checked against its captured revision.'));
+        ui.reportError(new Error('This text was changed elsewhere. Press Enter to replace it with your text, or Escape to keep the other change.'));
       } else {
         const runChanged = liveRun.text !== current.initialText;
         const next = {
