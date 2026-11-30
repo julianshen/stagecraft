@@ -1,13 +1,23 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, act } from '@testing-library/react';
 import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
-import { getStageForContainer } from '../../test/browserTestUtils.js';
+import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { EMU_PER_PX } from './transformGeometry.js';
 import '../PresentationEditor.css';
 
-const PX = 9525;
+// The shell lays its canvas out from its container's height, so the test host has to carry one.
+const hostStyle = document.createElement('style');
+hostStyle.textContent = '.stagecraft-presentation-workspace { height: 700px !important; } .stagecraft-presentation-canvas { height: 700px !important; }';
+beforeEach(() => document.head.append(hostStyle));
+afterEach(() => {
+  cleanup();
+  hostStyle.remove();
+});
+
+const HOST_SIZE = { width: 900, height: 620, position: 'relative' };
 
 function makeRect(id, xPt, yPt, wPt, hPt, extra = {}) {
   return {
@@ -15,7 +25,7 @@ function makeRect(id, xPt, yPt, wPt, hPt, extra = {}) {
     type: 'shape',
     shape: 'rect',
     fill: '#0ea5e9',
-    geometry: { x: xPt * PX, y: yPt * PX, width: wPt * PX, height: hPt * PX, rotation: 0 },
+    geometry: { x: xPt * EMU_PER_PX, y: yPt * EMU_PER_PX, width: wPt * EMU_PER_PX, height: hPt * EMU_PER_PX, rotation: 0 },
     extensions: { stagecraftAuthored: true },
     ...extra,
   };
@@ -25,7 +35,9 @@ function makeText(id, xPt, yPt, text = 'Text') {
   return {
     id,
     type: 'text',
-    geometry: { x: xPt * PX, y: yPt * PX, width: 160 * PX, height: 80 * PX, rotation: 0 },
+    geometry: {
+      x: xPt * EMU_PER_PX, y: yPt * EMU_PER_PX, width: 160 * EMU_PER_PX, height: 80 * EMU_PER_PX, rotation: 0,
+    },
     extensions: { stagecraftAuthored: true },
     text: { paragraphs: [{ id: `${id}-p`, runs: [{ id: `${id}-r`, text, editable: true, style: { typeface: 'Arial', sz: '1800', color: '#111827' }, extensions: { stagecraftAuthored: true } }] }] },
   };
@@ -36,10 +48,16 @@ function sceneWith(objects) {
   return buildCanonicalScene(doc, 's1').scene;
 }
 
-const hostStyle = document.createElement('style');
-hostStyle.textContent = '.stagecraft-presentation-workspace { height: 700px !important; } .stagecraft-presentation-canvas { height: 700px !important; }';
-document.head.append(hostStyle);
-afterEach(() => cleanup());
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+async function waitForStage(container, scene) {
+  // waitForKonvaCanvas also waits for the viewport-sized stage, so a pending resize redraw cannot
+  // land inside a later spy window.
+  await waitForKonvaCanvas(container, scene);
+  const stage = await waitFor(() => getStageForContainer(Konva, container), { timeout: 8000 });
+  await nextFrame();
+  return stage;
+}
 
 async function mountShell({
   scene = sceneWith([makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60)]),
@@ -57,31 +75,31 @@ async function mountShell({
     readOnly, canMove, canRotate: () => true, isGestureActiveRef, onSelect: () => {}, onMove, onError,
   };
   const result = render(
-    <div style={{ width: 900, height: 620, position: 'relative' }}>
+    <div style={HOST_SIZE}>
       <KonvaSurfaceShell {...props} />
     </div>,
   );
-  const stage = await waitFor(() => {
-    const found = Konva.stages.find(candidate => result.container.contains(candidate.content));
-    if (!found || found.getLayers().length < 2) throw new Error('stage not ready');
-    return found;
-  }, { timeout: 8000 });
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const stage = await waitForStage(result.container, scene);
   return { ...result, props, stage };
 }
 
-const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+/** Re-render the mounted shell with one or more props replaced. */
+const rerenderShell = (view, overrides = {}) => act(() => {
+  view.rerender(
+    <div style={HOST_SIZE}>
+      <KonvaSurfaceShell {...view.props} {...overrides} />
+    </div>,
+  );
+});
 
-function spyDraws(stage, stacks = []) {
+function spyDraws(stage) {
   const layers = stage.getLayers();
   const counts = { scene: 0, overlay: 0 };
   const original = Konva.Layer.prototype.drawScene;
   const spy = vi.spyOn(Konva.Layer.prototype, 'drawScene').mockImplementation(function patched(...args) {
     const index = layers.indexOf(this);
-    if (index === 0) {
-      counts.scene += 1;
-      if (stacks.length < 3) stacks.push(new Error('scene-draw').stack);
-    } else if (index === 1) counts.overlay += 1;
+    if (index === 0) counts.scene += 1;
+    else if (index === 1) counts.overlay += 1;
     return original.apply(this, args);
   });
   return { counts, restore: () => spy.mockRestore() };
@@ -93,13 +111,7 @@ describe('Konva selection re-render cost', () => {
     try {
       const spy = spyDraws(view.stage);
       try {
-        act(() => {
-          view.rerender(
-            <div style={{ width: 900, height: 620, position: 'relative' }}>
-              <KonvaSurfaceShell {...view.props} selectionId="b" />
-            </div>,
-          );
-        });
+        rerenderShell(view, { selectionId: 'b' });
         await nextFrame();
         expect(spy.counts.scene).toBe(0);
         // A selection change must repaint the overlay: `>= 1` is the point of the test, and a bare
@@ -121,13 +133,7 @@ describe('Konva selection re-render cost', () => {
       const edited = sceneWith([makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60, 'Edited text')]);
       const spy = spyDraws(view.stage);
       try {
-        act(() => {
-          view.rerender(
-            <div style={{ width: 900, height: 620, position: 'relative' }}>
-              <KonvaSurfaceShell {...view.props} scene={edited} revision={0} />
-            </div>,
-          );
-        });
+        rerenderShell(view, { scene: edited, revision: 0 });
         await nextFrame();
         expect(spy.counts.scene).toBeGreaterThanOrEqual(1);
       } finally {
@@ -144,13 +150,7 @@ describe('Konva selection re-render cost', () => {
     try {
       // Same scene object, new revision: the memoized layer must still re-render so the drag guards
       // capture the current revision instead of the one from its last render.
-      act(() => {
-        view.rerender(
-          <div style={{ width: 900, height: 620, position: 'relative' }}>
-            <KonvaSurfaceShell {...view.props} revision={7} />
-          </div>,
-        );
-      });
+      rerenderShell(view, { revision: 7 });
       await nextFrame();
       const aNode = view.stage.findOne('.a');
       act(() => {
@@ -199,13 +199,7 @@ describe('Konva selection re-render cost', () => {
     try {
       const spy = spyDraws(view.stage);
       try {
-        act(() => {
-          view.rerender(
-            <div style={{ width: 900, height: 620, position: 'relative' }}>
-              <KonvaSurfaceShell {...view.props} readOnly />
-            </div>,
-          );
-        });
+        rerenderShell(view, { readOnly: true });
         await nextFrame();
         expect(spy.counts.scene).toBeGreaterThanOrEqual(1);
       } finally {
@@ -224,13 +218,7 @@ describe('Konva selection re-render cost', () => {
     const view = await mountShell({ selectionId: 'a', onMove, onError });
     try {
       // Select B without changing the scene: the scene subtree must not re-render.
-      act(() => {
-        view.rerender(
-          <div style={{ width: 900, height: 620, position: 'relative' }}>
-            <KonvaSurfaceShell {...view.props} selectionId="b" />
-          </div>,
-        );
-      });
+      rerenderShell(view, { selectionId: 'b' });
       await nextFrame();
 
       const stage = view.stage;
@@ -247,7 +235,7 @@ describe('Konva selection re-render cost', () => {
       });
       expect(moves).toHaveLength(1);
       expect(moves[0].objectId).toBe('b');
-      expect(Math.round(moves[0].geometry.x)).toBeGreaterThan(260 * PX);
+      expect(Math.round(moves[0].geometry.x)).toBeGreaterThan(260 * EMU_PER_PX);
 
       // A drag on the previously selected node must be refused and restored.
       act(() => {
@@ -273,7 +261,8 @@ describe('Konva selection re-render cost through PresentationEditor', () => {
     const { documentPlugin, presentationPlugin, validateDocument } = await import('@stagecraft/core/document');
     const { EditorProvider } = await import('../EditorProvider.jsx');
     const { PresentationEditor } = await import('../PresentationEditor.jsx');
-    const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects: [makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60)] }] });
+    const objects = [makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60)];
+    const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects }] });
     const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
     const view = render(
       <EditorProvider editor={editor}>
@@ -281,12 +270,7 @@ describe('Konva selection re-render cost through PresentationEditor', () => {
       </EditorProvider>,
     );
     try {
-      const stage = await waitFor(() => {
-        const found = Konva.stages.find(candidate => view.container.contains(candidate.content));
-        if (!found || found.getLayers().length < 2) throw new Error('stage not ready');
-        return found;
-      }, { timeout: 8000 });
-      await nextFrame();
+      const stage = await waitForStage(view.container, sceneWith(objects));
       const spy = spyDraws(stage);
       try {
         act(() => {
