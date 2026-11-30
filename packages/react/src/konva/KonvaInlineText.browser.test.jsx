@@ -250,7 +250,7 @@ describe('Konva inline text editing', () => {
     const view = await mount({ paragraphStyle, allowUnsupported: true, surface: 'svg' });
     try {
       fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
-      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
       fireEvent.change(editor, { target: { value: 'Updated bullet text' } });
       fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
       const paragraph = view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0];
@@ -346,7 +346,7 @@ describe('Konva inline text editing', () => {
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Select object text-1' }));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       expect(editor.value).toBe('Canvas text');
 
       const getStage = async () => {
