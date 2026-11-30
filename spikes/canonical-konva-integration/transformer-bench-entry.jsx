@@ -544,6 +544,7 @@ window.__runKonvaTransformerBench = async () => {
       const firstMoveFrameMs = [];
       const selectionLatencyMs = [];
       const selectionRenderTaskMs = [];
+      const attributedPaintMs = [];
       const selectionAttachMs = [];
       const selectionPaintMs = [];
       const forcedDrawMs = [];
@@ -564,10 +565,10 @@ window.__runKonvaTransformerBench = async () => {
           return originalDrawScene.apply(this, args);
         } finally {
           if (started) {
-            // A capture (gesture prewarm / static slice) also drives layer.drawScene through
-            // Layer.toCanvas; that is KONVA-CACHE cost, not selection paint, so it is tagged and
-            // excluded from selectionPaint.
-            const capture = String(new Error().stack).includes('toCanvas');
+            // A capture (gesture prewarm / static slice) draws this layer into an offscreen canvas:
+            // Node.toCanvas passes that canvas as the first argument, so the target canvas says
+            // which kind of draw it is — no stack sniffing.
+            const capture = Boolean(args[0]) && args[0] !== this.getCanvas();
             paintLog.push({ layer: layerIndex, ms: performance.now() - started, forced: inForcedDraw, capture });
           }
         }
@@ -582,8 +583,11 @@ window.__runKonvaTransformerBench = async () => {
         paintWindowStart = pressStart;
         pointerDownFrameMs.push(timed(() => {
           pos = pressAt(targetId, pointerId);
+          // This draw is the bench's own: tag it so it is never attributed to the selection.
+          inForcedDraw = true;
           stage.draw();
           layer0Ctx.getImageData(0, 0, 1, 1);
+          inForcedDraw = false;
         }).ms);
         const pressEndedAt = performance.now();
         // The bare stage selects inside the press (its host re-renders through flushSync); the
@@ -616,12 +620,21 @@ window.__runKonvaTransformerBench = async () => {
           const detectedMs = performance.now() - pressStart;
           selectionAttachMs.push(Number(detectedMs.toFixed(3)));
           const paint = paintLog.filter(entry => !entry.forced && !entry.capture);
+          const sceneMs = Number(paint.filter(entry => entry.layer === 0).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
+          const overlayMs = Number(paint.filter(entry => entry.layer === 1).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3));
           selectionPaintMs.push({
-            sceneMs: Number(paint.filter(entry => entry.layer === 0).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3)),
-            overlayMs: Number(paint.filter(entry => entry.layer === 1).reduce((acc, entry) => acc + entry.ms, 0).toFixed(3)),
+            sceneMs,
+            overlayMs,
             sceneDraws: paint.filter(entry => entry.layer === 0).length,
             overlayDraws: paint.filter(entry => entry.layer === 1).length,
+            // Called out separately so a capture (KONVA-CACHE) or the bench's own forced draw can
+            // never be read as a selection repaint.
+            captureDraws: paintLog.filter(entry => entry.capture && !entry.forced).length,
+            forcedDraws: paintLog.filter(entry => entry.forced).length,
           });
+          // The real work a selection costs, next to selectionRenderTaskMs (which adds the bench's
+          // own forced draw+flush and therefore is not a pure figure).
+          attributedPaintMs.push(Number((renderTaskMs + sceneMs + overlayMs).toFixed(3)));
           inForcedDraw = true;
           const drawFlushMs = timed(() => {
             stage.draw();
@@ -687,12 +700,16 @@ window.__runKonvaTransformerBench = async () => {
         firstMoveFrameMs: stats(firstMoveFrameMs),
         selectionLatencyMs: selectionLatencyMs.length > 0 ? stats(selectionLatencyMs) : null,
         selectionRenderTaskMs: selectionRenderTaskMs.length > 0 ? stats(selectionRenderTaskMs) : null,
+        // renderTaskMs + the scene and overlay paint the selection actually caused.
+        attributedPaintMs: attributedPaintMs.length > 0 ? stats(attributedPaintMs) : null,
         selectionAttachMs: selectionAttachMs.length > 0 ? stats(selectionAttachMs) : null,
         selectionPaint: selectionPaintMs.length > 0 ? {
           sceneMs: stats(selectionPaintMs.map(sample => sample.sceneMs)),
           overlayMs: stats(selectionPaintMs.map(sample => sample.overlayMs)),
           sceneDraws: stats(selectionPaintMs.map(sample => sample.sceneDraws)),
           overlayDraws: stats(selectionPaintMs.map(sample => sample.overlayDraws)),
+          captureDraws: stats(selectionPaintMs.map(sample => sample.captureDraws)),
+          forcedDraws: stats(selectionPaintMs.map(sample => sample.forcedDraws)),
         } : null,
         forcedDrawMs: forcedDrawMs.length > 0 ? stats(forcedDrawMs) : null,
         bracketProbe,
