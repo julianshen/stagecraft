@@ -1,3 +1,4 @@
+import { Suspense, startTransition } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, act } from '@testing-library/react';
 import { createDocument } from '@stagecraft/core/document';
@@ -123,6 +124,51 @@ describe('Konva selection re-render cost', () => {
         spy.restore();
       }
     } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps handlers on committed props when a render is discarded', async () => {
+    // React runs a component body and can then throw the render away (a transition that suspends).
+    // The latest-props ref must survive that: a drag on the committed selection must still commit,
+    // and the selection from the discarded render must never reach a handler.
+    let release;
+    const gate = { promise: new Promise(resolve => { release = resolve; }), done: false };
+    function Suspender() {
+      if (!gate.done) throw gate.promise;
+      return null;
+    }
+    const moves = [];
+    const objects = [makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80)];
+    const scene = sceneWith(objects);
+    const baseProps = { scene, revision: 0, ownerKey: {}, policyKey: {}, zoom: 100, readOnly: false, canMove: () => true, canRotate: () => true, onSelect: () => {}, onError: () => {} };
+    const Harness = ({ selectionId, suspending }) => (
+      <div style={HOST_SIZE}>
+        <Suspense fallback={null}>
+          <KonvaSurfaceShell {...baseProps} selectionId={selectionId} onMove={payload => { moves.push(payload); return true; }} />
+          {suspending ? <Suspender /> : null}
+        </Suspense>
+      </div>
+    );
+    const view = render(<Harness selectionId="a" suspending={false} />);
+    try {
+      const stage = await waitForStage(view.container, scene);
+      act(() => {
+        startTransition(() => view.rerender(<Harness selectionId="b" suspending />));
+      });
+      // Nothing from that render committed: 'a' is still selected and must still be draggable.
+      const aNode = stage.findOne('.a');
+      act(() => {
+        aNode.fire('dragstart', { evt: { buttons: 1 }, target: aNode });
+        aNode.position({ x: aNode.x() + 40, y: aNode.y() });
+        aNode.fire('dragend', { evt: { buttons: 1 }, target: aNode });
+      });
+      expect(moves).toHaveLength(1);
+      expect(moves[0].objectId).toBe('a');
+    } finally {
+      gate.done = true;
+      release();
+      await nextFrame().catch(() => {});
       view.unmount();
     }
   });

@@ -274,7 +274,7 @@ export default function KonvaStage({
   const bgRectRef = useRef(null);
   const transformerRef = useRef(null);
   const shapeRefs = useRef(new Map());
-  const latest = useRef({});
+  const latest = useRef(null);
   // Movability is the only per-node render input that comes from callbacks whose identity changes every
   // render (readOnly/canMove), so the layer keys on a value signature instead of those functions.
   const movableSignature = scene.nodes.map(node => (isMovable(node) ? '1' : '0')).join('');
@@ -848,7 +848,11 @@ export default function KonvaStage({
 
   // Latest-props ref: every handler inside the memoized scene layer reads live values from here
   // instead of closing over them, so a selection change never needs to re-render that layer.
-  latest.current = {
+  // Refreshed after commit instead of during render: React can run this body and then discard the
+  // render (a transition that suspends), and a handler must never act on props that never committed.
+  // The first render seeds the ref because react-konva's own layout effects paint the scene before
+  // this component's effects run — and that seed is only ever replaced by committed values.
+  const latestProps = {
     selectionId,
     getEnv,
     isMovable,
@@ -860,6 +864,10 @@ export default function KonvaStage({
     endGesture,
     ensureGestureCache,
   };
+  if (latest.current === null) latest.current = latestProps;
+  useLayoutEffect(() => {
+    latest.current = latestProps;
+  });
 
   const selectedNode = scene.nodes.find(n => n.id === selectionId) ?? null;
   const selectedMovable = selectedNode ? isMovable(selectedNode) : false;
