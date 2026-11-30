@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor, act } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, act } from '@testing-library/react';
 import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
@@ -71,14 +71,16 @@ async function mountShell({
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-function spyDraws(stage) {
+function spyDraws(stage, stacks = []) {
   const layers = stage.getLayers();
   const counts = { scene: 0, overlay: 0 };
   const original = Konva.Layer.prototype.drawScene;
   const spy = vi.spyOn(Konva.Layer.prototype, 'drawScene').mockImplementation(function patched(...args) {
     const index = layers.indexOf(this);
-    if (index === 0) counts.scene += 1;
-    else if (index === 1) counts.overlay += 1;
+    if (index === 0) {
+      counts.scene += 1;
+      if (stacks.length < 3) stacks.push(new Error('scene-draw').stack);
+    } else if (index === 1) counts.overlay += 1;
     return original.apply(this, args);
   });
   return { counts, restore: () => spy.mockRestore() };
@@ -199,6 +201,44 @@ describe('Konva selection re-render cost', () => {
       expect(bNode.getAbsolutePosition().x).toBeGreaterThan(bStart.x);
       expect(errors.length).toBeGreaterThanOrEqual(1);
     } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe('Konva selection re-render cost through PresentationEditor', () => {
+  it('repaints only the overlay layer when the editor selection changes', async () => {
+    const { createEditor } = await import('@stagecraft/core/editor');
+    const { documentPlugin, presentationPlugin, validateDocument } = await import('@stagecraft/core/document');
+    const { EditorProvider } = await import('../EditorProvider.jsx');
+    const { PresentationEditor } = await import('../PresentationEditor.jsx');
+    const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects: [makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60)] }] });
+    const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    const view = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" showNotesPanel={false} style={{ width: 900, height: 620 }} />
+      </EditorProvider>,
+    );
+    try {
+      const stage = await waitFor(() => {
+        const found = Konva.stages.find(candidate => view.container.contains(candidate.content));
+        if (!found || found.getLayers().length < 2) throw new Error('stage not ready');
+        return found;
+      }, { timeout: 8000 });
+      await nextFrame();
+      const spy = spyDraws(stage);
+      try {
+        act(() => {
+          screen.getByRole('button', { name: 'Select object b' }).click();
+        });
+        await nextFrame();
+        expect(spy.counts.scene).toBe(0);
+        expect(spy.counts.overlay).toBeLessThanOrEqual(1);
+      } finally {
+        spy.restore();
+      }
+    } finally {
+      act(() => editor.dispose());
       view.unmount();
     }
   });
