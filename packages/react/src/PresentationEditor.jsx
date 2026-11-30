@@ -39,6 +39,16 @@ const PT = 12700;
 const emuToPt = emu => (emu === undefined ? '' : String(Math.round((emu / PT) * 100) / 100));
 const authored = object => object?.extensions?.stagecraftAuthored === true;
 const geometryEligible = object => !!object && ['text', 'shape', 'table', 'image', 'chart'].includes(object.type) && !!object.geometry && (authored(object) || object.extensions?.editableGeometry === true);
+const singleEditableTextRun = object => {
+  const paragraphs = object?.text?.paragraphs;
+  const runs = paragraphs?.length === 1 ? paragraphs[0]?.runs : null;
+  return object?.type === 'text' && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
+};
+const inlineEditRunExists = (document, edit) => document?.slides?.some(slide =>
+  slide.objects?.some(object => object.id === edit.objectId && object.text?.paragraphs?.some(paragraph =>
+    paragraph.runs?.some(run => run.id === edit.runId)
+  ))
+);
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
 function uuid() {
@@ -1268,18 +1278,21 @@ export function PresentationCanvas({
     inlineEditRef.current = next;
     setInlineEdit(next);
   }
-  function finishInlineEdit(commit) {
+  function finishInlineEdit(commit, restoreFocus = true) {
     const current = inlineEditRef.current;
     if (!current) return;
     inlineEditRef.current = null;
     setInlineEdit(null);
-    if (commit && current.editor === ui.editor && current.source === ui.source && current.draft !== current.initialText) {
+    const liveObject = ui.snapshot.document.slides?.flatMap(slide => slide.objects ?? []).find(object => object.id === current.objectId);
+    const liveRun = liveObject?.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.id === current.runId);
+    if (commit && current.editor === ui.editor && current.source === ui.source && !ui.readOnly
+      && ui.can('existing-run-text') && liveRun && liveRun.editable !== false && current.draft !== current.initialText) {
       ui.setRunText(current.runId, current.draft, current.startRevision);
     }
-    ui.canvasRef.current?.focus();
+    if (restoreFocus) ui.canvasRef.current?.focus();
   }
-  const commitInlineEdit = () => finishInlineEdit(true);
-  const cancelInlineEdit = () => finishInlineEdit(false);
+  const commitInlineEdit = (restoreFocus = true) => finishInlineEdit(true, restoreFocus);
+  const cancelInlineEdit = (restoreFocus = true) => finishInlineEdit(false, restoreFocus);
   function changeInlineDraft(draft) {
     const current = inlineEditRef.current;
     if (!current) return;
@@ -1289,19 +1302,21 @@ export function PresentationCanvas({
   }
   useEffect(() => {
     const current = inlineEditRef.current;
-    if (current && (
-      current.editor !== ui.editor || current.source !== ui.source || current.slideId !== ui.selection.slideId
-      || current.objectId !== ui.selection.objectId || ui.readOnly
-    )) {
-      inlineEditRef.current = null;
-      setInlineEdit(null);
+    if (current && (current.editor !== ui.editor || current.source !== ui.source || ui.readOnly
+      || !inlineEditRunExists(ui.snapshot.document, current))) cancelInlineEdit(false);
+  }, [ui.editor, ui.source, ui.readOnly, ui.snapshot.document, ui.snapshot.revision]);
+  const previousSlideRef = useRef(ui.activeSlide?.id);
+  useEffect(() => {
+    if (previousSlideRef.current !== ui.activeSlide?.id) {
+      previousSlideRef.current = ui.activeSlide?.id;
+      commitInlineEdit(false);
     }
-  }, [ui.editor, ui.source, ui.selection.slideId, ui.selection.objectId, ui.readOnly]);
+  }, [ui.activeSlide?.id]);
   const previousZoomRef = useRef(ui.zoom);
   useEffect(() => {
     if (previousZoomRef.current !== ui.zoom) {
       previousZoomRef.current = ui.zoom;
-      cancelInlineEdit();
+      commitInlineEdit(false);
     }
   }, [ui.zoom]);
   const [konvaCancelToken, setKonvaCancelToken] = useState(0);
@@ -1450,9 +1465,27 @@ export function PresentationCanvas({
 
   function handleRequestTextEdit(objectId) {
     const object = ui.activeSlide?.objects.find(candidate => candidate.id === objectId);
-    if (object?.type !== 'text' || !ui.can('existing-run-text')) return;
-    const firstRun = object.text?.paragraphs?.flatMap(paragraph => paragraph.runs ?? []).find(run => run.editable !== false);
-    if (firstRun) startInlineEdit(object, firstRun);
+    if (!object) return;
+    const singleRun = singleEditableTextRun(object);
+    if (singleRun && ui.can('existing-run-text')) {
+      startInlineEdit(object, singleRun);
+      return;
+    }
+    ui.selectObject(object.id);
+    requestAnimationFrame(() => {
+      const panels = [
+        ...(editorPanelRefs.get(ui.editor) ?? []),
+        ui.canvasRef.current?.closest('.stagecraft-presentation')?.querySelector('.stagecraft-presentation-attributes'),
+      ].filter(Boolean);
+      for (const panel of panels) {
+        const target = panel.querySelector('.stagecraft-presentation-run textarea:not([disabled]):not([readonly])')
+          ?? panel.querySelector('.stagecraft-presentation-run textarea:not([disabled])');
+        if (target) {
+          target.focus();
+          return;
+        }
+      }
+    });
   }
 
   return <section ref={ui.canvasRef} aria-label="Slide canvas" tabIndex="0" className={`stagecraft-presentation-canvas ${className}`} style={style} onKeyDown={keyboard} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}>
@@ -1482,7 +1515,7 @@ export function PresentationCanvas({
         onInlineDraftChange={changeInlineDraft}
         onInlineCommit={commitInlineEdit}
         onInlineCancel={cancelInlineEdit}
-        onViewportScroll={cancelInlineEdit}
+        onViewportScroll={() => commitInlineEdit(false)}
         onUseSvg={() => setSvgOverride(true)}
         onRenderError={() => {
           setKonvaRenderError(true);

@@ -42,7 +42,7 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
     >
       <textarea
         ref={inputRef}
-        aria-label="Text run 1"
+        aria-label="Edit text"
         className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
         style={{ left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.width}px`, height: `${frame.height}px`, transform: rotation ? `rotate(${rotation}deg)` : undefined }}
         value={value}
@@ -52,11 +52,7 @@ function KonvaInlineTextEditor({ scene, layout, frame, rotation = 0, scrollLeft 
         onCompositionStart={() => { composingRef.current = true; }}
         onCompositionEnd={() => { composingRef.current = false; }}
         onChange={event => onChange?.(event.target.value)}
-        onBlur={event => {
-          const target = event.relatedTarget;
-          if (target?.closest?.('.stagecraft-presentation-toolbar, .stagecraft-presentation-slides, .stagecraft-konva-controls')) onCancel?.();
-          else onCommit?.();
-        }}
+        onBlur={() => onCommit?.(false)}
         onKeyDown={event => {
           event.stopPropagation();
           if (composingRef.current || event.nativeEvent?.isComposing || event.keyCode === 229) return;
@@ -138,7 +134,7 @@ export default function KonvaSurfaceShell({
               aria-pressed={selectionId === node.id}
               onClick={() => onSelect?.(node.id)}
               onKeyDown={event => {
-                if (event.key === 'Enter' && node.type === 'text') {
+                if (event.key === 'Enter' && (node.type === 'text' || node.textIds.length > 0)) {
                   event.preventDefault();
                   onRequestTextEdit?.(node.id);
                 }

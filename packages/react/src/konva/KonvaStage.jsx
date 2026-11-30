@@ -725,7 +725,7 @@ export default function KonvaStage({
                 }}
                 onDblClick={e => {
                   e.cancelBubble = true;
-                  if (node.type === 'text') {
+                  if (node.type === 'text' || node.textIds.length > 0) {
                     onRequestTextEdit?.(node.id);
                   }
                 }}

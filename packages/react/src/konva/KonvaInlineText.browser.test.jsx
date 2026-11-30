@@ -30,7 +30,7 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, multiR
 
 async function mount(options) {
   const editor = makeEditor(options);
-  const result = render(<EditorProvider editor={editor}><PresentationEditor readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
+  const result = render(<EditorProvider editor={editor}><PresentationEditor readOnly={options?.readOnly} surface="konva" showToolbar showSlideList={options?.twoSlides ?? false} showAttributePanel={options?.showAttributePanel ?? false} showNotesPanel={false} style={{ width: 1000, height: 760 }} /></EditorProvider>);
   const canvas = await waitForKonvaCanvas(result.container, { width: 960, height: 540 });
   return { ...result, editor, canvas };
 }
@@ -133,28 +133,28 @@ describe('Konva inline text editing', () => {
     const view = await mount();
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      let editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      let editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Updated\nsecond line' } });
       fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
-      expect(screen.getByRole('textbox', { name: 'Text run 1' }).value).toBe('Updated\nsecond line');
+      expect(screen.getByRole('textbox', { name: 'Edit text' }).value).toBe('Updated\nsecond line');
       const before = view.editor.getSnapshot().revision;
       fireEvent.keyDown(editor, { key: 'Enter' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(before + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Updated\nsecond line');
       act(() => view.editor.undo());
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Canvas text');
 
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Cancelled' } });
       const cancelRevision = view.editor.getSnapshot().revision;
       fireEvent.keyDown(editor, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text run 1' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(cancelRevision);
 
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
-      editor = await screen.findByRole('textbox', { name: 'Text run 1' });
+      editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Blur commit' } });
       fireEvent.blur(editor);
       await waitFor(() => expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blur commit'));
@@ -212,7 +212,7 @@ describe('Konva inline text editing', () => {
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
     } finally { act(() => readonly.editor.dispose()); readonly.unmount(); }
 
-    const shape = await mount({ type: 'shape' });
+    const shape = await mount({ type: 'shape', showAttributePanel: true });
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
@@ -231,7 +231,7 @@ describe('Konva inline text editing', () => {
   });
 
   it('keeps multi-run text painted and focuses the inspector instead of hiding unedited runs', async () => {
-    const view = await mount({ multiRun: true });
+    const view = await mount({ multiRun: true, showAttributePanel: true });
     try {
       const stage = getStageForContainer((await import('konva/lib/Core.js')).default, view.container);
       const node = stage.findOne('.text-1');
@@ -256,7 +256,7 @@ describe('Konva inline text editing', () => {
   });
 
   it('uses the inspector for multi-paragraph text', async () => {
-    const view = await mount({ multiParagraph: true });
+    const view = await mount({ multiParagraph: true, showAttributePanel: true });
     try {
       const item = screen.getByRole('button', { name: 'Select object text-1' });
       fireEvent.click(item);
@@ -267,11 +267,12 @@ describe('Konva inline text editing', () => {
   });
 
   it('restores inspector editing for text-bearing shapes', async () => {
-    const view = await mount({ type: 'shape' });
+    const view = await mount({ type: 'shape', showAttributePanel: true });
     try {
       const Konva = (await import('konva/lib/Core.js')).default;
       const node = getStageForContainer(Konva, view.container).findOne('.text-1');
-      expect(node.getAttr('textIds').length).toBeGreaterThan(0);
+      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      expect(scene.nodes.find(candidate => candidate.id === 'text-1').textIds.length).toBeGreaterThan(0);
       const item = screen.getByRole('button', { name: 'Select object text-1' });
       fireEvent.click(item);
       fireEvent.keyDown(item, { key: 'Enter' });
@@ -290,7 +291,7 @@ describe('Konva inline text editing', () => {
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Toolbar commit' } });
       const revision = view.editor.getSnapshot().revision;
-      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      fireEvent.blur(editor, { relatedTarget: screen.getByRole('button', { name: 'Switch to standard view' }) });
       await waitFor(() => expect(view.editor.getSnapshot().revision).toBe(revision + 1));
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Toolbar commit');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
