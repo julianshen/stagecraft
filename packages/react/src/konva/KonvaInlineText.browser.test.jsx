@@ -434,6 +434,7 @@ describe('Konva inline text editing', () => {
       await waitFor(() => expect(screen.queryByRole('textbox', { name: /Edit (text|run text)/ })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('My local draft');
+      expect(screen.queryByRole('alert')).toBeNull();
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
