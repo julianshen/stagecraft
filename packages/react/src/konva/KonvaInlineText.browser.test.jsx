@@ -261,6 +261,29 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
+  it.each([
+    ['bullet', { level: 1, bullet: { type: 'char', char: '•' } }],
+    ['indent', { indentStart: 457200, firstLineIndent: -228600 }],
+  ])('uses inspector fallback for %s text in canvas view without losing canvas ink', async (_kind, paragraphStyle) => {
+    const editor = makeEditor({ paragraphStyle, allowUnsupported: true });
+    const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar showAttributePanel /></EditorProvider>);
+    try {
+      const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
+      const paintedRun = artwork.querySelector('[data-run-id="r1"]');
+      expect(paintedRun).toBeVisible();
+      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+      const revision = editor.getSnapshot().revision;
+
+      fireEvent.doubleClick(paintedRun);
+      expect(await screen.findByText('Text editing is available in the inspector or the standard view.')).toBeVisible();
+      expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+      expect(editor.getSnapshot().revision).toBe(revision);
+      expect(paintedRun).toBeVisible();
+      expect((await readElementScreenshotInkBox(artwork)).right).toBeGreaterThanOrEqual(0);
+    } finally { act(() => editor.dispose()); view.unmount(); }
+  });
+
   it('uses authored SVG text defaults for an unformatted run while editing', async () => {
     const view = await mount({ surface: 'svg', unformatted: true, allowUnsupported: true });
     try {
@@ -1248,6 +1271,34 @@ describe('Konva inline text editing', () => {
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blur after rejected Enter');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+  ])('allows blur to retry after a rejected %s+Enter commit in SVG view', async (_modifier, modifier) => {
+    let rejectNext = true;
+    const editor = makeEditor({ authorize: () => {
+      if (rejectNext) { rejectNext = false; return false; }
+      return true;
+    } });
+    const view = await mountEditor(editor, { surface: 'svg' });
+    try {
+      fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
+      const textarea = await screen.findByRole('textbox', { name: 'Edit run text' });
+      fireEvent.change(textarea, { target: { value: `Blur after rejected ${_modifier}+Enter` } });
+      const revision = editor.getSnapshot().revision;
+
+      fireEvent.keyDown(textarea, { key: 'Enter', ...modifier });
+      expect(await screen.findByRole('alert')).toHaveTextContent('UNAUTHORIZED');
+      expect(editor.getSnapshot().revision).toBe(revision);
+      expect(screen.getByRole('textbox', { name: 'Edit run text' })).toHaveValue(`Blur after rejected ${_modifier}+Enter`);
+
+      fireEvent.blur(textarea);
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull());
+      expect(editor.getSnapshot().revision).toBe(revision + 1);
+      expect(editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe(`Blur after rejected ${_modifier}+Enter`);
+    } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
   it('commits a clean inline draft when selection changes programmatically', async () => {
