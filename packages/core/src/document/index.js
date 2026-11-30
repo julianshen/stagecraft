@@ -538,7 +538,7 @@ const validBodyLayoutPayload = payload => record(payload) && nonempty(payload.ob
       && Object.values(value).every(inset => inset === null || (Number.isSafeInteger(inset) && inset >= 0 && inset <= 10000000));
   });
 /** Walk every object in the document (slides, layouts, masters, nested children). */
-export function eachObject(d, visit) {
+function eachObject(d, visit) {
   if (!d || typeof visit !== 'function') return;
   const walk = nodes => {
     for (const object of nodes ?? []) {
@@ -549,7 +549,7 @@ export function eachObject(d, visit) {
   const owners = ['slides', 'layouts', 'masters'].flatMap(key => Array.isArray(d[key]) ? d[key] : []);
   for (const owner of owners) walk(owner?.objects);
 }
-export const findObject = (d, objectId) => {
+const findObject = (d, objectId) => {
   let found = null;
   eachObject(d, object => { if (!found && object.id === objectId) found = object; });
   return found;

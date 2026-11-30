@@ -831,8 +831,7 @@ export default function KonvaStage({
                   }
                 }}
                 sceneFunc={ctx => {
-                  if (node.id === editingObjectId) return;
-                  paintCanonicalNode(ctx._context, node, getEnv());
+                  paintCanonicalNode(ctx._context, node, getEnv(), { omitText: node.id === editingObjectId });
                 }}
                 hitFunc={(ctx, shape) => {
                   ctx.beginPath();

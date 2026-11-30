@@ -53,6 +53,7 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
+  const [inlineBaselineOffset, setInlineBaselineOffset] = useState(0);
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -77,6 +78,52 @@ export default function KonvaSurfaceShell({
   }
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
+  const inlineBaseline = inlineEdit?.textStyle?.baselinePx;
+  const inlineLineHeight = inlineEdit?.textStyle?.lineHeightPx;
+  useLayoutEffect(() => {
+    const textarea = viewportRef.current?.querySelector('.stagecraft-konva-inline-editor');
+    if (!textarea || !Number.isFinite(inlineBaseline) || !Number.isFinite(inlineLineHeight)) {
+      setInlineBaselineOffset(0);
+      return;
+    }
+    const style = getComputedStyle(textarea);
+    if (typeof CanvasRenderingContext2D !== 'function') {
+      setInlineBaselineOffset(0);
+      return;
+    }
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) {
+      setInlineBaselineOffset(0);
+      return;
+    }
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const font = context.measureText('Mg');
+    if (![font.fontBoundingBoxAscent, font.fontBoundingBoxDescent].every(Number.isFinite)) {
+      setInlineBaselineOffset(0);
+      return;
+    }
+    const probe = document.createElement('div');
+    const line = document.createElement('span');
+    line.textContent = textarea.value || ' ';
+    Object.assign(probe.style, {
+      position: 'fixed', left: '-10000px', top: '0', margin: '0', padding: '0', border: '0',
+      width: `${Math.max(1, textarea.clientWidth)}px`, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+      fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight,
+      fontStyle: style.fontStyle, lineHeight: style.lineHeight,
+    });
+    probe.append(line);
+    document.body.append(probe);
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const lineBoxTop = range.getBoundingClientRect().top - probe.getBoundingClientRect().top;
+    probe.remove();
+    const lineHeight = inlineLineHeight * layout.scale;
+    const fontAscent = font.fontBoundingBoxAscent;
+    const fontDescent = font.fontBoundingBoxDescent;
+    const lineBaseline = (lineHeight - fontAscent - fontDescent) / 2 + fontAscent;
+    const next = inlineBaseline * layout.scale - lineBoxTop - lineBaseline - 1;
+    setInlineBaselineOffset(current => Math.abs(current - next) < 0.01 ? current : next);
+  }, [inlineEdit?.objectId, inlineEdit?.runId, inlineBaseline, inlineLineHeight, layout.scale, fontEpochBump]);
 
   return (
     <div className="stagecraft-konva-surface">
@@ -147,38 +194,43 @@ export default function KonvaSurfaceShell({
           {inlineEdit && (() => {
               const node = scene.nodes.find(candidate => candidate.id === inlineEdit.objectId);
               if (!node || node.type !== 'text') return null;
-              return <InlineRunEditor
-                key={`${inlineEdit.objectId}:${inlineEdit.runId}`}
-                ariaLabel="Edit text"
-                selectOnMount
-                className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
-                style={{
-                  left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
-                  top: `${layout.paperTop + node.frame.y * layout.scale}px`,
-                  width: `${node.frame.width * layout.scale}px`,
-                  height: `${node.frame.height * layout.scale}px`,
-                  transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
-                  fontFamily: inlineEdit.textStyle.fontFamily,
-                  fontSize: `${inlineEdit.textStyle.fontSizePt * 96 / 72 * layout.scale}px`,
-                  color: inlineEdit.textStyle.color,
-                  fontWeight: inlineEdit.textStyle.fontWeight,
-                  fontStyle: inlineEdit.textStyle.fontStyle,
-                  textAlign: inlineEdit.textStyle.textAlign,
-                  ...(Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
-                    ? { lineHeight: `${inlineEdit.textStyle.lineSpacingPercent}%` } : {}),
-                  ...(Number.isFinite(inlineEdit.textStyle.paddingTopEmu) ? {
-                    paddingTop: `${inlineEdit.textStyle.paddingTopEmu / 9525 * layout.scale}px`,
-                    paddingRight: `${inlineEdit.textStyle.paddingRightEmu / 9525 * layout.scale}px`,
-                    paddingBottom: `${inlineEdit.textStyle.paddingBottomEmu / 9525 * layout.scale}px`,
-                    paddingLeft: `${inlineEdit.textStyle.paddingLeftEmu / 9525 * layout.scale}px`,
-                  } : {}),
-                }}
-                draft={inlineEdit.draft}
-                commitOnEnter
-                onChange={onInlineDraftChange}
-                onCommit={onInlineCommit}
-                onCancel={onInlineCancel}
-              />;
+              return <div className="stagecraft-konva-inline-frame" style={{
+                left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
+                top: `${layout.paperTop + node.frame.y * layout.scale}px`,
+                width: `${node.frame.width * layout.scale}px`,
+                height: `${node.frame.height * layout.scale}px`,
+                transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
+              }}>
+                <InlineRunEditor
+                  key={`${inlineEdit.objectId}:${inlineEdit.runId}`}
+                  ariaLabel="Edit text"
+                  selectOnMount
+                  className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
+                  style={{
+                    fontFamily: inlineEdit.textStyle.fontFamily,
+                    fontSize: `${inlineEdit.textStyle.fontSizePt * 96 / 72 * layout.scale}px`,
+                    color: inlineEdit.textStyle.color,
+                    fontWeight: inlineEdit.textStyle.fontWeight,
+                    fontStyle: inlineEdit.textStyle.fontStyle,
+                    textAlign: inlineEdit.textStyle.textAlign,
+                    ...(Number.isFinite(inlineEdit.textStyle.lineHeightPx)
+                      ? { lineHeight: `${inlineEdit.textStyle.lineHeightPx * layout.scale}px` }
+                      : Number.isFinite(inlineEdit.textStyle.lineSpacingPercent)
+                        ? { lineHeight: `${inlineEdit.textStyle.lineSpacingPercent}%` } : {}),
+                    ...(Number.isFinite(inlineEdit.textStyle.paddingTopEmu) ? {
+                      paddingRight: `${inlineEdit.textStyle.paddingRightEmu / 9525 * layout.scale}px`,
+                      paddingBottom: `${inlineEdit.textStyle.paddingBottomEmu / 9525 * layout.scale}px`,
+                      paddingLeft: `${inlineEdit.textStyle.paddingLeftEmu / 9525 * layout.scale}px`,
+                    } : {}),
+                    translate: `0 ${inlineBaselineOffset}px`,
+                  }}
+                  draft={inlineEdit.draft}
+                  commitOnEnter
+                  onChange={onInlineDraftChange}
+                  onCommit={onInlineCommit}
+                  onCancel={onInlineCancel}
+                />
+              </div>;
             })()}
         </div>
       </div>

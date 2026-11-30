@@ -1,6 +1,6 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
-import { buildCanonicalScene, resolveCanonicalTextFamily, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene, canonicalInlineTextMetrics, resolveCanonicalTextFamily, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -47,7 +47,6 @@ const singleEditableTextRun = object => {
   const runs = paragraphs?.length === 1 ? paragraphs[0]?.runs : null;
   return object?.type === 'text' && runs?.length === 1 && runs[0].editable !== false ? runs[0] : null;
 };
-const inlineEditRun = (slide, edit) => findInlineEditRun(slide, edit);
 // Pointer resize uses screen axes; rotated objects retain explicit inspector sizing.
 const pointerResizeEligible = object => geometryEligible(object) && (object.geometry.rotation ?? 0) % 360 === 0;
 function uuid() {
@@ -1251,14 +1250,23 @@ export function PresentationCanvas({
       top: body.insetTopEmu ?? 0, right: body.insetRightEmu ?? 0,
       bottom: body.insetBottomEmu ?? 0, left: body.insetLeftEmu ?? 0,
     } : null;
+    const metricsContext = body && typeof CanvasRenderingContext2D === 'function'
+      ? document.createElement('canvas').getContext('2d') : null;
+    const inlineMetrics = metricsContext && node
+      ? canonicalInlineTextMetrics(metricsContext, body, node.frame.width, node.frame.height, paintText?.theme)
+      : null;
     const paragraphFormat = object.text?.paragraphs?.[paragraphIndex]?.style;
+    const fontFamily = resolveCanonicalTextFamily(paintRun ?? run, paintText?.theme);
+    const fontWeight = paintRun?.bold || run.style?.b === '1' ? 'bold' : 'normal';
+    const fontStyle = paintRun?.italic || run.style?.i === '1' ? 'italic' : 'normal';
     const textStyle = {
-      fontFamily: resolveCanonicalTextFamily(paintRun ?? run, paintText?.theme),
+      fontFamily,
       fontSizePt: sizePt,
       color: paintRun?.color ?? run.style?.color ?? AUTHORED_TEXT_COLOR,
-      fontWeight: paintRun?.bold || run.style?.b === '1' ? 'bold' : 'normal',
-      fontStyle: paintRun?.italic || run.style?.i === '1' ? 'italic' : 'normal',
+      fontWeight,
+      fontStyle,
       textAlign: paintParagraph?.align ?? paragraphFormat?.alignment ?? 'left',
+      ...(inlineMetrics ?? {}),
       ...(paintParagraph?.lineSpacing?.kind === 'percent'
         ? { lineSpacingPercent: paintParagraph.lineSpacing.value * 100 }
         : Number.isFinite(paragraphFormat?.lineSpacing) ? { lineSpacingPercent: paragraphFormat.lineSpacing } : {}),
@@ -1283,7 +1291,7 @@ export function PresentationCanvas({
   function finishInlineEdit(commit, restoreFocus = true, trigger = 'automatic') {
     const current = inlineEditRef.current;
     if (!current) return;
-    const liveRun = inlineEditRun(ui.snapshot.document, current);
+    const liveRun = findInlineEditRun(ui.snapshot.document, current);
     const transition = transitionInlineEdit(current, commit ? {
       type: 'commit', trigger, liveText: liveRun?.text, revision: ui.snapshot.revision,
       editable: current.editor === ui.editor && current.source === ui.source && !ui.readOnly
@@ -1303,7 +1311,7 @@ export function PresentationCanvas({
   }
   useEffect(() => {
     const current = inlineEditRef.current;
-    const liveRun = current && inlineEditRun(ui.snapshot.document, current);
+    const liveRun = current && findInlineEditRun(ui.snapshot.document, current);
     if (!current) return;
     applyInlineTransition(transitionInlineEdit(current, {
       type: 'documentChanged',

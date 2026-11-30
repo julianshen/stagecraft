@@ -6,4 +6,4 @@ export {
   chartSchema
 } from './document/chart.js';
 export { createEditor, EditorError, cloneJson } from './editor/index.js';
-export { createDocument, validateDocument, DocumentError, migrateLegacyDeck, toLegacyDeck, documentPlugin, presentationPlugin, validateAuthoredObject, validateAuthoredSlide, eachObject, findObject, findObjectInSlide } from './document/index.js';
+export { createDocument, validateDocument, DocumentError, migrateLegacyDeck, toLegacyDeck, documentPlugin, presentationPlugin, validateAuthoredObject, validateAuthoredSlide, findObjectInSlide } from './document/index.js';

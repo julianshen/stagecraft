@@ -38,7 +38,11 @@ export interface CanonicalPaintEnvironment {
 }
 export function createCanonicalPaintEnvironment(options?: { cacheLimit?: number }): CanonicalPaintEnvironment;
 /** Local frame painting only: caller applies placement/center rotation and viewport/DPR transform. Node must come from buildCanonicalScene. */
-export function paintCanonicalNode(ctx: CanvasRenderingContext2D, node: CanonicalNode, environment: CanonicalPaintEnvironment): void;
+export function paintCanonicalNode(ctx: CanvasRenderingContext2D, node: CanonicalNode, environment: CanonicalPaintEnvironment, options?: { omitText?: boolean }): void;
+/** Use the canonical painter's text layout and font resolver for in-place editor alignment. */
+export function layoutCanonicalTextBody(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { lines: readonly { readonly height: number; readonly baseline: number }[]; height: number };
+/** First line height and baseline position from the canonical canvas text layout. */
+export function canonicalInlineTextMetrics(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { baselinePx: number; lineHeightPx: number } | null;
 /** Background and ordered nodes including placement/center rotation; caller applies viewport/DPR transform. */
 export function paintCanonicalScene(ctx: CanvasRenderingContext2D, scene: CanonicalScene, environment: CanonicalPaintEnvironment): void;
 export type CanonicalFontReadiness = {status:'ready'} | {status:'skipped';reason:'fonts-unavailable'|'fonts-timeout'} | {status:'failed';reason:'error';message:string};
