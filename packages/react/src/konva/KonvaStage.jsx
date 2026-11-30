@@ -61,6 +61,7 @@ export default function KonvaStage({
   onSelect,
   onMove,
   onRequestTextEdit,
+  editingObjectId = null,
   onError,
 }) {
   const gestureRef = useRef(null);
@@ -641,7 +642,7 @@ export default function KonvaStage({
   const selectedMovable = selectedNode ? isMovable(selectedNode) : false;
   const selectedRotatable = selectedNode ? isRotatable(selectedNode) : false;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const tr = transformerRef.current;
     if (!tr) return undefined;
     if (gestureRef.current?.kind === 'transform') {
@@ -649,7 +650,9 @@ export default function KonvaStage({
     } else if (tr.isTransforming()) {
       tr.stopTransform();
     }
-    const target = selectedMovable && selectedNode ? shapeRefs.current.get(selectedNode.id) : null;
+    const target = selectedMovable && selectedNode && selectedNode.id !== editingObjectId
+      ? shapeRefs.current.get(selectedNode.id)
+      : null;
     tr.nodes(target ? [target] : []);
     tr.getLayer()?.batchDraw();
     return () => {
@@ -660,7 +663,7 @@ export default function KonvaStage({
       }
       tr.nodes([]);
     };
-  }, [selectedMovable, selectedNode?.id, scene]);
+  }, [editingObjectId, selectedMovable, selectedNode?.id, scene]);
 
   return (
     <GestureUnmountGuard onUnmount={invalidateGesture}>
@@ -824,7 +827,7 @@ export default function KonvaStage({
                   }
                 }}
                 sceneFunc={ctx => {
-                  paintCanonicalNode(ctx._context, node, getEnv());
+                  paintCanonicalNode(ctx._context, node, getEnv(), { omitText: node.id === editingObjectId });
                 }}
                 hitFunc={(ctx, shape) => {
                   ctx.beginPath();

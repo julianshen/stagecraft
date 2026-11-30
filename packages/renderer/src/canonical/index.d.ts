@@ -38,9 +38,19 @@ export interface CanonicalPaintEnvironment {
 }
 export function createCanonicalPaintEnvironment(options?: { cacheLimit?: number }): CanonicalPaintEnvironment;
 /** Local frame painting only: caller applies placement/center rotation and viewport/DPR transform. Node must come from buildCanonicalScene. */
-export function paintCanonicalNode(ctx: CanvasRenderingContext2D, node: CanonicalNode, environment: CanonicalPaintEnvironment): void;
+export function paintCanonicalNode(ctx: CanvasRenderingContext2D, node: CanonicalNode, environment: CanonicalPaintEnvironment, options?: { omitText?: boolean }): void;
+/** Use the canonical painter's text layout and font resolver for in-place editor alignment. */
+export function layoutCanonicalTextBody(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { lines: readonly { readonly height: number; readonly baseline: number }[]; height: number };
+/** First line height and baseline position from the canonical canvas text layout. */
+export function canonicalInlineTextMetrics(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): { baselinePx: number; lineHeightPx: number; firstLineTopPx: number; lastLineBottomPx: number } | null;
 /** Background and ordered nodes including placement/center rotation; caller applies viewport/DPR transform. */
 export function paintCanonicalScene(ctx: CanvasRenderingContext2D, scene: CanonicalScene, environment: CanonicalPaintEnvironment): void;
 export type CanonicalFontReadiness = {status:'ready'} | {status:'skipped';reason:'fonts-unavailable'|'fonts-timeout'} | {status:'failed';reason:'error';message:string};
 /** One bounded pass over scene fonts only. Host invalidates environment's font epoch after relevant font changes and suppresses obsolete completions. */
 export function waitForCanonicalFonts(scene: CanonicalScene, options?: { fonts?: Pick<FontFaceSet,'load'|'check'>; timeoutMs?: number; fontAvailability?: FontAvailability; canvas?: HTMLCanvasElement }): Promise<CanonicalFontReadiness>;
+/** Resolve the same writing-script font face used by the canvas painter. */
+export function resolveCanonicalTextFamily(run: { text: string; fontFamily?: string; fontFamilyEastAsia?: string; fontFamilyComplexScript?: string; language?: string }, theme?: unknown): string;
+/** Unique font stacks used by the canonical painter's text layout, including per-grapheme script selection. */
+export function canonicalTextBodyFontFamilies(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme?: unknown): readonly string[];
+/** Resolve a draft's single painter face or ordered Latin/East Asian/complex-script stack for inline editing. */
+export function canonicalInlineTextFontFamily(ctx: CanvasRenderingContext2D, body: unknown, width: number, height: number, theme: unknown, paragraphIndex: number, runIndex: number, draft: string): string | null;

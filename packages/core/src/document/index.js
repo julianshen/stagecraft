@@ -539,19 +539,34 @@ const validBodyLayoutPayload = payload => record(payload) && nonempty(payload.ob
   });
 /** Walk every object in the document (slides, layouts, masters, nested children). */
 function eachObject(d, visit) {
+  if (!d || typeof visit !== 'function') return;
   const walk = nodes => {
     for (const object of nodes ?? []) {
       visit(object);
       if (object.children !== undefined) walk(object.children);
     }
   };
-  for (const owner of [...d.slides, ...d.layouts, ...d.masters]) walk(owner.objects);
+  const owners = ['slides', 'layouts', 'masters'].flatMap(key => Array.isArray(d[key]) ? d[key] : []);
+  for (const owner of owners) walk(owner?.objects);
 }
 const findObject = (d, objectId) => {
   let found = null;
   eachObject(d, object => { if (!found && object.id === objectId) found = object; });
   return found;
 };
+/** Find an object recursively within one slide, excluding sibling slides and inherited entities. */
+export function findObjectInSlide(slide, objectId) {
+  let found = null;
+  const walk = nodes => {
+    for (const object of nodes ?? []) {
+      if (found) return;
+      if (object?.id === objectId) { found = object; return; }
+      walk(object?.children);
+    }
+  };
+  walk(slide?.objects);
+  return found;
+}
 const findParagraph = (d, paragraphId) => {
   let found = null;
   eachObject(d, object => {

@@ -163,7 +163,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(xBeforeKey);
   });
 
-  it('blocks movement in readOnly mode, focuses inspector on text Enter, and isolates two instances', async () => {
+  it('blocks movement in readOnly mode, opens canvas inline text on Enter, and isolates two instances', async () => {
     const editorA = makeEditor([makeRect('r1'), makeText('t1')]);
     const editorB = makeEditor([makeRect('r2')]);
     const { container, rerender } = render(
@@ -186,7 +186,12 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.keyDown(btnA, { key: 'ArrowRight' });
     expect(editorA.getSnapshot().revision).toBe(0);
 
-    // Enable editing on A and test Enter on text object focuses inspector + announces
+    const textBtnReadOnly = screen.getByRole('button', { name: 'Select object t1' });
+    fireEvent.keyDown(textBtnReadOnly, { key: 'Enter' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
+    expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+
+    // Enable editing on A and test Enter on text object opens the canvas editor.
     rerender(
       <>
         <div data-testid="inst-a">
@@ -204,13 +209,16 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const textBtnA = screen.getByRole('button', { name: 'Select object t1' });
     fireEvent.click(textBtnA);
     fireEvent.keyDown(textBtnA, { key: 'Enter' });
-    await waitFor(() => {
-      expect(screen.getByText('Text editing is available in the inspector or via Switch to standard view.')).toBeInTheDocument();
-    });
+    const inlineEditorSelector = '.stagecraft-konva-inline-editor, .stagecraft-presentation-inline-editor';
+    await waitFor(() => expect(container.querySelector(inlineEditorSelector)).not.toBeNull());
+    const inlineEditor = container.querySelector(inlineEditorSelector);
     const noticeSection = container.querySelector('.stagecraft-presentation-canvas').getBoundingClientRect();
     const noticeSurface = container.querySelector('.stagecraft-konva-surface').getBoundingClientRect();
-    const noticeRect = screen.getByText('Text editing is available in the inspector or via Switch to standard view.').getBoundingClientRect();
-    expect(noticeRect.bottom <= noticeSection.bottom, JSON.stringify({ section: noticeSection.toJSON(), surface: noticeSurface.toJSON(), notice: noticeRect.toJSON() })).toBe(true);
+    const editorRect = inlineEditor.getBoundingClientRect();
+    expect(editorRect.width).toBeGreaterThan(0);
+    expect(editorRect.height).toBeGreaterThan(0);
+    expect(editorRect.bottom <= noticeSection.bottom, JSON.stringify({ section: noticeSection.toJSON(), surface: noticeSurface.toJSON(), editor: editorRect.toJSON() })).toBe(true);
+    await waitFor(() => expect(screen.queryByText('Text editing is available in the inspector or the standard view.')).toBeNull());
     expect(editorB.getSnapshot().revision).toBe(0);
   });
 
@@ -667,7 +675,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(72 * PT + 11 * PT);
   });
 
-  it('B7: Enter/double-click focuses actual Text run 1 textarea in both PresentationEditor and standalone sibling composition', async () => {
+  it('B7: Enter/double-click opens the canvas editor in both PresentationEditor and standalone sibling composition', async () => {
     const editorA = makeEditor([makeText('t1', 72, 72, 'Alpha')]);
     const { container, unmount } = render(
       <EditorProvider editor={editorA}>
@@ -679,7 +687,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnA);
     fireEvent.keyDown(btnA, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit text');
     });
     unmount();
 
@@ -697,7 +705,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.click(btnB);
     fireEvent.keyDown(btnB, { key: 'Enter' });
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Text run 1');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit text');
     });
   });
 

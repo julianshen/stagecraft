@@ -22,8 +22,19 @@ export function createCanonicalPaintEnvironment({cacheLimit=128}={}) {
  const environment={get fontEpoch(){return s.epoch;},invalidateFonts(){state(environment);s.epoch++;s.layouts.clear();},dispose(){s.disposed=true;s.layouts.clear();s.geometries.clear();},getStats(){return {layoutEntries:s.layouts.size,geometryEntries:s.geometries.size,layoutBuilds:s.layoutBuilds,disposed:s.disposed};}};
  environments.set(environment,s);return Object.freeze(environment);
 }
+/** Use the exact text layout and font stack used by the canonical canvas painter. */
+export function layoutCanonicalTextBody(ctx,body,width,height,theme) {
+ return layoutTextBody(body,width,height,createTextBodyMeasurer(ctx,canvasFont),theme);
+}
+/** First-line CSS metrics for an in-place textarea aligned to canonical canvas ink. */
+export function canonicalInlineTextMetrics(ctx,body,width,height,theme) {
+ const lines=layoutCanonicalTextBody(ctx,body,width,height,theme).lines;
+ const line=lines[0],last=lines.at(-1);
+ if(!line||![line.height,line.baseline].every(Number.isFinite))return null;
+ return { baselinePx:line.baseline, lineHeightPx:line.height, firstLineTopPx:line.y, lastLineBottomPx:last.y+last.height };
+}
 /** Local pixels; the stage owns placement and center rotation. */
-export function paintCanonicalNode(ctx,node,environment) {
+export function paintCanonicalNode(ctx,node,environment,{omitText=false}={}) {
  const s=state(environment),{width,height}=node.frame,{shape,fill,text}=node.paint;
  ctx.save();
  try {
@@ -36,9 +47,9 @@ export function paintCanonicalNode(ctx,node,environment) {
    if(stroke?.kind==='solid')style.line={width:stroke.widthEmu/9525,fill:{kind:'solid',color:{...hexToRgb(stroke.color),a:1}}};
    paintGeometry(ctx,geometry,style,width,height);
   }
-  if(text) {
+  if(text&&!omitText) {
    const key=node.paint.layoutKey;
-   const layout=cached(s.layouts,key,s.limit,()=>{s.layoutBuilds++;return layoutTextBody(text.body,width,height,createTextBodyMeasurer(ctx,canvasFont),text.theme);});
+   const layout=cached(s.layouts,key,s.limit,()=>{s.layoutBuilds++;return layoutCanonicalTextBody(ctx,text.body,width,height,text.theme);});
    paintTextBody(text.body,ctx,0,0,width,height,canvasFont,text.theme,{layout});
   }
  }finally{ctx.restore();}

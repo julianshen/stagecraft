@@ -12,6 +12,8 @@ export interface DocumentObject extends DocumentEntity {
   text?: { paragraphs: TextParagraph[]; [key: string]: unknown };
   children?: DocumentObject[];
 }
+/** Find an object recursively within one slide, excluding sibling slides and inherited entities. */
+export function findObjectInSlide(slide: DocumentSlide | null | undefined, objectId: string): DocumentObject | null;
 export interface DocumentSlide extends DocumentEntity { name?: string; layoutId?: string; objects: DocumentObject[] }
 export interface DocumentLayout extends DocumentEntity { masterId?: string; objects?: DocumentObject[] }
 export interface DocumentMaster extends DocumentEntity { themeId?: string; objects?: DocumentObject[] }

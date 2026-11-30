@@ -1,4 +1,54 @@
 import { collectFontQueries, createFontAvailability } from '../text/fontReadiness.js';
+import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
+import { canvasFont } from '../canvas/paint.js';
+import { layoutCanonicalTextBody } from './paint.js';
+import { FONT_SANS } from '@stagecraft/core/lib/elements.js';
+
+/** Resolve the face the canonical canvas text painter uses for one run. */
+export function resolveCanonicalTextFamily(run, theme) {
+  return canvasFont(resolveTextFamily(run, theme));
+}
+
+/** Unique font stacks used by the canonical painter's laid-out text body. */
+export function canonicalTextBodyFontFamilies(ctx, body, width, height, theme) {
+  if (!ctx || !body || !Number.isFinite(width) || !Number.isFinite(height)) return [];
+  const layout = layoutCanonicalTextBody(ctx, body, width, height, theme);
+  const families = new Set();
+  for (const line of layout.lines) for (const segment of line.segments) {
+    if (segment.style?.fontFamily) families.add(canvasFont(segment.style.fontFamily));
+  }
+  if (!families.size) {
+    for (const paragraph of body.paragraphs ?? []) for (const run of paragraph.runs ?? []) {
+      if ((run.text ?? '') === '') families.add(resolveCanonicalTextFamily({ ...run, text: 'A' }, theme));
+    }
+  }
+  return [...families];
+}
+
+/** Resolve a local inline draft's family from the painter's script segmentation. */
+export function canonicalInlineTextFontFamily(ctx, body, width, height, theme, paragraphIndex, runIndex, draft) {
+  const paragraph = body?.paragraphs?.[paragraphIndex];
+  const sourceRun = paragraph?.runs?.[runIndex];
+  if (!ctx || !sourceRun) return null;
+  const draftBody = {
+    ...body,
+    paragraphs: body.paragraphs.map((item, index) => index !== paragraphIndex ? item : {
+      ...item,
+      runs: item.runs.map((run, indexInParagraph) => indexInParagraph === runIndex ? { ...run, text: draft } : run),
+    }),
+  };
+  const families = canonicalTextBodyFontFamilies(ctx, draftBody, width, height, theme);
+  if (families.length <= 1) return families[0] ?? null;
+
+  const primaryFamily = stack => stack?.match(/^"(?:[^"\\]|\\.)*"/)?.[0] ?? stack?.split(',')[0]?.trim();
+  const slots = [
+    { ...sourceRun, text: 'A' },
+    { ...sourceRun, text: '漢' },
+    { ...sourceRun, text: 'ع' },
+  ];
+  const orderedFaces = [...new Set(slots.map(run => primaryFamily(resolveCanonicalTextFamily(run, theme))).filter(Boolean))];
+  return [...orderedFaces, FONT_SANS].join(', ');
+}
 
 export async function waitForCanonicalFonts(scene, { fonts = globalThis.document?.fonts, timeoutMs = 2000, fontAvailability, canvas } = {}) {
   const bodies = (scene?.nodes ?? []).flatMap(node => node.paint?.text ? [{

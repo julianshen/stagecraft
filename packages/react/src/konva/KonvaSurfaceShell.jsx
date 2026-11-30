@@ -1,6 +1,9 @@
 import { Component, useLayoutEffect, useRef, useState } from 'react';
+import InlineRunEditor from '../InlineRunEditor.jsx';
 import KonvaStage from './KonvaStage.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
+import { resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
+import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -41,6 +44,10 @@ export default function KonvaSurfaceShell({
   onSelect,
   onMove,
   onRequestTextEdit,
+  inlineEdit = null,
+  onInlineDraftChange,
+  onInlineCommit,
+  onInlineCancel,
   onUseSvg,
   onRenderError,
   onError,
@@ -67,6 +74,40 @@ export default function KonvaSurfaceShell({
   }, []);
 
   const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
+  const inlineNode = inlineEdit ? scene.nodes.find(candidate => candidate.id === inlineEdit.objectId) : null;
+  const inlineBody = inlineNode?.paint?.text?.body;
+  const inlineTheme = inlineNode?.paint?.text?.theme;
+  const inlineParagraphIndex = inlineEdit
+    ? inlineNode?.textIds?.findIndex(item => item.runIds.includes(inlineEdit.runId)) ?? -1
+    : -1;
+  const inlineRunIndex = inlineParagraphIndex >= 0
+    ? inlineNode.textIds[inlineParagraphIndex].runIds.indexOf(inlineEdit.runId)
+    : -1;
+  const inlineParagraph = inlineBody?.paragraphs?.[inlineParagraphIndex];
+  const inlineRun = inlineParagraph?.runs?.[inlineRunIndex];
+  const inlineInsets = inlineBody ? {
+    top: inlineBody.insetTopEmu ?? 0,
+    right: inlineBody.insetRightEmu ?? 0,
+    bottom: inlineBody.insetBottomEmu ?? 0,
+    left: inlineBody.insetLeftEmu ?? 0,
+  } : null;
+  const inlineTextStyle = inlineRun ? {
+    fontFamily: resolveCanonicalTextFamily(inlineRun, inlineTheme),
+    fontSizePt: inlineRun.fontSizePt,
+    color: inlineRun.color ?? AUTHORED_TEXT_COLOR,
+    fontWeight: inlineRun.bold ? 'bold' : 'normal',
+    fontStyle: inlineRun.italic ? 'italic' : 'normal',
+    textAlign: inlineParagraph.align ?? 'left',
+  } : null;
+  const inlineDraftLayout = inlineBody && inlineNode ? {
+    body: inlineBody,
+    width: inlineNode.frame.width,
+    height: inlineNode.frame.height,
+    theme: inlineTheme,
+    paragraphIndex: inlineParagraphIndex,
+    runIndex: inlineRunIndex,
+    scale: layout.scale,
+  } : undefined;
 
   return (
     <div className="stagecraft-konva-surface">
@@ -128,10 +169,44 @@ export default function KonvaSurfaceShell({
                 onSelect={onSelect}
                 onMove={onMove}
                 onRequestTextEdit={onRequestTextEdit}
+                editingObjectId={inlineEdit?.objectId ?? null}
                 onError={onError}
               />
             </KonvaErrorBoundary>
           </div>
+          {inlineEdit && (() => {
+              const node = inlineNode;
+              if (!node || node.type !== 'text' || !inlineRun || !inlineTextStyle) return null;
+              return <div className="stagecraft-konva-inline-frame" style={{
+                left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
+                top: `${layout.paperTop + node.frame.y * layout.scale}px`,
+                width: `${node.frame.width * layout.scale}px`,
+                height: `${node.frame.height * layout.scale}px`,
+                transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
+              }}>
+                <InlineRunEditor
+                  key={`${inlineEdit.objectId}:${inlineEdit.runId}`}
+                  ariaLabel="Edit text"
+                  selectOnMount
+                  className="stagecraft-presentation-inline-editor stagecraft-konva-inline-editor"
+                  style={{
+                    fontFamily: inlineTextStyle.fontFamily,
+                    fontSize: `${inlineTextStyle.fontSizePt * 96 / 72 * layout.scale}px`,
+                    color: inlineTextStyle.color,
+                    fontWeight: inlineTextStyle.fontWeight,
+                    fontStyle: inlineTextStyle.fontStyle,
+                    textAlign: inlineTextStyle.textAlign,
+                    padding: `${inlineInsets.top / 9525 * layout.scale}px ${inlineInsets.right / 9525 * layout.scale}px ${inlineInsets.bottom / 9525 * layout.scale}px ${inlineInsets.left / 9525 * layout.scale}px`,
+                  }}
+                  draft={inlineEdit.draft}
+                  draftLayout={inlineDraftLayout}
+                  commitOnEnter
+                  onChange={onInlineDraftChange}
+                  onCommit={onInlineCommit}
+                  onCancel={onInlineCancel}
+                />
+              </div>;
+            })()}
         </div>
       </div>
     </div>

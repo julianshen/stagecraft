@@ -1,3 +1,3 @@
 export { buildCanonicalScene } from './scene.js';
-export { createCanonicalPaintEnvironment, paintCanonicalNode, paintCanonicalScene } from './paint.js';
-export { waitForCanonicalFonts } from './fonts.js';
+export { createCanonicalPaintEnvironment, paintCanonicalNode, paintCanonicalScene, layoutCanonicalTextBody, canonicalInlineTextMetrics } from './paint.js';
+export { waitForCanonicalFonts, resolveCanonicalTextFamily, canonicalTextBodyFontFamilies, canonicalInlineTextFontFamily } from './fonts.js';
