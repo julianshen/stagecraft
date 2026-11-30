@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from '../EditorProvider.jsx';
@@ -284,16 +284,34 @@ describe('Konva inline text editing', () => {
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
-  it('commits once when focus leaves for the toolbar', async () => {
+  it('commits once when focus leaves for the real ribbon toolbar', async () => {
     const view = await mount();
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
       fireEvent.change(editor, { target: { value: 'Toolbar commit' } });
       const revision = view.editor.getSnapshot().revision;
-      fireEvent.blur(editor, { relatedTarget: screen.getByRole('button', { name: 'Switch to standard view' }) });
+      const ribbon = screen.getByRole('tablist', { name: 'Ribbon tabs' });
+      const viewTab = within(ribbon).getByRole('tab', { name: 'View' });
+      expect(viewTab.closest('.stagecraft-presentation-toolbar')).not.toBeNull();
+      fireEvent.blur(editor, { relatedTarget: viewTab });
       await waitFor(() => expect(view.editor.getSnapshot().revision).toBe(revision + 1));
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Toolbar commit');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('commits once when focus leaves for the canvas controls', async () => {
+    const view = await mount();
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Controls commit' } });
+      const revision = view.editor.getSnapshot().revision;
+      const controls = screen.getByRole('button', { name: 'Switch to standard view' });
+      expect(controls.closest('.stagecraft-konva-controls')).not.toBeNull();
+      fireEvent.blur(editor, { relatedTarget: controls });
+      await waitFor(() => expect(view.editor.getSnapshot().revision).toBe(revision + 1));
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Controls commit');
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 });
