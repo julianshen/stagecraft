@@ -91,16 +91,16 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', color, bold, italic, alignment, bodyLayout, size, themeFonts } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', text = 'Canvas text', color, bold, italic, alignment, bodyLayout, size, themeFonts, position = { x: 100, y: 80 } } = {}) {
   const object = {
     id: 'text-1',
     type,
     ...(type === 'shape' ? { shape: 'rect', fill: '#ffffff' } : {}),
-    geometry: { x: 100 * PT, y: 80 * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
+    geometry: { x: position.x * PT, y: position.y * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
     extensions: { stagecraftAuthored: true },
     ...(bodyLayout ? { bodyLayout } : {}),
     text: { paragraphs: [{ id: 'p1', ...(alignment ? { style: { alignment } } : {}), runs: [
-      { id: 'r1', text: 'Canvas text', editable: true, style: { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
+      { id: 'r1', text, editable: true, style: { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
       ...(multiRun ? [{ id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] : []),
     ] }, ...(multiParagraph ? [{ id: 'p2', runs: [{ id: 'r3', text: 'Second paragraph', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] : [])] },
   };
@@ -500,7 +500,7 @@ describe('Konva inline text editing', () => {
 
   it('aligns real textarea pixels with canvas pixels at 50/100/200/400% for Arial and a Calibri theme fallback', async () => {
     const fontFace = document.createElement('style');
-    fontFace.textContent = '@font-face { font-family: Carlito; src: local("Verdana"); }';
+    fontFace.textContent = '@font-face { font-family: Carlito; src: local("Arial"); }';
     document.head.append(fontFace);
     const Konva = (await import('konva/lib/Core.js')).default;
     const scenarios = [
@@ -510,11 +510,15 @@ describe('Konva inline text editing', () => {
         minor: { latin: 'Calibri', eastAsian: 'Arial', complexScript: 'Arial', supplemental: {} },
       } },
     ];
+    const measurements = [];
     try {
       expect(canvasFont('Calibri')).toContain('"Carlito"');
       await document.fonts.load('16px Carlito');
       for (const scenario of scenarios) for (const zoomValue of [50, 100, 200, 400]) {
-        const model = makeEditor({ typeface: scenario.typeface, themeFonts: scenario.themeFonts, bodyLayout: { anchor: 'top' } });
+        const model = makeEditor({
+          size: { width: 12192000, height: 6858000 }, fontSizePt: 24, text: 'Text',
+          typeface: scenario.typeface, themeFonts: scenario.themeFonts, bodyLayout: { anchor: 'top' }, position: { x: 0, y: 0 },
+        });
         const snapshot = model.getSnapshot().document;
         const sceneResult = buildCanonicalScene(snapshot, 'slide-1');
         expect(sceneResult.status, JSON.stringify(sceneResult.diagnostics)).toBe('ready');
@@ -551,17 +555,19 @@ describe('Konva inline text editing', () => {
           view.rerender(shell({ inlineEdit }));
           const editor = await screen.findByRole('textbox', { name: 'Edit text' });
           await waitFor(() => expect(readCanvasInkBox(paintNode).count).toBe(0));
+          editor.setSelectionRange(editor.value.length, editor.value.length);
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const editorRect = editor.getBoundingClientRect();
           const overlayInk = await readElementScreenshotInkBox(editor);
           const overlayTop = editorRect.top + overlayInk.top / overlayInk.ratio;
           const deltaDevicePx = Math.round((overlayTop - canvasInk.top) * window.devicePixelRatio);
-          expect(Math.abs(deltaDevicePx), JSON.stringify({ face: scenario.name, zoomValue, scale: stage.scaleX(), deltaDevicePx, overlayInk, canvasInk, editorRect }))
-            .toBeLessThanOrEqual(1);
+          measurements.push({ face: scenario.name, zoomValue, scale: stage.scaleX(), deltaDevicePx, overlayInk, canvasInk, editorRect });
         } finally {
           model.dispose();
           view.unmount();
         }
       }
+      expect(measurements.filter(item => Math.abs(item.deltaDevicePx) > 1)).toEqual([]);
     } finally { fontFace.remove(); }
   });
 
