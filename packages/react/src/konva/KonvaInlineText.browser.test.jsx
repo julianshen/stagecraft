@@ -292,7 +292,9 @@ describe('Konva inline text editing', () => {
       const artwork = view.container.querySelector('[aria-label="Slide canvas"] svg[aria-label="Slide artwork"]');
       const firstRun = artwork.querySelector('[data-run-id="r1"]');
       expect(firstRun).toBeVisible();
-      expect((await readElementScreenshotInkBox(firstRun)).right).toBeGreaterThanOrEqual(0);
+      expect(firstRun.textContent).toBe('Canvas text');
+      expect(firstRun.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(getComputedStyle(firstRun).color).not.toBe('rgba(0, 0, 0, 0)');
 
       fireEvent.doubleClick(firstRun);
       const runEditor = await screen.findByRole('textbox', { name: 'Edit run text' });
