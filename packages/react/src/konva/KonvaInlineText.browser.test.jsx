@@ -315,6 +315,12 @@ describe('Konva inline text editing', () => {
         const borderDevicePx = Number.parseFloat(getComputedStyle(editor).borderTopWidth)
           * stage.scaleX() * window.devicePixelRatio;
         expect(borderDevicePx).toBeCloseTo(2 * window.devicePixelRatio, 1);
+        if (zoomValue === '400') {
+          expect(editor.matches(':focus-visible')).toBe(true);
+          const outlineDevicePx = Number.parseFloat(getComputedStyle(editor).outlineWidth)
+            * stage.scaleX() * window.devicePixelRatio;
+          expect(outlineDevicePx).toBeLessThanOrEqual(2 * window.devicePixelRatio);
+        }
         fireEvent.keyDown(editor, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       }
