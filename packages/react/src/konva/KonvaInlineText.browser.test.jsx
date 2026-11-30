@@ -6,7 +6,7 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '../PresentationEditor.jsx';
-import { buildCanonicalScene, canonicalInlineTextMetrics, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
+import { buildCanonicalScene, canonicalInlineTextMetrics, layoutCanonicalTextBody, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
@@ -91,12 +91,12 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', eastAsianTypeface, complexScriptTypeface, text = 'Canvas text', color, bold, italic, alignment, paragraphStyle, bodyLayout, size, themeFonts, position = { x: 100, y: 80 }, allowUnsupported = false, unformatted = false } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, objectFrameHeightPt = 90, typeface = 'Arial', eastAsianTypeface, complexScriptTypeface, text = 'Canvas text', color, bold, italic, alignment, paragraphStyle, bodyLayout, size, themeFonts, position = { x: 100, y: 80 }, allowUnsupported = false, unformatted = false } = {}) {
   const object = {
     id: 'text-1',
     type,
     ...(type === 'shape' ? { shape: 'rect', fill: '#ffffff' } : {}),
-    geometry: { x: position.x * PT, y: position.y * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
+    geometry: { x: position.x * PT, y: position.y * PT, width: 240 * PT, height: objectFrameHeightPt * PT, ...(rotation ? { rotation } : {}) },
     extensions: { stagecraftAuthored: true },
     ...(bodyLayout ? { bodyLayout } : {}),
     text: { paragraphs: [{ id: 'p1', ...(alignment || paragraphStyle ? { style: { ...(paragraphStyle ?? {}), ...(alignment ? { alignment } : {}) } } : {}), runs: [
@@ -428,6 +428,61 @@ describe('Konva inline text editing', () => {
       });
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
+
+  it.each([
+    { mode: 'bottom-open', anchor: 'bottom', text: 'First\nSecond\nThird' },
+    { mode: 'top-draft', anchor: 'top', text: 'Short', draft: 'First\nSecond\nThird' },
+    { mode: 'middle-open', anchor: 'middle', text: 'First\nSecond\nThird\nFourth' },
+  ].flatMap(scenario => [100, 400].map(zoomValue => ({ ...scenario, zoomValue }))) )(
+    'matches canonical overflow extents for $mode at $zoomValue% zoom', async ({ mode, anchor, text, draft, zoomValue }) => {
+      const view = await mount({ text, fontSizePt: 18, objectFrameHeightPt: 30, bodyLayout: { anchor } });
+      try {
+        if (zoomValue !== 100) {
+          fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+          const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+          fireEvent.change(zoom, { target: { value: String(zoomValue) } });
+          fireEvent.keyDown(zoom, { key: 'Enter' });
+        }
+        const Konva = (await import('konva/lib/Core.js')).default;
+        const stage = getStageForContainer(Konva, view.container);
+        const item = screen.getByRole('button', { name: 'Select object text-1' });
+        fireEvent.keyDown(item, { key: 'Enter' });
+        const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (draft) fireEvent.change(editor, { target: { value: draft } });
+        expect(editor).toHaveValue(draft ?? text);
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const docSnapshot = view.editor.getSnapshot().document;
+        const node = buildCanonicalScene(docSnapshot, docSnapshot.slides[0].id).scene.nodes[0];
+        const body = {
+          ...node.paint.text.body,
+          paragraphs: node.paint.text.body.paragraphs.map((paragraph, paragraphIndex) => ({
+            ...paragraph,
+            runs: paragraph.runs.map((run, runIndex) => paragraphIndex === 0 && runIndex === 0 && draft ? { ...run, text: draft } : run),
+          })),
+        };
+        const context = document.createElement('canvas').getContext('2d');
+        const layout = layoutCanonicalTextBody(context, body, node.frame.width, node.frame.height, node.paint.text.theme);
+        const expectedLayoutTop = Math.min(0, layout.lines[0].y);
+        const expectedLayoutBottom = Math.max(node.frame.height, layout.lines.at(-1).y + layout.lines.at(-1).height);
+        const frame = view.container.querySelector('.stagecraft-konva-inline-frame');
+        const frameRect = frame.getBoundingClientRect();
+        const editorRect = editor.getBoundingClientRect();
+        const scale = stage.scaleX();
+        expect(frameRect.height).toBeCloseTo(node.frame.height * scale, 0);
+        const topCorrection = Number.parseFloat(editor.style.top) - expectedLayoutTop * scale;
+        const bottomCorrection = Math.max(0, Number.parseFloat(editor.style.paddingTop) || 0) + 4 * scale;
+        expect(editorRect.top).toBeCloseTo(frameRect.top + expectedLayoutTop * scale + topCorrection, 0);
+        expect(editorRect.bottom).toBeCloseTo(frameRect.top + expectedLayoutBottom * scale + bottomCorrection, 0);
+        expect(editor.scrollHeight).toBeLessThanOrEqual(editor.clientHeight);
+        expect(getComputedStyle(editor).color).toBe('rgb(23, 32, 51)');
+        if (anchor === 'bottom' || anchor === 'middle') expect(editorRect.top).toBeLessThan(frameRect.top);
+        if (anchor === 'top' || anchor === 'middle') expect(editorRect.bottom).toBeGreaterThan(frameRect.bottom);
+      } finally { act(() => view.editor.dispose()); view.unmount(); }
+    },
+  );
 
   it('keeps per-run editing available in the SVG fallback for a canvas-requested bulleted slide', async () => {
     const paragraphStyle = { level: 1, bullet: { type: 'char', char: '•' } };
