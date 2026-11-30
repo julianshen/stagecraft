@@ -186,6 +186,11 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     fireEvent.keyDown(btnA, { key: 'ArrowRight' });
     expect(editorA.getSnapshot().revision).toBe(0);
 
+    const textBtnReadOnly = screen.getByRole('button', { name: 'Select object t1' });
+    fireEvent.keyDown(textBtnReadOnly, { key: 'Enter' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
+    expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
+
     // Enable editing on A and test Enter on text object opens the canvas editor.
     rerender(
       <>
@@ -212,7 +217,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     expect(editorRect.width).toBeGreaterThan(0);
     expect(editorRect.height).toBeGreaterThan(0);
     expect(editorRect.bottom <= noticeSection.bottom, JSON.stringify({ section: noticeSection.toJSON(), surface: noticeSurface.toJSON(), editor: editorRect.toJSON() })).toBe(true);
-    expect(screen.queryByText('Text editing is available in the inspector or via Switch to standard view.')).toBeNull();
+    expect(screen.queryByText('Text editing is available in the inspector or the standard view.')).toBeNull();
     expect(editorB.getSnapshot().revision).toBe(0);
   });
 

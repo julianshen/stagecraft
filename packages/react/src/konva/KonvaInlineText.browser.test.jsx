@@ -91,7 +91,7 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
-function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', text = 'Canvas text', color, bold, italic, alignment, bodyLayout, size, themeFonts, position = { x: 100, y: 80 } } = {}) {
+function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObjects = false, objectCount = 1, multiRun = false, multiParagraph = false, rotation = 0, authorize, fontSizePt = 18, typeface = 'Arial', text = 'Canvas text', color, bold, italic, alignment, paragraphStyle, bodyLayout, size, themeFonts, position = { x: 100, y: 80 }, allowUnsupported = false, unformatted = false } = {}) {
   const object = {
     id: 'text-1',
     type,
@@ -99,8 +99,8 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObj
     geometry: { x: position.x * PT, y: position.y * PT, width: 240 * PT, height: 90 * PT, ...(rotation ? { rotation } : {}) },
     extensions: { stagecraftAuthored: true },
     ...(bodyLayout ? { bodyLayout } : {}),
-    text: { paragraphs: [{ id: 'p1', ...(alignment ? { style: { alignment } } : {}), runs: [
-      { id: 'r1', text, editable: true, style: { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
+    text: { paragraphs: [{ id: 'p1', ...(alignment || paragraphStyle ? { style: { ...(paragraphStyle ?? {}), ...(alignment ? { alignment } : {}) } } : {}), runs: [
+      { id: 'r1', text, editable: true, style: unformatted ? {} : { typeface, sz: String(fontSizePt * 100), ...(color ? { color } : {}), ...(bold === undefined ? {} : { b: bold ? '1' : '0' }), ...(italic === undefined ? {} : { i: italic ? '1' : '0' }) }, extensions: { stagecraftAuthored: true } },
       ...(multiRun ? [{ id: 'r2', text: ' sibling', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] : []),
     ] }, ...(multiParagraph ? [{ id: 'p2', runs: [{ id: 'r3', text: 'Second paragraph', editable: true, style: { typeface: 'Arial', sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] : [])] },
   };
@@ -132,7 +132,7 @@ function makeEditor({ readOnly = false, type = 'text', twoSlides = false, twoObj
     slides: [firstSlide, ...(twoSlides ? [{ id: 'slide-2', objects: [], extensions: { stagecraftAuthored: true } }] : [])]
   });
   const scene = buildCanonicalScene(document, 'slide-1');
-  expect(scene.status, JSON.stringify(scene.diagnostics)).toBe('ready');
+  if (!allowUnsupported) expect(scene.status, JSON.stringify(scene.diagnostics)).toBe('ready');
   return createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin], readOnly, authorize });
 }
 
@@ -243,14 +243,48 @@ hostStyle.textContent = '.stagecraft-presentation-workspace { height: 700px !imp
 document.head.append(hostStyle);
 
 describe('Konva inline text editing', () => {
+  it.each([
+    ['bullet', { level: 1, bullet: { type: 'char', char: '•' } }],
+    ['indent', { indentStart: 457200, firstLineIndent: -228600 }],
+  ])('routes a single-run %s paragraph to the inspector instead of inline editing', async (_kind, paragraphStyle) => {
+    const view = await mount({ paragraphStyle, allowUnsupported: true, surface: 'svg' });
+    try {
+      fireEvent.doubleClick(view.container.querySelector('[data-run-id="r1"]'));
+      expect(await screen.findByRole('status')).toHaveTextContent('Text editing is available in the inspector or the standard view.');
+      expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('uses authored SVG text defaults for an unformatted run while editing', async () => {
+    const view = await mount({ surface: 'svg', unformatted: true });
+    try {
+      const paintedRun = view.container.querySelector('[data-run-id="r1"]');
+      const expected = getComputedStyle(paintedRun);
+      fireEvent.doubleClick(paintedRun);
+      const editor = await screen.findByRole('textbox', { name: 'Edit run text' });
+      const actual = getComputedStyle(editor);
+      expect(actual.fontSize).toBe(expected.fontSize);
+      expect(actual.fontFamily).toBe(expected.fontFamily);
+      expect(actual.color).toBe(expected.color);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
   it('selects nested group children from the active slide in the inspector context', async () => {
     const child = { id: 'nested-child', type: 'text', geometry: { x: 0, y: 0, width: 120 * PT, height: 40 * PT }, extensions: { stagecraftAuthored: true }, text: { paragraphs: [{ id: 'nested-p', runs: [{ id: 'nested-run', text: 'Nested', editable: true, style: { sz: '1800' }, extensions: { stagecraftAuthored: true } }] }] } };
     const document = createDocument({ slides: [{ id: 'slide-1', objects: [{ id: 'group-1', type: 'group', geometry: { x: 0, y: 0, width: 200 * PT, height: 100 * PT }, extensions: { stagecraftAuthored: true }, children: [child] }] }] });
     const editor = createEditor({ document, validateDocument, plugins: [documentPlugin, presentationPlugin] });
-    const view = await mountEditor(editor, { selectionHarness: true, selectionObjectId: 'nested-child', surface: 'svg' });
+    const view = await mountEditor(editor, { selectionHarness: true, selectionObjectId: 'nested-child', surface: 'svg', showAttributePanel: true });
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Inspector select text-2' }));
       await waitFor(() => expect(screen.getByTestId('selected-object-id')).toHaveTextContent('nested-child'));
+      expect(screen.getByRole('button', { name: 'Delete object' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Bring forward' })).toBeDisabled();
+      expect(screen.getByRole('spinbutton', { name: 'X (pt)' })).toBeDisabled();
+      const canvas = view.container.querySelector('[aria-label="Slide canvas"]');
+      fireEvent.keyDown(canvas, { key: 'Delete' });
+      fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+      expect(view.editor.getSnapshot().revision).toBe(0);
+      expect(screen.queryByRole('alert')).toBeNull();
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
@@ -371,6 +405,25 @@ describe('Konva inline text editing', () => {
       act(() => view.editor.dispose());
       view.unmount();
     }
+  });
+
+  it('keeps the inline editor open when the caret causes viewport scroll at 400%', async () => {
+    const view = await mount();
+    try {
+      fireEvent.click(screen.getByRole('tab', { name: 'View' }));
+      const zoom = screen.getByRole('spinbutton', { name: 'Zoom' });
+      fireEvent.change(zoom, { target: { value: '400' } });
+      fireEvent.keyDown(zoom, { key: 'Enter' });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+      const revision = view.editor.getSnapshot().revision;
+      await page.keyboard.type(' more words more words more words more words more words more words more words more words more words more words');
+      await waitFor(() => expect(viewport.scrollLeft).toBeGreaterThan(0));
+      expect(screen.getByRole('textbox', { name: 'Edit text' })).toBe(editor);
+      expect(editor.value).toContain('more words');
+      expect(view.editor.getSnapshot().revision).toBe(revision);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
   it('opens by double-click and commits drafts once on zoom, viewport scroll, and slide change', async () => {
@@ -1161,6 +1214,62 @@ describe('Konva inline text editing', () => {
       await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
       expect(view.editor.getSnapshot().revision).toBe(revision + 1);
       expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Retry this draft');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('allows blur to commit after a rejected Enter attempt', async () => {
+    let rejectNext = true;
+    const view = await mountEditor(makeEditor({ authorize: () => {
+      if (rejectNext) { rejectNext = false; return false; }
+      return true;
+    } }));
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Blur after rejected Enter' } });
+      const revision = view.editor.getSnapshot().revision;
+      fireEvent.keyDown(editor, { key: 'Enter' });
+      expect(await screen.findByRole('alert')).toHaveTextContent('UNAUTHORIZED');
+      fireEvent.blur(editor);
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().revision).toBe(revision + 1);
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Blur after rejected Enter');
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('commits a clean inline draft when selection changes programmatically', async () => {
+    const view = await mount({ twoObjects: true, selectionHarness: true });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      fireEvent.change(editor, { target: { value: 'Commit on selection' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Inspector select text-2' }));
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull());
+      expect(view.editor.getSnapshot().document.slides[0].objects[0].text.paragraphs[0].runs[0].text).toBe('Commit on selection');
+      expect(view.editor.getSnapshot().revision).toBe(1);
+    } finally { act(() => view.editor.dispose()); view.unmount(); }
+  });
+
+  it('uses the text-body top inset when canvas baseline metrics are unavailable', async () => {
+    const editor = makeEditor();
+    const scene = buildCanonicalScene(editor.getSnapshot().document, 'slide-1').scene;
+    const { container, unmount } = render(<div style={{ width: 900, height: 600 }}><KonvaSurfaceShell
+      scene={scene} revision={0} ownerKey="inset-fallback" policyKey="inset-fallback" selectionId="text-1"
+      inlineEdit={{ objectId: 'text-1', slideId: 'slide-1', runId: 'r1', draft: 'Canvas text', textStyle: { fontFamily: 'Arial', fontSizePt: 18, color: '#172033', paddingTopEmu: 914400 } }}
+    /></div>);
+    try {
+      const textarea = await screen.findByRole('textbox', { name: 'Edit text' });
+      expect(parseFloat(textarea.style.paddingTop)).toBeGreaterThan(0);
+    } finally { act(() => editor.dispose()); unmount(); }
+  });
+
+  it('focuses the read-only inspector run when canvas inline editing is unavailable', async () => {
+    const view = await mount({ readOnly: true, showAttributePanel: true });
+    try {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
+      const readOnlyRun = await screen.findByRole('textbox', { name: 'Text run 1' });
+      await waitFor(() => expect(document.activeElement).toBe(readOnlyRun));
+      expect(readOnlyRun).toHaveProperty('readOnly', true);
     } finally { act(() => view.editor.dispose()); view.unmount(); }
   });
 
