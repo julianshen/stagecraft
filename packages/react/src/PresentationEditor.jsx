@@ -126,6 +126,7 @@ export function PresentationEditorProvider({
     objectId: null
   });
   const selectedRef = useRef(selected);
+  const imageInsertContextRef = useRef(null);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
     [exporting, setExporting] = useState(false),
@@ -187,6 +188,16 @@ export function PresentationEditorProvider({
   }
   function can(capability) {
     return !locked && canonical && (capabilityCommands[capability]?.every(command => commandIds.has(command)) ?? false) && (!source || source.capabilities.edits.includes(capability));
+  }
+  imageInsertContextRef.current = { editor, source, locked, canonical, commandIds, snapshot };
+  function canContinueImageInsert(expectedEditor, expectedSource, slideId) {
+    const live = imageInsertContextRef.current;
+    return !!slideId && live?.editor === expectedEditor && live.source === expectedSource &&
+      !live.locked && live.canonical &&
+      (capabilityCommands['object-image']?.every(command => live.commandIds.has(command)) ?? false) &&
+      (!live.source || live.source.capabilities.edits.includes('object-image')) &&
+      typeof live.source?.registerImage === 'function' &&
+      live.snapshot.document?.slides?.some(slide => slide.id === slideId);
   }
   function reportSecondaryError(code, cause) {
     setError(previous => [previous, `${code}: ${cause instanceof Error ? cause.message : String(cause)}`].filter(Boolean).join('; '));
@@ -353,14 +364,13 @@ export function PresentationEditorProvider({
     return ok;
   }
   async function addImage(bytes, contentType, alt, slideId = activeSlide?.id, shouldContinue = () => true) {
-    if (!slideId || typeof source?.registerImage !== 'function' || !can('object-image')) return false;
+    if (!canContinueImageInsert(editor, source, slideId)) return false;
     let registration = null;
     let commandSucceeded = false;
     try {
       const storedBytes = contentType === 'image/jpeg' && jpegOrientation(bytes) !== 1 ? await uprightJpegBytes(bytes) : bytes;
-      if (!shouldContinue()) return false;
+      if (!shouldContinue() || !canContinueImageInsert(editor, source, slideId)) return false;
       const liveSnapshot = editor.getSnapshot();
-      if (!liveSnapshot.document?.slides?.some(slide => slide.id === slideId)) return false;
       registration = source.registerImage({ bytes: storedBytes, contentType });
       const { assetId } = registration;
       const id = uuid();

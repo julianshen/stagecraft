@@ -885,7 +885,7 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
       ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
       : Document.prototype.createElement.call(document, tag));
 
-    function InsertHarness({ source, readOnly }) {
+    function InsertHarness() {
       const ui = usePresentationEditor();
       return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
     }
