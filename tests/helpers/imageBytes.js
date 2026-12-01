@@ -37,3 +37,30 @@ export function exifJpeg(orientation, {
   const sof = [0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0];
   return new Uint8Array([0xff, 0xd8, ...lead, 0xff, 0xe1, length >> 8, length & 255, ...app1, ...sof, 0xff, 0xd9]);
 }
+
+const verticalBands = (context, width, height, bands) => bands.forEach((colour, index) => {
+  context.fillStyle = colour;
+  context.fillRect(Math.round((width * index) / bands.length), 0, Math.ceil(width / bands.length), height);
+});
+
+/**
+ * A banded raster of the given size, encoded by the browser's canvas — so this only runs in the
+ * `chromium` project. The bands are flat colour, which makes their interiors exact after a scaled
+ * draw; only the seams resample.
+ */
+export function bandRaster(width, height, bands, type = 'image/png', paint = verticalBands) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  paint(context, width, height, bands);
+  const url = canvas.toDataURL(type, 0.95);
+  return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), character => character.charCodeAt(0));
+}
+
+/** The same bytes with an EXIF orientation tag spliced in right after the JPEG SOI marker. */
+export function withExifOrientation(bytes, orientation) {
+  const tiff = [0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0];
+  const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+  return Uint8Array.from([...bytes.subarray(0, 2), 0xff, 0xe1, 0, payload.length + 2, ...payload, ...bytes.subarray(2)]);
+}

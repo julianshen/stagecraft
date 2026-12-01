@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { imageDescriptor as descriptor } from '../../../../tests/helpers/canonicalImage.js';
 import {
   IMAGE_CACHE_LIMIT_BYTES,
   createCanonicalImageCache,
@@ -7,30 +8,17 @@ import {
   imageDecodeRegion,
 } from './imageCache.js';
 
-const descriptor = (overrides = {}) => ({
-  kind: 'image',
-  id: 'pic-1',
-  assetId: 'asset:1',
-  frame: { x: 0, y: 0, width: 320, height: 180, rotation: 0 },
-  crop: { left: 0, top: 0, right: 0, bottom: 0 },
-  flipH: false,
-  flipV: false,
-  alpha: 1,
-  orientation: 1,
-  ...overrides,
-});
-
 const source = { width: 1600, height: 900 };
 const bitmap = (width, height) => ({ width, height, close: vi.fn() });
 const decoded = (width, height) => ({ bitmap: bitmap(width, height), width, height });
-// The orientation probe decodes a 2x1 JPEG; answer 2x1 so the engine is treated as supporting
-// imageOrientation:'none' unless a test says otherwise.
-const decodeHook = () => vi.fn(async (bytes, contentType, options) => (
-  options?.rect === undefined && bytes.length < 200
-    ? decoded(2, 1)
-    : decoded(options.target.width, options.target.height)
+// The orientation probe asks without a rect; answer 2x1 so the engine counts as supporting
+// imageOrientation:'none' unless a test says otherwise. Pictures answer at their target size.
+const decodeHook = ({ probe = [2, 1], picture = options => decoded(options.target.width, options.target.height) } = {}) => vi.fn(async (bytes, contentType, options) => (
+  options?.rect === undefined && bytes.length < 200 ? decoded(probe[0], probe[1]) : picture(options, bytes)
 ));
-const resolver = async () => ({ bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png', width: source.width, height: source.height });
+/** A resolver for a picture of the given pixel size. */
+const sized = (width, height, contentType = 'image/png') => async () => ({ bytes: new Uint8Array([1, 2]), contentType, width, height });
+const resolver = sized(source.width, source.height);
 
 describe('image decode region', () => {
   it('takes the crop rectangle in source pixels and sizes only the cropped region', () => {
@@ -67,7 +55,7 @@ const jpegHeader = (width, height) => {
 };
 
 describe('image source size', () => {
-  it('sizes a picture from its bytes when the resolver does not know the size (B9)', async () => {
+  it('sizes a picture from its bytes when the resolver does not know the size', async () => {
     // Core's imageBytesSize is the reader (IMG-0); the cache only has to use it when the resolver
     // omits the size, and refuse when the bytes carry no usable header.
     const decode = decodeHook();
@@ -97,7 +85,7 @@ describe('image source size', () => {
 });
 
 describe('canonical image cache', () => {
-  it('decodes the crop rectangle itself, not the whole picture (B1)', async () => {
+  it('decodes the crop rectangle itself, not the whole picture', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
     try {
@@ -110,11 +98,11 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('reuses an entry only when it is at least as large as the frame now needs (B2)', async () => {
+  it('reuses an entry only when it is at least as large as the frame now needs', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
     const small = { width: 10, height: 10 };
-    const smallSource = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: small.width, height: small.height });
+    const smallSource = sized(small.width, small.height);
     try {
       // A 1x1 pt frame needs 8x8 px, so the decode is small.
       const first = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], smallSource, { sessionKey: 's' });
@@ -132,10 +120,10 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('refuses a slide whose pictures cannot fit the cap, and keeps what it already served (B3)', async () => {
+  it('refuses a slide whose pictures cannot fit the cap, and keeps what it already served', async () => {
     // Each 10x10 decode is 400 B; the cache holds three, and one unrelated entry is already there.
     const cache = createCanonicalImageCache({ limitBytes: 3 * decodedImageBytes(10, 10), decode: decodeHook() });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     const frame = { x: 0, y: 0, width: 10, height: 10 }; // 10 * 4 * 2 = 80 >= 10, so target = source 10x10
     try {
       await cache.ensure([descriptor({ assetId: 'kept', frame })], ten, { sessionKey: 's' });
@@ -160,18 +148,19 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('closes evicted bitmaps at the start of the next ensure, never one it handed out (B4)', async () => {
+  it('closes evicted bitmaps at the start of the next ensure, never one it handed out', async () => {
     const created = [];
     const cache = createCanonicalImageCache({
       limitBytes: 2 * decodedImageBytes(10, 10),
-      decode: async (bytes, contentType, options) => {
-        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-        const image = bitmap(10, 10);
-        created.push(image);
-        return { bitmap: image, width: 10, height: 10 };
-      },
+      decode: decodeHook({
+        picture: () => {
+          const image = bitmap(10, 10);
+          created.push(image);
+          return { bitmap: image, width: 10, height: 10 };
+        },
+      }),
     });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const first = await cache.ensure([descriptor({ assetId: 'a' })], ten, { sessionKey: 's' });
       const handedOut = first.handles.get('pic-1');
@@ -202,9 +191,9 @@ describe('canonical image cache', () => {
     // evict, the slide cannot be admitted and the partial entries are removed again.
     const cache = createCanonicalImageCache({
       limitBytes: 2 * decodedImageBytes(10, 10),
-      decode: async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(20, 20)),
+      decode: decodeHook({ picture: () => decoded(20, 20) }),
     });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const result = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 's' });
       expect(result.status).toBe('refused');
@@ -236,11 +225,11 @@ describe('canonical image cache', () => {
     await expect(decodeImageBitmap(new Uint8Array([1]), 'image/png', {})).rejects.toThrow(/decode unavailable/);
   });
 
-  it('keeps two crops of one asset apart (Codex P1)', async () => {
+  it('keeps two crops of one asset apart', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
     const square = { width: 400, height: 400 };
-    const shared = async () => ({ bytes: new Uint8Array(400).fill(7), contentType: 'image/png', width: square.width, height: square.height });
+    const shared = sized(square.width, square.height);
     const frame = { x: 0, y: 0, width: 400, height: 400 };
     try {
       const result = await cache.ensure([
@@ -262,16 +251,17 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('decodes same-crop twins once and never retires the live bitmap (Codex P1)', async () => {
+  it('decodes same-crop twins once and never retires the live bitmap', async () => {
     const created = [];
-    const decode = async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      const image = bitmap(10, 10);
-      created.push(image);
-      return { bitmap: image, width: 10, height: 10 };
-    };
+    const decode = decodeHook({
+      picture: () => {
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     const frame = { x: 0, y: 0, width: 10, height: 10 };
     try {
       const result = await cache.ensure([
@@ -291,19 +281,20 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('cannot be undone by a decode that resolves after dispose (Codex P2)', async () => {
+  it('cannot be undone by a decode that resolves after dispose', async () => {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const created = [];
-    const decode = async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      await gate;
-      const image = bitmap(10, 10);
-      created.push(image);
-      return { bitmap: image, width: 10, height: 10 };
-    };
+    const decode = decodeHook({
+      picture: async () => {
+        await gate;
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const pending = cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 's' });
       await new Promise(resolve => setTimeout(resolve, 0)); // let the decode start
@@ -319,11 +310,11 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('does not reuse one crop for another across separate ensures (R1)', async () => {
+  it('does not reuse one crop for another across separate ensures', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
     const square = { width: 400, height: 400 };
-    const shared = async () => ({ bytes: new Uint8Array(400).fill(7), contentType: 'image/png', width: square.width, height: square.height });
+    const shared = sized(square.width, square.height);
     const frame = { x: 0, y: 0, width: 400, height: 400 };
     try {
       const first = await cache.ensure([descriptor({ id: 'left-10', assetId: 'same', frame, crop: { left: 0.1, top: 0, right: 0, bottom: 0 } })], shared, { sessionKey: 's' });
@@ -339,19 +330,20 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('keeps the live bitmap when two ensures share one in-flight decode (R2)', async () => {
+  it('keeps the live bitmap when two ensures share one in-flight decode', async () => {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const created = [];
-    const decode = async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      await gate;
-      const image = bitmap(10, 10);
-      created.push(image);
-      return { bitmap: image, width: 10, height: 10 };
-    };
+    const decode = decodeHook({
+      picture: async () => {
+        await gate;
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     const frame = { x: 0, y: 0, width: 10, height: 10 };
     try {
       const first = cache.ensure([descriptor({ id: 'one', assetId: 'same', frame })], ten, { sessionKey: 's' });
@@ -370,17 +362,18 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('retires a superseded smaller decode of the same region (R5)', async () => {
+  it('retires a superseded smaller decode of the same region', async () => {
     const created = [];
     const cache = createCanonicalImageCache({
-      decode: async (bytes, contentType, options) => {
-        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-        const image = bitmap(options.target.width, options.target.height);
-        created.push(image);
-        return { bitmap: image, width: options.target.width, height: options.target.height };
-      },
+      decode: decodeHook({
+        picture: options => {
+          const image = bitmap(options.target.width, options.target.height);
+          created.push(image);
+          return { bitmap: image, width: options.target.width, height: options.target.height };
+        },
+      }),
     });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], ten, { sessionKey: 's' }); // 8x8
       expect(cache.getStats().entries).toBe(1);
@@ -396,19 +389,20 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('retires the losing bitmap when a same-key decode lands after the first stored (R7)', async () => {
+  it('retires the losing bitmap when a same-key decode lands after the first stored', async () => {
     // With one decode slot the twins are decoded in turn: the second decode starts after the first
     // cleared the in-flight map, so both results carry the same key but different bitmaps. The loser
     // must be retired, not silently dropped (which leaked it).
     const created = [];
-    const decode = async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      const image = bitmap(10, 10);
-      created.push(image);
-      return { bitmap: image, width: 10, height: 10 };
-    };
+    const decode = decodeHook({
+      picture: () => {
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
     const cache = createCanonicalImageCache({ decode, concurrency: 1 });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     const frame = { x: 0, y: 0, width: 10, height: 10 };
     try {
       const result = await cache.ensure([
@@ -428,16 +422,17 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('never retires a smaller decode this ensure still returns (R8)', async () => {
+  it('never retires a smaller decode this ensure still returns', async () => {
     const created = [];
-    const decode = async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      const image = bitmap(options.target.width, options.target.height);
-      created.push({ image, width: options.target.width, height: options.target.height });
-      return { bitmap: image, width: options.target.width, height: options.target.height };
-    };
+    const decode = decodeHook({
+      picture: options => {
+        const image = bitmap(options.target.width, options.target.height);
+        created.push({ image, width: options.target.width, height: options.target.height });
+        return { bitmap: image, width: options.target.width, height: options.target.height };
+      },
+    });
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       // Same asset and crop, two frame sizes on one slide: the small decode is handed out by this
       // same ensure, so the larger one must not retire it.
@@ -456,7 +451,7 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('stops before decoding when a disposal lands during the orientation probe (R9)', async () => {
+  it('stops before decoding when a disposal lands during the orientation probe', async () => {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const created = [];
@@ -467,7 +462,7 @@ describe('canonical image cache', () => {
       return { bitmap: image, width: 10, height: 10 };
     };
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const pending = cache.ensure([descriptor({ orientation: 6 })], ten, { sessionKey: 's' });
       await new Promise(resolve => setTimeout(resolve, 0)); // the probe is in flight
@@ -482,10 +477,33 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('keeps sessions and assets that differ only in a separator apart (R10)', async () => {
+  it('stops after a disposal that lands while the decode bytes are being resolved', async () => {
+    // The size is already known, so the second resolution pass fetches the bytes; a disposal during it
+    // must not start a decode either.
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      // Prime the size without decoding: a frame the reuse check cannot serve still needs bytes, so
+      // the first ensure caches the size and decodes; the second is the one that must stop.
+      await cache.ensure([descriptor({ id: 'first', frame: { x: 0, y: 0, width: 1, height: 1 } })], sized(10, 10), { sessionKey: 's' });
+      const decodes = decode.mock.calls.length;
+      const disposing = async () => {
+        cache.dispose();
+        return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+      };
+      const result = await cache.ensure([descriptor({ id: 'second', assetId: 'asset:1', frame: { x: 0, y: 0, width: 2, height: 2 } })], disposing, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
+      expect(decode.mock.calls.length).toBe(decodes); // no decode was started
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('keeps sessions and assets that differ only in a separator apart', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const ten = sized(10, 10);
     try {
       await cache.ensure([descriptor({ id: 'first', assetId: 'y|z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x' });
       const second = await cache.ensure([descriptor({ id: 'second', assetId: 'z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x|y' });
@@ -505,7 +523,7 @@ describe('canonical image cache', () => {
   it('reuses a larger decode for a smaller target of the same region', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], ten, { sessionKey: 's' }); // target 10x10 (source cap)
       const decodes = decode.mock.calls.length;
@@ -560,14 +578,15 @@ describe('canonical image cache', () => {
     const created = [];
     const cache = createCanonicalImageCache({
       limitBytes: 3 * decodedImageBytes(10, 10),
-      decode: async (bytes, contentType, options) => {
-        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-        const image = bitmap(20, 20);
-        created.push(image);
-        return { bitmap: image, width: 20, height: 20 };
-      },
+      decode: decodeHook({
+        picture: () => {
+          const image = bitmap(20, 20);
+          created.push(image);
+          return { bitmap: image, width: 20, height: 20 };
+        },
+      }),
     });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const result = await cache.ensure([
         descriptor({ id: 'over', frame: { x: 0, y: 0, width: 10, height: 10 } }),
@@ -589,14 +608,15 @@ describe('canonical image cache', () => {
     const created = [];
     const cache = createCanonicalImageCache({
       limitBytes: decodedImageBytes(10, 10),
-      decode: async (bytes, contentType, options) => {
-        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-        const image = bitmap(10, 10);
-        created.push(image);
-        return { bitmap: image, width: 10, height: 10 };
-      },
+      decode: decodeHook({
+        picture: () => {
+          const image = bitmap(10, 10);
+          created.push(image);
+          return { bitmap: image, width: 10, height: 10 };
+        },
+      }),
     });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       await cache.ensure([descriptor({ assetId: 'a' })], ten, { sessionKey: 's' });
       await cache.ensure([descriptor({ assetId: 'b' })], ten, { sessionKey: 's' }); // retires a
@@ -609,8 +629,8 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('refuses an EXIF-oriented picture where this engine cannot decode the stored raster (B5)', async () => {
-    const unsupporting = createCanonicalImageCache({ decode: async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(1, 2) : decoded(10, 10)) });
+  it('refuses an EXIF-oriented picture where this engine cannot decode the stored raster', async () => {
+    const unsupporting = createCanonicalImageCache({ decode: decodeHook({ probe: [1, 2], picture: () => decoded(10, 10) }) });
     try {
       const rotated = await unsupporting.ensure([descriptor({ orientation: 6 })], resolver, { sessionKey: 's' });
       expect(rotated.status).toBe('refused');
@@ -625,16 +645,17 @@ describe('canonical image cache', () => {
   it('decodes a slide a few pictures at a time, and reports the branch failures', async () => {
     let active = 0;
     let peak = 0;
-    const decode = vi.fn(async (bytes, contentType, options) => {
-      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
-      active += 1;
-      peak = Math.max(peak, active);
-      await new Promise(resolve => setTimeout(resolve, 2));
-      active -= 1;
-      return decoded(10, 10);
+    const decode = decodeHook({
+      picture: async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise(resolve => setTimeout(resolve, 2));
+        active -= 1;
+        return decoded(10, 10);
+      },
     });
     const cache = createCanonicalImageCache({ decode, concurrency: 4 });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     try {
       const many = Array.from({ length: 9 }, (_, index) => descriptor({ assetId: `asset-${index}` }));
       const result = await cache.ensure(many, ten, { sessionKey: 's' });
@@ -645,7 +666,7 @@ describe('canonical image cache', () => {
       cache.dispose();
     }
 
-    const cache2 = createCanonicalImageCache({ decode: async (bytes, contentType, options) => { if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1); throw new Error('nope'); } });
+    const cache2 = createCanonicalImageCache({ decode: decodeHook({ picture: () => { throw new Error('nope'); } }) });
     try {
       expect((await cache2.ensure([descriptor()], resolver, { sessionKey: 's' })).diagnostics).toEqual([{ code: 'image-decode-failed', objectId: 'pic-1' }]);
       expect((await cache2.ensure([descriptor()], async () => null, { sessionKey: 's' })).diagnostics).toEqual([{ code: 'image-asset-missing', objectId: 'pic-1' }]);
@@ -667,9 +688,9 @@ describe('canonical image cache', () => {
   it('counts a decode shared by two pictures once against the cap', async () => {
     // Two pictures of one asset, same crop, same target: one decode, so it must be counted once.
     // With the cap between one and two decodes, counting per picture would refuse a slide that fits.
-    const decode = vi.fn(async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(10, 10)));
+    const decode = decodeHook({ picture: () => decoded(10, 10) });
     const cache = createCanonicalImageCache({ decode, limitBytes: decodedImageBytes(10, 10) });
-    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const ten = sized(10, 10);
     const frame = { x: 0, y: 0, width: 10, height: 10 };
     try {
       const result = await cache.ensure([
@@ -686,7 +707,7 @@ describe('canonical image cache', () => {
   });
 
   it('keeps equal asset ids from different sessions apart and dedupes in-flight decodes', async () => {
-    const decode = vi.fn(async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(10, 10)));
+    const decode = decodeHook({ picture: () => decoded(10, 10) });
     const cache = createCanonicalImageCache({ decode });
     try {
       await Promise.all([

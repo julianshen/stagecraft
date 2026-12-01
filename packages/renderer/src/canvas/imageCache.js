@@ -287,11 +287,12 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       totalBytes += entry.bytes;
       protectedKeys.add(key);
       // A larger decode of the same region supersedes the smaller ones: retire them now instead of
-      // leaving them to hold cap budget until LRU eviction.
-      for (const candidate of groups.get(entry.group) ?? []) {
+      // leaving them to hold cap budget until LRU eviction. The group was indexed a line above, and
+      // every key in it has an entry, so neither lookup needs a fallback.
+      for (const candidate of groups.get(entry.group)) {
         if (candidate === key || protectedKeys.has(candidate)) continue;
         const smaller = entries.get(candidate);
-        if (!smaller || smaller.width > entry.width || smaller.height > entry.height) continue;
+        if (smaller.width > entry.width || smaller.height > entry.height) continue;
         retire(remove(candidate).bitmap);
       }
     }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { openPresentation } from '@stagecraft/source';
 import JSZip from 'jszip';
+import { bandRaster, withExifOrientation } from '../../../../tests/helpers/imageBytes.js';
+import { near, pixelAt } from '../../../../tests/helpers/pixels.js';
 import { NS, buildPptx, tree } from '../../../../tests/helpers/pptxFixture.js';
 import { createCanonicalImageCache } from '../canvas/imageCache.js';
 import { imageNodeDescriptor } from './image.js';
@@ -14,19 +16,7 @@ const xml = {
   parse: text => new DOMParser().parseFromString(text, 'text/xml'),
   serialize: document => new XMLSerializer().serializeToString(document),
 };
-const toBytes = url => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), character => character.charCodeAt(0));
-const raster = (width, height, bands, type = 'image/png') => {
-  const canvas = document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  const context = canvas.getContext('2d');
-  bands.forEach((colour, index) => { context.fillStyle = colour; context.fillRect(Math.round((width * index) / bands.length), 0, Math.ceil(width / bands.length), height); });
-  return toBytes(canvas.toDataURL(type, 0.95));
-};
-const withOrientation = (bytes, orientation) => {
-  const tiff = [0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0];
-  const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-  return Uint8Array.from([...bytes.subarray(0, 2), 0xff, 0xe1, 0, payload.length + 2, ...payload, ...bytes.subarray(2)]);
-};
+
 const FRAME = { x: 914400, y: 914400, width: 3048000, height: 1714500 };
 const pic = ({ rid = 'rId2', frame = FRAME, fill = '<a:stretch><a:fillRect/></a:stretch>', blipKids = '', spPrExtra = '', prst = 'rect', style = '', ph = '', media = 'opaque.png', rel = '../media/opaque.png' } = {}) => ({
   xml: `<p:sld ${NS}>${tree(`<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="Fixture"/><p:cNvPicPr/><p:nvPr>${ph}</p:nvPr></p:nvPicPr>`
@@ -36,9 +26,9 @@ const pic = ({ rid = 'rId2', frame = FRAME, fill = '<a:stretch><a:fillRect/></a:
   media: { [media]: null },
 });
 
-const PNG = raster(160, 90, ['#1f4fd8', '#f2b705', '#e2492a']);
-const PNG_CLEAR = raster(160, 90, ['#1f4fd8', 'rgba(0,0,0,0)', '#e2492a']);
-const JPEG = raster(160, 90, ['#1f4fd8', '#f2b705', '#e2492a'], 'image/jpeg');
+const PNG = bandRaster(160, 90, ['#1f4fd8', '#f2b705', '#e2492a']);
+const PNG_CLEAR = bandRaster(160, 90, ['#1f4fd8', 'rgba(0,0,0,0)', '#e2492a']);
+const JPEG = bandRaster(160, 90, ['#1f4fd8', '#f2b705', '#e2492a'], 'image/jpeg');
 
 // The minimal fixture builder leaves the package identity out; the reader wants it (as the source
 // fixtures do with the same two parts).
@@ -85,19 +75,15 @@ async function paint(spec, mediaBytes, { dpr = 1, background = '#00ff00' } = {})
     expect(paintCanonicalImage(context, descriptor, handles.get(descriptor.id))).toBe(true);
     context.restore();
     // Samples are frame-relative.
-    const at = (x, y) => {
-      context.save(); context.setTransform(1, 0, 0, 1, 0, 0);
-      const [r, g, b, a] = context.getImageData(Math.round((x + descriptor.frame.x) * dpr), Math.round((y + descriptor.frame.y) * dpr), 1, 1).data;
-      context.restore();
-      return { r, g, b, a };
-    };
+    const at = (x, y) => pixelAt(context, dpr, x + descriptor.frame.x, y + descriptor.frame.y);
     return { descriptor, object, at };
   } finally {
     cache.dispose();
   }
 }
-const near = (pixel, [red, green, blue], perChannel) =>
-  Math.abs(pixel.r - red) <= perChannel && Math.abs(pixel.g - green) <= perChannel && Math.abs(pixel.b - blue) <= perChannel;
+// The tolerances the contract asks for: PNG band interiors are exact, JPEG is lossy.
+const EXACT = 1;
+const JPEG_TOL = 40;
 const BLUE = [31, 79, 216];
 const YELLOW = [242, 183, 5];
 const RED = [226, 73, 42];
@@ -107,21 +93,21 @@ describe.each([1, 2])('fixture probe at DPR %i', dpr => {
     const { descriptor, at } = await paint(pic(), PNG, { dpr });
     expect(descriptor.frame).toMatchObject({ x: 96, y: 96, width: 320, height: 180 });
     expect(descriptor.orientation).toBe(1);
-    expect(near(at(40, 90), BLUE, 1)).toBe(true);
-    expect(near(at(160, 90), YELLOW, 1)).toBe(true);
-    expect(near(at(280, 90), RED, 1)).toBe(true);
+    expect(near(at(40, 90), BLUE, EXACT)).toBe(true);
+    expect(near(at(160, 90), YELLOW, EXACT)).toBe(true);
+    expect(near(at(280, 90), RED, EXACT)).toBe(true);
   });
 
   it('keeps a transparent fixture picture transparent', async () => {
     const { at } = await paint(pic({ media: 'clear.png', rel: '../media/clear.png' }), PNG_CLEAR, { dpr });
-    expect(near(at(160, 90), [0, 255, 0], 1)).toBe(true);
-    expect(near(at(40, 90), BLUE, 1)).toBe(true);
+    expect(near(at(160, 90), [0, 255, 0], EXACT)).toBe(true);
+    expect(near(at(40, 90), BLUE, EXACT)).toBe(true);
   });
 
   it('applies the fixture crop and mirrors the fixture flips', async () => {
     const cropped = await paint(pic({ fill: '<a:srcRect l="10000" r="40000"/><a:stretch><a:fillRect/></a:stretch>' }), PNG, { dpr });
-    expect(near(cropped.at(20, 90), BLUE, 1)).toBe(true);
-    expect(near(cropped.at(300, 90), YELLOW, 1)).toBe(true);
+    expect(near(cropped.at(20, 90), BLUE, EXACT)).toBe(true);
+    expect(near(cropped.at(300, 90), YELLOW, EXACT)).toBe(true);
     const flipped = await paint(pic({ fill: '<a:stretch><a:fillRect/></a:stretch>', spPrExtra: '' }), PNG, { dpr });
     expect(flipped.descriptor.flipH).toBe(false);
     const flips = await loadPicture(pic(), PNG);
@@ -131,14 +117,14 @@ describe.each([1, 2])('fixture probe at DPR %i', dpr => {
   it('paints the JPEG fixture', async () => {
     const { descriptor, at } = await paint(pic({ media: 'photo.jpg', rel: '../media/photo.jpg' }), JPEG, { dpr });
     expect(descriptor.frame.width).toBe(320);
-    expect(near(at(40, 90), BLUE, 40)).toBe(true);
-    expect(near(at(280, 90), RED, 40)).toBe(true);
+    expect(near(at(40, 90), BLUE, JPEG_TOL)).toBe(true);
+    expect(near(at(280, 90), RED, JPEG_TOL)).toBe(true);
   });
 
   it('records EXIF orientation 6 and 8 and refuses rather than paints a rotated raster', async () => {
     for (const orientation of [6, 8]) {
       const spec = pic({ media: `exif${orientation}.jpg`, rel: `../media/exif${orientation}.jpg` });
-      const { session, object, descriptor } = await loadPicture(spec, withOrientation(JPEG, orientation));
+      const { session, object, descriptor } = await loadPicture(spec, withExifOrientation(JPEG, orientation));
       expect(descriptor.orientation, `orientation ${orientation}`).toBe(orientation);
       expect(object.extensions.pptxImage.orientation).toBe(orientation);
       const cache = createCanonicalImageCache();
