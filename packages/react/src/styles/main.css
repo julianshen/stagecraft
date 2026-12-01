@@ -63,10 +63,12 @@
   position: relative;
   overflow: hidden;
   outline: none;
+  color-scheme: light;
 }
 
 .stagecraft-editor[data-theme="dark"],
 [data-theme="dark"] .stagecraft-editor:not([data-theme]) {
+  color-scheme: dark;
   --bg:        oklch(0.17 0.01 260);
   --bg-2:      oklch(0.2  0.01 260);
   --bg-3:      oklch(0.235 0.012 260);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { geometryEligible, movableObjectIds } from './movability.js';
+import { geometryEligible, movableObjectIds } from './objectPolicy.js';
 
 const authoredRect = (id, extra = {}) => ({
   id,
@@ -10,7 +10,7 @@ const authoredRect = (id, extra = {}) => ({
   ...extra,
 });
 
-describe('canvas movability', () => {
+describe('object policy', () => {
   it('admits authored geometry of the movable types only', () => {
     expect(geometryEligible(authoredRect('a'))).toBe(true);
     expect(geometryEligible(authoredRect('a', { type: 'group' }))).toBe(false);

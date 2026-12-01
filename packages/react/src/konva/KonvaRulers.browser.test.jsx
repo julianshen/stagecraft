@@ -309,17 +309,28 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it('asks the browser for dark classic scrollbars in the dark theme only', async () => {
+  it('asks the browser for a dark colour scheme at the theme root, so every scroller and control follows', async () => {
     const light = await mount();
     try {
-      expect(getComputedStyle(light.viewport).colorScheme).not.toBe('dark');
+      expect(getComputedStyle(light.container.querySelector('.stagecraft-editor')).colorScheme).toBe('light');
+      expect(getComputedStyle(light.viewport).colorScheme).toBe('light');
     } finally {
       light.unmount();
     }
 
     const dark = await mount({ theme: 'dark' });
     try {
+      expect(getComputedStyle(dark.container.querySelector('.stagecraft-editor')).colorScheme).toBe('dark');
+      // Inherited, so the canvas scroller and any native control inside the editor follow without a
+      // rule of their own. The select stands in for the editor's own inputs and pickers.
       expect(getComputedStyle(dark.viewport).colorScheme).toBe('dark');
+      const nativeControl = document.createElement('select');
+      dark.container.querySelector('.stagecraft-editor').append(nativeControl);
+      try {
+        expect(getComputedStyle(nativeControl).colorScheme).toBe('dark');
+      } finally {
+        nativeControl.remove();
+      }
     } finally {
       dark.unmount();
     }

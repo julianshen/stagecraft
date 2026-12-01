@@ -55,9 +55,6 @@
 .stagecraft-konva-surface { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; width:100%; height:100%; min-width:0; min-height:0; }
 .stagecraft-presentation-canvas > .stagecraft-konva-surface { flex:1 1 0; height:auto; min-height:0; }
 .stagecraft-konva-scroll-viewport { flex:1 1 0; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--stagecraft-presentation-background,#eef1f6); }
-/* Classic (non-overlay) scrollbars follow color-scheme, so a dark surface needs to say so. */
-.stagecraft-editor[data-theme="dark"] .stagecraft-konva-scroll-viewport,
-[data-theme="dark"] .stagecraft-editor:not([data-theme]) .stagecraft-konva-scroll-viewport { color-scheme:dark; }
 .stagecraft-konva-scroll-spacer { position:relative; }
 .stagecraft-konva-scroll-spacer.has-rulers { display:grid; grid-template-columns:var(--konva-ruler-gutter) minmax(0,1fr); grid-template-rows:var(--konva-ruler-gutter) minmax(0,1fr); }
 .stagecraft-konva-paper-rect { position:absolute; z-index:0; pointer-events:none; box-shadow:0 4px 20px #17203320; }

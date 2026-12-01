@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 
-vi.mock('./konva/movability.js', async importOriginal => {
+vi.mock('./lib/objectPolicy.js', async importOriginal => {
   const actual = await importOriginal();
   return { ...actual, movableObjectIds: vi.fn(actual.movableObjectIds) };
 });
@@ -12,7 +12,7 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
-import { movableObjectIds } from './konva/movability.js';
+import { movableObjectIds } from './lib/objectPolicy.js';
 import { getStageForContainer, waitForKonvaCanvas } from '../test/browserTestUtils.js';
 import './PresentationEditor.css';
 import './styles/main.css';

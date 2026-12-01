@@ -1,11 +1,12 @@
-const CANVAS_MOVABLE_TYPES = ['text', 'shape', 'table', 'image', 'chart'];
+const GEOMETRY_TYPES = ['text', 'shape', 'table', 'image', 'chart'];
 
-const authored = object => object?.extensions?.stagecraftAuthored === true;
+/** True when the author owns the object: its content came from the source file's authored layer. */
+export const authored = object => object?.extensions?.stagecraftAuthored === true;
 
-/** True when the canvas may move this object: a typed object with geometry the author owns. */
+/** True when the object's geometry may be edited: a typed object with geometry the author owns. */
 export function geometryEligible(object) {
   return !!object
-    && CANVAS_MOVABLE_TYPES.includes(object.type)
+    && GEOMETRY_TYPES.includes(object.type)
     && !!object.geometry
     && (authored(object) || object.extensions?.editableGeometry === true);
 }
