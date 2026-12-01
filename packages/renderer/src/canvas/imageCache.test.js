@@ -411,10 +411,9 @@ describe('canonical image cache', () => {
     }
   });
 
-  it('retires the losing bitmap when a same-key decode lands after the first stored', async () => {
-    // With one decode slot the twins are decoded in turn: the second decode starts after the first
-    // cleared the in-flight map, so both results carry the same key but different bitmaps. The loser
-    // must be retired, not silently dropped (which leaked it).
+  it('decodes a same-key pair once under a serial pool and retires nothing', async () => {
+    // The pool works through one job per decode key, so a serial pool cannot decode the key twice and
+    // there is no losing bitmap to retire — the live entry is the only one.
     const created = [];
     const decode = decodeHook({
       picture: () => {
@@ -431,14 +430,12 @@ describe('canonical image cache', () => {
         descriptor({ id: 'twin-a', assetId: 'same', frame }),
         descriptor({ id: 'twin-b', assetId: 'same', frame }),
       ], ten, { sessionKey: 's' });
-      expect(created).toHaveLength(2);
+      expect(created).toHaveLength(1);
       expect(result.handles.get('twin-a')).toBe(created[0]);
       expect(result.handles.get('twin-b')).toBe(created[0]);
-      // The second bitmap lost the key race and is retired rather than dropped.
-      expect(created[1].close).not.toHaveBeenCalled();
       await cache.ensure([], ten, { sessionKey: 's' });
-      expect(created[1].close).toHaveBeenCalledTimes(1);
       expect(created[0].close).not.toHaveBeenCalled();
+      expect(cache.getStats().entries).toBe(1);
     } finally {
       cache.dispose();
     }
@@ -617,6 +614,68 @@ describe('canonical image cache', () => {
       const again = await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
       expect(again.handles.get('pic-1')).toBe(created[0]); // a was not re-decoded
       expect(created).toHaveLength(3);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('decodes a repeated picture once even when the pool spans it across workers', async () => {
+    // One decode key, more pictures than workers: a worker that finishes the key must not let the next
+    // one decode it again.
+    const created = [];
+    const decode = decodeHook({
+      picture: () => {
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
+    const cache = createCanonicalImageCache({ decode, concurrency: 4 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      const nine = Array.from({ length: 9 }, (_, index) => descriptor({ id: `same-${index}`, assetId: 'same', frame }));
+      const result = await cache.ensure(nine, ten, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      expect(created).toHaveLength(1);
+      expect(new Set(nine.map(item => result.handles.get(item.id))).size).toBe(1);
+      expect(new Set(nine.map(item => result.handles.get(item.id))).values().next().value).toBe(created[0]);
+      // Nothing was retired: the one bitmap is the live entry and stays open.
+      await cache.ensure([], ten, { sessionKey: 's' });
+      expect(created[0].close).not.toHaveBeenCalled();
+      expect(cache.getStats().entries).toBe(1);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('decodes two keys interleaved across workers once each', async () => {
+    const created = [];
+    const decode = decodeHook({
+      picture: () => {
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
+    const cache = createCanonicalImageCache({ decode, concurrency: 4 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      const mixed = [
+        ...Array.from({ length: 5 }, (_, index) => descriptor({ id: `a-${index}`, assetId: 'a', frame })),
+        ...Array.from({ length: 5 }, (_, index) => descriptor({ id: `b-${index}`, assetId: 'b', frame })),
+      ];
+      const result = await cache.ensure(mixed, ten, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      expect(created).toHaveLength(2);
+      const a = result.handles.get('a-0');
+      const b = result.handles.get('b-0');
+      expect(a).not.toBe(b);
+      for (let index = 0; index < 5; index += 1) {
+        expect(result.handles.get(`a-${index}`)).toBe(a);
+        expect(result.handles.get(`b-${index}`)).toBe(b);
+      }
     } finally {
       cache.dispose();
     }

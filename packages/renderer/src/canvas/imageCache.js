@@ -154,7 +154,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     return null;
   };
 
-  async function decodeOne(descriptor, input, group, region) {
+  async function decodeOne(input, group, region) {
     const key = decodeKey(group, region.target);
     // One decode per session, asset, region and target, even when several pictures ask at once.
     if (!inFlight.has(key)) {
@@ -259,19 +259,34 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       inputs = new Map([...(inputs ?? []), ...(resolved ?? [])]);
     }
 
+    // One job per decode key, not per picture: pictures that share a decode must not decode it again
+    // when the pool hands the key to a second worker (the in-flight map only covers concurrent runs,
+    // and it clears as soon as the first result settles). Each job remembers every picture it serves.
+    const jobs = new Map();
+    for (const item of wanted) {
+      const id = item.descriptor.id ?? item.descriptor.assetId;
+      const job = jobs.get(item.key);
+      if (job) { job.ids.push(id); continue; }
+      jobs.set(item.key, { key: item.key, group: item.group, region: item.region, assetId: item.descriptor.assetId, ids: [id] });
+    }
+    const queue = [...jobs.values()];
+
     // Decode a slide's pictures through a small pool: one slow decode must not stall the others.
     const decoded = [];
     let at = 0;
     const worker = async () => {
-      while (at < wanted.length && !disposed) {
-        const item = wanted[at++];
-        const input = inputs?.get(assetKey(sessionKey, item.descriptor.assetId));
-        if (!input?.bytes) { diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.assetMissing, objectId: item.descriptor.id }); continue; }
-        try { decoded.push(await decodeOne(item.descriptor, input, item.group, item.region)); }
-        catch { diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed, objectId: item.descriptor.id }); }
+      while (at < queue.length && !disposed) {
+        const job = queue[at++];
+        const input = inputs?.get(assetKey(sessionKey, job.assetId));
+        if (!input?.bytes) {
+          for (const id of job.ids) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.assetMissing, objectId: id });
+          continue;
+        }
+        try { decoded.push(await decodeOne(input, job.group, job.region)); }
+        catch { for (const id of job.ids) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed, objectId: id }); }
       }
     };
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, wanted.length)) }, worker));
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, queue.length)) }, worker));
     if (disposed) {
       // A disposal while the decode ran cannot be undone: close what was produced and keep nothing.
       for (const result of decoded) retire(result.entry.bitmap);
@@ -279,12 +294,11 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       return refuse([...diagnostics, { code: IMAGE_DIAGNOSTIC_CODES.disposed }]);
     }
 
-    // Store each decode once (same-crop twins share one result) and never retire a live bitmap: the
-    // existing entry is only replaced when the incoming bitmap is a different object.
+    // Store each decode once (same-crop twins share one result) and never retire a live bitmap.
     for (const { key, entry } of decoded) {
-      // A second decode of the same key can still land: the in-flight map clears as soon as the first
-      // result settles, so a run that passed its reuse check before that stores afterwards. The live
-      // entry wins; the incoming bitmap is retired rather than dropped, which would leak it.
+      // A concurrent ensure can store this key first. It is the same decode (the in-flight map shares
+      // the result), so keep that entry. The bitmap comparison is a leak guard only: it fires if a key
+      // ever decodes twice again, which the one-job-per-key queue above rules out.
       const live = entries.get(key);
       if (live) {
         touch(key, live);
