@@ -106,6 +106,7 @@ export default defineConfig({
         'packages/core/src/lib/slideDims.js',
         'packages/renderer/src/canvas/scene.js',
         'packages/renderer/src/canonical/*.js',
+        'packages/renderer/src/canvas/imageCache.js',
         'packages/renderer/src/canvas/paint.js',
         'packages/renderer/src/canvas/assets.js',
         'packages/renderer/src/text/canonicalTextBody.js',
