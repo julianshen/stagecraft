@@ -1547,7 +1547,17 @@ describe('Konva inline text editing', () => {
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      await new Promise(resolve => setTimeout(resolve, 80));
+      // Wait for the render count itself to stop moving rather than for a guessed 80 ms: opening the
+      // editor re-renders the shell, and any commit still in flight must land before the probe is
+      // zeroed or it would be attributed to typing.
+      let previousRenders = -1;
+      let stableFrames = 0;
+      for (let frame = 0; frame < 120 && stableFrames < 3; frame += 1) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (stageRenderProbe.renders === previousRenders) stableFrames += 1;
+        else { previousRenders = stageRenderProbe.renders; stableFrames = 0; }
+      }
+      expect(stableFrames, 'stage renders never settled').toBeGreaterThanOrEqual(3);
       stageRenderProbe.renders = 0;
       fireEvent.change(editor, { target: { value: 'a longer draft that exercises many keystrokes' } });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
