@@ -6,7 +6,7 @@ import 'konva/lib/DragAndDrop.js';
 import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image.js';
-import { createCanonicalPaintEnvironment, paintCanonicalNode } from '@stagecraft/renderer/canonical';
+import { createCanonicalPaintEnvironment, paintCanonicalImage, paintCanonicalNode } from '@stagecraft/renderer/canonical';
 import { stageViewportLayout } from './stageViewportLayout.js';
 import {
   EMU_PER_PX,
@@ -210,7 +210,12 @@ const SceneContent = memo(function SceneContent({
             }
           }}
           sceneFunc={ctx => {
-            paintCanonicalNode(ctx._context, node, latest.current.getEnv(), { omitText: node.id === editingObjectId });
+            if (node.type === 'image') {
+              const handles = gestureRef.current?.imageHandles ?? latest.current.getImageHandles();
+              paintCanonicalImage(ctx._context, node.paint.image, handles?.get(node.id));
+            } else {
+              paintCanonicalNode(ctx._context, node, latest.current.getEnv(), { omitText: node.id === editingObjectId });
+            }
           }}
           hitFunc={(ctx, shape) => {
             ctx.beginPath();
@@ -238,6 +243,8 @@ const SceneContent = memo(function SceneContent({
 
 export default function KonvaStage({
   scene,
+  imageHandles = new Map(),
+  imageEpoch = 0,
   revision,
   ownerKey,
   policyKey,
@@ -319,6 +326,10 @@ export default function KonvaStage({
       stageRef.current?.batchDraw();
     }
   }, [fontEpochBump]);
+
+  useEffect(() => {
+    stageRef.current?.batchDraw();
+  }, [imageEpoch]);
 
   const layout = suppliedLayout ?? stageViewportLayout(zoom, scene, viewportSize);
   const { scale, stageWidth, stageHeight } = layout;
@@ -605,7 +616,7 @@ export default function KonvaStage({
   }, [scrollContainerRef, stageWidth, stageHeight, scale]);
 
   function beginGesture(g) {
-    gestureRef.current = { ...g, cacheStarted: false };
+    gestureRef.current = { ...g, imageHandles, cacheStarted: false };
     setGestureActive(true);
   }
 
@@ -850,6 +861,7 @@ export default function KonvaStage({
     beginGesture,
     endGesture,
     ensureGestureCache,
+    getImageHandles: () => imageHandles,
   };
   if (latest.current === null) latest.current = latestProps;
   useLayoutEffect(() => {

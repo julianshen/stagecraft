@@ -55,6 +55,8 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(unproved)).toBeNull();
     const stale = picture();
     stale.geometry.x += 9525;
+    expect(imageNodeDescriptor(stale)).toMatchObject({ frame: { x: 21 } });
+    stale.extensions.pptxImage.flipH = true;
     expect(imageNodeDescriptor(stale)).toBeNull();
     const tiled = picture();
     tiled.extensions.pptxImage.fill = 'tile';
@@ -75,13 +77,13 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(atEdge)).toBeTruthy();
   });
 
-  it('is not activated by the scene in IMG-1a', () => {
+  it('is admitted by the scene after image proof validation', () => {
     const document = createDocument({
       assets: [{ id: 'asset:rel:ppt/slides/slide1.xml:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
       slides: [{ id: 's', extensions: { stagecraftAuthored: true }, objects: [picture()] }],
     });
     const result = buildCanonicalScene(document, 's');
-    expect(result.status).toBe('unsupported');
-    expect(result.diagnostics).toEqual([{ code: 'object-type', objectId: 'pic-1' }]);
+    expect(result.status).toBe('ready');
+    expect(result.scene.nodes[0]).toMatchObject({ id: 'pic-1', type: 'image', paint: { image: { assetId: 'asset:rel:ppt/slides/slide1.xml:rId2' } } });
   });
 });

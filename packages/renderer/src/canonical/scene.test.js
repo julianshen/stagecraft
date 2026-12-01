@@ -2,14 +2,30 @@ import { expect, it } from 'vitest';
 import { buildCanonicalScene } from './index.js';
 import { rendererNativeAppearanceContext } from './scene.js';
 import { nativeAppearanceContext } from '@stagecraft/core/lib/nativeAppearance.js';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 import { box, deck } from '../../../../tests/helpers/canonicalScene.js';
 it('builds an immutable canonical scene without mutating its input',()=>{
  const d=deck(),before=structuredClone(d),r=buildCanonicalScene(d,'s');expect(r.status).toBe('ready');expect(d).toEqual(before);
  expect(r.scene).toMatchObject({slideId:'s',width:960,height:540,background:'#ffffff'});expect(r.scene.nodes[0]).toMatchObject({id:'box',type:'text',hitShape:'rect',frame:{x:10,y:20,width:300,height:200,rotation:0},textIds:[{paragraphId:'p',runIds:['r']}]});
  expect(Object.isFrozen(r.scene.nodes[0].geometry)).toBe(true);d.slides[0].objects[0].geometry.x=1;expect(r.scene.nodes[0].geometry.x).toBe(95250);
 });
-it.each(['image','chart','table','group','opaque'])('refuses a whole slide containing %s',type=>{
+it.each(['chart','table','group','opaque'])('refuses a whole slide containing %s',type=>{
  const r=buildCanonicalScene(deck([box(),box({id:'bad',type})]),'s');expect(r.status).toBe('unsupported');expect(r.reason).toBe('unsupported-content');expect(r.scene).toBeUndefined();expect(r.diagnostics).toContainEqual({code:'object-type',objectId:'bad'});
+});
+it('admits a proved picture and keeps it admitted through a frame edit',()=>{
+ const object={id:'picture',type:'image',source:{format:'pptx',part:'ppt/slides/slide1.xml',path:[0]},
+  geometry:{x:95250,y:190500,width:1905000,height:952500,rotation:0},
+  image:{assetId:'asset:rId2',alt:'Fixture'},
+  extensions:{pptxImage:{format:'png',fill:'stretch',effects:'none',flipH:true,flipV:false,crop:{left:10000,top:0,right:0,bottom:0},orientation:1}}};
+ object.extensions.stagecraftNativeAppearance=nativeImageAppearanceProof(object);
+ const d=deck([object]);
+ expect(buildCanonicalScene(d,'s')).toMatchObject({status:'ready',scene:{nodes:[{id:'picture',type:'image',paint:{image:{flipH:true,crop:{left:0.1}}}}]}});
+ for(const edit of [o=>{o.geometry.x+=12700;},o=>{o.geometry.width+=12700;},o=>{o.geometry.rotation=90;}]){
+  const changed=structuredClone(d);edit(changed.slides[0].objects[0]);
+  expect(buildCanonicalScene(changed,'s')).toMatchObject({status:'ready',scene:{nodes:[{id:'picture',type:'image'}]}});
+ }
+ const stale=structuredClone(d);stale.slides[0].objects[0].image.assetId='asset:rId3';
+ expect(buildCanonicalScene(stale,'s')).toMatchObject({status:'unsupported',reason:'unresolved-appearance'});
 });
 it('does not mistake supported native metrics for a full appearance model',()=>{
  const r=buildCanonicalScene(deck([box({source:{format:'pptx'},extensions:{pptxTextMetrics:{supported:true},editableGeometry:true}})]),'s');

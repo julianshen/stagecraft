@@ -3,13 +3,14 @@ import { EMU_PER_PX as PX, validCanonicalGeometry as validGeometry } from './uni
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import {
  isNativeLayoutAppearanceValid, isNativeObjectAppearanceValid, isNativeSlideAppearanceValid,
- nativeAutofitEffectiveFit, nativeLayoutAppearanceInput, nativeObjectAppearanceInput, nativeSlideAppearanceInput,
+ isNativeImageAppearanceValid, nativeAutofitEffectiveFit, nativeImageAppearanceInput, nativeLayoutAppearanceInput, nativeObjectAppearanceInput, nativeSlideAppearanceInput,
   nativeAppearanceContext, nativeTextFontSlots, nativeTextScripts,
 } from '@stagecraft/core/lib/nativeAppearance.js';
 import { canonicalTextBody, themeForSlide, layoutForSlide } from '../text/canonicalTextBody.js';
 import { nativeShrinkDisplayBody } from '../text/measureShrinkFits.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { fontQueries } from '../text/fontReadiness.js';
+import { imageNodeDescriptor } from './image.js';
 
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const authored = item => item?.extensions?.stagecraftAuthored === true && !item.source;
@@ -146,8 +147,17 @@ export function buildCanonicalScene(document,slideId,{fontAvailability}={}) {
  for(const object of slide.objects) {
   if(!object.id||seen.has(object.id))return unsupported('unsupported-content','object-identity',object.id);
   seen.add(object.id);
-  if(!['text','shape'].includes(object.type))return unsupported('unsupported-content','object-type',object.id);
+  if(!['text','shape','image'].includes(object.type))return unsupported('unsupported-content','object-type',object.id);
   if(!validGeometry(object.geometry))return unsupported('invalid-geometry','object-geometry',object.id);
+  if(object.type==='image'){
+   let input=null;try{input=nativeImageAppearanceInput(object);}catch{}
+   const check=proofCheck(object,input,()=>isNativeImageAppearanceValid(object));
+   if(!check.valid)return proofResult('unresolved-appearance',check.code,object.id);
+   const image=imageNodeDescriptor(object);
+   if(!image)return proofResult('unresolved-appearance','native-appearance-proof-invalid',object.id);
+   nodes.push({id:object.id,type:'image',geometry:{...object.geometry},frame:{...image.frame},hitShape:'rect',textIds:[],paint:{image}});
+   continue;
+  }
   const nativeObject=object.source?.format==='pptx';
   let appearance=null;
   if(nativeObject){

@@ -216,6 +216,28 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     }
   }
 
+  /**
+   * A synchronous hit-only lookup for a slide revisited after it was decoded. It never resolves
+   * bytes or decodes, and returns null unless every descriptor has a reusable live entry. As with
+   * ensure(), callers must consume the returned handles before the next ensure() call.
+   */
+  function peek(descriptors, options = {}) {
+    if (disposed) return null;
+    const sessionKey = options.sessionKey ?? '';
+    const handles = new Map();
+    for (const descriptor of descriptors ?? []) {
+      if (!descriptor?.assetId) return null;
+      const size = sourceSizes.get(assetKey(sessionKey, descriptor.assetId));
+      if (!size) return null;
+      const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
+      const group = groupKey(sessionKey, descriptor.assetId, region.rect);
+      const reusable = reusableFor(group, region.target);
+      if (!reusable) return null;
+      handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
+    }
+    return { status: 'ready', handles, diagnostics: [] };
+  }
+
   async function admit(descriptors, resolve, sessionKey, claimed) {
     const handles = new Map();
     const diagnostics = [];
@@ -379,6 +401,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
   return {
     ensure,
+    peek,
     getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, disposed }; },
     dispose() {
       disposed = true;

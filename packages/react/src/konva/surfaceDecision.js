@@ -13,7 +13,7 @@ export const SURFACE_REASON_MESSAGES = frozenMap({
   'plugin-renderer': 'Showing the standard view: this editor uses custom object renderers.',
   'inherited-appearance': 'Showing the standard view: this slide uses its layout background. Set a slide background to use canvas view.',
   'unresolved-appearance': 'Showing the standard view: this slide has styling that could not be resolved for canvas view yet.',
-  'unsupported-content': 'Showing the standard view: this slide has content canvas view cannot show yet (images, tables, charts or groups).',
+  'unsupported-content': 'Showing the standard view: this slide has content canvas view cannot show yet (tables, charts, groups or other unsupported objects).',
   'invalid-geometry': 'Showing the standard view: an object on this slide has an invalid size or position.',
   'unsupported-embedding': 'Showing the standard view: the editor is inside a scaled or rotated container.',
   'fonts-unavailable': 'Showing the standard view: the slide fonts did not load.',
@@ -143,6 +143,7 @@ export function computeSurfaceDecision({
   plugins = [],
   outerTransformUnsupported = false,
   sceneResult = null,
+  imageStatus = 'ready',
   moduleLoaded = false,
   fontStatus = 'loading',
   loadError = false,
@@ -174,6 +175,12 @@ export function computeSurfaceDecision({
   }
   if (renderError) {
     return { active: 'svg', status: 'fallback', reason: 'render-failed' };
+  }
+  if (imageStatus === 'failed') {
+    return { active: 'svg', status: 'fallback', reason: 'load-failed' };
+  }
+  if (imageStatus !== 'ready') {
+    return { active: 'svg', status: 'fallback', reason: 'loading' };
   }
   if (fontStatus === 'fonts-unavailable' || fontStatus === 'fonts-timeout' || fontStatus === 'canvas-unavailable') {
     return { active: 'svg', status: 'fallback', reason: fontStatus };

@@ -362,14 +362,14 @@ const validImageAppearance = value => record(value)
 
 /**
  * Appearance-determining inputs for a canonical picture. Paint resolves no theme colours for an
- * image, so unlike shapes and text this input carries no theme or inherited-appearance bindings:
- * geometry, the asset id and the projected blip facts are the whole appearance.
+ * image, so unlike shapes and text this input carries no theme or inherited-appearance bindings.
+ * The frame is validated separately on every check: moving, resizing or rotating a picture does
+ * not change its appearance proof, while its asset and projected blip facts remain bound.
  */
 export function nativeImageAppearanceInput(object) {
   return stableJson({
     type: object.type,
     source: sourceInput(object.source),
-    geometry: object.geometry,
     image: { assetId: object.image?.assetId },
     imageAppearance: object.extensions?.pptxImage,
   });

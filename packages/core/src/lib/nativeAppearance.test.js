@@ -776,13 +776,11 @@ describe('native image appearance proofs', () => {
     expect(isNativeImageAppearanceValid(object)).toBe(true);
   });
 
-  it('binds the proof input to the geometry, asset and image appearance facts', () => {
+  it('binds the proof input to the asset and image appearance facts', () => {
     const object = imageObject();
     const input = nativeImageAppearanceInput(object);
     expect(nativeImageAppearanceInput(imageObject())).toBe(input);
     for (const mutate of [
-      item => { item.geometry.x += 1; },
-      item => { item.geometry.rotation = 90; },
       item => { item.image.assetId = 'asset:rId3'; },
       item => { item.extensions.pptxImage.orientation = 6; },
       item => { item.extensions.pptxImage.crop.left = 10000; },
@@ -794,9 +792,31 @@ describe('native image appearance proofs', () => {
     }
   });
 
+  it('keeps a picture proof valid across geometry edits while still binding its asset and appearance', () => {
+    const object = withProof();
+    const input = object.extensions.stagecraftNativeAppearance.input;
+    for (const change of [
+      item => { item.geometry.x += 12700; },
+      item => { item.geometry.width += 12700; },
+      item => { item.geometry.rotation = 90; },
+    ]) {
+      const edited = structuredClone(object);
+      change(edited);
+      expect(nativeImageAppearanceInput(edited)).toBe(input);
+      expect(isNativeImageAppearanceValid(edited)).toBe(true);
+    }
+
+    const changedAsset = structuredClone(object);
+    changedAsset.image.assetId = 'asset:rId3';
+    expect(isNativeImageAppearanceValid(changedAsset)).toBe(false);
+    const changedAppearance = structuredClone(object);
+    changedAppearance.extensions.pptxImage.flipH = true;
+    expect(isNativeImageAppearanceValid(changedAppearance)).toBe(false);
+  });
+
   it('rejects stale, partial and forged proofs', () => {
     const stale = withProof();
-    stale.geometry.x += 10;
+    stale.extensions.pptxImage.crop.left += 100;
     expect(isNativeImageAppearanceValid(stale)).toBe(false);
     const missing = imageObject();
     expect(isNativeImageAppearanceValid(missing)).toBe(false);

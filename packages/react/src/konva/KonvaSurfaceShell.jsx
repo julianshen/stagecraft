@@ -31,6 +31,8 @@ class KonvaErrorBoundary extends Component {
 
 export default function KonvaSurfaceShell({
   scene,
+  imageHandles = new Map(),
+  imageEpoch = 0,
   showRulers: showRulersOverride,
   revision,
   ownerKey,
@@ -174,6 +176,8 @@ export default function KonvaSurfaceShell({
             <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
               <KonvaStage
                 scene={scene}
+                imageHandles={imageHandles}
+                imageEpoch={imageEpoch}
                 revision={revision}
                 ownerKey={ownerKey}
                 policyKey={policyKey}

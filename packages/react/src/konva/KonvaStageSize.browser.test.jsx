@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor, act } from '@testing-library/react
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
@@ -60,6 +61,40 @@ function pointerAt(canvas, point, type = 'mousedown', extra = {}) {
 afterEach(() => cleanup());
 
 describe('Konva viewport-sized stage', () => {
+  it('paints a proved picture through the image dispatch and keeps the frame as its hit region', async () => {
+    const image = {
+      id: 'picture', type: 'image', source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+      geometry: { x: 20 * PX, y: 20 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },
+      image: { assetId: 'asset:rId2' },
+      extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
+    };
+    image.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(image);
+    const doc = createDocument({
+      assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+      slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [image] }],
+    });
+    const scene = buildCanonicalScene(doc, 's1').scene;
+    const view = await mountKonvaShell({ scene, selectionId: 'picture' });
+    try {
+      const bitmap = document.createElement('canvas');
+      bitmap.width = 2; bitmap.height = 1;
+      const bitmapContext = bitmap.getContext('2d');
+      bitmapContext.fillStyle = '#e2492a'; bitmapContext.fillRect(1, 0, 1, 1);
+      await act(async () => view.rerenderShell({ imageHandles: new Map([['picture', bitmap]]), imageEpoch: 1 }));
+      const pictureNode = view.stage.findOne('.picture');
+      const painted = view.stage.toCanvas({ pixelRatio: 1 });
+      const leftPoint = pictureNode.getAbsoluteTransform().point({ x: 30, y: 50 });
+      const rightPoint = pictureNode.getAbsoluteTransform().point({ x: 170, y: 50 });
+      const left = painted.getContext('2d').getImageData(Math.floor(leftPoint.x), Math.floor(leftPoint.y), 1, 1).data;
+      const right = painted.getContext('2d').getImageData(Math.floor(rightPoint.x), Math.floor(rightPoint.y), 1, 1).data;
+      expect([...left]).toEqual([226, 73, 42, 255]);
+      expect([...right]).toEqual([255, 255, 255, 255]);
+      expect(view.stage.getIntersection(pictureNode.getAbsoluteTransform().point({ x: 180, y: 50 }))).toBe(pictureNode);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('never allocates a slide-sized backing canvas on the initial 400% mount', () => {
     const scene = testScene();
     const host = document.createElement('div');

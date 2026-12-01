@@ -6,7 +6,7 @@ import { bandRaster, withExifOrientation } from '../../../../tests/helpers/image
 import { near, pixelAt } from '../../../../tests/helpers/pixels.js';
 import { NS, buildPptx, tree } from '../../../../tests/helpers/pptxFixture.js';
 import { createCanonicalImageCache } from '../canvas/imageCache.js';
-import { imageNodeDescriptor } from './image.js';
+import { buildCanonicalScene } from './scene.js';
 import { paintCanonicalImage } from './imagePaint.js';
 
 // The probe path the contract asks for: literal package bytes -> openPresentation -> image
@@ -43,9 +43,16 @@ async function packaged(bytes) {
 
 async function loadPicture(spec, mediaBytes) {
   const bytes = await packaged(await buildPptx({ slides: [{ xml: spec.xml, extraRels: spec.rels }], media: { ...spec.media, [Object.keys(spec.media)[0]]: mediaBytes } }));
-  const session = await openPresentation(bytes, { format: 'pptx', xml });
+  const zip = await JSZip.loadAsync(bytes);
+  const masterPart = 'ppt/slideMasters/slideMaster1.xml';
+  const masterXml = await zip.file(masterPart).async('string');
+  zip.file(masterPart, masterXml.replace(/<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g, ''));
+  const cleanBytes = await zip.generateAsync({ type: 'uint8array' });
+  const session = await openPresentation(cleanBytes, { format: 'pptx', xml });
   const object = session.document.slides[0].objects.find(candidate => candidate.type === 'image');
-  return { session, object, descriptor: object ? imageNodeDescriptor(object) : null };
+  const result = buildCanonicalScene(session.document, session.document.slides[0].id);
+  const descriptor = result.status === 'ready' ? result.scene.nodes.find(node => node.id === object?.id)?.paint.image : null;
+  return { session, object, descriptor, result };
 }
 
 // The resolver IMG-2 will use: bytes from the session, size from the bytes.

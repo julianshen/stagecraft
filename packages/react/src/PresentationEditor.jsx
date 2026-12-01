@@ -1,6 +1,7 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
 import { buildCanonicalScene, canonicalTextBodyFontFamilies, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
+import { createCanonicalImageCache, IMAGE_DIAGNOSTIC_CODES } from '@stagecraft/renderer/canvas/imageCache.js';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -127,6 +128,8 @@ export function PresentationEditorProvider({
   });
   const selectedRef = useRef(selected);
   const imageInsertContextRef = useRef(null);
+  const imageCacheOwnerRef = useRef(null);
+  const [imageCacheOwner, setImageCacheOwner] = useState(null);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
     [exporting, setExporting] = useState(false),
@@ -154,6 +157,15 @@ export function PresentationEditorProvider({
       if (lifecycle.current === token) lifecycle.current = null;
     };
   }, [source, editor]);
+  useLayoutEffect(() => {
+    const cacheOwner = { editor, source, cache: createCanonicalImageCache() };
+    imageCacheOwnerRef.current = cacheOwner;
+    setImageCacheOwner(cacheOwner);
+    return () => {
+      if (imageCacheOwnerRef.current === cacheOwner) imageCacheOwnerRef.current = null;
+      cacheOwner.cache.dispose();
+    };
+  }, [editor, source]);
   const doc = snapshot.document;
   const canonical = doc?.schemaVersion === 1 && doc?.units === 'emu' && Array.isArray(doc.slides) && Number.isFinite(doc.size?.width) && doc.size.width > 0 && Number.isFinite(doc.size?.height) && doc.size.height > 0;
   const slides = canonical ? doc.slides : [];
@@ -584,6 +596,7 @@ export function PresentationEditorProvider({
     zoom,
     readOnly: locked,
     source,
+    imageCache: imageCacheOwner?.editor === editor && imageCacheOwner?.source === source ? imageCacheOwner.cache : null,
     canonical,
     error,
     exporting,
@@ -1082,6 +1095,60 @@ export function PresentationCanvas({
     if (!wantsKonva || !ui.canonical || isOdpDoc || !ui.activeSlide) return null;
     return buildCanonicalScene(ui.snapshot.document, ui.activeSlide.id);
   }, [wantsKonva, ui.canonical, isOdpDoc, ui.snapshot.document, ui.activeSlide]);
+  const sceneImages = sceneResult?.status === 'ready'
+    ? sceneResult.scene.nodes.filter(node => node.type === 'image').map(node => node.paint.image)
+    : [];
+  const imageSignature = sceneImages.length
+    ? JSON.stringify([sceneResult.scene.slideId, sceneImages.map(image => [image.id, image.assetId, image.crop, image.orientation])])
+    : null;
+  const [imageState, setImageState] = useState({ scene: null, signature: null, cache: null, status: 'ready', handles: new Map(), diagnostics: [], epoch: 0 });
+  const peekedImageSceneRef = useRef(null);
+  const imageStateForScene = sceneImages.length === 0
+    ? { status: 'ready', handles: new Map(), diagnostics: [] }
+    : imageState.cache === ui.imageCache && (imageState.scene === sceneResult?.scene || imageState.signature === imageSignature)
+      ? imageState
+      : { status: 'loading', handles: new Map(), diagnostics: [] };
+  useLayoutEffect(() => {
+    const imageScene = sceneResult?.scene;
+    if (!sceneImages.length || !imageScene || !ui.imageCache) return;
+    const cached = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation' });
+    if (!cached || cached.status !== 'ready') return;
+    peekedImageSceneRef.current = { scene: imageScene, cache: ui.imageCache, signature: imageSignature };
+    setImageState(current => current.scene === imageScene && current.cache === ui.imageCache && current.status === 'ready'
+      ? current
+      : { scene: imageScene, signature: imageSignature, cache: ui.imageCache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
+  }, [sceneResult?.scene, ui.imageCache]);
+  useEffect(() => {
+    const imageScene = sceneResult?.scene;
+    if (!sceneImages.length || !imageScene) return undefined;
+    const cache = ui.imageCache;
+    const peeked = peekedImageSceneRef.current;
+    if (peeked?.scene === imageScene && peeked.cache === cache && peeked.signature === imageSignature) {
+      peekedImageSceneRef.current = null;
+      return undefined;
+    }
+    let cancelled = false;
+    if (!cache || typeof ui.source?.getImage !== 'function') {
+      setImageState({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }] });
+      return undefined;
+    }
+    setImageState(current => current.signature === imageSignature && current.cache === cache && current.status === 'ready'
+      ? current
+      : { scene: imageScene, signature: imageSignature, cache, status: 'loading', handles: new Map(), diagnostics: [], epoch: current.epoch });
+    cache.ensure(sceneImages, assetId => ui.source.getImage(assetId), { sessionKey: 'presentation' })
+      .then(result => {
+        if (cancelled) return;
+        if (result.status !== 'ready' || result.diagnostics.length) {
+          setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: result.diagnostics, epoch: current.epoch }));
+          return;
+        }
+        setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: result.handles, diagnostics: [], epoch: current.epoch + 1 }));
+      })
+      .catch(() => {
+        if (!cancelled) setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed }], epoch: current.epoch }));
+      });
+    return () => { cancelled = true; };
+  }, [sceneResult?.scene, ui.imageCache, ui.source, ui.zoom, fontState.epoch]);
 
   const lastEmbeddingTransformRef = useRef(null);
   const checkEmbeddingTransform = rootEl => {
@@ -1271,6 +1338,7 @@ export function PresentationCanvas({
     plugins: ui.plugins,
     outerTransformUnsupported,
     sceneResult,
+    imageStatus: imageStateForScene.status,
     moduleLoaded: Boolean(KonvaShell),
     fontStatus: currentFontStatus,
     loadError: konvaLoadError,
@@ -1541,7 +1609,7 @@ export function PresentationCanvas({
   }, [konvaActive, svgOverride]);
   const showFallbackNotice = surface === 'konva' && !svgOverride && decision.status === 'fallback' && decision.reason;
   const fallbackDiagnostic = showFallbackNotice
-    ? surfaceDiagnosticForReason(decision.reason, sceneResult?.diagnostics)
+    ? surfaceDiagnosticForReason(decision.reason, decision.reason === 'load-failed' ? imageStateForScene.diagnostics : sceneResult?.diagnostics)
     : null;
   const canSetWhiteBg = decision.reason === 'inherited-appearance'
     && sceneResult?.diagnostics?.every(d => d.code === 'inherited-background')
@@ -1625,6 +1693,8 @@ export function PresentationCanvas({
     {!ui.canonical ? <p role="alert">PresentationEditor requires a canonical v1 document (schemaVersion 1, emu units).</p> : !ui.activeSlide ? <p>No slides. Add a slide to begin.</p> : konvaActive ? (
       <KonvaShell
         scene={sceneResult.scene}
+        imageHandles={imageStateForScene.handles}
+        imageEpoch={imageStateForScene.epoch ?? 0}
         showRulers={showRulers}
         revision={ui.snapshot.revision}
         ownerKey={ownerKey}

@@ -107,6 +107,27 @@ describe('image source size', () => {
 });
 
 describe('canonical image cache', () => {
+  it('peeks only fully cached handles for a synchronous revisit before another ensure', async () => {
+    const decode = decodeHook();
+    const resolve = vi.fn(resolver);
+    const cache = createCanonicalImageCache({ decode });
+    const image = descriptor({ frame: { x: 0, y: 0, width: 20, height: 10 } });
+    try {
+      expect(cache.peek([image], { sessionKey: 's' })).toBeNull();
+      const first = await cache.ensure([image], resolve, { sessionKey: 's' });
+      const calls = { resolve: resolve.mock.calls.length, decode: decode.mock.calls.length };
+      const moved = { ...image, frame: { ...image.frame, x: image.frame.x + 100 } };
+      const revisit = cache.peek([moved], { sessionKey: 's' });
+      expect(revisit).toMatchObject({ status: 'ready', diagnostics: [] });
+      expect(revisit.handles.get('pic-1')).toBe(first.handles.get('pic-1'));
+      expect(resolve).toHaveBeenCalledTimes(calls.resolve);
+      expect(decode).toHaveBeenCalledTimes(calls.decode);
+      expect(cache.peek([{ ...moved, frame: { ...moved.frame, width: 200 } }], { sessionKey: 's' })).toBeNull();
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('decodes the crop rectangle itself, not the whole picture', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
