@@ -8,6 +8,11 @@
 //
 // Decodes are cached on the paint env by source, so the editor, thumbnails and
 // the presenter share one decoded image; `sharedPaintEnv` is that common env.
+//
+// This is the legacy store (URL keys, `<img>` decode that applies EXIF, a count
+// cap, never closes); it retires with the old K scene. The canonical picture
+// path is `canvas/imageCache.js` (session/asset/region keys, stored-raster
+// decode, byte cap, closes bitmaps) — do not merge the two.
 import { createPaintEnv, canvasFont } from './paint.js';
 import { getSharedFontAvailability } from '../text/fontReadiness.js';
 

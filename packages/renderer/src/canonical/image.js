@@ -33,6 +33,7 @@ export function imageNodeDescriptor(object) {
     }),
     flipH: appearance.flipH,
     flipV: appearance.flipV,
+    orientation: appearance.orientation,
     // Effects are proved 'none', so the only alpha is the picture's own.
     alpha: 1,
     hitShape: 'rect',
