@@ -783,6 +783,107 @@ describe('canonical image cache', () => {
     }
   });
 
+  // Rollback scope: a refused call removes only the keys it inserted and that nobody else relies on.
+  // The harness makes a chosen decode return more than it planned (the only way to reach the post-store
+  // cap check with entries already in the map) and parks chosen decodes so two ensures can overlap.
+  const rollbackHarness = () => {
+    const created = [];
+    const parked = new Map(); // decode index -> release
+    const bigAt = new Set();
+    const parkAt = new Set();
+    let seq = 0;
+    const decode = decodeHook({
+      picture: async options => {
+        // A monotonic index, not created.length: a parked decode has not pushed its bitmap yet, so the
+        // two would collide and a release would wake the wrong one.
+        const index = seq++;
+        if (parkAt.has(index)) await new Promise(resolve => parked.set(index, resolve));
+        const [width, height] = bigAt.has(index) ? [20, 20] : [options.target.width, options.target.height];
+        const image = bitmap(width, height);
+        created.push(image);
+        return { bitmap: image, width, height };
+      },
+    });
+    return {
+      created, decode,
+      bigAt: index => { bigAt.add(index); },
+      parkAt: index => { parkAt.add(index); },
+      release: index => { parked.get(index)?.(); parked.delete(index); },
+    };
+  };
+
+  it('keeps a key another ensure reused when this call rolls back', async () => {
+    // The bot's repro. X decodes k (large) and parks on its second picture, so it fails the cap after
+    // storing k. Y reuses k while X is parked and is still in flight when X rolls back: removing k
+    // would leave Y handing out a retired bitmap once a flush closes the queue.
+    const harness = rollbackHarness();
+    const cache = createCanonicalImageCache({ decode: harness.decode, limitBytes: 2 * decodedImageBytes(10, 10), concurrency: 1 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    const of = (id, assetId) => descriptor({ id, assetId, frame });
+    try {
+      harness.bigAt(1); // X's second picture decodes large, so the overflow is its own to remove
+      harness.parkAt(1); // ... and parks first, so Y can reuse k while X waits
+      const x = cache.ensure([of('xk', 'k'), of('xz', 'z')], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // k stored, X parked on z
+      harness.parkAt(2); // Y's second picture parks
+      const y = cache.ensure([of('yk', 'k'), of('ym', 'm')], ten, { sessionKey: 's' }); // reuses k
+      await new Promise(resolve => setTimeout(resolve, 0));
+      harness.release(1); // z decodes; X rolls back while Y is still parked
+      const xResult = await x;
+      expect(xResult.status).toBe('refused');
+      expect(xResult.diagnostics).toEqual([
+        { code: 'image-memory-cap', objectId: 'xk' },
+        { code: 'image-memory-cap', objectId: 'xz' },
+      ]);
+      // The kept entry stays in the byte accounting, and the refused call leaves nothing over the cap.
+      expect(cache.getStats().bytes).toBeLessThanOrEqual(2 * decodedImageBytes(10, 10));
+      await cache.ensure([], ten, { sessionKey: 's' }); // flush: k must not be in the queue
+      harness.release(2);
+      const yResult = await y;
+      expect(yResult.status).toBe('ready');
+      const kBitmap = yResult.handles.get('yk');
+      expect(kBitmap.close).not.toHaveBeenCalled();
+      const again = await cache.ensure([of('yk', 'k')], ten, { sessionKey: 's' });
+      expect(again.handles.get('yk')).toBe(kBitmap);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('keeps a key another ensure joined the decode for when this call rolls back', async () => {
+    // Same shape, but Y joins k's decode instead of reusing its entry: both calls hold one bitmap, and
+    // the rollback must not retire it out from under the ensure that is about to store it.
+    const harness = rollbackHarness();
+    const cache = createCanonicalImageCache({ decode: harness.decode, limitBytes: 2 * decodedImageBytes(10, 10), concurrency: 1 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    const of = (id, assetId) => descriptor({ id, assetId, frame });
+    try {
+      harness.parkAt(0); // k's decode parks, so Y can join it
+      harness.bigAt(1); // X's second picture decodes large
+      harness.parkAt(2); // Y's second picture parks, so Y's pin outlives X's rollback
+      const x = cache.ensure([of('xk', 'k'), of('xz', 'z')], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const y = cache.ensure([of('yk', 'k'), of('ym', 'm')], ten, { sessionKey: 's' }); // joins k's decode
+      await new Promise(resolve => setTimeout(resolve, 0));
+      harness.release(0); // k resolves for both, then z decodes large
+      const xResult = await x;
+      expect(xResult.status).toBe('refused');
+      expect(cache.getStats().bytes).toBeLessThanOrEqual(2 * decodedImageBytes(10, 10));
+      await cache.ensure([], ten, { sessionKey: 's' }); // flush
+      harness.release(2);
+      const yResult = await y;
+      expect(yResult.status).toBe('ready');
+      const kBitmap = yResult.handles.get('yk');
+      expect(kBitmap.close).not.toHaveBeenCalled();
+      const again = await cache.ensure([of('yk', 'k')], ten, { sessionKey: 's' });
+      expect(again.handles.get('yk')).toBe(kBitmap);
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('keeps sessions and assets that differ only in a separator apart', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
@@ -1039,9 +1140,13 @@ describe('interleaved ensures (seeded)', () => {
       picture: async options => {
         const gate = maybeGate();
         if (gate) await gate;
-        const image = bitmap(options.target.width, options.target.height);
+        // One decode in five comes back larger than it planned, which is what reaches the post-store
+        // cap check (and so the rollback) with entries already in the map.
+        const overrun = chance(0.2);
+        const [width, height] = overrun ? [20, 20] : [options.target.width, options.target.height];
+        const image = bitmap(width, height);
         created.push(image);
-        return { bitmap: image, width: options.target.width, height: options.target.height };
+        return { bitmap: image, width, height };
       },
     });
     const cache = createCanonicalImageCache({ decode, limitBytes, concurrency });
@@ -1054,11 +1159,15 @@ describe('interleaved ensures (seeded)', () => {
       descriptor({ id: 'a4', assetId: 'a', frame: frame(20), crop: { left: 0.1, top: 0, right: 0, bottom: 0 } }),
       descriptor({ id: 'b1', assetId: 'b', frame: frame(10) }),
       descriptor({ id: 'c1', assetId: 'c', frame: frame(10) }),
+      // A source big enough that its decode alone fills the cap: an ensure holding one of these can
+      // only be admitted by evicting, so the rollback path runs under overlap.
+      descriptor({ id: 'big1', assetId: 'big', frame: frame(20) }),
     ];
     const resolver = async assetId => {
       const gate = maybeGate();
       if (gate) await gate;
-      return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+      const size = assetId === 'big' ? 20 : 10;
+      return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: size, height: size };
     };
     const promised = []; // handles handed out by a ready ensure, checked before the next ensure
     const inFlight = [];
@@ -1078,6 +1187,11 @@ describe('interleaved ensures (seeded)', () => {
         // The result is observed a microtask after it was produced, so a newer ensure or a disposal may
         // legitimately have closed its handles by now; only a quiet observation can judge them.
         const quiet = ensureSeq === order && !cache.getStats().disposed;
+        // A ready return is inside the cap. A refusal removes what it stored unless another call relies
+        // on it, and a kept entry stays in the accounting — which can leave the cache over the cap while
+        // that call is still in flight (the designed rollback tests cover the case where it fits). The
+        // final flush below asserts the cache returns inside the cap once nothing is pinned.
+        if (quiet && result.status === 'ready') expect(cache.getStats().bytes, `seed ${seed}: over the cap after a ready return`).toBeLessThanOrEqual(limitBytes);
         if (result.status === 'ready') {
           for (const image of result.handles.values()) {
             if (quiet) expect(isOpen(image), `seed ${seed}: a ready handle is closed`).toBe(true);
@@ -1094,7 +1208,7 @@ describe('interleaved ensures (seeded)', () => {
       }));
     };
 
-    for (let step = 0; step < 24; step += 1) {
+    for (let step = 0; step < 40; step += 1) {
       const roll = random();
       if (!disposedHere && roll < 0.55) startEnsure();
       else if (gates.length && roll < 0.85) gates.splice(Math.floor(random() * gates.length), 1)[0]();

@@ -105,7 +105,6 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
   const inFlight = new Map(); // decodeKey -> Promise<{ key, entry }>
   const sourceSizes = new Map(); // assetKey -> { width, height }
   const pins = new Map(); // decodeKey -> how many in-flight ensures have promised it
-  const subscribed = new Map(); // decodeKey -> how many in-flight ensures joined its decode
   const retired = [];
   let totalBytes = 0;
   let disposed = false;
@@ -165,16 +164,11 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     return null;
   };
 
-  async function decodeOne(input, group, region, releases) {
+  async function decodeOne(input, group, region, claim) {
     const key = decodeKey(group, region.target);
-    // Join the decode before awaiting it: the count is what tells a rollback whether another ensure is
-    // about to store and hand out this same result.
-    subscribed.set(key, (subscribed.get(key) ?? 0) + 1);
-    releases.push(() => {
-      const count = subscribed.get(key);
-      if (count === undefined || count <= 1) subscribed.delete(key);
-      else subscribed.set(key, count - 1);
-    });
+    // Claim the key before awaiting the decode: this call will hand it out, so a rollback in another
+    // ensure must not retire it.
+    claim(key);
     // One decode per session, asset, region and target, even when several pictures ask at once.
     if (!inFlight.has(key)) {
       inFlight.set(key, decode(input.bytes, input.contentType, region).then(decoded => ({
@@ -215,16 +209,14 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     if (disposed) throw new Error('CANONICAL_IMAGE_CACHE_DISPOSED');
     flushRetired();
     const claimed = [];
-    const releases = [];
     try {
-      return await admit(descriptors, resolve, options.sessionKey ?? '', claimed, releases);
+      return await admit(descriptors, resolve, options.sessionKey ?? '', claimed);
     } finally {
-      for (const release of releases) release();
       for (const key of claimed) unpin(key);
     }
   }
 
-  async function admit(descriptors, resolve, sessionKey, claimed, releases) {
+  async function admit(descriptors, resolve, sessionKey, claimed) {
     const handles = new Map();
     const diagnostics = [];
     const refuse = list => ({ status: 'refused', handles, diagnostics: list });
@@ -238,6 +230,15 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
     const wanted = [];
     const stored = new Set(); // keys this call inserted, so a rollback removes only its own
+    const own = new Map(); // decodeKey -> how many times this call has claimed it
+    // Every key this call will hand out is pinned until it returns, so no overlapping ensure can evict,
+    // supersede or roll back a bitmap that is already promised. `own` records the share of those pins
+    // this call holds, which is what tells a rollback whether anyone else is relying on the key.
+    const claim = key => {
+      pin(key);
+      claimed.push(key);
+      own.set(key, (own.get(key) ?? 0) + 1);
+    };
     for (const descriptor of usable) {
       const key = assetKey(sessionKey, descriptor.assetId);
       const size = sourceSizes.get(key);
@@ -260,8 +261,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       const reusable = reusableFor(group, region.target);
       if (reusable) {
         handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
-        pin(reusable.key);
-        claimed.push(reusable.key);
+        claim(reusable.key);
         continue;
       }
       wanted.push({ descriptor, group, region, key: decodeKey(group, region.target) });
@@ -311,8 +311,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
         // A concurrent ensure can store this key first. The live entry wins and the incoming bitmap is
         // retired — nothing else holds it, so dropping it would leak it until the cache is disposed.
         touch(key, live);
-        pin(key);
-        claimed.push(key);
+        claim(key);
         if (live.bitmap !== entry.bitmap) retire(entry.bitmap);
         return;
       }
@@ -320,8 +319,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       stored.add(key);
       index(key, entry.group);
       totalBytes += entry.bytes;
-      pin(key);
-      claimed.push(key);
+      claim(key);
       // A larger decode of the same region supersedes the smaller ones: retire them now instead of
       // leaving them to hold cap budget until LRU eviction. The group was indexed a line above, and
       // every key in it has an entry, so neither lookup needs a fallback.
@@ -344,7 +342,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
           continue;
         }
         let result;
-        try { result = await decodeOne(input, job.group, job.region, releases); }
+        try { result = await decodeOne(input, job.group, job.region, claim); }
         catch {
           for (const id of job.ids) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed, objectId: id });
           continue;
@@ -362,10 +360,10 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     }
     if (!evictWhileOverLimit()) {
       // Everything left is this slide's: it cannot be admitted. Remove only what this call stored, and
-      // only when no other in-flight ensure joined the same decode — that ensure will store and hand
-      // it out, so it is not this call's to retire.
+      // only when no other call still relies on the key — a decode-joiner or a reuser holds a pin of
+      // its own, and removing the entry would leave that call handing out a retired bitmap.
       for (const key of stored) {
-        if ((subscribed.get(key) ?? 0) > 1) continue;
+        if ((pins.get(key) ?? 0) > (own.get(key) ?? 0)) continue;
         retire(remove(key)?.bitmap);
       }
       for (const item of wanted) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.memoryCap, objectId: item.descriptor.id });
@@ -389,7 +387,6 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       groups.clear();
       sourceSizes.clear();
       pins.clear();
-      subscribed.clear();
       totalBytes = 0;
       inFlight.clear();
       flushRetired();
