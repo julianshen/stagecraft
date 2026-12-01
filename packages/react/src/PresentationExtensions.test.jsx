@@ -748,10 +748,9 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     let stillCurrent = true;
     let insertion;
     vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
-    const createElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
       ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
-      : createElement(tag));
+      : Document.prototype.createElement.call(document, tag));
 
     function InsertHarness() {
       const ui = usePresentationEditor();
@@ -785,10 +784,9 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     let finishEncode;
     let insertion;
     vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
-    const createElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
       ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
-      : createElement(tag));
+      : Document.prototype.createElement.call(document, tag));
 
     function InsertHarness() {
       const ui = usePresentationEditor();

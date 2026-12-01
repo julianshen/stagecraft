@@ -119,12 +119,13 @@ export function PresentationEditorProvider({
   const plugins = mergePlugins(contextPlugins, propPlugins);
   const [, setPluginRevision] = useState(0);
   useEffect(() => editor.on('plugin', () => setPluginRevision(value => value + 1)), [editor]);
-  const [selected, setSelected] = useState({
+  const [selected, setSelectedState] = useState({
     editor,
     source,
     slideId: null,
     objectId: null
   });
+  const selectedRef = useRef(selected);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
     [exporting, setExporting] = useState(false),
@@ -142,7 +143,7 @@ export function PresentationEditorProvider({
     setExporting(false);
     setExportedRevision(null);
     setError(null);
-    setSelected({
+    updateSelected({
       editor,
       source,
       slideId: null,
@@ -171,6 +172,10 @@ export function PresentationEditorProvider({
     }
   }, [selection.slideId, selection.objectId, editor, source]);
   const locked = readOnly || source?.capabilities.readOnly === true;
+  function updateSelected(value) {
+    selectedRef.current = value;
+    setSelectedState(value);
+  }
   const fitAllowed = useRef(false), resizeAllowed = useRef(false);
   useLayoutEffect(() => {
     fitAllowed.current = !locked && source?.capabilities.edits.includes('text-body-layout');
@@ -211,7 +216,7 @@ export function PresentationEditorProvider({
     }
   }
   function selectSlide(id) {
-    if (slides.some(s => s.id === id)) setSelected({
+    if (slides.some(s => s.id === id)) updateSelected({
       editor,
       source,
       slideId: id,
@@ -219,7 +224,7 @@ export function PresentationEditorProvider({
     });
   }
   function selectObject(id) {
-    if (id === null || findObjectInSlide(activeSlide, id)) setSelected({
+    if (id === null || findObjectInSlide(activeSlide, id)) updateSelected({
       editor,
       source,
       slideId: activeSlide?.id ?? null,
@@ -230,7 +235,7 @@ export function PresentationEditorProvider({
     const slideId = uuid();
     if (dispatch('presentation.addSlide', {
       slideId
-    }, 'slide-structure')) setSelected({
+    }, 'slide-structure')) updateSelected({
       editor,
       source,
       slideId,
@@ -275,11 +280,11 @@ export function PresentationEditorProvider({
       object
     }, 'object-structure')) selectObjectAfterInsert(id);
   }
-  function selectObjectAfterInsert(id) {
-    setSelected({
+  function selectObjectAfterInsert(id, slideId = activeSlide?.id) {
+    updateSelected({
       editor,
       source,
-      slideId: activeSlide.id,
+      slideId,
       objectId: id
     });
   }
@@ -288,7 +293,7 @@ export function PresentationEditorProvider({
       slideId: activeSlide.id,
       objectId: selectedObject.id
     }, 'object-structure')) {
-      setSelected({
+      updateSelected({
         editor,
         source,
         slideId: activeSlide.id,
@@ -354,6 +359,8 @@ export function PresentationEditorProvider({
     try {
       const storedBytes = contentType === 'image/jpeg' && jpegOrientation(bytes) !== 1 ? await uprightJpegBytes(bytes) : bytes;
       if (!shouldContinue()) return false;
+      const liveSnapshot = editor.getSnapshot();
+      if (!liveSnapshot.document?.slides?.some(slide => slide.id === slideId)) return false;
       registration = source.registerImage({ bytes: storedBytes, contentType });
       const { assetId } = registration;
       const id = uuid();
@@ -368,11 +375,16 @@ export function PresentationEditorProvider({
         slideId,
         object,
         asset: { id: assetId, contentType },
-      }, 'object-image');
+      }, 'object-image', liveSnapshot.revision);
       if (ok) {
         commandSucceeded = true;
         try { registration.commit?.(); } catch (cause) { reportSecondaryError('Warning: Image inserted. IMAGE_COMMIT_FAILED', cause); }
-        if (slideId === activeSlide?.id) selectObjectAfterInsert(id);
+        const liveSelection = selectedRef.current;
+        const liveActiveSlideId = liveSelection.editor === editor && liveSelection.source === source &&
+          liveSnapshot.document.slides.some(slide => slide.id === liveSelection.slideId)
+          ? liveSelection.slideId
+          : liveSnapshot.document.slides[0]?.id;
+        if (slideId === liveActiveSlideId) selectObjectAfterInsert(id, slideId);
       }
       return ok;
     } catch (reason) {
