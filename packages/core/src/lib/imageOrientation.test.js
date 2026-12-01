@@ -108,6 +108,16 @@ describe('uprightJpegBytes', () => {
     expect(jpegOrientation(normalized)).toBe(1);
     expect(imageBytesSize(normalized)).toEqual({ w: 30, h: 40 });
   });
+
+  it('reports a failed JPEG re-encode when canvas.toBlob returns null', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => callback(null) }
+      : createElement(tag));
+
+    await expect(uprightJpegBytes(exifJpeg(6, { w: 40, h: 30 }))).rejects.toThrow('Could not encode upright JPEG');
+  });
 });
 
 describe('uprightSlides', () => {

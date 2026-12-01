@@ -14,6 +14,7 @@ import {
   AttributePanel,
   NotesPanel,
   usePresentationPlugins,
+  usePresentationEditor,
   createPresentationPluginRegistry,
 } from './PresentationEditor.jsx';
 import { PresentationPluginProvider as PluginProviderDirect, usePresentationPlugins as usePluginsDirect } from './presentationPlugins.jsx';
@@ -737,6 +738,40 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
       rejectRead(new Error('disk-read-failed'));
     });
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('does not register a rotated image when its editor/source becomes stale during normalization', async () => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage = vi.fn(() => ({ assetId: 'stale-image' }));
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let stillCurrent = true;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : createElement(tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1', () => stillCurrent); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+    stillCurrent = false;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      await insertion;
+    });
+
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
   });
 
   it('cancels pending image file reads when transitioning to readOnly', async () => {
