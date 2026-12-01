@@ -151,6 +151,13 @@ async function honoursOrientation() {
   return probe.width === 1 && probe.height === 2;
 }
 
+/**
+ * The probe bytes: a 2x1 JPEG tagged EXIF orientation 6. A decode that applies EXIF returns 1x2; one
+ * that honours `imageOrientation: 'none'` returns the stored 2x1. Core asks "does this engine apply
+ * EXIF?"; the renderer's stored-raster cache asks the opposite question with the same bytes.
+ */
+export const orientationProbeBytes = () => decode(PROBE);
+
 // The upright re-encode of a rotated JPEG data URL; anything else → src.
 // `browserTurns()` resolves whether the decode already applies the orientation.
 async function upright(src, browserTurns, { requireEncoding = false } = {}) {

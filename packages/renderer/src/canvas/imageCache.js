@@ -1,9 +1,15 @@
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 
+import { storedRasterDecodeSupported } from './decodeCapability.js';
+
 // Canonical image decode cache (contract §2): one bounded store of decoded pictures per renderer,
 // keyed by source-session identity + asset id, with in-flight deduplication, an LRU across slides and
 // a hard decoded-memory cap. The host supplies the bytes through a resolver backed by its source
 // session; nothing here fetches, opens URLs or touches the DOM at import time.
+//
+// This is the IMG path. The legacy store in `canvas/assets.js` (URL keys, `<img>` decode that applies
+// EXIF, a count cap, never closes) retires with the old K scene; the two are deliberately separate —
+// do not merge them.
 //
 // Two rules make the decoding correct rather than merely bounded:
 //   * the crop is decoded, not painted — `createImageBitmap` takes the source rectangle, so a cropped
@@ -13,6 +19,16 @@ import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 
 /** Hard cap on decoded image memory (contract §2). */
 export const IMAGE_CACHE_LIMIT_BYTES = 256 * 1024 * 1024;
+
+/** The diagnostic codes `ensure` can report. IMG-2's surface decision maps these; do not re-spell them. */
+export const IMAGE_DIAGNOSTIC_CODES = Object.freeze({
+  assetMissing: 'image-asset-missing',
+  sizeUnknown: 'image-size-unknown',
+  orientationUnsupported: 'image-orientation-unsupported',
+  decodeFailed: 'image-decode-failed',
+  memoryCap: 'image-memory-cap',
+  disposed: 'image-cache-disposed',
+});
 
 /** Decoded bytes for a bitmap: RGBA, whatever the compressed size was. */
 export const decodedImageBytes = (width, height) => width * height * 4;
@@ -38,15 +54,6 @@ export function imageDecodeRegion({ source, crop, frame, zoom = 4, dpr = 2 }) {
   };
 }
 
-/** Backwards-compatible size helper: the decode target alone. */
-export const imageDecodeSize = options => imageDecodeRegion(options).target;
-
-// A 2×1 JPEG tagged EXIF orientation 6 — the stored raster comes back 2×1 only when the decode
-// honours `imageOrientation: 'none'`. Same probe bytes core imageOrientation.js uses for the reverse
-// question ("does this engine apply EXIF?").
-const ORIENTATION_PROBE = '/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAABAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKAAD//Z';
-const probeBytes = () => Uint8Array.from(atob(ORIENTATION_PROBE), character => character.charCodeAt(0));
-
 /**
  * Byte-backed, downsampled, crop-aware decode that never applies EXIF orientation (IMG-0 IC2 / IR4).
  * `options.rect` is the source rectangle in source pixels; `options.target` the size to resize to.
@@ -64,46 +71,52 @@ export async function decodeImageBitmap(bytes, contentType, options = {}) {
   return { bitmap, width: bitmap.width, height: bitmap.height };
 }
 
-// Key components are escaped so a session key or asset id can never prefix-match another one.
-const keyPart = value => encodeURIComponent(String(value ?? ''));
-const assetPrefix = (sessionKey, assetId) => `${keyPart(sessionKey)}|${keyPart(assetId)}|`;
 // A decode is identified by the session, the asset, the exact source region and the target size: two
 // pictures may share one asset with different a:srcRect crops, and those are different decodes.
-const regionKey = (sessionKey, assetId, rect, target) =>
-  `${regionPrefix(sessionKey, assetId, rect)}${target.width}x${target.height}`;
-const regionPrefix = (sessionKey, assetId, rect) =>
-  `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|`;
+// JSON keeps every component distinct without escaping, so no id can prefix-match another.
+const groupKey = (sessionKey, assetId, rect) => JSON.stringify([sessionKey, assetId, rect.sx, rect.sy, rect.sw, rect.sh]);
+const decodeKey = (group, target) => JSON.stringify([group, target.width, target.height]);
+const assetKey = (sessionKey, assetId) => JSON.stringify([sessionKey, assetId]);
 
 /**
  * The decoded-image store.
  *
- * `ensure(descriptors, resolve, { sessionKey })` answers `{ status, handles, diagnostics }`:
- *   - `image-asset-missing`   the resolver has no bytes for the asset,
- *   - `image-size-unknown`    the picture is cropped and the resolver did not give the source size,
- *   - `image-orientation-unsupported` the proof records EXIF orientation ≠ 1 and this engine cannot
- *                             guarantee a stored-raster decode,
- *   - `image-decode-failed`   the decode rejected,
- *   - `image-memory-cap`      the slide's pictures cannot fit the cap after downsampling and eviction.
+ * `ensure(descriptors, resolve, { sessionKey })` answers `{ status, handles, diagnostics }`; the
+ * diagnostic codes are `IMAGE_DIAGNOSTIC_CODES` (asset missing, unknown size, unsupported EXIF
+ * orientation, failed decode, memory cap, disposed).
  *
  * Evicted or replaced bitmaps are queued and closed at the start of the next `ensure` — by then the
  * paint that followed the previous `ensure` has finished (paint is synchronous after it resolves), so
  * no live draw can be holding one. `dispose()` closes everything, queued or not.
  */
 export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES, decode = decodeImageBitmap, concurrency = 4 } = {}) {
-  const entries = new Map();
-  const inFlight = new Map();
+  const entries = new Map(); // decodeKey -> { bitmap, width, height, bytes, group }
+  const groups = new Map(); // groupKey -> Set<decodeKey>, so a region's entries are found without scans
+  const inFlight = new Map(); // decodeKey -> Promise<{ key, entry }>
+  const sourceSizes = new Map(); // assetKey -> { width, height }
   const retired = [];
   let totalBytes = 0;
   let disposed = false;
-  let orientationSupport = null;
 
   const retire = bitmap => { if (bitmap?.close) retired.push(bitmap); };
   const flushRetired = () => { while (retired.length) retired.pop().close(); };
+
+  const index = (key, group) => {
+    if (!groups.has(group)) groups.set(group, new Set());
+    groups.get(group).add(key);
+  };
+  const unindex = (key, group) => {
+    const keys = groups.get(group);
+    if (!keys) return;
+    keys.delete(key);
+    if (keys.size === 0) groups.delete(group);
+  };
 
   const remove = key => {
     const entry = entries.get(key);
     if (!entry) return null;
     entries.delete(key);
+    unindex(key, entry.group);
     totalBytes -= entry.bytes;
     return entry;
   };
@@ -112,121 +125,141 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
   const evictWhileOverLimit = protectedKeys => {
     while (totalBytes > limitBytes) {
-      const victim = [...entries.keys()].find(key => !protectedKeys.has(key));
-      if (!victim) return false;
+      let victim = null;
+      for (const key of entries.keys()) if (!protectedKeys.has(key)) { victim = key; break; }
+      if (victim === null) return false;
       retire(remove(victim).bitmap);
     }
     return true;
   };
 
-  /** An entry for the same asset and region whose bitmap is at least the size now needed. */
-  const reusableFor = (sessionKey, assetId, rect, target) => {
-    const prefix = regionPrefix(sessionKey, assetId, rect);
-    for (const [key, entry] of entries) {
-      if (!key.startsWith(prefix)) continue;
-      if (entry.width >= target.width && entry.height >= target.height) {
-        touch(key, entry);
-        return { key, entry };
-      }
+  /** An entry of the same region whose bitmap is at least the size now needed. */
+  const reusableFor = (group, target) => {
+    for (const key of groups.get(group) ?? []) {
+      const entry = entries.get(key);
+      if (!entry || entry.width < target.width || entry.height < target.height) continue;
+      touch(key, entry);
+      return { key, entry };
     }
     return null;
   };
 
-  async function orientationSupported() {
-    if (orientationSupport === null) {
-      orientationSupport = Promise.resolve()
-        .then(() => decode(probeBytes(), 'image/jpeg', {}))
-        .then(decoded => {
-          const stored = decoded.width === 2 && decoded.height === 1;
-          decoded.bitmap?.close?.();
-          return stored;
-        })
-        .catch(() => false);
-    }
-    return orientationSupport;
-  }
-
-  async function decodeOne(descriptor, input, sessionKey, region) {
-    const key = regionKey(sessionKey, descriptor.assetId, region.rect, region.target);
+  async function decodeOne(descriptor, input, group, region) {
+    const key = decodeKey(group, region.target);
     // One decode per session, asset, region and target, even when several pictures ask at once.
     if (!inFlight.has(key)) {
       inFlight.set(key, decode(input.bytes, input.contentType, region).then(decoded => ({
         key,
-        entry: { bitmap: decoded.bitmap, width: decoded.width, height: decoded.height, bytes: decodedImageBytes(decoded.width, decoded.height), sessionKey, assetId: descriptor.assetId },
+        entry: { bitmap: decoded.bitmap, width: decoded.width, height: decoded.height, bytes: decodedImageBytes(decoded.width, decoded.height), group },
       })).finally(() => inFlight.delete(key)));
     }
     return inFlight.get(key);
   }
 
-  // A disposal while work was in flight cannot be undone: nothing is retained and the caller stays on
-  // the SVG surface.
-  const disposedRefusal = (diagnostics = []) => ({ status: 'refused', handles: new Map(), diagnostics: [...diagnostics, { code: 'image-cache-disposed' }] });
+  /**
+   * Resolve the bytes of the given assets, deduplicated by asset and in parallel. An asset whose size
+   * is already known is only resolved when a picture of it actually has to decode.
+   */
+  async function resolveAssets(assetIds, resolve, sessionKey) {
+    const unique = new Map();
+    for (const assetId of assetIds) if (!unique.has(assetKey(sessionKey, assetId))) unique.set(assetKey(sessionKey, assetId), assetId);
+    if (unique.size === 0) return null;
+    const answers = await Promise.all([...unique].map(async ([key, assetId]) => [key, await resolve(assetId)]));
+    if (disposed) return 'disposed';
+    const inputs = new Map();
+    for (const [key, input] of answers) {
+      if (!input?.bytes) continue;
+      inputs.set(key, input);
+      // The source size decides the crop rectangle and the downsample target. A resolver that does not
+      // know it is fine: read it from the bytes, and refuse only when they are unreadable. A missing
+      // asset is not remembered, so a resolver that gains it is asked again.
+      if (input.width > 0 && input.height > 0) sourceSizes.set(key, { width: input.width, height: input.height });
+      else {
+        const measured = imageBytesSize(input.bytes);
+        if (measured) sourceSizes.set(key, { width: measured.w, height: measured.h });
+      }
+    }
+    return inputs;
+  }
 
   async function ensure(descriptors, resolve, { sessionKey = '' } = {}) {
     if (disposed) throw new Error('CANONICAL_IMAGE_CACHE_DISPOSED');
     flushRetired();
     const handles = new Map();
     const diagnostics = [];
+    const refuse = list => ({ status: 'refused', handles, diagnostics: list });
+
+    const usable = (descriptors ?? []).filter(descriptor => descriptor?.assetId);
+    // Only the assets whose size is still unknown are resolved here; a cached picture resolves nothing.
+    let inputs = await resolveAssets(usable.filter(d => !sourceSizes.has(assetKey(sessionKey, d.assetId))).map(d => d.assetId), resolve, sessionKey);
+    // A disposal while work was in flight cannot be undone: nothing is retained and the caller stays
+    // on the SVG surface.
+    if (inputs === 'disposed') return refuse([{ code: IMAGE_DIAGNOSTIC_CODES.disposed }]);
+
     const wanted = [];
     const protectedKeys = new Set();
-
-    for (const descriptor of descriptors ?? []) {
-      if (!descriptor?.assetId) continue;
-      const input = await resolve(descriptor.assetId);
-      if (disposed) return disposedRefusal();
-      if (!input?.bytes) { diagnostics.push({ code: 'image-asset-missing', objectId: descriptor.id }); continue; }
-      // The source size decides the crop rectangle and the downsample target. A resolver that does not
-      // know it is fine: read it from the bytes, and refuse only when they are unreadable.
-      if (!(input.width > 0 && input.height > 0)) {
-        // Core's header parser is the one source-size reader (IMG-0); unreadable bytes refuse.
-        const measured = imageBytesSize(input.bytes);
-        if (!measured) { diagnostics.push({ code: 'image-size-unknown', objectId: descriptor.id }); continue; }
-        input.width = measured.w;
-        input.height = measured.h;
+    for (const descriptor of usable) {
+      const key = assetKey(sessionKey, descriptor.assetId);
+      const size = sourceSizes.get(key);
+      if (!size) {
+        diagnostics.push({ code: inputs?.has(key) ? IMAGE_DIAGNOSTIC_CODES.sizeUnknown : IMAGE_DIAGNOSTIC_CODES.assetMissing, objectId: descriptor.id });
+        continue;
       }
       if ((descriptor.orientation ?? 1) !== 1) {
-        const supported = await orientationSupported();
-        if (disposed) return disposedRefusal();
+        const supported = await storedRasterDecodeSupported(decode);
+        if (disposed) return refuse([...diagnostics, { code: IMAGE_DIAGNOSTIC_CODES.disposed }]);
         if (!supported) {
-          diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
+          diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.orientationUnsupported, objectId: descriptor.id });
           continue;
         }
       }
       // The crop is part of the decode identity: two pictures may share one asset with different
       // a:srcRect crops, and those must not alias each other.
-      const region = imageDecodeRegion({ source: { width: input.width, height: input.height }, crop: descriptor.crop, frame: descriptor.frame });
-      const reusableEntry = reusableFor(sessionKey, descriptor.assetId, region.rect, region.target);
-      if (reusableEntry) {
-        handles.set(descriptor.id ?? descriptor.assetId, reusableEntry.entry.bitmap);
-        protectedKeys.add(reusableEntry.key);
+      const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
+      const group = groupKey(sessionKey, descriptor.assetId, region.rect);
+      const reusable = reusableFor(group, region.target);
+      if (reusable) {
+        handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
+        protectedKeys.add(reusable.key);
         continue;
       }
-      wanted.push({ descriptor, input, region });
+      wanted.push({ descriptor, group, region, key: decodeKey(group, region.target) });
     }
 
-    // B3: the slide has to fit after downsampling. Decode sizes are known before decoding.
+    // The slide has to fit after downsampling. Decode sizes are known before decoding.
     let newBytes = 0;
     for (const item of wanted) newBytes += decodedImageBytes(item.region.target.width, item.region.target.height);
     if (newBytes > limitBytes) {
-      for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
-      return { status: 'refused', handles, diagnostics };
+      for (const item of wanted) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.memoryCap, objectId: item.descriptor.id });
+      return refuse(diagnostics);
     }
 
-    // B8: decode a slide's pictures a few at a time rather than one await at a time.
+    // The pictures that must decode need their bytes; the ones served from cache never asked.
+    const needBytes = wanted.filter(item => !inputs?.has(assetKey(sessionKey, item.descriptor.assetId))).map(item => item.descriptor.assetId);
+    if (needBytes.length) {
+      const resolved = await resolveAssets(needBytes, resolve, sessionKey);
+      if (resolved === 'disposed') return refuse([...diagnostics, { code: IMAGE_DIAGNOSTIC_CODES.disposed }]);
+      inputs = new Map([...(inputs ?? []), ...(resolved ?? [])]);
+    }
+
+    // Decode a slide's pictures through a small pool: one slow decode must not stall the others.
     const decoded = [];
-    for (let at = 0; at < wanted.length; at += concurrency) {
-      const batch = wanted.slice(at, at + concurrency);
-      const settled = await Promise.all(batch.map(async item => {
-        try { return await decodeOne(item.descriptor, item.input, sessionKey, item.region); }
-        catch { diagnostics.push({ code: 'image-decode-failed', objectId: item.descriptor.id }); return null; }
-      }));
-      if (disposed) {
-        // A disposal while the decode ran cannot be undone: close what was produced and keep nothing.
-        for (const result of settled) if (result) retire(result.entry.bitmap);
-        flushRetired();
-        return disposedRefusal(diagnostics);
+    let at = 0;
+    const worker = async () => {
+      while (at < wanted.length && !disposed) {
+        const item = wanted[at++];
+        const input = inputs?.get(assetKey(sessionKey, item.descriptor.assetId));
+        if (!input?.bytes) { diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.assetMissing, objectId: item.descriptor.id }); continue; }
+        try { decoded.push(await decodeOne(item.descriptor, input, item.group, item.region)); }
+        catch { diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed, objectId: item.descriptor.id }); }
       }
-      for (const result of settled) if (result) decoded.push(result);
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, wanted.length)) }, worker));
+    if (disposed) {
+      // A disposal while the decode ran cannot be undone: close what was produced and keep nothing.
+      for (const result of decoded) retire(result.entry.bitmap);
+      flushRetired();
+      return refuse([...diagnostics, { code: IMAGE_DIAGNOSTIC_CODES.disposed }]);
     }
 
     // Store each decode once (same-crop twins share one result) and never retire a live bitmap: the
@@ -235,38 +268,35 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       // A second decode of the same key can still land: the in-flight map clears as soon as the first
       // result settles, so a run that passed its reuse check before that stores afterwards. The live
       // entry wins; the incoming bitmap is retired rather than dropped, which would leak it.
-      if (entries.has(key)) {
-        const live = entries.get(key);
+      const live = entries.get(key);
+      if (live) {
         touch(key, live);
         protectedKeys.add(key);
         if (live.bitmap !== entry.bitmap) retire(entry.bitmap);
         continue;
       }
       entries.set(key, entry);
+      index(key, entry.group);
       totalBytes += entry.bytes;
       protectedKeys.add(key);
       // A larger decode of the same region supersedes the smaller ones: retire them now instead of
       // leaving them to hold cap budget until LRU eviction.
-      const prefix = key.slice(0, key.lastIndexOf('|') + 1);
-      for (const [candidate, smaller] of [...entries]) {
-        if (candidate === key || !candidate.startsWith(prefix) || protectedKeys.has(candidate)) continue;
-        if (smaller.width > entry.width || smaller.height > entry.height) continue;
+      for (const candidate of groups.get(entry.group) ?? []) {
+        if (candidate === key || protectedKeys.has(candidate)) continue;
+        const smaller = entries.get(candidate);
+        if (!smaller || smaller.width > entry.width || smaller.height > entry.height) continue;
         retire(remove(candidate).bitmap);
       }
     }
     if (!evictWhileOverLimit(protectedKeys)) {
       // Everything left is this slide's: it cannot be admitted.
-      for (const { key } of decoded) {
-        const removed = remove(key);
-        if (removed) retire(removed.bitmap);
-      }
-      for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
-      return { status: 'refused', handles, diagnostics };
+      for (const { key } of decoded) retire(remove(key)?.bitmap);
+      for (const item of wanted) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.memoryCap, objectId: item.descriptor.id });
+      return refuse(diagnostics);
     }
     // One handle per picture, even when two pictures shared a decode.
     for (const item of wanted) {
-      const key = regionKey(sessionKey, item.descriptor.assetId, item.region.rect, item.region.target);
-      const entry = entries.get(key);
+      const entry = entries.get(item.key);
       if (entry) handles.set(item.descriptor.id ?? item.descriptor.assetId, entry.bitmap);
     }
     return { status: diagnostics.length ? 'refused' : 'ready', handles, diagnostics };
@@ -274,21 +304,13 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
   return {
     ensure,
-    get(sessionKey, assetId) {
-      const prefix = assetPrefix(sessionKey, assetId);
-      let found = null;
-      for (const [key, entry] of entries) if (key.startsWith(prefix)) found = { key, entry };
-      if (!found) return null;
-      touch(found.key, found.entry);
-      return found.entry.bitmap;
-    },
-    getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, retired: retired.length, disposed }; },
-    /** Close bitmaps retired by eviction or replacement once no paint can hold them. */
-    flushRetired,
+    getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, disposed }; },
     dispose() {
       disposed = true;
       for (const { bitmap } of entries.values()) bitmap?.close?.();
       entries.clear();
+      groups.clear();
+      sourceSizes.clear();
       totalBytes = 0;
       inFlight.clear();
       flushRetired();

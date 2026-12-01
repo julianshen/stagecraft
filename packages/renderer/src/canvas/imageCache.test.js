@@ -5,7 +5,6 @@ import {
   decodedImageBytes,
   decodeImageBitmap,
   imageDecodeRegion,
-  imageDecodeSize,
 } from './imageCache.js';
 
 const descriptor = (overrides = {}) => ({
@@ -42,7 +41,7 @@ describe('image decode region', () => {
       .toEqual({ width: 320, height: 180 });
     expect(imageDecodeRegion({ source, crop: descriptor().crop, frame: { width: 10, height: 5 }, zoom: 2, dpr: 1 }).target)
       .toEqual({ width: 20, height: 10 });
-    expect(imageDecodeSize({ source, crop: descriptor().crop, frame: descriptor().frame })).toEqual({ width: 1600, height: 900 });
+    expect(imageDecodeRegion({ source, crop: descriptor().crop, frame: descriptor().frame }).target).toEqual({ width: 1600, height: 900 });
     expect(imageDecodeRegion({ source: { width: 3, height: 3 }, crop: { left: 0.99, top: 0, right: 0, bottom: 0 }, frame: { width: 10, height: 10 } }).target)
       .toEqual({ width: 1, height: 3 });
     // Out-of-range and non-finite crop fractions clamp instead of producing a negative region.
@@ -118,15 +117,16 @@ describe('canonical image cache', () => {
     const smallSource = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: small.width, height: small.height });
     try {
       // A 1x1 pt frame needs 8x8 px, so the decode is small.
-      await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], smallSource, { sessionKey: 's' });
-      expect(cache.get('s', 'asset:1').width).toBe(8);
+      const first = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], smallSource, { sessionKey: 's' });
+      expect(first.handles.get('pic-1').width).toBe(8);
       const decodes = decode.mock.calls.length;
       await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], smallSource, { sessionKey: 's' });
       expect(decode.mock.calls.length).toBe(decodes); // same need: reused
       // A 2x2 pt frame needs 16x16 px: the 8x8 entry must not be stretched.
       await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], smallSource, { sessionKey: 's' });
       expect(decode.mock.calls.length).toBeGreaterThan(decodes);
-      expect(cache.get('s', 'asset:1').width).toBe(10); // capped at the source, still larger than 8
+      const larger = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], smallSource, { sessionKey: 's' });
+      expect(larger.handles.get('pic-1').width).toBe(10); // capped at the source, still larger than 8
     } finally {
       cache.dispose();
     }
@@ -151,8 +151,10 @@ describe('canonical image cache', () => {
         { code: 'image-memory-cap', objectId: 'pic-1' },
         { code: 'image-memory-cap', objectId: 'pic-1' },
       ]);
-      expect(cache.get('s', 'kept')).toBeTruthy();
-      expect(cache.get('s', 'big-a')).toBeFalsy();
+      // What it already served is still there; nothing from the refused slide was retained.
+      expect(cache.getStats().entries).toBe(1);
+      const again = await cache.ensure([descriptor({ assetId: 'kept', frame })], ten, { sessionKey: 's' });
+      expect(again.handles.get('pic-1')).toBeTruthy();
     } finally {
       cache.dispose();
     }
@@ -219,12 +221,10 @@ describe('canonical image cache', () => {
     try {
       expect((await cache.ensure([], resolver, { sessionKey: 's' })).status).toBe('ready');
       expect((await cache.ensure([{ id: 'no-asset' }, null], resolver, { sessionKey: 's' })).status).toBe('ready');
-      expect(cache.get('s', 'never-decoded')).toBeNull();
       await cache.ensure([descriptor({ orientation: 6 })], resolver, { sessionKey: 's' });
       const probeCalls = decode.mock.calls.filter(([, , options]) => options?.rect === undefined).length;
       await cache.ensure([descriptor({ assetId: 'second', orientation: 6 })], resolver, { sessionKey: 's' });
       expect(decode.mock.calls.filter(([, , options]) => options?.rect === undefined).length).toBe(probeCalls);
-      cache.flushRetired();
       cache.dispose();
       cache.dispose(); // idempotent
     } finally {
@@ -281,11 +281,11 @@ describe('canonical image cache', () => {
       expect(result.status).toBe('ready');
       expect(created).toHaveLength(1);
       expect(result.handles.get('twin-a')).toBe(result.handles.get('twin-b'));
-      expect(cache.getStats().retired).toBe(0);
-      // A later ensure must not close the bitmap that is still the live entry.
-      await cache.ensure([], ten, { sessionKey: 's' });
+      // A later ensure must not close the bitmap that is still the live entry, and must reuse it.
+      const later = await cache.ensure([descriptor({ id: 'twin-a', assetId: 'same', frame })], ten, { sessionKey: 's' });
       expect(created[0].close).not.toHaveBeenCalled();
-      expect(cache.get('s', 'same')).toBe(created[0]);
+      expect(later.handles.get('twin-a')).toBe(created[0]);
+      expect(created).toHaveLength(1);
     } finally {
       cache.dispose();
     }
@@ -312,7 +312,6 @@ describe('canonical image cache', () => {
       const result = await pending;
       expect(result.status).not.toBe('ready');
       expect(cache.getStats().entries).toBe(0);
-      expect(cache.get('s', 'asset:1')).toBeNull();
       expect(created).toHaveLength(1);
       expect(created[0].close).toHaveBeenCalled();
     } finally {
@@ -362,18 +361,25 @@ describe('canonical image cache', () => {
       const [a, b] = await Promise.all([first, second]);
       expect(a.handles.get('one')).toBe(b.handles.get('two'));
       expect(created).toHaveLength(1);
-      await cache.ensure([], ten, { sessionKey: 's' }); // flushes anything retired
+      const later = await cache.ensure([descriptor({ id: 'one', assetId: 'same', frame })], ten, { sessionKey: 's' }); // flushes anything retired
       expect(created[0].close).not.toHaveBeenCalled();
-      expect(cache.get('s', 'same')).toBe(created[0]);
-      expect(cache.getStats().retired).toBe(0);
+      expect(later.handles.get('one')).toBe(created[0]);
+      expect(created).toHaveLength(1);
     } finally {
       cache.dispose();
     }
   });
 
   it('retires a superseded smaller decode of the same region (R5)', async () => {
-    const decode = decodeHook();
-    const cache = createCanonicalImageCache({ decode });
+    const created = [];
+    const cache = createCanonicalImageCache({
+      decode: async (bytes, contentType, options) => {
+        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+        const image = bitmap(options.target.width, options.target.height);
+        created.push(image);
+        return { bitmap: image, width: options.target.width, height: options.target.height };
+      },
+    });
     const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
     try {
       await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], ten, { sessionKey: 's' }); // 8x8
@@ -381,8 +387,10 @@ describe('canonical image cache', () => {
       const larger = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], ten, { sessionKey: 's' }); // 10x10
       expect(larger.handles.get('pic-1').width).toBe(10);
       // The 8x8 entry is superseded: retired now, closed on the next ensure, not left to LRU.
-      expect(cache.getStats().retired).toBe(1);
+      expect(created[0].close).not.toHaveBeenCalled();
       expect(cache.getStats().entries).toBe(1);
+      await cache.ensure([], ten, { sessionKey: 's' });
+      expect(created[0].close).toHaveBeenCalledTimes(1);
     } finally {
       cache.dispose();
     }
@@ -411,7 +419,7 @@ describe('canonical image cache', () => {
       expect(result.handles.get('twin-a')).toBe(created[0]);
       expect(result.handles.get('twin-b')).toBe(created[0]);
       // The second bitmap lost the key race and is retired rather than dropped.
-      expect(cache.getStats().retired).toBe(1);
+      expect(created[1].close).not.toHaveBeenCalled();
       await cache.ensure([], ten, { sessionKey: 's' });
       expect(created[1].close).toHaveBeenCalledTimes(1);
       expect(created[0].close).not.toHaveBeenCalled();
@@ -483,9 +491,12 @@ describe('canonical image cache', () => {
       const second = await cache.ensure([descriptor({ id: 'second', assetId: 'z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x|y' });
       expect(second.status).toBe('ready');
       expect(cache.getStats().entries).toBe(2);
-      expect(cache.get('x', 'y|z')).toBeTruthy();
-      expect(cache.get('x|y', 'z')).toBeTruthy();
-      expect(cache.get('x|y', 'z')).not.toBe(cache.get('x', 'y|z'));
+      // Each session keeps its own entry: re-serving each returns a different bitmap.
+      const again = await cache.ensure([descriptor({ id: 'first', assetId: 'y|z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x' });
+      const other = await cache.ensure([descriptor({ id: 'second', assetId: 'z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x|y' });
+      expect(again.handles.get('first')).toBeTruthy();
+      expect(other.handles.get('second')).toBeTruthy();
+      expect(again.handles.get('first')).not.toBe(other.handles.get('second'));
     } finally {
       cache.dispose();
     }
@@ -546,9 +557,15 @@ describe('canonical image cache', () => {
   it('drops entries whose decode exceeded the planned size and reports the cap', async () => {
     // A decode that returns a bitmap larger than its target overruns the cap after the fact; the
     // entries it inserted are removed again and the slide is refused.
+    const created = [];
     const cache = createCanonicalImageCache({
       limitBytes: 3 * decodedImageBytes(10, 10),
-      decode: async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(20, 20)),
+      decode: async (bytes, contentType, options) => {
+        if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+        const image = bitmap(20, 20);
+        created.push(image);
+        return { bitmap: image, width: 20, height: 20 };
+      },
     });
     const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
     try {
@@ -558,13 +575,17 @@ describe('canonical image cache', () => {
       ], ten, { sessionKey: 's' });
       expect(result.status).toBe('refused');
       expect(cache.getStats().entries).toBe(0);
-      expect(cache.getStats().retired).toBe(2);
+      // Both over-size decodes are retired now and closed on the next ensure.
+      await cache.ensure([], ten, { sessionKey: 's' });
+      expect(created).toHaveLength(2);
+      expect(created[0].close).toHaveBeenCalledTimes(1);
+      expect(created[1].close).toHaveBeenCalledTimes(1);
     } finally {
       cache.dispose();
     }
   });
 
-  it('closes retired bitmaps on demand and reports the queue', async () => {
+  it('closes an evicted bitmap at the next ensure, not while a paint could hold it', async () => {
     const created = [];
     const cache = createCanonicalImageCache({
       limitBytes: decodedImageBytes(10, 10),
@@ -579,10 +600,10 @@ describe('canonical image cache', () => {
     try {
       await cache.ensure([descriptor({ assetId: 'a' })], ten, { sessionKey: 's' });
       await cache.ensure([descriptor({ assetId: 'b' })], ten, { sessionKey: 's' }); // retires a
-      expect(cache.getStats().retired).toBe(1);
-      cache.flushRetired();
-      expect(cache.getStats().retired).toBe(0);
+      expect(created[0].close).not.toHaveBeenCalled();
+      await cache.ensure([], ten, { sessionKey: 's' });
       expect(created[0].close).toHaveBeenCalledTimes(1);
+      expect(cache.getStats().entries).toBe(1);
     } finally {
       cache.dispose();
     }
@@ -628,8 +649,9 @@ describe('canonical image cache', () => {
     try {
       expect((await cache2.ensure([descriptor()], resolver, { sessionKey: 's' })).diagnostics).toEqual([{ code: 'image-decode-failed', objectId: 'pic-1' }]);
       expect((await cache2.ensure([descriptor()], async () => null, { sessionKey: 's' })).diagnostics).toEqual([{ code: 'image-asset-missing', objectId: 'pic-1' }]);
+      // A different asset whose bytes carry no header: the size is unknown, not a decode failure.
       const croppedNoSize = await cache2.ensure(
-        [descriptor({ crop: { left: 0.1, top: 0, right: 0.1, bottom: 0 } })],
+        [descriptor({ assetId: 'headerless', crop: { left: 0.1, top: 0, right: 0.1, bottom: 0 } })],
         async () => ({ bytes: new Uint8Array([1]), contentType: 'image/png' }),
         { sessionKey: 's' },
       );
