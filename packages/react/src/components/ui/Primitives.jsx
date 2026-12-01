@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Icon from './Icon.jsx';
+import { Button as UiButton } from '../../ui/button.jsx';
+import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
 
 // ---------------- Avatar ----------------
@@ -13,35 +15,57 @@ export function Avatar({ name, color, size = 22, initials }) {
 }
 
 // ---------------- Button / IconButton ----------------
-// `soon` marks a visible-but-unbuilt control (honest UI) on both buttons:
-// inert and dimmed via `.is-soon`; a Button also shows the Soon pill, an
-// IconButton (no room for it) says so in its tooltip and accessible name — and
-// stays focusable (aria-disabled, not disabled) so keyboard users can find out.
+// Both delegate to the vendored shadcn Button (packages/react/src/ui/button.jsx): one button system
+// for every surface, styled from tokens. The legacy class names (`btn`, `iconbtn`, the variant name,
+// `active`, `is-soon`) stay on the element — they are structural hooks that tests and host CSS rely on
+// — but they no longer carry any styling of their own.
+//
+// `soon` marks a visible-but-unbuilt control (honest UI) on both buttons: inert and dimmed via
+// `.is-soon`; a Button also shows the Soon pill, an IconButton (no room for it) says so in its
+// tooltip and accessible name — and stays focusable (aria-disabled, not disabled) so keyboard users
+// can find out.
+const UI_VARIANT = { ghost: 'ghost', quiet: 'ghost', outline: 'outline', primary: 'inverse', accent: 'default' };
+
 export function Button({ children, variant = 'ghost', size, icon, kbd, style, className, soon = false, disabled, ...rest }) {
   const cls = `btn ${variant}${size === 'lg' ? ' lg' : ''}${soon ? ' is-soon' : ''}${className ? ` ${className}` : ''}`;
   return (
-    <button className={cls} style={style} disabled={disabled || soon} {...rest}>
+    <UiButton
+      variant={UI_VARIANT[variant] ?? 'ghost'}
+      size={size === 'lg' ? 'md' : 'sm'}
+      className={cn(cls, variant === 'quiet' && 'text-muted-foreground')}
+      style={style}
+      disabled={disabled || soon}
+      {...rest}
+    >
       {icon && <Icon name={icon} size={14} />}
       {children}
       {soon && <SoonTag/>}
       {kbd && <span className="kbd">{kbd}</span>}
-    </button>
+    </UiButton>
   );
 }
 
 export function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false }) {
+  const label = soon ? `${title} — coming soon` : title;
   return (
-    <button
-      className={`iconbtn${active ? ' active' : ''}${soon ? ' is-soon' : ''}`}
+    <UiButton
+      variant="ghost"
+      size="icon"
+      className={cn(
+        'iconbtn',
+        active && 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary',
+        soon && 'is-soon',
+      )}
       onClick={soon ? undefined : onClick}
-      title={soon ? `${title} — coming soon` : title}
-      aria-label={soon ? `${title} — coming soon` : undefined}
+      title={label}
+      aria-label={label}
+      aria-pressed={active || undefined}
       aria-disabled={soon || undefined}
       style={style}
       disabled={disabled}
     >
       <Icon name={name} size={size} />
-    </button>
+    </UiButton>
   );
 }
 

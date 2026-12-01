@@ -95,7 +95,7 @@ describe('token layer', () => {
       '--sc-background', '--sc-foreground', '--sc-card', '--sc-card-foreground',
       '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
       '--sc-primary', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
-      '--sc-accent', '--sc-accent-foreground', '--sc-destructive', '--sc-destructive-foreground',
+      '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-foreground',
       '--sc-border', '--sc-input', '--sc-ring', '--sc-success', '--sc-warning',
       '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
       '--sc-font-sans', '--sc-font-mono',
@@ -127,10 +127,13 @@ describe('token layer', () => {
     }
   });
 
-  it('keeps the dense control height on the density attribute', () => {
-    expect(tokens).toMatch(/--sc-control-h:\s*26px/);
-    expect(tokens).toMatch(/\[data-density="compact"\][\s\S]*--sc-control-h:\s*22px/);
-    expect(tokens).toMatch(/\[data-density="cozy"\][\s\S]*--sc-control-h:\s*30px/);
+  it('takes the dense control height from the shell token, so density has one source', () => {
+    expect(tokens).toMatch(/--sc-control-h:\s*var\(--ctrl-h, 26px\)/);
+    // --ctrl-h itself is density-aware in main.css (26 / 22 / 30).
+    const main = readFileSync(path.join(ROOT, 'packages/react/src/styles/main.css'), 'utf8');
+    expect(main).toMatch(/--ctrl-h:\s*26px/);
+    expect(main).toMatch(/\[data-density="compact"\][\s\S]*?--ctrl-h:\s*22px/);
+    expect(main).toMatch(/\[data-density="cozy"\][\s\S]*?--ctrl-h:\s*30px/);
   });
 });
 

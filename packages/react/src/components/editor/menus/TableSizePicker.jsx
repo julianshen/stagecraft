@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { Button } from '../../ui/Primitives.jsx';
+import { cn } from '../../../ui/utils.js';
 
 const TSP_MAX_C = 8;
 const TSP_MAX_R = 8;
@@ -28,9 +30,9 @@ export default function TableSizePicker({ onPick }) {
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`btn ghost icon-caret${open ? ' active' : ''}`} title="Add table" style={open ? { background: 'var(--bg-3)', color: 'var(--ink)' } : null} onClick={() => setOpen(v => !v)}>
+      <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(v => !v)}>
         <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
-      </button>
+      </Button>
       {open && (
         <div className="tsp-pop" onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}>
           <div className="tsp-label">{label}</div>

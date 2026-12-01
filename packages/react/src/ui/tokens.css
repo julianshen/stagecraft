@@ -26,6 +26,7 @@
   --sc-secondary: var(--bg-3);
   --sc-secondary-foreground: var(--ink-2);
   --sc-accent: var(--bg-3);
+  --sc-accent-wash: var(--accent-wash);
   --sc-accent-foreground: var(--ink);
   --sc-destructive: var(--danger);
   --sc-destructive-foreground: var(--accent-ink);
@@ -52,88 +53,10 @@
   --sc-shadow-2: var(--shadow-2);
   --sc-shadow-3: var(--shadow-3);
 
-  /* Dense pro-tool control height. [data-density] on the scope (or an ancestor) moves it. */
-  --sc-control-h: 26px;
-}
-
-/* A `.stagecraft-presentation` can be mounted with no editor ancestor (the source workspace, a presentation
- * beside its editor). Its own layer reads `--bg` / `--ink` / … with its own fallbacks, and defining those
- * names here would repaint that root — so the UI layer carries the palette as an **alias fallback** instead.
- * Tokens only: no box-sizing, background, layout or density, so this root's design stays PR-7's business. */
-.stagecraft-presentation {
-  --sc-background: var(--bg, oklch(0.985 0.004 85));
-  --sc-foreground: var(--ink, oklch(0.22 0.01 85));
-  --sc-card: var(--panel, oklch(1 0 0));
-  --sc-card-foreground: var(--ink, oklch(0.22 0.01 85));
-  --sc-popover: var(--panel, oklch(1 0 0));
-  --sc-popover-foreground: var(--ink, oklch(0.22 0.01 85));
-  --sc-muted: var(--bg-2, oklch(0.965 0.005 85));
-  --sc-muted-foreground: var(--ink-2, oklch(0.4 0.008 85));
-  --sc-primary: var(--accent, oklch(0.62 0.17 265));
-  --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-secondary: var(--bg-3, oklch(0.945 0.006 85));
-  --sc-secondary-foreground: var(--ink-2, oklch(0.4 0.008 85));
-  --sc-accent: var(--bg-3, oklch(0.945 0.006 85));
-  --sc-accent-foreground: var(--ink, oklch(0.22 0.01 85));
-  --sc-destructive: var(--danger, oklch(0.6 0.2 25));
-  --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-border: var(--line, oklch(0.9 0.006 85));
-  --sc-input: var(--line-2, oklch(0.82 0.008 85));
-  --sc-ring: var(--accent, oklch(0.62 0.17 265));
-  --sc-success: var(--success, oklch(0.62 0.13 155));
-  --sc-warning: var(--warn, oklch(0.7 0.15 70));
-  --sc-radius-sm: var(--radius-s, 4px);
-  --sc-radius: var(--radius, 6px);
-  --sc-radius-lg: var(--radius-l, 10px);
-  --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
-  --sc-font-mono: var(--f-mono, 'JetBrains Mono', ui-monospace, Menlo, monospace);
-  --sc-shadow-1: var(--shadow-1, 0 1px 0 oklch(0 0 0 / 0.04));
-  --sc-shadow-2: var(--shadow-2, 0 8px 24px oklch(0 0 0 / 0.08), 0 1px 0 oklch(0 0 0 / 0.04));
-  --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.18), 0 2px 0 oklch(0 0 0 / 0.04));
-  --sc-radius-xl: calc(var(--radius-l, 10px) + 2px);
-}
-.stagecraft-presentation[data-theme="dark"] {
-  --sc-background: var(--bg, oklch(0.17 0.01 260));
-  --sc-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-card: var(--panel, oklch(0.22 0.012 260));
-  --sc-card-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-popover: var(--panel, oklch(0.22 0.012 260));
-  --sc-popover-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-muted: var(--bg-2, oklch(0.2 0.01 260));
-  --sc-muted-foreground: var(--ink-2, oklch(0.82 0.01 260));
-  --sc-primary: var(--accent, oklch(0.62 0.17 265));
-  --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-secondary: var(--bg-3, oklch(0.235 0.012 260));
-  --sc-secondary-foreground: var(--ink-2, oklch(0.82 0.01 260));
-  --sc-accent: var(--bg-3, oklch(0.235 0.012 260));
-  --sc-accent-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-destructive: var(--danger, oklch(0.6 0.2 25));
-  --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-border: var(--line, oklch(0.3 0.015 260));
-  --sc-input: var(--line-2, oklch(0.38 0.018 260));
-  --sc-ring: var(--accent, oklch(0.62 0.17 265));
-  --sc-success: var(--success, oklch(0.62 0.13 155));
-  --sc-warning: var(--warn, oklch(0.7 0.15 70));
-  --sc-radius-sm: var(--radius-s, 4px);
-  --sc-radius: var(--radius, 6px);
-  --sc-radius-lg: var(--radius-l, 10px);
-  --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
-  --sc-font-mono: var(--f-mono, 'JetBrains Mono', ui-monospace, Menlo, monospace);
-  --sc-shadow-1: var(--shadow-1, 0 1px 0 oklch(0 0 0 / 0.4));
-  --sc-shadow-2: var(--shadow-2, 0 8px 24px oklch(0 0 0 / 0.4), 0 1px 0 oklch(0 0 0 / 0.4));
-  --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.6), 0 2px 0 oklch(0 0 0 / 0.4));
-}
-
-.stagecraft-editor[data-density="compact"],
-[data-density="compact"] .stagecraft-editor:not([data-density]),
-.stagecraft-presentation[data-density="compact"],
-[data-density="compact"] .stagecraft-presentation:not([data-density]) {
-  --sc-control-h: 22px;
-}
-
-.stagecraft-editor[data-density="cozy"],
-[data-density="cozy"] .stagecraft-editor:not([data-density]),
-.stagecraft-presentation[data-density="cozy"],
-[data-density="cozy"] .stagecraft-presentation:not([data-density]) {
-  --sc-control-h: 30px;
+  /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
+     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
+     imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
+     token layer in main.css, via styles.css). */
+  --sc-control-h: var(--ctrl-h, 26px);
+9e105e2 (feat(ui): top bar and toolbar on the shadcn button system)
 }

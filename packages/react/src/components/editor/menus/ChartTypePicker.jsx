@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { Button } from '../../ui/Primitives.jsx';
+import { cn } from '../../../ui/utils.js';
 import { CHART_TYPES, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
 
 // An icon per pickable type; the list and labels come from chartSpec.
@@ -22,9 +24,9 @@ export default function ChartTypePicker({ onPick }) {
   }, [open]);
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`btn ghost icon-caret${open ? ' active' : ''}`} title="Add chart" style={open ? { background: 'var(--bg-3)', color: 'var(--ink)' } : null} onClick={() => setOpen(v => !v)}>
+      <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add chart" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(v => !v)}>
         <Icon name="chart-bar" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
-      </button>
+      </Button>
       {open && (
         <div className="ctp-pop">
           <div className="tsp-label">Chart type</div>

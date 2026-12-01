@@ -125,9 +125,6 @@
 .stagecraft-editor input:focus:not(:focus-visible),
 .stagecraft-editor textarea:focus:not(:focus-visible) { outline: none; }
 .stagecraft-editor :is(
-  .btn,
-  .iconbtn,
-  .topbar-nav .tab,
   .inspector-tabs button,
   .seg button,
   .menu-item,
@@ -416,94 +413,6 @@
 
 
 
-/* top bar ================================================== */
-.stagecraft-editor .topbar {
-  height: var(--topbar-h);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-2);
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.stagecraft-editor .logo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  padding-right: 10px;
-  border-right: 1px solid var(--line);
-  height: 100%;
-}
-.stagecraft-editor .logo-mark {
-  width: 20px; height: 20px;
-  border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--bg);
-  display: grid; place-items: center;
-  font-family: var(--f-mono);
-  font-size: 11px;
-  font-weight: 600;
-  position: relative;
-}
-.stagecraft-editor .logo-mark::after {
-  content: '';
-  position: absolute;
-  inset: 3px 3px auto auto;
-  width: 5px; height: 5px;
-  background: var(--accent);
-  border-radius: 50%;
-}
-.stagecraft-editor .topbar-nav { display: flex; align-items: center; gap: 2px; height: 100%; }
-.stagecraft-editor .topbar-nav .tab {
-  height: calc(var(--topbar-h) - 1px);
-  padding: 0 12px;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  display: flex; align-items: center; gap: 6px;
-  border-bottom: 1.5px solid transparent;
-  margin-bottom: -1px;
-  transition: color .12s;
-}
-.stagecraft-editor .topbar-nav .tab:hover { color: var(--ink); }
-.stagecraft-editor .topbar-nav .tab.active {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-  font-weight: 500;
-}
-.stagecraft-editor .topbar-title {
-  flex: 1;
-  display: flex; align-items: center; justify-content: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-.stagecraft-editor .topbar-title .doc-name {
-  color: var(--ink);
-  font-weight: 500;
-  padding: 3px 8px;
-  border-radius: var(--radius-s);
-}
-.stagecraft-editor .topbar-title .doc-name:hover { background: var(--bg-3); }
-.stagecraft-editor .topbar-title .saved {
-  font-family: var(--f-mono);
-  font-size: 10.5px;
-  color: var(--ink-3);
-  display: flex; align-items: center; gap: 5px;
-}
-.stagecraft-editor .topbar-title .saved::before {
-  content: '';
-  width: 5px; height: 5px; border-radius: 50%;
-  background: var(--success);
-}
-.stagecraft-editor .topbar-title .saved.sync-saving { color: var(--ink-3); }
-.stagecraft-editor .topbar-title .saved.sync-saving::before { background: var(--ink-3); }
-.stagecraft-editor .topbar-title .saved.sync-error { color: var(--warn); }
-.stagecraft-editor .topbar-title .saved.sync-error::before { background: var(--warn); }
-.stagecraft-editor .topbar-right { display: flex; align-items: center; gap: 6px; }
-
 /* avatars */
 .stagecraft-editor .avatars { display: flex; align-items: center; }
 .stagecraft-editor .avatars .avatar {
@@ -523,66 +432,6 @@
   color: var(--ink-3);
   margin-left: 6px;
 }
-
-/* buttons */
-.stagecraft-editor .btn {
-  height: var(--ctrl-h);
-  padding: 0 8px;
-  font-size: 12.5px;
-  font-weight: 500;
-  display: inline-flex; align-items: center; gap: 5px;
-  border-radius: var(--radius);
-  color: var(--ink-2);
-  transition: background .12s, color .12s, border-color .12s;
-  white-space: nowrap;
-}
-.stagecraft-editor .btn:hover { background: var(--bg-3); color: var(--ink); }
-.stagecraft-editor .btn.active { background: var(--accent-wash); color: var(--accent); }
-.stagecraft-editor .btn.icon-caret { padding: 0 6px; gap: 2px; }
-.stagecraft-editor .btn.ghost { }
-.stagecraft-editor .btn.quiet { color: var(--ink-3); }
-.stagecraft-editor .btn.outline { border: 1px solid var(--line); }
-.stagecraft-editor .btn.outline:hover { border-color: var(--line-2); }
-.stagecraft-editor .btn.primary {
-  background: var(--ink);
-  color: var(--bg);
-  font-weight: 550;
-}
-.stagecraft-editor[data-theme="dark"] .btn.primary, [data-theme="dark"] .stagecraft-editor:not([data-theme]) .btn.primary { background: var(--ink); color: var(--bg); }
-.stagecraft-editor .btn.primary:hover { background: var(--ink); opacity: 0.9; }
-.stagecraft-editor .btn.accent {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 550;
-}
-.stagecraft-editor .btn.accent:hover { background: var(--accent-2); }
-.stagecraft-editor .btn.lg { height: var(--ctrl-h-lg); padding: 0 14px; font-size: 13px; }
-
-.stagecraft-editor .kbd {
-  font-family: var(--f-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  padding: 1px 5px;
-  min-width: 16px;
-  text-align: center;
-  color: var(--ink-3);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  display: inline-block;
-}
-.stagecraft-editor .btn .kbd { margin-left: 4px; }
-
-/* icon button */
-.stagecraft-editor .iconbtn {
-  width: var(--ctrl-h); height: var(--ctrl-h);
-  border-radius: var(--radius);
-  display: grid; place-items: center;
-  color: var(--ink-3);
-  transition: background .12s, color .12s;
-}
-.stagecraft-editor .iconbtn:hover { background: var(--bg-3); color: var(--ink); }
-.stagecraft-editor .iconbtn.active { background: var(--accent-wash); color: var(--accent); }
 
 /* ============================================================
    toolbar (below topbar in editor)
@@ -619,6 +468,8 @@
 .stagecraft-editor .tb-select-label { color: var(--ink-4); }
 .stagecraft-editor .tb-select-value { color: var(--ink); font-weight: 550; }
 
+/* The toolbar's layout/theme pickers and the inspector fields still use this control; PR-4 replaces
+   it with the shadcn Select. */
 .stagecraft-editor .select {
   height: var(--ctrl-h);
   padding: 0 7px;

@@ -15,6 +15,7 @@ import { readImageFile } from '@stagecraft/core/lib/imageFile.js';
 import { isTextEntryTarget, isTextEditingTarget } from '../../lib/domEvents.js';
 import { dispatchKey, menuItems, paletteCommands, tooltip } from '../../lib/commands.js';
 import { CommandPalette } from '../ui/CommandPalette.jsx';
+import Toolbar from './Toolbar.jsx';
 import ShapeMenu, { SHAPE_TOOLS } from './menus/ShapeMenu.jsx';
 import TextMenu from './menus/TextMenu.jsx';
 import TableSizePicker from './menus/TableSizePicker.jsx';
@@ -27,7 +28,7 @@ import InspectorPane from './inspector/InspectorPane.jsx';
 import FloatingInspector from './inspector/FloatingInspector.jsx';
 
 // Toolbar tooltips naming each command's real, bound shortcut (from the registry).
-const TIPS = {
+export const TIPS = {
   image: tooltip('Image', 'insert.image'),
   front: tooltip('Bring to front', 'arrange.front'),
   back: tooltip('Send to back', 'arrange.back'),
@@ -292,94 +293,27 @@ export default function SlideEditor(props) {
   return (
     <>
       {/* ---------------- Toolbar ---------------- */}
-      <div className="toolbar">
-        <div className="group">
-          <IconButton name="undo" title="Undo" disabled={!canUndo} onClick={() => callbacks.onUndo && callbacks.onUndo()}/>
-          <IconButton name="redo" title="Redo" disabled={!canRedo} onClick={() => callbacks.onRedo && callbacks.onRedo()}/>
-        </div>
-        <div className="group">
-          {tools.map(t => (
-            <IconButton
-              key={t.id}
-              name={t.icon}
-              active={tool === t.id}
-              onClick={() => setTool(t.id)}
-              title={t.title}
-            />
-          ))}
-          {/* Picking a shape only activates the draw tool (ShapeMenu sets `tool`);
-              the element is created by drawing on the canvas, not on pick. */}
-          <ShapeMenu tool={tool} setTool={setTool}/>
-          <IconButton name="text" title="Text box" onClick={() => insertElement('text')}/>
-          {/* Image is an insert action (like Text), not a tool toggle — it opens
-              the file picker and adds the picked file as an element. */}
-          <IconButton name="image" title={TIPS.image} onClick={() => imageInputRef.current?.click()}/>
-          {PEN_TOOLS.map(t => (
-            <IconButton
-              key={t.id}
-              name={t.icon}
-              active={tool === t.id}
-              onClick={() => setTool(t.id)}
-              title={t.title}
-            />
-          ))}
-          <ComponentMenu onPick={(id) => callbacks.onAddComponent && callbacks.onAddComponent(id)}/>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            style={{ display: 'none' }}
-            onChange={onImageFile}
-          />
-        </div>
-
-        <div className="group">
-          <TextMenu onPick={(style) => callbacks.onAddText && callbacks.onAddText(style)} />
-          <TableSizePicker onPick={(rows, cols) => callbacks.onAddTable && callbacks.onAddTable(rows, cols)} />
-          <ChartTypePicker onPick={(type) => callbacks.onAddChart && callbacks.onAddChart(type)} />
-        </div>
-
-        <div className="group">
-          <LayoutMenu current={cur?.layout} onPick={(id) => callbacks.onChangeLayout && callbacks.onChangeLayout(id)} />
-          <ThemeMenu current={deck.theme} onPick={(id) => callbacks.onChangeTheme && callbacks.onChangeTheme(id)} />
-        </div>
-
-        <div className="group">
-          <IconButton name="align-left" title="Align left" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('left')}/>
-          <IconButton name="align-center" title="Align center" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('hcenter')}/>
-          <IconButton name="align-right" title="Align right" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('right')}/>
-          <IconButton name="align-top" title="Align top" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('top')}/>
-          <IconButton name="align-middle" title="Align middle" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('vmiddle')}/>
-          <IconButton name="align-bottom" title="Align bottom" disabled={!canAlign} onClick={() => callbacks.onAlignElements && callbacks.onAlignElements('bottom')}/>
-          <IconButton name="logic" title="Distribute" disabled={!canDistribute} onClick={() => callbacks.onDistributeElements && callbacks.onDistributeElements()}/>
-          <IconButton name="chevron-up" title={TIPS.front} disabled={!canArrange} onClick={() => callbacks.onArrangeElement && callbacks.onArrangeElement('front')}/>
-          <IconButton name="chevron-down" title={TIPS.back} disabled={!canArrange} onClick={() => callbacks.onArrangeElement && callbacks.onArrangeElement('back')}/>
-        </div>
-
-        <div className="group">
-          <IconButton name="magic" title="Auto-arrange" disabled={!canAlign} onClick={() => callbacks.onAutoArrange && callbacks.onAutoArrange()}/>
-          <IconButton name="timeline" title="Animation timeline" soon/>
-          <IconButton name="history" title="Version history" soon/>
-        </div>
-
-        {slots.toolbarExtras}
-
-        <div className="spacer" />
-
-        <div className="group no-divider" style={{ border:0 }}>
-          {callbacks.onComment && (
-            <Button variant="ghost" icon="comment-dot" onClick={callbacks.onComment}>
-              Comments
-              {comments.length > 0 && (
-                <span style={{ marginLeft:6, fontFamily:'var(--f-mono)', fontSize:10.5, padding:'0 5px', background:'var(--warn)', color:'white', borderRadius:8, fontWeight:600 }}>{comments.length}</span>
-              )}
-            </Button>
-          )}
-          {hasAIDrawer && <Button variant="ghost" icon="ai" onClick={()=>setShowAI(v=>!v)}>Co-pilot</Button>}
-          {callbacks.onExport && <Button variant="ghost" icon="download" onClick={callbacks.onExport}>Export</Button>}
-          {callbacks.onPresent && <Button variant="accent" icon="play" onClick={callbacks.onPresent}>Present</Button>}
-        </div>
-      </div>
+      <Toolbar
+        canUndo={canUndo}
+        canRedo={canRedo}
+        tools={tools}
+        tool={tool}
+        setTool={setTool}
+        insertElement={insertElement}
+        imageInputRef={imageInputRef}
+        onImageFile={onImageFile}
+        penTools={PEN_TOOLS}
+        comments={comments}
+        hasAIDrawer={hasAIDrawer}
+        setShowAI={setShowAI}
+        canAlign={canAlign}
+        canDistribute={canDistribute}
+        canArrange={canArrange}
+        deck={deck}
+        currentLayout={cur?.layout}
+        slots={slots}
+        callbacks={callbacks}
+      />
 
       {/* ---------------- Body ---------------- */}
       <div className={`body ${layoutVariant === 'floating' ? 'layout-floating' : layoutVariant === 'left-only' ? 'layout-left' : ''}`}>

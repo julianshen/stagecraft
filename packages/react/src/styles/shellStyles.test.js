@@ -66,11 +66,14 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
 
-  it('provides a :focus-visible outline for all interactive controls in main.css', () => {
+  it('provides a :focus-visible outline for all interactive controls', () => {
+    // .btn, .iconbtn and .topbar-nav .tab moved to the UI layer (UI-SHADCN PR-2): their ring comes from
+    // the shadcn focus-visible utilities, which the UI stylesheet test pins. Everything else is still
+    // main.css's business.
+    const uiCss = readCss('packages/react/src/styles/ui.css');
+    expect(uiCss).toContain('.focus-visible\\:outline-ring:focus-visible');
+    expect(uiCss).toContain('outline-color: var(--sc-ring)');
     const requiredSelectors = [
-      '.btn',
-      '.iconbtn',
-      '.topbar-nav .tab',
       '.inspector-tabs button',
       '.seg button',
       '.menu-item',
@@ -112,8 +115,12 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(primaryPreview.body).not.toMatch(/rgba\(255,\s*255,\s*255/i);
     expect(primaryMeta.body).not.toMatch(/oklch\(0\.7\s+0\s+0\)/i);
 
-    const accentBtn = mainBlocks.find(b => b.selector === '.stagecraft-editor .btn.accent');
-    expect(accentBtn.body).toContain('var(--accent-ink)');
+    // The accent fill moved to the shadcn Button (bg-primary / text-primary-foreground), whose tokens
+    // alias --accent / --accent-ink — so the contrast contract is asserted where it now lives.
+    const buttonSource = readFileSync('packages/react/src/ui/button.jsx', 'utf8');
+    expect(buttonSource).toContain('bg-primary text-primary-foreground');
+    const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
+    expect(tokens).toContain('--sc-primary-foreground: var(--accent-ink)');
 
     const darkSwatchRule = mainBlocks.find(
       b => b.selector.includes('[data-theme="dark"]') && (b.selector.includes('.theme-sw') || b.selector.includes('.swatch')),
@@ -165,13 +172,21 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       expect(block, `missing block for ${sel}`).toBeTruthy();
       expect(block.body).toContain(expected);
     };
-    for (const sel of ['.stagecraft-editor .btn', '.stagecraft-editor .iconbtn', '.stagecraft-editor .select', '.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
+    // The buttons take their height from --sc-control-h, which aliases --ctrl-h (tokens.css), so the
+    // density scale still has one source; the remaining chrome keeps using --ctrl-h directly.
+    const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
+    expect(tokens).toContain('--sc-control-h: var(--ctrl-h, 26px)');
+    for (const file of ['button.jsx', 'input.jsx', 'toggle.jsx']) {
+      expect(readFileSync(`packages/react/src/ui/${file}`, 'utf8'), `${file} must use the density token`).toContain('var(--sc-control-h)');
+    }
+    for (const sel of ['.stagecraft-editor .select', '.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
       expectBody(sel, 'var(--ctrl-h)');
     }
     for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]', '.stagecraft-editor .cell-input']) {
       expectBody(sel, 'var(--ctrl-h-sm)');
     }
-    for (const sel of ['.stagecraft-editor .btn.lg', '.stagecraft-editor .pane-header', '.stagecraft-editor .inspector-tabs', '.stagecraft-editor .routing-select']) {
+    expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
+    for (const sel of ['.stagecraft-editor .pane-header', '.stagecraft-editor .inspector-tabs', '.stagecraft-editor .routing-select']) {
       expectBody(sel, 'var(--ctrl-h-lg)');
     }
     expectBody('.stagecraft-editor .pane-section', 'var(--pane-pad)');
