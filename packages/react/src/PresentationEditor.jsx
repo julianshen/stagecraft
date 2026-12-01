@@ -35,7 +35,7 @@ export {
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
 import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
-import { uprightImageSize } from '@stagecraft/core/lib/imageSize.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
