@@ -1542,6 +1542,44 @@ describe('Konva inline text editing', () => {
     }
   });
 
+  it('re-measures the one-device-pixel inline baseline inset when the display DPR changes', async () => {
+    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    const previousMatchMedia = window.matchMedia;
+    const listeners = new Set();
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
+    window.matchMedia = vi.fn(query => ({
+      media: query,
+      matches: true,
+      addEventListener: (_type, callback) => { listeners.add(callback); },
+      removeEventListener: (_type, callback) => { listeners.delete(callback); },
+    }));
+    const scene = buildCanonicalScene(makeEditor({}).getSnapshot().document, 'slide-1').scene;
+    const node = scene.nodes[0];
+    const inlineEdit = { objectId: node.id, runId: node.textIds[0].runIds[0], draft: node.paint.text.body.paragraphs[0].runs[0].text };
+    const shell = props => <div style={{ width: 1000, height: 760 }}><KonvaSurfaceShell
+      scene={scene} revision={0} ownerKey="dpr-inset" policyKey="dpr-inset" selectionId={null}
+      zoom={100} onUseSvg={() => {}} onSelect={() => {}} {...props}
+    /></div>;
+    const view = render(shell({ inlineEdit }));
+    try {
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      let atOneDevicePixel;
+      await waitFor(() => {
+        atOneDevicePixel = parseFloat(getComputedStyle(editor).paddingTop);
+        expect(atOneDevicePixel).toBeGreaterThan(0);
+      });
+      // The inset is 1/dpr, so moving the window to a DPR 2 display must re-measure it 0.5 px smaller.
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+      act(() => { for (const listener of [...listeners]) listener(); });
+      await waitFor(() => expect(parseFloat(getComputedStyle(editor).paddingTop)).toBeCloseTo(atOneDevicePixel - 0.5, 3));
+    } finally {
+      view.unmount();
+      window.matchMedia = previousMatchMedia;
+      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
+      else delete window.devicePixelRatio;
+    }
+  });
+
   it('does not render the Konva stage when typing into a 256-object slide', async () => {
     const view = await mount({ objectCount: 256 });
     try {
