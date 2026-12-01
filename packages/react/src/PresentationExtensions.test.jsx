@@ -774,6 +774,66 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     view.unmount();
   });
 
+  it('inserts a normalized image at the live revision and preserves the live slide selection', async () => {
+    const editor = makeEngine(makeCanonicalDoc([
+      { id: 's1', objects: [] },
+      { id: 's2', objects: [] },
+    ]));
+    const registration = { assetId: 'normalized-image', commit: vi.fn(), release: vi.fn() };
+    const registerImage = vi.fn(() => registration);
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : createElement(tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <>
+        <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>
+        <button onClick={() => ui.selectSlide('s2')}>Select second slide</button>
+        <output data-testid="active-slide">{ui.selection.slideId}</output>
+      </>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    const shape = {
+      id: 'concurrent-edit',
+      type: 'shape',
+      shape: 'rect',
+      geometry: { x: PT, y: PT, width: 20 * PT, height: 20 * PT },
+      fill: '#4472C4',
+      extensions: { stagecraftAuthored: true },
+    };
+    act(() => editor.dispatch('presentation.addObject', { slideId: 's1', object: shape }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select second slide' }));
+    expect(screen.getByTestId('active-slide')).toHaveTextContent('s2');
+    const revisionAfterEdit = editor.getSnapshot().revision;
+
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      await insertion;
+    });
+
+    const slides = editor.getSnapshot().document.slides;
+    expect(slides[0].objects.map(object => object.id)).toContain('concurrent-edit');
+    expect(slides[0].objects.some(object => object.type === 'image' && object.image.assetId === 'normalized-image')).toBe(true);
+    expect(slides[1].objects).toHaveLength(0);
+    expect(editor.getSnapshot().revision).toBe(revisionAfterEdit + 1);
+    expect(registration.commit).toHaveBeenCalledTimes(1);
+    expect(registration.release).not.toHaveBeenCalled();
+    expect(screen.getByTestId('active-slide')).toHaveTextContent('s2');
+    view.unmount();
+  });
+
   it('cancels pending image file reads when transitioning to readOnly', async () => {
     const spy = vi.fn();
     const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]), spy);
