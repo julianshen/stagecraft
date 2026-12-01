@@ -126,9 +126,10 @@ it('revisits a decoded image slide on its first committed render without cache r
   });
   vi.stubGlobal('createImageBitmap', createBitmap);
   const editor = editorWithPicture({ secondSlidePicture: true });
-  const resolver = vi.fn(assetId => assetId === 'asset:rId4' ? null : ({ bytes: PNG, contentType: 'image/png' }));
+  const resolver = vi.fn(() => ({ bytes: PNG, contentType: 'image/png' }));
   const { EditorProvider } = await import('../EditorProvider.jsx');
   const { PresentationEditorProvider, PresentationCanvas, usePresentationEditor } = await import('../PresentationEditor.jsx');
+  const mountedSurfaces = [];
   const Navigation = () => {
     const ui = usePresentationEditor();
     return <>
@@ -137,24 +138,40 @@ it('revisits a decoded image slide on its first committed render without cache r
       <PresentationCanvas surface="konva" />
     </>;
   };
-  render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(resolver)}><Navigation /></PresentationEditorProvider></EditorProvider>);
+  const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(resolver)}><Navigation /></PresentationEditorProvider></EditorProvider>);
   await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Leave picture slide' })));
-  await waitFor(() => expect(screen.getByRole('status').getAttribute('data-diagnostic-code')).toBe('image-asset-missing'));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '1'));
   const ensuresBeforeRevisit = caches[0].ensure.mock.calls.length;
   const decodesBeforeRevisit = createBitmap.mock.calls.length;
+  const root = view.container.querySelector('.stagecraft-presentation-canvas');
+  const observer = new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE && (node.matches?.('svg[aria-label="Slide artwork"]') || node.querySelector?.('svg[aria-label="Slide artwork"]'))) mountedSurfaces.push('svg');
+      if (node.nodeType === Node.ELEMENT_NODE && (node.matches?.('[data-testid="konva-image-surface"]') || node.querySelector?.('[data-testid="konva-image-surface"]'))) mountedSurfaces.push('konva');
+    }
+  });
+  observer.observe(root, { childList: true, subtree: true });
 
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revisit picture slide' }));
     await Promise.resolve();
   });
 
-  // No waitFor: observe the first committed DOM after slide selection, before another ensure can settle.
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  for (const record of observer.takeRecords()) for (const node of record.addedNodes) {
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    if (node.matches?.('svg[aria-label="Slide artwork"]') || node.querySelector?.('svg[aria-label="Slide artwork"]')) mountedSurfaces.push('svg');
+    if (node.matches?.('[data-testid="konva-image-surface"]') || node.querySelector?.('[data-testid="konva-image-surface"]')) mountedSurfaces.push('konva');
+  }
+  observer.disconnect();
+  // Track actual surface mounts, not eventual state: a transient SVG fallback is a visible flash.
+  expect(mountedSurfaces).not.toContain('svg');
   expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2');
   expect(screen.queryByLabelText('Slide artwork')).toBeNull();
   expect(caches[0].ensure).toHaveBeenCalledTimes(ensuresBeforeRevisit);
   expect(createBitmap).toHaveBeenCalledTimes(decodesBeforeRevisit);
-  expect(decoded).toHaveLength(2);
+  expect(decoded).toHaveLength(decodesBeforeRevisit);
   editor.dispose();
 });
 

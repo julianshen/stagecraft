@@ -1102,39 +1102,39 @@ export function PresentationCanvas({
     ? JSON.stringify([sceneResult.scene.slideId, sceneImages.map(image => [image.id, image.assetId, image.crop, image.orientation])])
     : null;
   const [imageState, setImageState] = useState({ scene: null, signature: null, cache: null, status: 'ready', handles: new Map(), diagnostics: [], epoch: 0 });
-  const peekedImageSceneRef = useRef(null);
+  const warmedImageScenesRef = useRef([]);
+  // Cached handles are a synchronous hit-only lookup so a revisited slide never commits the SVG
+  // fallback. Only scenes already confirmed by the layout-effect peek use this path.
+  const warmedScenes = warmedImageScenesRef.current;
+  const cacheHitWasConfirmed = warmedScenes.some(item => item.cache === ui.imageCache && item.slideId === sceneResult?.scene?.slideId && item.signature === imageSignature);
+  const cachedImageState = sceneImages.length && cacheHitWasConfirmed
+    ? ui.imageCache?.peek(sceneImages, { sessionKey: 'presentation' })
+    : null;
   const imageStateForScene = sceneImages.length === 0
     ? { status: 'ready', handles: new Map(), diagnostics: [] }
     : imageState.cache === ui.imageCache && (imageState.scene === sceneResult?.scene || imageState.signature === imageSignature)
       ? imageState
-      : { status: 'loading', handles: new Map(), diagnostics: [] };
+      : cachedImageState?.status === 'ready'
+        ? { status: 'ready', handles: cachedImageState.handles, diagnostics: [], epoch: imageState.epoch }
+        : { status: 'loading', handles: new Map(), diagnostics: [] };
   useLayoutEffect(() => {
     const imageScene = sceneResult?.scene;
     if (!sceneImages.length || !imageScene || !ui.imageCache) return;
     const cached = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation' });
     if (!cached || cached.status !== 'ready') return;
-    peekedImageSceneRef.current = { scene: imageScene, cache: ui.imageCache, signature: imageSignature };
+    for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
+      if (warmedScenes[index].cache !== ui.imageCache || warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
+    }
+    warmedScenes.push({ cache: ui.imageCache, slideId: imageScene.slideId, signature: imageSignature });
     setImageState(current => current.scene === imageScene && current.cache === ui.imageCache && current.status === 'ready'
       ? current
       : { scene: imageScene, signature: imageSignature, cache: ui.imageCache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
-  }, [sceneResult?.scene, ui.imageCache]);
+  }, [sceneResult?.scene, ui.imageCache, imageState.status, imageState.epoch]);
   useEffect(() => {
     const imageScene = sceneResult?.scene;
     if (!sceneImages.length || !imageScene) return undefined;
     const cache = ui.imageCache;
-    const peeked = peekedImageSceneRef.current;
-    if (peeked?.scene === imageScene && peeked.cache === cache && peeked.signature === imageSignature) {
-      peekedImageSceneRef.current = null;
-      return undefined;
-    }
-    const cached = cache?.peek(sceneImages, { sessionKey: 'presentation' });
-    if (cached?.status === 'ready') {
-      peekedImageSceneRef.current = { scene: imageScene, cache, signature: imageSignature };
-      setImageState(current => current.scene === imageScene && current.cache === cache && current.status === 'ready'
-        ? current
-        : { scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
-      return undefined;
-    }
+    if (warmedScenes.some(item => item.cache === cache && item.slideId === imageScene.slideId && item.signature === imageSignature)) return undefined;
     let cancelled = false;
     if (!cache || typeof ui.source?.getImage !== 'function') {
       setImageState({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }] });
@@ -1313,13 +1313,14 @@ export function PresentationCanvas({
     return () => { cancelled = true; };
   }, [canAttemptKonva, sceneResult, sceneFontKey, ownerKey, fontRetrySeq, sceneFontSignature, fontAvailability]);
 
+  const sceneHasText = Boolean(sceneResult?.scene?.nodes.some(node => node.paint.text?.body));
   const sameOwnerFontsReady = fontState.owner === ownerKey
     && fontState.status === 'ready'
     && fontState.slideId === ui.activeSlide?.id
     && fontState.fontSignature === sceneFontSignature;
   const currentFontStatus = (fontState.owner === ownerKey && fontState.key === sceneFontKey)
     ? fontState.status
-    : (sameOwnerFontsReady ? 'ready' : 'loading');
+    : (sameOwnerFontsReady || !sceneHasText ? 'ready' : 'loading');
 
   useEffect(() => {
     if (!canAttemptKonva || !sceneResult?.scene) return undefined;
