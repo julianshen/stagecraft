@@ -1,4 +1,6 @@
 import React from 'react';
+
+import { cn } from '../../../ui/utils.js';
 import DesignPanel from './DesignPanel.jsx';
 import PropsPanel from './PropsPanel.jsx';
 import AnimPanel from './AnimPanel.jsx';
@@ -12,14 +14,25 @@ import NotesPanel from './NotesPanel.jsx';
 export default function InspectorBody({ labels, tab, setTab, selection, setSelection, count, extras, slide, onApplyPatch, deck, onChangeTheme, onChangeLayout, onAddComponent, onChangeHeadingScale }) {
   return (
     <>
-      <div className="inspector-tabs">
+      {/* One selection language with the top bar's view tabs: an accent underline, not a filled tab. */}
+      <div className="inspector-tabs flex items-center gap-1 border-b border-border px-2" role="tablist" aria-label="Inspector">
         {Object.keys(labels).map(t => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            className={cn(
+              '-mb-px h-8 border-b-2 border-transparent px-2 text-[12.5px] outline-none transition-colors',
+              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              tab === t ? 'active border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+            onClick={() => setTab(t)}
+          >
             {labels[t]}
           </button>
         ))}
       </div>
-      <div className="inspector-body">
+      <div className="inspector-body" role="tabpanel">
         {tab === 'design' && <DesignPanel deck={deck} current={slide?.layout} slide={slide} onChangeLayout={onChangeLayout} onChangeTheme={onChangeTheme} onAddComponent={onAddComponent} onChangeHeadingScale={onChangeHeadingScale} />}
         {tab === 'props' && <PropsPanel selected={selection} setSelected={setSelection} count={count} />}
         {tab === 'data' && <DataPanel slide={slide} onApply={onApplyPatch} />}

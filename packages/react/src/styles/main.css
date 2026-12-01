@@ -169,7 +169,7 @@
   font-size: 10.5px;
 }
 .stagecraft-editor .layout-opt:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); }
-.stagecraft-editor .layout-opt.on { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); font-weight: 550; }
+.stagecraft-editor .layout-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); background: var(--accent-wash); color: var(--accent); }
 .stagecraft-editor .theme-sw {
   width: 18px; height: 18px;
   border-radius: var(--radius);
@@ -192,7 +192,6 @@
 /* ============================================================
    shell
    ============================================================ */
-
 
 
 /* avatars */
@@ -545,27 +544,6 @@
 /* ============================================================
    inspector (right pane)
    ============================================================ */
-.stagecraft-editor .inspector-tabs {
-  display: flex;
-  height: var(--ctrl-h-lg);
-  border-bottom: 1px solid var(--line);
-  flex-shrink: 0;
-}
-.stagecraft-editor .inspector-tabs button {
-  flex: 1;
-  font-size: 11.5px;
-  color: var(--ink-3);
-  font-weight: 500;
-  height: 100%;
-  border-bottom: 1.5px solid transparent;
-  margin-bottom: -1px;
-  letter-spacing: 0.02em;
-}
-.stagecraft-editor .inspector-tabs button:hover { color: var(--ink); }
-.stagecraft-editor .inspector-tabs button.active {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-}
 .stagecraft-editor .inspector-body {
   flex: 1;
   overflow-y: auto;
@@ -576,12 +554,11 @@
   grid-template-columns: 60px 1fr;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .stagecraft-editor .field-row label {
   font-size: 11px;
-  color: var(--ink-3);
-  font-family: var(--f-mono);
+  color: var(--ink-2);
 }
 .stagecraft-editor .input-group {
   display: flex;
@@ -691,13 +668,8 @@
   cursor: pointer;
   position: relative;
 }
-.stagecraft-editor .swatch.active::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius);
-}
+/* Selection is a ring, never a colour swap: the swatch keeps the colour it stands for. */
+.stagecraft-editor .swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .stagecraft-editor .tokens-row {
   display: flex; align-items: center; gap: 8px;

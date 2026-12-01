@@ -189,7 +189,10 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       expectBody(sel, 'var(--ctrl-h-sm)');
     }
     expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
-    for (const sel of ['.stagecraft-editor .pane-header', '.stagecraft-editor .inspector-tabs', '.stagecraft-editor .routing-select']) {
+    // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
+    // component below. The remaining chrome still takes --ctrl-h-lg from main.css.
+    expect(readFileSync('packages/react/src/components/editor/inspector/InspectorBody.jsx', 'utf8')).toContain('h-8 border-b-2');
+    for (const sel of ['.stagecraft-editor .pane-header', '.stagecraft-editor .routing-select']) {
       expectBody(sel, 'var(--ctrl-h-lg)');
     }
     expectBody('.stagecraft-editor .pane-section', 'var(--pane-pad)');
