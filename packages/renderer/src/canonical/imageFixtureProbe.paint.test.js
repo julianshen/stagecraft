@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { openPresentation } from '@stagecraft/source';
 import JSZip from 'jszip';
 import { NS, buildPptx, tree } from '../../../../tests/helpers/pptxFixture.js';
@@ -59,16 +59,11 @@ async function loadPicture(spec, mediaBytes) {
 }
 
 // The resolver IMG-2 will use: bytes from the session, size from the bytes.
-const dataUrl = (bytes, contentType) => {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `data:${contentType};base64,${btoa(binary)}`;
-};
 const resolverFor = session => async assetId => {
   const image = session.getImage(assetId);
   if (!image) return null;
-  // The source pixel size, read from the bytes by the shared header parser.
-  const size = dataImageSize(dataUrl(image.bytes, image.contentType));
+  // The source pixel size, read from the bytes by core's header parser.
+  const size = imageBytesSize(image.bytes);
   return { bytes: image.bytes, contentType: image.contentType, width: size?.w, height: size?.h };
 };
 

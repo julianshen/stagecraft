@@ -6,7 +6,6 @@ import {
   decodeImageBitmap,
   imageDecodeRegion,
   imageDecodeSize,
-  readImageSourceSize,
 } from './imageCache.js';
 
 const descriptor = (overrides = {}) => ({
@@ -69,37 +68,31 @@ const jpegHeader = (width, height) => {
 };
 
 describe('image source size', () => {
-  it('reads PNG and JPEG headers and refuses anything unreadable', () => {
-    expect(readImageSourceSize(pngHeader(160, 90))).toEqual({ w: 160, h: 90 });
-    expect(readImageSourceSize(jpegHeader(320, 180))).toEqual({ w: 320, h: 180 });
-    expect(readImageSourceSize(new Uint8Array([1, 2, 3]))).toBeNull();
-    expect(readImageSourceSize(null)).toBeNull();
-    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBeNull();
-    // A JPEG that runs out of segments, or whose segment stream is not markers, has no size.
-    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, ...Array.from({ length: 30 }, () => 0x00)]))).toBeNull();
-    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 100, ...Array.from({ length: 40 }, () => 0x11)]))).toBeNull();
-    // Zero dimensions are as unreadable as garbage.
-    expect(readImageSourceSize(pngHeader(0, 90))).toBeNull();
-    expect(readImageSourceSize(jpegHeader(160, 0))).toBeNull();
-  });
-
   it('sizes a picture from its bytes when the resolver does not know the size (B9)', async () => {
+    // Core's imageBytesSize is the reader (IMG-0); the cache only has to use it when the resolver
+    // omits the size, and refuse when the bytes carry no usable header.
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
     try {
-      // No width/height from the resolver, and a 160x90 PNG header in the bytes.
       const dimensionless = async () => ({ bytes: pngHeader(160, 90), contentType: 'image/png' });
       const result = await cache.ensure([descriptor()], dimensionless, { sessionKey: 's' });
       expect(result.status).toBe('ready');
       const options = decode.mock.calls.at(-1)[2];
       expect(options.rect).toEqual({ sx: 0, sy: 0, sw: 160, sh: 90 });
       expect(options.target).toEqual({ width: 160, height: 90 });
-      // A crop works too, because the size no longer has to come from the resolver.
       const cropped = await cache.ensure([descriptor({ assetId: 'cropped', crop: { left: 0.1, top: 0, right: 0.4, bottom: 0 } })], dimensionless, { sessionKey: 's' });
       expect(cropped.status).toBe('ready');
       expect(decode.mock.calls.at(-1)[2].rect).toEqual({ sx: 16, sy: 0, sw: 80, sh: 90 });
     } finally {
       cache.dispose();
+    }
+    const unreadable = createCanonicalImageCache({ decode: decodeHook() });
+    try {
+      const refused = await unreadable.ensure([descriptor({ crop: { left: 0.1, top: 0, right: 0, bottom: 0 } })], async () => ({ bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' }), { sessionKey: 's' });
+      expect(refused.status).toBe('refused');
+      expect(refused.diagnostics).toEqual([{ code: 'image-size-unknown', objectId: 'pic-1' }]);
+    } finally {
+      unreadable.dispose();
     }
   });
 });
@@ -529,6 +522,43 @@ describe('canonical image cache', () => {
       expect(cache.getStats().entries).toBe(0);
       // The early check is the point: no picture decode is started for a disposed cache.
       expect(decode.mock.calls.filter(([, , options]) => options?.rect)).toHaveLength(0);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('falls back to the bytes when the resolver knows only one dimension, and keys a nameless picture by asset', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    try {
+      // Only a width: the cache reads both from the header rather than trusting half a size.
+      const halfKnown = async () => ({ bytes: pngHeader(160, 90), contentType: 'image/png', width: 160 });
+      const sized = await cache.ensure([descriptor({ id: undefined })], halfKnown, { sessionKey: 's' });
+      expect(sized.status).toBe('ready');
+      expect(decode.mock.calls.at(-1)[2].rect).toEqual({ sx: 0, sy: 0, sw: 160, sh: 90 });
+      // A picture with no id still gets a handle, keyed by its asset.
+      expect(sized.handles.get('asset:1')).toBeTruthy();
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('drops entries whose decode exceeded the planned size and reports the cap', async () => {
+    // A decode that returns a bitmap larger than its target overruns the cap after the fact; the
+    // entries it inserted are removed again and the slide is refused.
+    const cache = createCanonicalImageCache({
+      limitBytes: 3 * decodedImageBytes(10, 10),
+      decode: async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(20, 20)),
+    });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      const result = await cache.ensure([
+        descriptor({ id: 'over', frame: { x: 0, y: 0, width: 10, height: 10 } }),
+        descriptor({ id: 'also', assetId: 'asset:2', frame: { x: 0, y: 0, width: 10, height: 10 } }),
+      ], ten, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(cache.getStats().entries).toBe(0);
+      expect(cache.getStats().retired).toBe(2);
     } finally {
       cache.dispose();
     }
