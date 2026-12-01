@@ -1,5 +1,10 @@
 import {
   NATIVE_APPEARANCE_INPUT_MAX_BYTES,
+  NATIVE_APPEARANCE_VERSION,
+  imageFormatForContentType,
+  imageFormatForExtension,
+  nativeImageAppearanceProof,
+  validImageCrop,
   isNativeAppearanceBackgroundValid,
   nativeAppearanceContext,
   nativeAutofitEffectiveFit,
@@ -13,7 +18,7 @@ import {
 } from '@stagecraft/core/lib/nativeAppearance.js';
 import { NS, attr, attrs, child, children, is, locate, xmlPart } from './xml.js';
 import { readPptxColorMap, readPptxColorScheme, resolvePptxColor, resolvePptxSchemeColor } from './pptxColor.js';
-import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { jpegOrientation, pngHasOrientation } from '@stagecraft/core/lib/imageOrientation.js';
 
 const FILL_TAGS = ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'];
 const DEFAULT_COLOR_MAP = { bg1: 'lt1', tx1: 'dk1', bg2: 'lt2', tx2: 'dk2' };
@@ -603,16 +608,22 @@ function allPlaceholdersOrLists(node) {
     .some(item => item.children.length > 0);
 }
 
+// Cues projectObject and projectPicture both refuse on.
+const EFFECT_TAGS = ['effectLst', 'effectDag', 'scene3d', 'sp3d'];
+const hiddenNode = (nvProps) => {
+  const hidden = child(nvProps, 'p', 'cNvPr')?.getAttribute('hidden');
+  return hidden !== null && hidden !== undefined && onOff(hidden) !== false;
+};
+
 async function projectObject(document, object, slide, load) {
   if (!object.source?.part || !['shape', 'text'].includes(object.type)) return;
   const node = locate(await load(object.source.part), object.source.path);
   if (!is(node, 'p', 'sp') || allPlaceholdersOrLists(node)) return;
-  const hidden = child(child(node, 'p', 'nvSpPr'), 'p', 'cNvPr')?.getAttribute('hidden');
-  if (hidden !== null && hidden !== undefined && onOff(hidden) !== false) return;
+  if (hiddenNode(child(node, 'p', 'nvSpPr'))) return;
   const props = child(node, 'p', 'spPr');
   const xfrm = child(props, 'a', 'xfrm');
   if (!props || !xfrm || ['flipH', 'flipV'].some(name => xfrm.hasAttribute(name) && onOff(xfrm.getAttribute(name)) !== false)) return;
-  if (['effectLst', 'effectDag', 'scene3d', 'sp3d'].some(tag => child(props, 'a', tag))) return;
+  if (EFFECT_TAGS.some(tag => child(props, 'a', tag))) return;
   const geometries = children(props).filter(item => is(item, 'a', 'prstGeom') || is(item, 'a', 'custGeom'));
   if (geometries.length !== 1 || !is(geometries[0], 'a', 'prstGeom')) return;
   const preset = geometries[0].getAttribute('prst');
@@ -664,7 +675,7 @@ async function projectObject(document, object, slide, load) {
     object.shape = preset;
   }
   const appearance = {
-    version: 1,
+    version: NATIVE_APPEARANCE_VERSION,
     sourceFormat: 'pptx',
     appearanceResolved: true,
     input: nativeObjectAppearanceInput(object, { theme, colorMap, document, slide }),
@@ -687,19 +698,6 @@ const cropPercent = (rect, key) => {
 // A blipFill chooses one fill: stretch is the only admitted one, so any other child refuses.
 const BLIP_FILL_CHILDREN = ['blip', 'srcRect', 'stretch', 'extLst'];
 const BLIP_FILL_ATTRIBUTES = ['dpi', 'rotWithShape'];
-// A PNG with an eXIf chunk carries orientation metadata the paint path will not apply.
-const hasExifChunk = bytes => {
-  if (!bytes || bytes.length < 16) return false;
-  let at = 8;
-  while (at + 8 <= bytes.length) {
-    const length = ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
-    const type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
-    if (type === 'eXIf') return true;
-    if (type === 'IEND') return false;
-    at += 12 + length;
-  }
-  return false;
-};
 // Extension lists are opaque to this projector, so only the one extension PowerPoint writes for
 // local DPI metadata is tolerated, and only in the shape PowerPoint writes it: a single
 // a14:useLocalDpi carrying a boolean val. svgBlip and anything unknown refuse — PowerPoint would
@@ -722,28 +720,36 @@ const extensionListsHarmless = node => {
   return lists.every(harmlessExtensionList);
 };
 
-async function projectPicture(document, object, load, previews) {
+async function projectPicture(document, object, load, previews, assetsById, orientationOf) {
   if (!object.source?.part || object.type !== 'image') return;
   const node = locate(await load(object.source.part), object.source.path);
   if (!is(node, 'p', 'pic') || !object.image?.assetId) return;
-  const hidden = child(child(node, 'p', 'nvPicPr'), 'p', 'cNvPr')?.getAttribute('hidden');
-  if (hidden !== null && hidden !== undefined && onOff(hidden) !== false) return;
+  const nvProps = child(node, 'p', 'nvPicPr');
+  if (hiddenNode(nvProps)) return;
   // A placeholder picture can inherit its frame and properties from the layout; that appearance is
   // not proved here, so it refuses rather than being drawn at a guessed rectangle.
-  if (child(child(child(node, 'p', 'nvPicPr'), 'p', 'nvPr'), 'p', 'ph')) return;
+  if (child(child(nvProps, 'p', 'nvPr'), 'p', 'ph')) return;
   const props = child(node, 'p', 'spPr');
-  if (!props || ['effectLst', 'effectDag', 'scene3d', 'sp3d'].some(tag => child(props, 'a', tag))) return;
+  if (!props || EFFECT_TAGS.some(tag => child(props, 'a', tag))) return;
   // A shape fill behind a transparent PNG would show through the picture's alpha.
-  if (children(props).some(item => FILL_TAGS.includes(item.localName)) && !(children(props).filter(item => FILL_TAGS.includes(item.localName)).length === 1 && child(props, 'a', 'noFill'))) return;
+  const fills = children(props).filter(item => FILL_TAGS.includes(item.localName));
+  if (fills.length > 1 || (fills.length === 1 && !is(fills[0], 'a', 'noFill'))) return;
   // The painter draws a rectangle: a custom or non-rect preset geometry would be clipped in
   // PowerPoint, and an outline would be missing, so both refuse.
   const geometries = children(props).filter(item => is(item, 'a', 'prstGeom') || is(item, 'a', 'custGeom'));
-  if (geometries.some(item => is(item, 'a', 'custGeom'))) return;
-  if (geometries.length > 1) return;
+  if (geometries.length > 1 || (geometries[0] && !is(geometries[0], 'a', 'prstGeom'))) return;
   const preset = geometries[0];
-  if (preset && (preset.getAttribute('prst') !== 'rect' || children(child(preset, 'a', 'avLst') ?? { childNodes: [] }).length > 0)) return;
-  const outline = child(props, 'a', 'ln');
-  if (outline && !(children(outline).length === 1 && is(children(outline)[0], 'a', 'noFill'))) return;
+  if (preset) {
+    // An omitted a:avLst carries no adjustments; anything else must be an empty adjust list.
+    const adjust = children(preset).length === 0 ? {} : projectedAdjust(preset);
+    if (!adjust || preset.getAttribute('prst') !== 'rect' || Object.keys(adjust).length) return;
+  }
+  const line = child(props, 'a', 'ln');
+  if (line) {
+    const lineChildren = children(line);
+    // A bare a:ln inherits the theme line; only an explicit noFill is invisible.
+    if (!(lineChildren.length === 1 && is(lineChildren[0], 'a', 'noFill'))) return;
+  }
   // A theme style on a picture draws a reference outline, fill or shadow we do not resolve.
   if (child(node, 'p', 'style')) return;
   const blipFill = child(node, 'p', 'blipFill');
@@ -751,32 +757,33 @@ async function projectPicture(document, object, load, previews) {
   if (Object.keys(attrs(blipFill)).some(name => !BLIP_FILL_ATTRIBUTES.includes(name.replace(/^[^:]+:/, '')))) return;
   if (!extensionListsHarmless(blipFill)) return;
   const stretch = child(blipFill, 'a', 'stretch');
-  if (!stretch || children(stretch).some(item => !is(item, 'a', 'fillRect')) || children(stretch).length > 1) return;
+  const stretchChildren = children(stretch ?? { childNodes: [] });
+  // A stretch with no fillRect inherits the default fill; a second child would inset differently.
+  if (!stretch || stretchChildren.length > 1 || stretchChildren.some(item => !is(item, 'a', 'fillRect'))) return;
   // A fillRect inset draws the picture inside an inner rectangle; the painter fills the frame.
-  const fillRect = child(stretch, 'a', 'fillRect');
-  if (fillRect && Object.values(attrs(fillRect)).some(value => value !== '0')) return;
+  if (Object.values(attrs(stretchChildren[0])).some(value => value !== '0')) return;
   const blip = child(blipFill, 'a', 'blip');
   if (!blip || !attr(blip, 'r', 'embed') || blip.hasAttributeNS(NS.r, 'link')) return;
   // alphaModFix, biLevel, grayscale, duotone and the rest are effects this phase does not prove.
   if (children(blip).some(item => !is(item, 'a', 'extLst')) || !extensionListsHarmless(blip)) return;
-  const asset = document.assets?.find(item => item.id === object.image.assetId);
+  const asset = assetsById.get(object.image.assetId);
   if (!asset?.source?.part || asset.extensions?.externalTarget) return;
   // Only an asset the session will serve can be painted; the preview selection already read its
   // bytes once under IMAGE_LIMITS, so nothing is inflated again here.
   const preview = previews?.get(asset.id);
   if (!preview) return;
   const bytes = preview.bytes;
-  const format = preview.contentType === 'image/jpeg' ? 'jpeg' : preview.contentType === 'image/png' ? 'png' : null;
+  const format = imageFormatForContentType(preview.contentType);
   if (!format) return;
-  const extension = /\.([a-z0-9]+)$/i.exec(asset.source.part)?.[1]?.toLowerCase();
-  if (extension && !(format === 'jpeg' ? ['jpg', 'jpeg'] : ['png']).includes(extension)) return;
+  const extension = /\.([a-z0-9]+)$/i.exec(asset.source.part)?.[1];
+  if (extension && imageFormatForExtension(extension) !== format) return;
   const crop = { left: 0, top: 0, right: 0, bottom: 0 };
   const rect = child(blipFill, 'a', 'srcRect');
   if (rect) {
     const values = CROP_KEYS.map(key => cropPercent(rect, key));
-    if (values.some(value => value === null || value > 100000)) return;
+    if (values.some(value => value === null)) return;
     [crop.left, crop.top, crop.right, crop.bottom] = values;
-    if (crop.left + crop.right >= 100000 || crop.top + crop.bottom >= 100000) return;
+    if (!validImageCrop(crop)) return;
   }
   const xfrm = child(props, 'a', 'xfrm');
   const flipped = name => {
@@ -789,16 +796,10 @@ async function projectPicture(document, object, load, previews) {
   if (flipH === undefined || flipV === undefined) return;
   // The stored raster is the oracle: PowerPoint ignores EXIF on embedded pictures, so the proof
   // records the orientation and the paint path must decode without applying it.
-  const orientation = format === 'jpeg' ? jpegOrientation(bytes) : 1;
-  if (format === 'png' && hasExifChunk(bytes)) return;
-  const appearance = { format, fill: 'stretch', effects: 'none', flipH, flipV, crop, orientation };
-  object.extensions = { ...object.extensions, pptxImage: appearance };
-  const proof = {
-    version: 1,
-    sourceFormat: 'pptx',
-    appearanceResolved: true,
-    input: nativeImageAppearanceInput(object),
-  };
+  const orientation = format === 'jpeg' ? orientationOf(asset) : 1;
+  if (format === 'png' && pngHasOrientation(bytes)) return;
+  object.extensions = { ...object.extensions, pptxImage: { format, fill: 'stretch', effects: 'none', flipH, flipV, crop, orientation } };
+  const proof = nativeImageAppearanceProof(object);
   if (inputFits(proof.input)) object.extensions = { ...object.extensions, stagecraftNativeAppearance: proof };
 }
 
@@ -808,6 +809,16 @@ export async function projectNativeAppearance(document, zip, xml, previews = nul
   const load = part => {
     if (!parts.has(part)) parts.set(part, xmlPart(zip, part, xml));
     return parts.get(part);
+  };
+  // Per-import lookups: assets by id once, and each asset's EXIF orientation once.
+  const assetsById = new Map((document.assets ?? []).map(asset => [asset.id, asset]));
+  const orientations = new Map();
+  const orientationOf = asset => {
+    if (!orientations.has(asset.id)) {
+      const bytes = previews?.get(asset.id)?.bytes;
+      orientations.set(asset.id, bytes ? jpegOrientation(bytes) : 1);
+    }
+    return orientations.get(asset.id);
   };
   try { await projectTheme(document, load); }
   catch { /* Appearance projection must never prevent opening a valid package. */ }
@@ -821,7 +832,7 @@ export async function projectNativeAppearance(document, zip, xml, previews = nul
       master.extensions = {
         ...master.extensions,
         stagecraftLayoutSummary: {
-          version: 1, appearanceResolved: true, input: nativeLayoutAppearanceInput(master, document), background, artworkCount: master.objects.length,
+          version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeLayoutAppearanceInput(master, document), background, artworkCount: master.objects.length,
         },
       };
     } catch { /* Unresolved inheritance stays unproved. */ }
@@ -833,7 +844,7 @@ export async function projectNativeAppearance(document, zip, xml, previews = nul
       layout.extensions = {
         ...layout.extensions,
         stagecraftLayoutSummary: {
-          version: 1, appearanceResolved: true, input: nativeLayoutAppearanceInput(layout, document), background, artworkCount: layout.objects.length,
+          version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeLayoutAppearanceInput(layout, document), background, artworkCount: layout.objects.length,
         },
       };
     } catch { /* Unresolved inheritance stays unproved. */ }
@@ -849,14 +860,14 @@ export async function projectNativeAppearance(document, zip, xml, previews = nul
         slide.extensions = {
           ...slide.extensions,
           stagecraftSlideAppearance: {
-            version: 1, appearanceResolved: true, input: nativeSlideAppearanceInput(slide, document), background, inheritedArtworkCount: 0,
+            version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeSlideAppearanceInput(slide, document), background, inheritedArtworkCount: 0,
           },
         };
       }
     } catch { /* Unresolved slide appearance stays unproved. */ }
     for (const object of slide.objects) {
       try {
-        if (object.type === 'image') await projectPicture(document, object, load, previews);
+        if (object.type === 'image') await projectPicture(document, object, load, previews, assetsById, orientationOf);
         else await projectObject(document, object, slide, load);
       } catch { /* Unsupported appearance stays opaque and refuses the scene later. */ }
     }

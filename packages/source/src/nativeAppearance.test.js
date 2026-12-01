@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { exifJpeg, jpegBytes, pngBytes } from '../../../tests/helpers/imageBytes.js';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 import { createEditor } from '@stagecraft/core/editor';
@@ -1518,8 +1519,9 @@ describe('native PPTX appearance projection', () => {
 });
 
 describe('picture appearance projection', () => {
-  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
-  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 2, 1, 1, 0x11, 0, 0xff, 0xd9]);
+  const PNG = pngBytes(2, 2);
+  // sniffImage wants the end-of-image marker; jpegBytes leaves it to the caller.
+  const JPEG = new Uint8Array([...jpegBytes(2, 2), 0xff, 0xd9]);
   const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
     `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
     + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
@@ -1666,12 +1668,7 @@ describe('picture appearance projection', () => {
     const jpegSession = await pictureFixture(picture(), { media: { 'image1.jpg': JPEG }, rel: [['rId2', 'image', '../media/image1.jpg']] });
     expect(imageObject(jpegSession).extensions.pptxImage).toMatchObject({ format: 'jpeg', orientation: 1 });
 
-    const exif6 = new Uint8Array(JPEG);
-    const tiff = [0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
-    const app1Payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-    const app1 = new Uint8Array([0xff, 0xe1, 0, app1Payload.length + 2, ...app1Payload]);
-    const rotated = new Uint8Array(exif6.length + app1.length);
-    rotated.set(exif6.subarray(0, 2)); rotated.set(app1, 2); rotated.set(exif6.subarray(2), 2 + app1.length);
+    const rotated = exifJpeg(6, { w: 2, h: 2 });
     const rotatedSession = await pictureFixture(picture(), { media: { 'image1.jpg': rotated }, rel: [['rId2', 'image', '../media/image1.jpg']] });
     expect(imageObject(rotatedSession).extensions.pptxImage).toMatchObject({ format: 'jpeg', orientation: 6 });
 
@@ -1679,6 +1676,13 @@ describe('picture appearance projection', () => {
     const eXIfPng = new Uint8Array([...PNG, 0, 0, 0, 0, 0, 0, 0, 4, 0x65, 0x58, 0x49, 0x66, 1, 2, 3, 4, 0, 0, 0, 0]);
     const pngSession = await pictureFixture(picture(), { media: { 'image1.png': eXIfPng } });
     expect(imageObject(pngSession)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
+  it('admits a picture whose stretch and preset geometry omit their optional child lists', async () => {
+    // PowerPoint writes <a:avLst/> and a fillRect, but both are optional in the schema: an empty
+    // preset geometry carries no adjustments, and a bare stretch inherits the default fill.
+    const session = await pictureFixture(picture({ fill: '<a:stretch/>', prst: 'rect' }).replace('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', '<a:prstGeom prst="rect"/>'));
+    expect(imageObject(session)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
   });
 
   it('refuses a picture that inherits its frame from a placeholder', async () => {

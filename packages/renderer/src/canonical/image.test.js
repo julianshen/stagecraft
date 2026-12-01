@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from '@stagecraft/core/document';
-import { nativeImageAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 import { imageNodeDescriptor } from './image.js';
 import { buildCanonicalScene } from './scene.js';
 
@@ -16,18 +16,7 @@ const picture = (overrides = {}) => {
     },
     ...overrides,
   };
-  return {
-    ...object,
-    extensions: {
-      ...object.extensions,
-      stagecraftNativeAppearance: {
-        version: 1,
-        sourceFormat: 'pptx',
-        appearanceResolved: true,
-        input: nativeImageAppearanceInput(object),
-      },
-    },
-  };
+  return { ...object, extensions: { ...object.extensions, stagecraftNativeAppearance: nativeImageAppearanceProof(object) } };
 };
 
 describe('canonical image descriptor', () => {
@@ -52,10 +41,7 @@ describe('canonical image descriptor', () => {
       geometry: { x: 0, y: 0, width: 190500, height: 190500, rotation: 270 },
     });
     object.extensions.pptxImage = { ...object.extensions.pptxImage, flipH: true, crop: { left: 10000, top: 20000, right: 30000, bottom: 40000 } };
-    object.extensions.stagecraftNativeAppearance = {
-      ...object.extensions.stagecraftNativeAppearance,
-      input: nativeImageAppearanceInput(object),
-    };
+    object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
     const descriptor = imageNodeDescriptor(object);
     expect(descriptor.frame.rotation).toBe(270);
     expect(descriptor.flipH).toBe(true);
@@ -72,7 +58,7 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(stale)).toBeNull();
     const tiled = picture();
     tiled.extensions.pptxImage.fill = 'tile';
-    tiled.extensions.stagecraftNativeAppearance.input = nativeImageAppearanceInput(tiled);
+    tiled.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(tiled);
     expect(imageNodeDescriptor(tiled)).toBeNull();
     expect(imageNodeDescriptor({ type: 'shape' })).toBeNull();
   });

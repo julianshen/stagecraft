@@ -102,7 +102,7 @@ function notesBodyText(notes) {
     }
     return lines.join('\n');
 }
-export async function readPptx(zip, xml, mapping, imageAssets = null) {
+export async function readPptx(zip, xml, mapping, imageAssets) {
     const types = await xmlPart(zip, '[Content_Types].xml', xml);
     if (!is(types.documentElement, 'ct', 'Types'))
         throw new Error('Invalid content types');
@@ -338,7 +338,8 @@ export async function readPptx(zip, xml, mapping, imageAssets = null) {
     // The preview selection is decided before the appearance projection so a picture can be proved
     // only when the session will actually serve its bytes, and those bytes are read once.
     const selection = await extractPreviewAssets(zip, d.assets);
-    if (imageAssets) { imageAssets.previews = selection.previews; imageAssets.skipped = selection.skipped; }
+    imageAssets.previews = selection.previews;
+    imageAssets.skipped = selection.skipped;
     await projectNativeAppearance(d, zip, xml, selection.previews);
     return d;
 }

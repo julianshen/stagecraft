@@ -1,6 +1,6 @@
-import { isNativeImageAppearanceValid } from '@stagecraft/core/lib/nativeAppearance.js';
+import { CROP_SCALE, isNativeImageAppearanceValid } from '@stagecraft/core/lib/nativeAppearance.js';
 
-import { EMU_PER_PX as PX, validCanonicalGeometry } from './units.js';
+import { EMU_PER_PX as PX } from './units.js';
 
 /**
  * The validated descriptor paint needs for a proved picture, in scene units. Everything here comes
@@ -9,9 +9,8 @@ import { EMU_PER_PX as PX, validCanonicalGeometry } from './units.js';
  * to source pixels at decode time and uses the same numbers for the destination rectangle.
  */
 export function imageNodeDescriptor(object) {
-  // The proof check covers the picture cues; the frame rule is the one every canonical node shares,
-  // including the far-edge overflow check the proof does not perform.
-  if (!isNativeImageAppearanceValid(object) || !validCanonicalGeometry(object.geometry)) return null;
+  // The proof validates the frame with the same rule the scene builder uses, so one check is enough.
+  if (!isNativeImageAppearanceValid(object)) return null;
   const geometry = object.geometry;
   const appearance = object.extensions.pptxImage;
   return Object.freeze({
@@ -27,10 +26,10 @@ export function imageNodeDescriptor(object) {
       rotation: geometry.rotation ?? 0,
     }),
     crop: Object.freeze({
-      left: appearance.crop.left / 100000,
-      top: appearance.crop.top / 100000,
-      right: appearance.crop.right / 100000,
-      bottom: appearance.crop.bottom / 100000,
+      left: appearance.crop.left / CROP_SCALE,
+      top: appearance.crop.top / CROP_SCALE,
+      right: appearance.crop.right / CROP_SCALE,
+      bottom: appearance.crop.bottom / CROP_SCALE,
     }),
     flipH: appearance.flipH,
     flipV: appearance.flipV,

@@ -5,6 +5,8 @@
 //
 // Read-only: original retained package bytes are never touched or rewritten.
 
+import { imageContentTypeForFormat } from '@stagecraft/core/lib/nativeAppearance.js';
+
 export const IMAGE_LIMITS = Object.freeze({ maxBytes: 5 * 1024 * 1024, maxTotalBytes: 32 * 1024 * 1024, maxImages: 64 });
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -12,10 +14,10 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** The content type of an embedded PNG or JPEG, else null. */
 export const sniffImage = bytes => {
   if (!bytes || bytes.length < 8) return null;
-  if (PNG_SIGNATURE.every((value, index) => bytes[index] === value)) return 'image/png';
+  if (PNG_SIGNATURE.every((value, index) => bytes[index] === value)) return imageContentTypeForFormat('png');
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     for (let at = bytes.length - 2; at > 2; at -= 1) {
-      if (bytes[at] === 0xff && bytes[at + 1] === 0xd9) return 'image/jpeg';
+      if (bytes[at] === 0xff && bytes[at + 1] === 0xd9) return imageContentTypeForFormat('jpeg');
     }
   }
   return null;

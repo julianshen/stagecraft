@@ -72,9 +72,7 @@ export async function openPresentation(source, options = {}) {
     if (format !== 'pptx') Object.assign(imageAssets, await extractPreviewAssets(zip, baseline.assets));
     validateDocument(baseline);
     throwIfAborted(signal);
-    // Bounded preview bytes for native (already-in-package) PNG/JPEG assets, so a reopened export
-    // still displays images. Read-only: original retained bytes are never touched or rewritten.
-    // The reader already selected and read these once, so nothing is inflated twice.
+    // The reader selected and read the preview bytes once; these aliases just pass them on.
     const previews = imageAssets.previews;
     const skippedPreviews = imageAssets.skipped;
     let editableSlots = new WeakMap();
