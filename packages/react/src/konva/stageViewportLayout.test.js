@@ -42,8 +42,6 @@ describe('stageViewportLayout', () => {
       paperTop: 126.5,
       contentViewportWidth: 608,
       contentViewportHeight: 388,
-      contentOffsetX: 0,
-      contentOffsetY: 0,
     });
     expect(stageViewportLayout(400, scene, { width: 480, height: 320 }, { gutter: 32 })).toMatchObject({
       stageWidth: 448,
@@ -54,8 +52,6 @@ describe('stageViewportLayout', () => {
       spacerHeight: 2192,
       paperLeft: 0,
       paperTop: 0,
-      contentOffsetX: 0,
-      contentOffsetY: 0,
     });
   });
 
@@ -70,8 +66,6 @@ describe('stageViewportLayout', () => {
       stageHeight: 135,
       paperLeft: 214,
       paperTop: 166.5,
-      contentOffsetX: 0,
-      contentOffsetY: 0,
     });
     expect(stageViewportLayout(50, scene, { width: 700, height: 500 }, { gutter: 32 })).toMatchObject({
       contentViewportWidth: 668,
@@ -80,8 +74,6 @@ describe('stageViewportLayout', () => {
       stageHeight: 270,
       paperLeft: 94,
       paperTop: 99,
-      contentOffsetX: 0,
-      contentOffsetY: 0,
     });
   });
 

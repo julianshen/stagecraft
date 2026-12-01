@@ -39,7 +39,5 @@ export function stageViewportLayout(zoom, scene, measured = {}, { gutter = 0 } =
     spacerHeight: Math.max(viewportHeight, slideHeight + gutterSize),
     paperLeft,
     paperTop,
-    contentOffsetX: paperLeft - Math.max(0, (contentViewportWidth - stageWidth) / 2),
-    contentOffsetY: paperTop - Math.max(0, (contentViewportHeight - stageHeight) / 2),
   };
 }

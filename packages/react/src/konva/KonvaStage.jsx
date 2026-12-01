@@ -593,26 +593,20 @@ export default function KonvaStage({
         const autoDrawEnabled = Konva.autoDrawEnabled;
         Konva.autoDrawEnabled = false;
         try {
-          stage.position({
-            x: (layout.contentOffsetX ?? 0) - lastLeft,
-            y: (layout.contentOffsetY ?? 0) - lastTop,
-          });
+          stage.position({ x: -lastLeft, y: -lastTop });
         } finally {
           Konva.autoDrawEnabled = autoDrawEnabled;
         }
         stage.draw();
       });
     };
-    stage.position({
-      x: (layout.contentOffsetX ?? 0) - lastLeft,
-      y: (layout.contentOffsetY ?? 0) - lastTop,
-    });
+    stage.position({ x: -lastLeft, y: -lastTop });
     viewport.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       viewport.removeEventListener('scroll', onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [scrollContainerRef, stageWidth, stageHeight, scale, layout.contentOffsetX, layout.contentOffsetY]);
+  }, [scrollContainerRef, stageWidth, stageHeight, scale]);
 
   function beginGesture(g) {
     gestureRef.current = { ...g, cacheStarted: false };

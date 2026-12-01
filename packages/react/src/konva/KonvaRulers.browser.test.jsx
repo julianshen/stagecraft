@@ -291,4 +291,32 @@ describe('Konva canvas rulers', () => {
       else delete window.devicePixelRatio;
     }
   });
+
+  it('snaps tick positions and the scrolled track transform to physical pixels at fractional zoom', async () => {
+    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
+    const view = await mount({ zoom: 133 });
+    try {
+      const rulers = view.container.querySelector('[data-konva-rulers]');
+      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
+      const tick = [...view.container.querySelectorAll('[data-ruler-x]')].find(element => (
+        Number(element.dataset.rulerX) * 1.33 * 1.5 % 1 !== 0
+      ));
+      expect(tick).toBeTruthy();
+      view.viewport.scrollLeft = 3;
+      act(() => view.viewport.dispatchEvent(new Event('scroll')));
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+
+      const ratio = 1.5;
+      const tickInDevicePixels = (tick.getBoundingClientRect().left - rulers.getBoundingClientRect().left) * ratio;
+      expect(Math.abs(tickInDevicePixels - Math.round(tickInDevicePixels))).toBeLessThan(0.02);
+      const transform = new DOMMatrixReadOnly(getComputedStyle(track).transform);
+      expect(Math.abs(transform.m41 * ratio - Math.round(transform.m41 * ratio))).toBeLessThan(0.02);
+      expect(10 * 1.33 * ratio % 1).not.toBe(0);
+    } finally {
+      view.unmount();
+      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
+      else delete window.devicePixelRatio;
+    }
+  });
 });
