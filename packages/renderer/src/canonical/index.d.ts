@@ -27,6 +27,21 @@ export interface FontAvailability {
  invalidate?(): void;
  dispose?(): void;
 }
+/** Paint-ready descriptor for a proved picture, in scene units; null when the object refuses. */
+export interface CanonicalImageNodeDescriptor {
+  readonly kind: 'image';
+  readonly id: string;
+  readonly assetId: string;
+  readonly geometry: { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rotation?: number };
+  readonly frame: { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly rotation: number };
+  /** a:srcRect inset as a fraction of the source on each side. */
+  readonly crop: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+  readonly flipH: boolean;
+  readonly flipV: boolean;
+  readonly alpha: number;
+  readonly hitShape: 'rect';
+}
+export function imageNodeDescriptor(object: DocumentObject): CanonicalImageNodeDescriptor | null;
 export type CanonicalSceneResult = { status: 'ready'; scene: CanonicalScene } | { status: 'unsupported'; reason: CanonicalSceneReason; diagnostics: readonly CanonicalDiagnostic[] };
 /** No source parsing; authored canonical content only. Unsupported content refuses the whole scene. */
 export function buildCanonicalScene(document: CanonicalDocument, slideId: string | null, options?: { fontAvailability?: FontAvailability }): CanonicalSceneResult;

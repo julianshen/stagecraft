@@ -18,7 +18,7 @@ function fixture() {
   return zip;
 }
 
-const read = zip => readPptx(zip, runtime(), new Map());
+const read = zip => readPptx(zip, runtime(), new Map(), { previews: new Map(), skipped: [] });
 const appendRelationship = async (zip, part, value) => {
   const body = zip.file(part) ? await zip.file(part).async('string') : relationships('');
   zip.file(part, body.replace('</Relationships>', `${value}</Relationships>`));

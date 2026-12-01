@@ -330,18 +330,101 @@ const validParagraphProof = (paragraph, canonical) => {
   });
 };
 
+/** a:srcRect percentages are in hundredths of a percent: 100000 is the whole picture. */
+export const CROP_SCALE = 100000;
+
+/** The picture formats the proof admits, with the content type and part extensions they arrive as. */
+export const IMAGE_FORMATS = Object.freeze([
+  Object.freeze({ format: 'png', contentType: 'image/png', extensions: Object.freeze(['png']) }),
+  Object.freeze({ format: 'jpeg', contentType: 'image/jpeg', extensions: Object.freeze(['jpg', 'jpeg']) }),
+]);
+const formatEntry = (key, value) => IMAGE_FORMATS.find(entry => entry[key] === value) ?? null;
+/** The admitted format for a content type or a part extension, else null. */
+export const imageFormatForContentType = contentType => formatEntry('contentType', contentType)?.format ?? null;
+export const imageContentTypeForFormat = format => formatEntry('format', format)?.contentType ?? null;
+export const imageFormatForExtension = extension => {
+  const value = String(extension ?? '').toLowerCase();
+  return IMAGE_FORMATS.find(entry => entry.extensions.includes(value))?.format ?? null;
+};
+
+/** A crop is four integer percentages that leave a positive source area on both axes. */
+export const validImageCrop = crop => record(crop) && exactKeys(crop, ['left', 'top', 'right', 'bottom'])
+  && [crop.left, crop.top, crop.right, crop.bottom].every(value => Number.isInteger(value) && value >= 0 && value <= CROP_SCALE)
+  && crop.left + crop.right < CROP_SCALE && crop.top + crop.bottom < CROP_SCALE;
+const validImageAppearance = value => record(value)
+  && exactKeys(value, ['format', 'fill', 'effects', 'flipH', 'flipV', 'crop', 'orientation'])
+  && IMAGE_FORMATS.some(entry => entry.format === value.format)
+  && value.fill === 'stretch'
+  && value.effects === 'none'
+  && typeof value.flipH === 'boolean' && typeof value.flipV === 'boolean'
+  && Number.isInteger(value.orientation) && value.orientation >= 1 && value.orientation <= 8
+  && validImageCrop(value.crop);
+
+/**
+ * Appearance-determining inputs for a canonical picture. Paint resolves no theme colours for an
+ * image, so unlike shapes and text this input carries no theme or inherited-appearance bindings:
+ * geometry, the asset id and the projected blip facts are the whole appearance.
+ */
+export function nativeImageAppearanceInput(object) {
+  return stableJson({
+    type: object.type,
+    source: sourceInput(object.source),
+    geometry: object.geometry,
+    image: { assetId: object.image?.assetId },
+    imageAppearance: object.extensions?.pptxImage,
+  });
+}
+
+/** The frame rule every canonical node shares: a safe-integer rectangle with a representable far edge. */
+export const validNativeGeometry = geometry => record(geometry)
+  && ['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(geometry[key]))
+  && geometry.width > 0 && geometry.height > 0
+  && Number.isSafeInteger(geometry.x + geometry.width)
+  && Number.isSafeInteger(geometry.y + geometry.height)
+  && (geometry.rotation === undefined || Number.isFinite(geometry.rotation));
+
+/** The envelope every appearance proof shares: version, source format, resolution flag and capped input. */
+export const validProofHeader = (proof, keys, optional = []) => record(proof) && exactKeys(proof, keys, optional)
+  && proof.version === NATIVE_APPEARANCE_VERSION
+  && proof.sourceFormat === 'pptx'
+  && proof.appearanceResolved === true
+  && typeof proof.input === 'string'
+  && inputBytes(proof.input) <= NATIVE_APPEARANCE_INPUT_MAX_BYTES;
+
+/** The proof a picture carries, built from its canonical inputs. */
+export const nativeImageAppearanceProof = object => ({
+  version: NATIVE_APPEARANCE_VERSION,
+  sourceFormat: 'pptx',
+  appearanceResolved: true,
+  input: nativeImageAppearanceInput(object),
+});
+
+/**
+ * A picture is admissible only when its proof matches the object exactly, its blip facts are in the
+ * admitted subset (stretch fill, no effects, PNG or JPEG, a crop that leaves a source area) and its
+ * frame is a positive integer rectangle with an optional finite rotation.
+ */
+export function isNativeImageAppearanceValid(object) {
+  const proof = object?.extensions?.stagecraftNativeAppearance;
+  const appearance = object?.extensions?.pptxImage;
+  // Cheap checks first: shape, sidecar, frame — the JSON rebuild and comparison run last.
+  if (object?.type !== 'image' || object.source?.format !== 'pptx') return false;
+  if (typeof object.image?.assetId !== 'string' || object.image.assetId.length === 0) return false;
+  // Alt text is not appearance, and the proof input already binds the sidecar.
+  if (!validImageAppearance(appearance)) return false;
+  if (!validNativeGeometry(object.geometry)) return false;
+  if (!validProofHeader(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input'])) return false;
+  return proof.input === nativeImageAppearanceInput(object);
+}
+
 export function isNativeObjectAppearanceValid(object, context) {
   const proof = object?.extensions?.stagecraftNativeAppearance;
-  if (!exactKeys(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input', 'fill', 'stroke'], ['adjust', 'text'])
-    || proof.version !== NATIVE_APPEARANCE_VERSION
-    || proof.sourceFormat !== 'pptx'
+  // The same envelope as a picture's proof, with the shape's fill and stroke alongside.
+  if (!validProofHeader(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input', 'fill', 'stroke'], ['adjust', 'text'])
     || object.source?.format !== 'pptx'
-    || proof.appearanceResolved !== true
-    || typeof proof.input !== 'string'
-    || inputBytes(proof.input) > NATIVE_APPEARANCE_INPUT_MAX_BYTES
-    || proof.input !== nativeObjectAppearanceInput(object, context)
     || !validFill(proof.fill)
-    || !validStroke(proof.stroke)) return false;
+    || !validStroke(proof.stroke)
+    || proof.input !== nativeObjectAppearanceInput(object, context)) return false;
   if (proof.adjust !== undefined && (!exactKeys(proof.adjust, ['adj'])
     || !Number.isInteger(proof.adjust.adj) || proof.adjust.adj < 0 || proof.adjust.adj > 50000)) return false;
   if (!['shape', 'text'].includes(object.type)) return false;

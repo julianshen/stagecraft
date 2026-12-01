@@ -1,4 +1,5 @@
 import { validateAuthoredObject } from '@stagecraft/core/document';
+import { EMU_PER_PX as PX, validCanonicalGeometry as validGeometry } from './units.js';
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import {
  isNativeLayoutAppearanceValid, isNativeObjectAppearanceValid, isNativeSlideAppearanceValid,
@@ -9,7 +10,7 @@ import { canonicalTextBody, themeForSlide, layoutForSlide } from '../text/canoni
 import { nativeShrinkDisplayBody } from '../text/measureShrinkFits.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { fontQueries } from '../text/fontReadiness.js';
-const PX = 9525;
+
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const authored = item => item?.extensions?.stagecraftAuthored === true && !item.source;
 const extraKeys = (value, keys) => Object.keys(value ?? {}).some(key => !keys.includes(key));
@@ -18,8 +19,7 @@ const freeze = value => {
  return value;
 };
 const unsupported = (reason, code, objectId) => ({status:'unsupported',reason,diagnostics:[{code,...(objectId?{objectId}:{})}]});
-const validGeometry = g => g && ['x','y','width','height'].every(k=>Number.isSafeInteger(g[k])) && g.width>0 && g.height>0
- && Number.isSafeInteger(g.x+g.width) && Number.isSafeInteger(g.y+g.height) && (g.rotation===undefined||Number.isFinite(g.rotation));
+
 export function rendererNativeAppearanceContext(document, slide) {
  return nativeAppearanceContext(document, slide);
 }

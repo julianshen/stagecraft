@@ -4,12 +4,14 @@ import {
   invalidateNativeLayoutAppearance,
   invalidateNativeObjectAppearance,
   invalidateNativeSlideAppearance,
+  isNativeImageAppearanceValid,
   isNativeLayoutAppearanceValid,
   isNativeObjectAppearanceValid,
   isNativeSlideAppearanceValid,
   nativeAppearanceContext,
   nativeAutofitEffectiveFit,
   nativeAutofitFitValues,
+  nativeImageAppearanceInput,
   nativeLayoutAppearanceInput,
   nativeObjectAppearanceInput,
   nativeSlideAppearanceInput,
@@ -742,5 +744,153 @@ describe('native appearance proof helpers', () => {
     invalidateNativeObjectAppearance(object);
     expect(object.extensions.keep).toBe(true);
     expect(object.extensions.stagecraftNativeAppearance).toBeUndefined();
+  });
+});
+
+describe('native image appearance proofs', () => {
+  const imageObject = () => ({
+    id: 'pic-1',
+    type: 'image',
+    source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [2, 0] },
+    geometry: { x: 914400, y: 914400, width: 1828800, height: 1371600, rotation: 0 },
+    image: { assetId: 'asset:rId2', alt: 'A picture' },
+    extensions: {
+      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 },
+    },
+  });
+  const withProof = (object = imageObject()) => ({
+    ...object,
+    extensions: {
+      ...object.extensions,
+      stagecraftNativeAppearance: {
+        version: 1,
+        sourceFormat: 'pptx',
+        appearanceResolved: true,
+        input: nativeImageAppearanceInput(object),
+      },
+    },
+  });
+
+  it('accepts a complete image proof', () => {
+    const object = withProof();
+    expect(isNativeImageAppearanceValid(object)).toBe(true);
+  });
+
+  it('binds the proof input to the geometry, asset and image appearance facts', () => {
+    const object = imageObject();
+    const input = nativeImageAppearanceInput(object);
+    expect(nativeImageAppearanceInput(imageObject())).toBe(input);
+    for (const mutate of [
+      item => { item.geometry.x += 1; },
+      item => { item.geometry.rotation = 90; },
+      item => { item.image.assetId = 'asset:rId3'; },
+      item => { item.extensions.pptxImage.orientation = 6; },
+      item => { item.extensions.pptxImage.crop.left = 10000; },
+      item => { item.extensions.pptxImage.flipH = true; },
+    ]) {
+      const changed = imageObject();
+      mutate(changed);
+      expect(nativeImageAppearanceInput(changed)).not.toBe(input);
+    }
+  });
+
+  it('rejects stale, partial and forged proofs', () => {
+    const stale = withProof();
+    stale.geometry.x += 10;
+    expect(isNativeImageAppearanceValid(stale)).toBe(false);
+    const missing = imageObject();
+    expect(isNativeImageAppearanceValid(missing)).toBe(false);
+    const forgedInput = withProof();
+    forgedInput.extensions.stagecraftNativeAppearance.input = '{}';
+    expect(isNativeImageAppearanceValid(forgedInput)).toBe(false);
+    const wrongVersion = withProof();
+    wrongVersion.extensions.stagecraftNativeAppearance.version = 2;
+    expect(isNativeImageAppearanceValid(wrongVersion)).toBe(false);
+    const unresolved = withProof();
+    unresolved.extensions.stagecraftNativeAppearance.appearanceResolved = false;
+    expect(isNativeImageAppearanceValid(unresolved)).toBe(false);
+    const extraKey = withProof();
+    extraKey.extensions.stagecraftNativeAppearance.text = { paragraphs: [] };
+    expect(isNativeImageAppearanceValid(extraKey)).toBe(false);
+  });
+
+  it('rejects a sidecar change through the input binding, not a duplicate copy', () => {
+    const object = withProof();
+    object.extensions.pptxImage.crop.right = 5000;
+    expect(isNativeImageAppearanceValid(object)).toBe(false);
+    const forged = withProof();
+    forged.extensions.stagecraftNativeAppearance.image = { ...forged.extensions.pptxImage };
+    expect(isNativeImageAppearanceValid(forged)).toBe(false);
+  });
+
+  it('admits only stretch fill, no effects, png or jpeg, and a resolvable asset', () => {
+    const cases = [
+      item => { item.extensions.pptxImage.fill = 'tile'; },
+      item => { item.extensions.pptxImage.effects = 'alphaModFix'; },
+      item => { item.extensions.pptxImage.format = 'svg'; },
+      item => { item.image.assetId = ''; },
+      item => { delete item.image; },
+      item => { item.type = 'shape'; },
+    ];
+    for (const mutate of cases) {
+      const object = imageObject();
+      mutate(object);
+      expect(isNativeImageAppearanceValid(withProof(object)), JSON.stringify(object)).toBe(false);
+    }
+  });
+
+  it('rejects crop values outside the frame or leaving no source area', () => {
+    const cases = [
+      { left: -1 }, { left: 100000 }, { left: 1.5 }, { left: '10' },
+      { left: 60000, right: 40000 }, { top: 50000, bottom: 60000 }, { bottom: NaN },
+    ];
+    for (const crop of cases) {
+      const object = imageObject();
+      object.extensions.pptxImage.crop = { left: 0, top: 0, right: 0, bottom: 0, ...crop };
+      expect(isNativeImageAppearanceValid(withProof(object)), JSON.stringify(crop)).toBe(false);
+    }
+    const accepted = imageObject();
+    accepted.extensions.pptxImage.crop = { left: 10000, top: 20000, right: 30000, bottom: 40000 };
+    expect(isNativeImageAppearanceValid(withProof(accepted))).toBe(true);
+  });
+
+  it('requires a recorded EXIF orientation of 1 to 8', () => {
+    for (const orientation of [0, 9, 1.5, '6', undefined]) {
+      const object = imageObject();
+      object.extensions.pptxImage.orientation = orientation;
+      expect(isNativeImageAppearanceValid(withProof(object)), String(orientation)).toBe(false);
+    }
+    const rotated = imageObject();
+    rotated.extensions.pptxImage.orientation = 6;
+    expect(isNativeImageAppearanceValid(withProof(rotated))).toBe(true);
+  });
+
+  it('refuses a frame whose far edge overflows the safe integer range', () => {
+    // The renderer's shared geometry rule refuses such a rectangle; the proof must refuse it too, or
+    // a proof and its consumer disagree about the same object.
+    const overflowingX = imageObject();
+    overflowingX.geometry = { x: Number.MAX_SAFE_INTEGER, y: 0, width: 2, height: 1000, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(overflowingX))).toBe(false);
+    const overflowingY = imageObject();
+    overflowingY.geometry = { x: 0, y: Number.MAX_SAFE_INTEGER, width: 1000, height: 2, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(overflowingY))).toBe(false);
+    // One unit below the edge is still a representable rectangle.
+    const atEdge = imageObject();
+    atEdge.geometry = { x: Number.MAX_SAFE_INTEGER - 1, y: 0, width: 1, height: 1000, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(atEdge))).toBe(true);
+  });
+
+  it('requires a positive finite frame and a finite rotation', () => {
+    const cases = [
+      item => { item.geometry.width = 0; },
+      item => { item.geometry.height = -1; },
+      item => { item.geometry.x = 1.5; },
+      item => { item.geometry.rotation = NaN; },
+    ];
+    for (const mutate of cases) {
+      const object = imageObject();
+      mutate(object);
+      expect(isNativeImageAppearanceValid(withProof(object))).toBe(false);
+    }
   });
 });

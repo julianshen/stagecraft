@@ -52,15 +52,9 @@ function patchRunTypography(properties, patch) {
 }
 
 /** Hard limits for host-supplied image bytes. Aggregate bounds matter more than the per-image one. */
-export const IMAGE_LIMITS = Object.freeze({ maxBytes: 5 * 1024 * 1024, maxTotalBytes: 32 * 1024 * 1024, maxImages: 64 });
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const sniffImage = bytes => {
-    if (bytes.length >= 8 && PNG.every((b, i) => bytes[i] === b)) return 'image/png';
-    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-        for (let i = bytes.length - 2; i > 2; i--) if (bytes[i] === 0xff && bytes[i + 1] === 0xd9) return 'image/jpeg';
-    }
-    return null;
-};
+import { IMAGE_LIMITS, sniffImage, extractPreviewAssets } from './imageAssets.js';
+export { IMAGE_LIMITS, sniffImage } from './imageAssets.js';
+
 /** Private retained package; callers receive only canonical JSON and fresh export bytes. */
 export async function openPresentation(source, options = {}) {
     options = { ...options };
@@ -71,29 +65,16 @@ export async function openPresentation(source, options = {}) {
     let original = await readBytes(source, options);
     const { zip, checkLimits } = await inspectZip(original, options);
     let mapping = new Map();
-    let baseline = await (format === 'pptx' ? readPptx : readOdp)(zip, xml, mapping);
+    const imageAssets = { previews: new Map(), skipped: [] };
+    let baseline = await (format === 'pptx' ? readPptx(zip, xml, mapping, imageAssets) : readOdp(zip, xml, mapping));
+    // The pptx reader selects previews itself (the picture proof needs them); other readers get the
+    // same selection here so one sniffer and one limit set decide what the session serves.
+    if (format !== 'pptx') Object.assign(imageAssets, await extractPreviewAssets(zip, baseline.assets));
     validateDocument(baseline);
     throwIfAborted(signal);
-    // Bounded preview bytes for native (already-in-package) PNG/JPEG assets, so a reopened export
-    // still displays images. Read-only: original retained bytes are never touched or rewritten.
-    const previews = new Map();
-    const skippedPreviews = [];
-    let previewBytes = 0;
-    for (const asset of baseline.assets) {
-        const part = asset.source?.part;
-        if (!part || asset.extensions?.externalTarget || asset.extensions?.directory) continue;
-        const entry = zip.file(part);
-        if (!entry) continue;
-        try {
-            const bytes = new Uint8Array(await entry.async('uint8array'));
-            if (bytes.length > IMAGE_LIMITS.maxBytes) { skippedPreviews.push(asset.id); continue; }
-            const contentType = sniffImage(bytes);
-            if (!contentType) continue; // not PNG/JPEG: no preview rather than a wrong one
-            if (previews.size >= IMAGE_LIMITS.maxImages || previewBytes + bytes.length > IMAGE_LIMITS.maxTotalBytes) { skippedPreviews.push(asset.id); continue; }
-            previews.set(asset.id, { bytes, contentType });
-            previewBytes += bytes.length;
-        } catch { skippedPreviews.push(asset.id); }
-    }
+    // The reader selected and read the preview bytes once; these aliases just pass them on.
+    const previews = imageAssets.previews;
+    const skippedPreviews = imageAssets.skipped;
     let editableSlots = new WeakMap();
     const visit = objects => {
         for (const object of objects ?? []) {
@@ -409,7 +390,7 @@ export async function openPresentation(source, options = {}) {
             check(exportOptions.signal);
             return { bytes: result, dirtyParts, diagnostics: [...diagnostics] };
         },
-        dispose() { disposed = true; original = null; baseline = null; mapping?.clear(); mapping = null; editableSlots = null; images.clear(); previews.clear(); registeredBytes = 0; previewBytes = 0; }
+        dispose() { disposed = true; original = null; baseline = null; mapping?.clear(); mapping = null; editableSlots = null; images.clear(); previews.clear(); registeredBytes = 0; }
     };
 }
 

@@ -14,7 +14,7 @@ function fixture(body='') {
   zip.file('ppt/_rels/presentation.xml.rels',rels(rel('s','slide','slides/one.xml')));
   zip.file('ppt/slides/one.xml',slide(body));return zip;
 }
-const read=zip=>readPptx(zip,runtime(),new Map());
+const read=zip=>readPptx(zip,runtime(),new Map(),{previews:new Map(),skipped:[]});
 it.each([
  ['content types root',z=>z.file('[Content_Types].xml','<wrong/>'),'Invalid content types'],
  ['relationship owner',z=>z.file('orphan.rels',rels('')),'Invalid relationship owner'],

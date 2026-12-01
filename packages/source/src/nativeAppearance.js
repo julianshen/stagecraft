@@ -1,17 +1,25 @@
 import {
   NATIVE_APPEARANCE_INPUT_MAX_BYTES,
+  NATIVE_APPEARANCE_VERSION,
+  imageFormatForContentType,
+  imageFormatForExtension,
+  nativeImageAppearanceProof,
+  validImageCrop,
   isNativeAppearanceBackgroundValid,
   nativeAppearanceContext,
   nativeAutofitEffectiveFit,
   nativeAutofitFitValues,
   nativeLayoutAppearanceInput,
+  nativeImageAppearanceInput,
   nativeObjectAppearanceInput,
   nativeSlideAppearanceInput,
   nativeTextFontSlots,
   nativeTextScripts,
 } from '@stagecraft/core/lib/nativeAppearance.js';
-import { attrs, child, children, is, locate, xmlPart } from './xml.js';
+import { NS, attr, attrs, child, children, is, locate, xmlPart } from './xml.js';
 import { readPptxColorMap, readPptxColorScheme, resolvePptxColor, resolvePptxSchemeColor } from './pptxColor.js';
+import { jpegOrientation, pngHasOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 
 const FILL_TAGS = ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'];
 const DEFAULT_COLOR_MAP = { bg1: 'lt1', tx1: 'dk1', bg2: 'lt2', tx2: 'dk2' };
@@ -601,16 +609,22 @@ function allPlaceholdersOrLists(node) {
     .some(item => item.children.length > 0);
 }
 
+// Cues projectObject and projectPicture both refuse on.
+const EFFECT_TAGS = ['effectLst', 'effectDag', 'scene3d', 'sp3d'];
+const hiddenNode = (nvProps) => {
+  const hidden = child(nvProps, 'p', 'cNvPr')?.getAttribute('hidden');
+  return hidden != null && onOff(hidden) !== false;
+};
+
 async function projectObject(document, object, slide, load) {
   if (!object.source?.part || !['shape', 'text'].includes(object.type)) return;
   const node = locate(await load(object.source.part), object.source.path);
   if (!is(node, 'p', 'sp') || allPlaceholdersOrLists(node)) return;
-  const hidden = child(child(node, 'p', 'nvSpPr'), 'p', 'cNvPr')?.getAttribute('hidden');
-  if (hidden !== null && hidden !== undefined && onOff(hidden) !== false) return;
+  if (hiddenNode(child(node, 'p', 'nvSpPr'))) return;
   const props = child(node, 'p', 'spPr');
   const xfrm = child(props, 'a', 'xfrm');
   if (!props || !xfrm || ['flipH', 'flipV'].some(name => xfrm.hasAttribute(name) && onOff(xfrm.getAttribute(name)) !== false)) return;
-  if (['effectLst', 'effectDag', 'scene3d', 'sp3d'].some(tag => child(props, 'a', tag))) return;
+  if (EFFECT_TAGS.some(tag => child(props, 'a', tag))) return;
   const geometries = children(props).filter(item => is(item, 'a', 'prstGeom') || is(item, 'a', 'custGeom'));
   if (geometries.length !== 1 || !is(geometries[0], 'a', 'prstGeom')) return;
   const preset = geometries[0].getAttribute('prst');
@@ -662,7 +676,7 @@ async function projectObject(document, object, slide, load) {
     object.shape = preset;
   }
   const appearance = {
-    version: 1,
+    version: NATIVE_APPEARANCE_VERSION,
     sourceFormat: 'pptx',
     appearanceResolved: true,
     input: nativeObjectAppearanceInput(object, { theme, colorMap, document, slide }),
@@ -674,12 +688,147 @@ async function projectObject(document, object, slide, load) {
   if (inputFits(appearance.input)) object.extensions = { ...object.extensions, stagecraftNativeAppearance: appearance };
 }
 
-export async function projectNativeAppearance(document, zip, xml) {
+// Picture cues the first implementation admits. Anything outside this set refuses, so the slide
+// stays on the SVG surface rather than painting an unproved picture.
+const CROP_KEYS = ['l', 't', 'r', 'b'];
+const cropPercent = (rect, key) => {
+  const raw = rect.getAttribute(key);
+  if (raw === null) return 0;
+  return /^\d+$/.test(raw) ? Number(raw) : null;
+};
+// A blipFill chooses one fill: stretch is the only admitted one, so any other child refuses.
+const BLIP_FILL_CHILDREN = ['blip', 'srcRect', 'stretch', 'extLst'];
+const BLIP_FILL_ATTRIBUTES = ['dpi', 'rotWithShape'];
+// Extension lists are opaque to this projector, so only the one extension PowerPoint writes for
+// local DPI metadata is tolerated, and only in the shape PowerPoint writes it: a single
+// a14:useLocalDpi carrying a boolean val. svgBlip and anything unknown refuse — PowerPoint would
+// draw the SVG while we would draw the PNG fallback.
+const LOCAL_DPI_URI = '{28A0092B-C50C-407E-A947-70E740481C1C}';
+const A14_NAMESPACE = 'http://schemas.microsoft.com/office/drawing/2010/main';
+const localDpiExtension = entry => {
+  const kids = children(entry);
+  if (kids.length !== 1) return false;
+  const [value] = kids;
+  return value.namespaceURI === A14_NAMESPACE
+    && value.localName === 'useLocalDpi'
+    && onOff(value.getAttribute('val')) !== null;
+};
+const harmlessExtensionList = extLst => children(extLst).every(entry => is(entry, 'a', 'ext')
+  && entry.getAttribute('uri') === LOCAL_DPI_URI
+  && localDpiExtension(entry));
+const extensionListsHarmless = node => {
+  const lists = children(node).filter(item => is(item, 'a', 'extLst'));
+  return lists.every(harmlessExtensionList);
+};
+
+async function projectPicture(document, object, load, previews, assetsById, orientationOf) {
+  if (!object.source?.part || object.type !== 'image') return;
+  const node = locate(await load(object.source.part), object.source.path);
+  if (!is(node, 'p', 'pic') || !object.image?.assetId) return;
+  const nvProps = child(node, 'p', 'nvPicPr');
+  if (hiddenNode(nvProps)) return;
+  // A placeholder picture can inherit its frame and properties from the layout; that appearance is
+  // not proved here, so it refuses rather than being drawn at a guessed rectangle.
+  if (child(child(nvProps, 'p', 'nvPr'), 'p', 'ph')) return;
+  const props = child(node, 'p', 'spPr');
+  if (!props || EFFECT_TAGS.some(tag => child(props, 'a', tag))) return;
+  // A shape fill behind a transparent PNG would show through the picture's alpha.
+  const fills = children(props).filter(item => FILL_TAGS.includes(item.localName));
+  if (fills.length > 1 || (fills.length === 1 && !is(fills[0], 'a', 'noFill'))) return;
+  // The painter draws a rectangle: a custom or non-rect preset geometry would be clipped in
+  // PowerPoint, and an outline would be missing, so both refuse.
+  const geometries = children(props).filter(item => is(item, 'a', 'prstGeom') || is(item, 'a', 'custGeom'));
+  if (geometries.length > 1 || (geometries[0] && !is(geometries[0], 'a', 'prstGeom'))) return;
+  const preset = geometries[0];
+  if (preset) {
+    // An omitted a:avLst carries no adjustments; anything else must be an empty adjust list.
+    const adjust = children(preset).length === 0 ? {} : projectedAdjust(preset);
+    if (!adjust || preset.getAttribute('prst') !== 'rect' || Object.keys(adjust).length) return;
+  }
+  const line = child(props, 'a', 'ln');
+  if (line) {
+    const lineChildren = children(line);
+    // A bare a:ln inherits the theme line; only an explicit noFill is invisible.
+    if (!(lineChildren.length === 1 && is(lineChildren[0], 'a', 'noFill'))) return;
+  }
+  // A theme style on a picture draws a reference outline, fill or shadow we do not resolve.
+  if (child(node, 'p', 'style')) return;
+  const blipFill = child(node, 'p', 'blipFill');
+  if (!blipFill || children(blipFill).some(item => !BLIP_FILL_CHILDREN.includes(item.localName))) return;
+  if (Object.keys(attrs(blipFill)).some(name => !BLIP_FILL_ATTRIBUTES.includes(name.replace(/^[^:]+:/, '')))) return;
+  if (!extensionListsHarmless(blipFill)) return;
+  const stretch = child(blipFill, 'a', 'stretch');
+  const stretchChildren = children(stretch ?? { childNodes: [] });
+  // A stretch with no fillRect inherits the default fill; a second child would inset differently.
+  if (!stretch || stretchChildren.length > 1 || stretchChildren.some(item => !is(item, 'a', 'fillRect'))) return;
+  // A fillRect inset draws the picture inside an inner rectangle; the painter fills the frame.
+  if (Object.values(attrs(stretchChildren[0])).some(value => value !== '0')) return;
+  const blip = child(blipFill, 'a', 'blip');
+  if (!blip || !attr(blip, 'r', 'embed') || blip.hasAttributeNS(NS.r, 'link')) return;
+  // alphaModFix, biLevel, grayscale, duotone and the rest are effects this phase does not prove.
+  if (children(blip).some(item => !is(item, 'a', 'extLst')) || !extensionListsHarmless(blip)) return;
+  const asset = assetsById.get(object.image.assetId);
+  if (!asset?.source?.part || asset.extensions?.externalTarget) return;
+  // Only an asset the session will serve can be painted; the preview selection already read its
+  // bytes once under IMAGE_LIMITS, so nothing is inflated again here.
+  const preview = previews?.get(asset.id);
+  if (!preview) return;
+  const bytes = preview.bytes;
+  const format = imageFormatForContentType(preview.contentType);
+  if (!format) return;
+  // Sniffing only reads the signature. A picture whose header carries no size (a signature followed
+  // by junk, or a JPEG with no SOF) cannot be decoded to a region, so it is not provable. Bytes whose
+  // header parses but whose pixel data is corrupt are refused later, at the decode gate
+  // (image-decode-failed in the renderer's image cache).
+  if (!imageBytesSize(bytes)) return;
+  const extension = /\.([a-z0-9]+)$/i.exec(asset.source.part)?.[1];
+  if (extension && imageFormatForExtension(extension) !== format) return;
+  const crop = { left: 0, top: 0, right: 0, bottom: 0 };
+  const rect = child(blipFill, 'a', 'srcRect');
+  if (rect) {
+    const values = CROP_KEYS.map(key => cropPercent(rect, key));
+    if (values.some(value => value === null)) return;
+    [crop.left, crop.top, crop.right, crop.bottom] = values;
+    if (!validImageCrop(crop)) return;
+  }
+  const xfrm = child(props, 'a', 'xfrm');
+  const flipped = name => {
+    if (!xfrm?.hasAttribute(name)) return false;
+    const value = onOff(xfrm.getAttribute(name));
+    return value === null ? undefined : value;
+  };
+  const flipH = flipped('flipH');
+  const flipV = flipped('flipV');
+  if (flipH === undefined || flipV === undefined) return;
+  // rotWithShape="0" keeps the picture upright inside a rotated frame; the painter rotates it with
+  // the frame, so the proof only admits the flag when there is no rotation to disagree on.
+  const rotWithShape = blipFill.getAttribute('rotWithShape');
+  if (rotWithShape != null && onOff(rotWithShape) === false && (object.geometry?.rotation ?? 0) !== 0) return;
+  // The stored raster is the oracle: PowerPoint ignores EXIF on embedded pictures, so the proof
+  // records the orientation and the paint path must decode without applying it.
+  const orientation = format === 'jpeg' ? orientationOf(asset) : 1;
+  if (format === 'png' && pngHasOrientation(bytes)) return;
+  object.extensions = { ...object.extensions, pptxImage: { format, fill: 'stretch', effects: 'none', flipH, flipV, crop, orientation } };
+  const proof = nativeImageAppearanceProof(object);
+  if (inputFits(proof.input)) object.extensions = { ...object.extensions, stagecraftNativeAppearance: proof };
+}
+
+export async function projectNativeAppearance(document, zip, xml, previews = null) {
   if (document.extensions?.sourceFormat !== 'pptx') return;
   const parts = new Map();
   const load = part => {
     if (!parts.has(part)) parts.set(part, xmlPart(zip, part, xml));
     return parts.get(part);
+  };
+  // Per-import lookups: assets by id once, and each asset's EXIF orientation once.
+  const assetsById = new Map((document.assets ?? []).map(asset => [asset.id, asset]));
+  const orientations = new Map();
+  const orientationOf = asset => {
+    if (!orientations.has(asset.id)) {
+      const bytes = previews?.get(asset.id)?.bytes;
+      orientations.set(asset.id, bytes ? jpegOrientation(bytes) : 1);
+    }
+    return orientations.get(asset.id);
   };
   try { await projectTheme(document, load); }
   catch { /* Appearance projection must never prevent opening a valid package. */ }
@@ -693,7 +842,7 @@ export async function projectNativeAppearance(document, zip, xml) {
       master.extensions = {
         ...master.extensions,
         stagecraftLayoutSummary: {
-          version: 1, appearanceResolved: true, input: nativeLayoutAppearanceInput(master, document), background, artworkCount: master.objects.length,
+          version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeLayoutAppearanceInput(master, document), background, artworkCount: master.objects.length,
         },
       };
     } catch { /* Unresolved inheritance stays unproved. */ }
@@ -705,7 +854,7 @@ export async function projectNativeAppearance(document, zip, xml) {
       layout.extensions = {
         ...layout.extensions,
         stagecraftLayoutSummary: {
-          version: 1, appearanceResolved: true, input: nativeLayoutAppearanceInput(layout, document), background, artworkCount: layout.objects.length,
+          version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeLayoutAppearanceInput(layout, document), background, artworkCount: layout.objects.length,
         },
       };
     } catch { /* Unresolved inheritance stays unproved. */ }
@@ -721,14 +870,16 @@ export async function projectNativeAppearance(document, zip, xml) {
         slide.extensions = {
           ...slide.extensions,
           stagecraftSlideAppearance: {
-            version: 1, appearanceResolved: true, input: nativeSlideAppearanceInput(slide, document), background, inheritedArtworkCount: 0,
+            version: NATIVE_APPEARANCE_VERSION, appearanceResolved: true, input: nativeSlideAppearanceInput(slide, document), background, inheritedArtworkCount: 0,
           },
         };
       }
     } catch { /* Unresolved slide appearance stays unproved. */ }
     for (const object of slide.objects) {
-      try { await projectObject(document, object, slide, load); }
-      catch { /* Unsupported appearance stays opaque and refuses the scene later. */ }
+      try {
+        if (object.type === 'image') await projectPicture(document, object, load, previews, assetsById, orientationOf);
+        else await projectObject(document, object, slide, load);
+      } catch { /* Unsupported appearance stays opaque and refuses the scene later. */ }
     }
   }
 }
