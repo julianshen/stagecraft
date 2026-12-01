@@ -7,7 +7,7 @@ import { documentPlugin, presentationPlugin, validateDocument } from '@stagecraf
 import { openPresentation } from './index.js';
 import { projectNativeAppearance } from './nativeAppearance.js';
 import { resolvePptxColor } from './pptxColor.js';
-import { isNativeAppearanceBackgroundValid, isNativeLayoutAppearanceValid, isNativeObjectAppearanceValid, isNativeSlideAppearanceValid, nativeAutofitEffectiveFit, nativeObjectAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
+import { isNativeAppearanceBackgroundValid, isNativeImageAppearanceValid, isNativeLayoutAppearanceValid, isNativeObjectAppearanceValid, isNativeSlideAppearanceValid, nativeAutofitEffectiveFit, nativeImageAppearanceInput, nativeObjectAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { NS, buildPptx, para, shape, textBox, tree, xfrm } from '../../../tests/helpers/pptxFixture.js';
 import { resolveTextFamily } from '../../renderer/src/vendor/officeview/drawing/text-layout.ts';
 
@@ -1514,5 +1514,75 @@ describe('native PPTX appearance projection', () => {
       expect(output.dirtyParts).toEqual([]);
       expect(Buffer.from(output.bytes).equals(Buffer.from(bytes))).toBe(true);
     } finally { session.dispose(); }
+  });
+});
+
+describe('picture appearance projection', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 2, 1, 1, 0x11, 0, 0xff, 0xd9]);
+  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture' } = {}) =>
+    `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+    + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
+    + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr></p:pic>`;
+  const pictureFixture = async (picXml, { media = { 'image1.png': PNG }, rel = [['rId2', 'image', '../media/image1.png']] } = {}) =>
+    openFixture(`<p:sld ${NS}>${tree(picXml)}</p:sld>`, { media, slides: [{ xml: `<p:sld ${NS}>${tree(picXml)}</p:sld>`, extraRels: rel }] });
+  const imageObject = session => session.document.slides[0].objects.find(object => object.type === 'image');
+
+  it('projects a stretch picture with a valid image proof', async () => {
+    const session = await pictureFixture(picture());
+    const object = imageObject(session);
+    expect(object).toBeDefined();
+    expect(object.assetId).toBe('asset:rel:ppt/slides/slide1.xml:rId2');
+    expect(object.image).toMatchObject({ assetId: 'asset:rel:ppt/slides/slide1.xml:rId2', alt: 'A picture' });
+    expect(object.geometry).toMatchObject({ x: 914400, y: 914400, width: 1828800, height: 1371600 });
+    expect(object.extensions.pptxImage).toEqual({ format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } });
+    expect(isNativeImageAppearanceValid(object)).toBe(true);
+    expect(object.extensions.stagecraftNativeAppearance.input).toBe(nativeImageAppearanceInput(object));
+  });
+
+  it('projects a noncentral crop, both flips and rotation', async () => {
+    const session = await pictureFixture(picture({
+      xfrmAttrs: ' rot="5400000" flipH="1" flipV="1"',
+      fill: '<a:srcRect l="10000" t="20000" r="30000" b="40000"/><a:stretch><a:fillRect/></a:stretch>',
+    }));
+    const object = imageObject(session);
+    expect(object.geometry.rotation).toBe(90);
+    expect(object.extensions.pptxImage).toMatchObject({
+      flipH: true, flipV: true, crop: { left: 10000, top: 20000, right: 30000, bottom: 40000 },
+    });
+    expect(isNativeImageAppearanceValid(object)).toBe(true);
+  });
+
+  it('reads the format from the bytes and refuses a mismatched part', async () => {
+    const jpegSession = await pictureFixture(picture(), { media: { 'image1.jpg': JPEG }, rel: [['rId2', 'image', '../media/image1.jpg']] });
+    expect(imageObject(jpegSession).extensions.pptxImage.format).toBe('jpeg');
+    expect(isNativeImageAppearanceValid(imageObject(jpegSession))).toBe(true);
+
+    const mismatched = await pictureFixture(picture(), { media: { 'image1.png': JPEG } });
+    expect(imageObject(mismatched).extensions.stagecraftNativeAppearance).toBeUndefined();
+  });
+
+  it('refuses tile fill, effects, invalid crops, linked media and non-picture formats', async () => {
+    const cases = {
+      'tile fill': picture({ fill: '<a:tile tx="0" ty="0" sx="100000" sy="100000"/>' }),
+      'alpha modulation': picture({ blipKids: '<a:alphaModFix amt="50000"/>' }),
+      'blip effects': picture({ blipKids: '<a:biLevel thresh="50000"/>' }),
+      'shape effects': picture({ spPrExtra: '<a:effectLst/>' }),
+      'crop out of range': picture({ fill: '<a:srcRect l="150000"/><a:stretch><a:fillRect/></a:stretch>' }),
+      'crop leaves no area': picture({ fill: '<a:srcRect l="60000" r="40000"/><a:stretch><a:fillRect/></a:stretch>' }),
+      'linked picture': picture({ blipAttrs: 'r:link="rId2"' }),
+    };
+    for (const [name, picXml] of Object.entries(cases)) {
+      const session = await pictureFixture(picXml);
+      const object = session.document.slides[0].objects.find(item => item.type === 'image');
+      expect(object?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
+    }
+  });
+
+  it('refuses a picture whose bytes are not png or jpeg', async () => {
+    const svg = new Uint8Array([0x3c, 0x73, 0x76, 0x67, 0x20]); // "<svg "
+    const session = await pictureFixture(picture(), { media: { 'image1.png': svg } });
+    const object = imageObject(session);
+    expect(object?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
   });
 });

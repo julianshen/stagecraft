@@ -5,6 +5,7 @@ import {
   nativeAutofitEffectiveFit,
   nativeAutofitFitValues,
   nativeLayoutAppearanceInput,
+  nativeImageAppearanceInput,
   nativeObjectAppearanceInput,
   nativeSlideAppearanceInput,
   nativeTextFontSlots,
@@ -674,6 +675,69 @@ async function projectObject(document, object, slide, load) {
   if (inputFits(appearance.input)) object.extensions = { ...object.extensions, stagecraftNativeAppearance: appearance };
 }
 
+// Picture cues the first implementation admits. Anything outside this set refuses, so the slide
+// stays on the SVG surface rather than painting an unproved picture.
+const IMAGE_SIGNATURES = [
+  { format: 'png', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { format: 'jpeg', bytes: [0xff, 0xd8, 0xff] },
+];
+const imageFormat = bytes => bytes && bytes.length >= 8
+  ? IMAGE_SIGNATURES.find(signature => signature.bytes.every((value, index) => bytes[index] === value))?.format ?? null
+  : null;
+const CROP_KEYS = ['l', 't', 'r', 'b'];
+const cropPercent = (rect, key) => {
+  const raw = rect.getAttribute(key);
+  if (raw === null) return 0;
+  return /^\d+$/.test(raw) ? Number(raw) : null;
+};
+// A blipFill chooses one fill: stretch is the only admitted one, so any other child refuses.
+const BLIP_FILL_CHILDREN = ['blip', 'srcRect', 'stretch', 'extLst'];
+
+async function projectPicture(document, object, load, zip) {
+  if (!object.source?.part || object.type !== 'image') return;
+  const node = locate(await load(object.source.part), object.source.path);
+  if (!is(node, 'p', 'pic') || !object.image?.assetId) return;
+  const hidden = child(child(node, 'p', 'nvPicPr'), 'p', 'cNvPr')?.getAttribute('hidden');
+  if (hidden !== null && hidden !== undefined && onOff(hidden) !== false) return;
+  const props = child(node, 'p', 'spPr');
+  if (!props || ['effectLst', 'effectDag', 'scene3d', 'sp3d'].some(tag => child(props, 'a', tag))) return;
+  const blipFill = child(node, 'p', 'blipFill');
+  if (!blipFill || children(blipFill).some(item => !BLIP_FILL_CHILDREN.includes(item.localName))) return;
+  const stretch = child(blipFill, 'a', 'stretch');
+  if (!stretch || children(stretch).some(item => item.localName !== 'fillRect') || children(stretch, 'a', 'fillRect').length > 1) return;
+  const blip = child(blipFill, 'a', 'blip');
+  if (!blip || !blip.getAttribute('r:embed') || blip.getAttribute('r:link') !== null) return;
+  // alphaModFix, biLevel, grayscale, duotone and the rest are effects this phase does not prove.
+  if (children(blip).some(item => item.localName !== 'extLst')) return;
+  const asset = document.assets?.find(item => item.id === object.image.assetId);
+  if (!asset?.source?.part || asset.extensions?.externalTarget) return;
+  const bytes = await zip.file(asset.source.part)?.async('uint8array');
+  const format = imageFormat(bytes);
+  if (!format) return;
+  const extension = /\.([a-z0-9]+)$/i.exec(asset.source.part)?.[1]?.toLowerCase();
+  if (extension && !(format === 'jpeg' ? ['jpg', 'jpeg'] : ['png']).includes(extension)) return;
+  const crop = { left: 0, top: 0, right: 0, bottom: 0 };
+  const rect = child(blipFill, 'a', 'srcRect');
+  if (rect) {
+    const values = CROP_KEYS.map(key => cropPercent(rect, key));
+    if (values.some(value => value === null || value > 100000)) return;
+    [crop.left, crop.top, crop.right, crop.bottom] = values;
+    if (crop.left + crop.right >= 100000 || crop.top + crop.bottom >= 100000) return;
+  }
+  const xfrm = child(props, 'a', 'xfrm');
+  const flipped = name => xfrm?.hasAttribute(name) ? onOff(xfrm.getAttribute(name)) !== false : false;
+  const appearance = { format, fill: 'stretch', effects: 'none', flipH: flipped('flipH'), flipV: flipped('flipV'), crop };
+  object.extensions = { ...object.extensions, pptxImage: appearance };
+  const proof = {
+    version: 1,
+    sourceFormat: 'pptx',
+    appearanceResolved: true,
+    input: nativeImageAppearanceInput(object),
+    image: { ...appearance },
+  };
+  if (inputFits(proof.input)) object.extensions = { ...object.extensions, stagecraftNativeAppearance: proof };
+}
+
 export async function projectNativeAppearance(document, zip, xml) {
   if (document.extensions?.sourceFormat !== 'pptx') return;
   const parts = new Map();
@@ -727,8 +791,10 @@ export async function projectNativeAppearance(document, zip, xml) {
       }
     } catch { /* Unresolved slide appearance stays unproved. */ }
     for (const object of slide.objects) {
-      try { await projectObject(document, object, slide, load); }
-      catch { /* Unsupported appearance stays opaque and refuses the scene later. */ }
+      try {
+        if (object.type === 'image') await projectPicture(document, object, load, zip);
+        else await projectObject(document, object, slide, load);
+      } catch { /* Unsupported appearance stays opaque and refuses the scene later. */ }
     }
   }
 }
