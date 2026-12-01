@@ -692,6 +692,20 @@ const cropPercent = (rect, key) => {
 };
 // A blipFill chooses one fill: stretch is the only admitted one, so any other child refuses.
 const BLIP_FILL_CHILDREN = ['blip', 'srcRect', 'stretch', 'extLst'];
+// Extension lists are opaque to this projector, so only the URI PowerPoint writes for local DPI
+// metadata is tolerated, and only when it carries no markup. svgBlip and anything unknown refuse:
+// PowerPoint would draw the SVG while we would draw the PNG fallback.
+const HARMLESS_EXTENSIONS = new Set(['{28A0092B-C50C-407E-A947-70E740481C1C}']); // useLocalDpi
+const harmlessExtensionList = extLst => {
+  const entries = children(extLst);
+  return entries.every(entry => is(entry, 'a', 'ext')
+    && HARMLESS_EXTENSIONS.has(entry.getAttribute('uri'))
+    && children(entry).length === 0);
+};
+const extensionListsHarmless = node => {
+  const lists = children(node).filter(item => is(item, 'a', 'extLst'));
+  return lists.every(harmlessExtensionList);
+};
 
 async function projectPicture(document, object, load, zip) {
   if (!object.source?.part || object.type !== 'image') return;
@@ -699,16 +713,29 @@ async function projectPicture(document, object, load, zip) {
   if (!is(node, 'p', 'pic') || !object.image?.assetId) return;
   const hidden = child(child(node, 'p', 'nvPicPr'), 'p', 'cNvPr')?.getAttribute('hidden');
   if (hidden !== null && hidden !== undefined && onOff(hidden) !== false) return;
+  // A placeholder picture can inherit its frame and properties from the layout; that appearance is
+  // not proved here, so it refuses rather than being drawn at a guessed rectangle.
+  if (child(child(child(node, 'p', 'nvPicPr'), 'p', 'nvPr'), 'p', 'ph')) return;
   const props = child(node, 'p', 'spPr');
   if (!props || ['effectLst', 'effectDag', 'scene3d', 'sp3d'].some(tag => child(props, 'a', tag))) return;
+  // The painter draws a rectangle: a custom or non-rect preset geometry would be clipped in
+  // PowerPoint, and an outline would be missing, so both refuse.
+  const geometries = children(props).filter(item => is(item, 'a', 'prstGeom') || is(item, 'a', 'custGeom'));
+  if (geometries.some(item => is(item, 'a', 'custGeom'))) return;
+  if (geometries.length > 1) return;
+  const preset = geometries[0];
+  if (preset && (preset.getAttribute('prst') !== 'rect' || children(child(preset, 'a', 'avLst') ?? { childNodes: [] }).length > 0)) return;
+  const outline = child(props, 'a', 'ln');
+  if (outline && !(children(outline).length === 1 && is(children(outline)[0], 'a', 'noFill'))) return;
   const blipFill = child(node, 'p', 'blipFill');
   if (!blipFill || children(blipFill).some(item => !BLIP_FILL_CHILDREN.includes(item.localName))) return;
   const stretch = child(blipFill, 'a', 'stretch');
-  if (!stretch || children(stretch).some(item => item.localName !== 'fillRect') || children(stretch, 'a', 'fillRect').length > 1) return;
+  if (!stretch || children(stretch).some(item => !is(item, 'a', 'fillRect')) || children(stretch).length > 1) return;
+  if (!extensionListsHarmless(blipFill)) return;
   const blip = child(blipFill, 'a', 'blip');
   if (!blip || !blip.getAttribute('r:embed') || blip.getAttribute('r:link') !== null) return;
   // alphaModFix, biLevel, grayscale, duotone and the rest are effects this phase does not prove.
-  if (children(blip).some(item => item.localName !== 'extLst')) return;
+  if (children(blip).some(item => !is(item, 'a', 'extLst')) || !extensionListsHarmless(blip)) return;
   const asset = document.assets?.find(item => item.id === object.image.assetId);
   if (!asset?.source?.part || asset.extensions?.externalTarget) return;
   const bytes = await zip.file(asset.source.part)?.async('uint8array');

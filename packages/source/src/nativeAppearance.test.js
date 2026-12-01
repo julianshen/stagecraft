@@ -1520,10 +1520,10 @@ describe('native PPTX appearance projection', () => {
 describe('picture appearance projection', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
   const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 2, 1, 1, 0x11, 0, 0xff, 0xd9]);
-  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture' } = {}) =>
+  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect' } = {}) =>
     `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
     + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
-    + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr></p:pic>`;
+    + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr></p:pic>`;
   const pictureFixture = async (picXml, { media = { 'image1.png': PNG }, rel = [['rId2', 'image', '../media/image1.png']] } = {}) =>
     openFixture(`<p:sld ${NS}>${tree(picXml)}</p:sld>`, { media, slides: [{ xml: `<p:sld ${NS}>${tree(picXml)}</p:sld>`, extraRels: rel }] });
   const imageObject = session => session.document.slides[0].objects.find(object => object.type === 'image');
@@ -1577,6 +1577,42 @@ describe('picture appearance projection', () => {
       const object = session.document.slides[0].objects.find(item => item.type === 'image');
       expect(object?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
     }
+  });
+
+  it('admits only known-harmless blip extension URIs', async () => {
+    const svgBlip = '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId2"/></a:ext></a:extLst>';
+    const unknown = '<a:extLst><a:ext uri="{11111111-2222-3333-4444-555555555555}"/></a:extLst>';
+    const useLocalDpi = '<a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"/></a:extLst>';
+    for (const [name, kids] of Object.entries({ 'svg blip': svgBlip, 'unknown ext': unknown })) {
+      const session = await pictureFixture(picture({ blipKids: kids }));
+      expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
+    }
+    const admitted = await pictureFixture(picture({ blipKids: useLocalDpi }));
+    expect(isNativeImageAppearanceValid(imageObject(admitted))).toBe(true);
+  });
+
+  it('admits only rect pictures without a visible outline', async () => {
+    const cases = {
+      'ellipse clip': picture({ prst: 'ellipse' }),
+      'round-rect clip': picture({ prst: 'roundRect' }),
+      'custom geometry': picture({ spPrExtra: '<a:custGeom><a:pathLst/></a:custGeom>' }),
+      'solid outline': picture({ spPrExtra: '<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>' }),
+      'themed outline': picture({ spPrExtra: '<a:ln w="12700"/>' }),
+    };
+    for (const [name, picXml] of Object.entries(cases)) {
+      const session = await pictureFixture(picXml);
+      expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
+    }
+    const admitted = await pictureFixture(picture({ spPrExtra: '<a:ln><a:noFill/></a:ln>' }));
+    expect(isNativeImageAppearanceValid(imageObject(admitted))).toBe(true);
+  });
+
+  it('refuses a picture that inherits its frame from a placeholder', async () => {
+    const placeholder = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1"/><p:cNvPicPr/><p:nvPr><p:ph type="pic" idx="1"/></p:nvPr></p:nvPicPr>`
+      + `<p:blipFill><a:blip r:embed="rId2"></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+      + `<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    const session = await pictureFixture(placeholder);
+    expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
   });
 
   it('refuses a picture whose bytes are not png or jpeg', async () => {
