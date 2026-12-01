@@ -1,6 +1,6 @@
 import { isNativeImageAppearanceValid } from '@stagecraft/core/lib/nativeAppearance.js';
 
-const PX = 9525; // EMU per scene pixel, the same unit scene.js uses for frames
+import { EMU_PER_PX as PX } from './units.js';
 
 /**
  * The validated descriptor paint needs for a proved picture, in scene units. Everything here comes

@@ -1,3 +1,4 @@
+import { EMU_PER_PX } from './units.js';
 import { resolvePreset } from '../vendor/officeview/drawing/geometry.ts';
 import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
@@ -44,7 +45,7 @@ export function paintCanonicalNode(ctx,node,environment,{omitText=false}={}) {
    const geometry=cached(s.geometries,JSON.stringify([shape,width,height,adjust??null]),s.limit,()=>resolvePreset(shape,width,height,adjust));
    const style={issues:[]};
    if(fill)style.fill={kind:'solid',color:{...hexToRgb(fill),a:1}};
-   if(stroke?.kind==='solid')style.line={width:stroke.widthEmu/9525,fill:{kind:'solid',color:{...hexToRgb(stroke.color),a:1}}};
+   if(stroke?.kind==='solid')style.line={width:stroke.widthEmu/EMU_PER_PX,fill:{kind:'solid',color:{...hexToRgb(stroke.color),a:1}}};
    paintGeometry(ctx,geometry,style,width,height);
   }
   if(text&&!omitText) {

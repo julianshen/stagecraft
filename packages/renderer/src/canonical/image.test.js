@@ -12,7 +12,7 @@ const picture = (overrides = {}) => {
     geometry: { x: 190500, y: 95250, width: 1905000, height: 952500, rotation: 0 },
     image: { assetId: 'asset:rel:ppt/slides/slide1.xml:rId2', alt: 'A picture' },
     extensions: {
-      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } },
+      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 },
     },
     ...overrides,
   };
@@ -25,7 +25,6 @@ const picture = (overrides = {}) => {
         sourceFormat: 'pptx',
         appearanceResolved: true,
         input: nativeImageAppearanceInput(object),
-        image: { ...object.extensions.pptxImage },
       },
     },
   };
@@ -56,7 +55,6 @@ describe('canonical image descriptor', () => {
     object.extensions.stagecraftNativeAppearance = {
       ...object.extensions.stagecraftNativeAppearance,
       input: nativeImageAppearanceInput(object),
-      image: { ...object.extensions.pptxImage },
     };
     const descriptor = imageNodeDescriptor(object);
     expect(descriptor.frame.rotation).toBe(270);
@@ -74,7 +72,7 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(stale)).toBeNull();
     const tiled = picture();
     tiled.extensions.pptxImage.fill = 'tile';
-    tiled.extensions.stagecraftNativeAppearance.image = { ...tiled.extensions.pptxImage };
+    tiled.extensions.stagecraftNativeAppearance.input = nativeImageAppearanceInput(tiled);
     expect(imageNodeDescriptor(tiled)).toBeNull();
     expect(imageNodeDescriptor({ type: 'shape' })).toBeNull();
   });
