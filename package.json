@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage --project unit --project chromium",
+    "coverage": "vitest run --coverage",
     "test:canvas": "vitest run --project chromium",
     "sync:officeview": "node scripts/sync-officeview.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",

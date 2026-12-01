@@ -135,7 +135,7 @@ async function honoursOrientation() {
 
 // The upright re-encode of a rotated JPEG data URL; anything else → src.
 // `browserTurns()` resolves whether the decode already applies the orientation.
-async function upright(src, browserTurns) {
+async function upright(src, browserTurns, { requireEncoding = false } = {}) {
   const jpeg = jpegBytes(src);
   const o = jpeg ? scanJpeg(jpeg.bytes).orientation : 1;
   if (o === 1) return src;
@@ -153,6 +153,7 @@ async function upright(src, browserTurns) {
     if (turnHere) ctx.transform(...TURN[o](w, h));
     ctx.drawImage(picture.source, 0, 0);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob && requireEncoding) throw new Error('Could not encode upright JPEG');
     return blob ? await blobToDataUrl(blob) : src;
   } finally {
     picture.close();
@@ -170,8 +171,8 @@ export async function uprightJpegBytes(bytes) {
   const info = scanJpeg(bytes);
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || info.orientation === 1) return bytes;
   const src = `data:image/jpeg;base64,${encode(bytes)}`;
-  const result = jpegBytes(await upright(src, honoursOrientation));
-  if (!result || scanJpeg(result.bytes).orientation !== 1) throw new Error('Could not normalize JPEG orientation');
+  const result = jpegBytes(await upright(src, honoursOrientation, { requireEncoding: true }));
+  if (!result) throw new Error('Could not normalize JPEG orientation');
   return result.bytes;
 }
 

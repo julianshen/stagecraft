@@ -160,4 +160,3 @@ describe('imageBytesSize', () => {
     expect(imageBytesSize(null)).toBeNull();
   });
 });
-

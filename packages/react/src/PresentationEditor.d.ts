@@ -202,7 +202,13 @@ export interface PresentationEditorContext {
   moveSlide(index: number): void;
   addObject(kind: 'text' | 'rect' | 'ellipse'): void;
   addTable(rows?: number, cols?: number): boolean;
-  addImage(bytes: Uint8Array, contentType: 'image/png' | 'image/jpeg', alt?: string, slideId?: string): boolean;
+  addImage(
+    bytes: Uint8Array,
+    contentType: 'image/png' | 'image/jpeg',
+    alt?: string,
+    slideId?: string,
+    shouldContinue?: () => boolean
+  ): Promise<boolean>;
   addChart(kind?: 'bar' | 'line' | 'pie'): boolean;
   removeObject(): void;
   moveObject(index: number): void;
