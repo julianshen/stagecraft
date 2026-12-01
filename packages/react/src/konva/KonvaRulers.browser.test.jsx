@@ -482,4 +482,5 @@ describe('Konva canvas rulers', () => {
       view.unmount();
       displayRatio.restore();
     }
-  });});
+  });
+});
