@@ -498,14 +498,18 @@ describe('Konva canvas rulers', () => {
         const lineTransform = new DOMMatrixReadOnly(getComputedStyle(element, '::before').transform);
         expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
       }
-      // Against the painted slide origin the residual stays within one device pixel: half from
-      // snapping the origin, half from snapping the slide-relative offset.
-      const tick = ticks.find(element => Number(element.dataset.rulerX) * layout.scale * ratio % 1 !== 0);
-      expect(tick).toBeTruthy();
-      const slideOrigin = trackRect.left + layout.paperLeft - layout.contentLeft;
-      const measuredOffset = tick.getBoundingClientRect().left - slideOrigin;
-      const snappedOffset = Math.round(Number(tick.dataset.rulerX) * layout.scale * ratio) / ratio;
-      expect(Math.abs(measuredOffset - snappedOffset)).toBeLessThanOrEqual(1 / ratio);
+      // Against the painted slide origin (the paper rect, positioned from the same value the ticks
+      // use) every snapped tick can only be half a device pixel off, because one rounding is applied
+      // to the whole position. Rounding the origin and the offset separately stacks two roundings.
+      const paperRect = view.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
+      for (const element of ticks) {
+        const measuredOffset = element.getBoundingClientRect().left - paperRect.left;
+        const continuousOffset = Number(element.dataset.rulerX) * layout.scale;
+        expect(
+          Math.abs((measuredOffset - continuousOffset) * ratio),
+          `tick ${element.dataset.rulerX} residual`,
+        ).toBeLessThanOrEqual(0.5 + 0.01);
+      }
     } finally {
       view.unmount();
       if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
