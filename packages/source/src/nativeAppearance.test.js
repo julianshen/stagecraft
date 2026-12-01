@@ -1685,9 +1685,11 @@ describe('picture appearance projection', () => {
     expect(imageObject(session)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
   });
 
-  it('reads each picture asset its own EXIF orientation, once per asset', async () => {
+  it('reads each picture asset its own EXIF orientation', async () => {
     // Two assets with different orientations on one slide: a cache keyed by anything but the asset
-    // would hand the second picture the first one's orientation.
+    // would hand the second picture the first one's orientation. What is asserted is the value each
+    // picture records — per asset here, and per placement below — not how often the bytes are read
+    // (EXIF normalisation reads them too, so a call count would not isolate this cache).
     const upright = new Uint8Array([...jpegBytes(2, 2), 0xff, 0xd9]);
     const rotated = exifJpeg(6, { w: 2, h: 2 });
     const slide = picture({ id: 2, blipAttrs: 'r:embed="rId2"' }) + picture({ id: 3, blipAttrs: 'r:embed="rId3"' });
