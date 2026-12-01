@@ -335,11 +335,12 @@ const validImageCrop = crop => record(crop) && exactKeys(crop, ['left', 'top', '
   && [crop.left, crop.top, crop.right, crop.bottom].every(value => Number.isInteger(value) && value >= 0 && value <= 100000)
   && crop.left + crop.right < 100000 && crop.top + crop.bottom < 100000;
 const validImageAppearance = value => record(value)
-  && exactKeys(value, ['format', 'fill', 'effects', 'flipH', 'flipV', 'crop'])
+  && exactKeys(value, ['format', 'fill', 'effects', 'flipH', 'flipV', 'crop', 'orientation'])
   && IMAGE_FORMATS.includes(value.format)
   && value.fill === 'stretch'
   && value.effects === 'none'
   && typeof value.flipH === 'boolean' && typeof value.flipV === 'boolean'
+  && Number.isInteger(value.orientation) && value.orientation >= 1 && value.orientation <= 8
   && validImageCrop(value.crop);
 
 /**
@@ -365,13 +366,13 @@ export function nativeImageAppearanceInput(object) {
 export function isNativeImageAppearanceValid(object) {
   const proof = object?.extensions?.stagecraftNativeAppearance;
   const appearance = object?.extensions?.pptxImage;
-  if (!record(proof) || !exactKeys(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input', 'image'])) return false;
+  if (!record(proof) || !exactKeys(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input'])) return false;
   if (proof.version !== NATIVE_APPEARANCE_VERSION || proof.sourceFormat !== 'pptx' || proof.appearanceResolved !== true) return false;
   if (typeof proof.input !== 'string' || inputBytes(proof.input) > NATIVE_APPEARANCE_INPUT_MAX_BYTES) return false;
   if (object.type !== 'image' || object.source?.format !== 'pptx') return false;
   if (typeof object.image?.assetId !== 'string' || object.image.assetId.length === 0) return false;
-  if (object.image.alt !== undefined && (typeof object.image.alt !== 'string' || object.image.alt.length > 512)) return false;
-  if (!validImageAppearance(appearance) || stableJson(proof.image) !== stableJson(appearance)) return false;
+  // Alt text is not appearance, and the proof input already binds the sidecar.
+  if (!validImageAppearance(appearance)) return false;
   if (proof.input !== nativeImageAppearanceInput(object)) return false;
   const geometry = object.geometry;
   if (!record(geometry) || !['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(geometry[key]))) return false;

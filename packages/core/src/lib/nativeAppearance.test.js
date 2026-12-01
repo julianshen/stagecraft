@@ -755,7 +755,7 @@ describe('native image appearance proofs', () => {
     geometry: { x: 914400, y: 914400, width: 1828800, height: 1371600, rotation: 0 },
     image: { assetId: 'asset:rId2', alt: 'A picture' },
     extensions: {
-      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } },
+      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 },
     },
   });
   const withProof = (object = imageObject()) => ({
@@ -767,7 +767,6 @@ describe('native image appearance proofs', () => {
         sourceFormat: 'pptx',
         appearanceResolved: true,
         input: nativeImageAppearanceInput(object),
-        image: { ...object.extensions.pptxImage },
       },
     },
   });
@@ -785,6 +784,7 @@ describe('native image appearance proofs', () => {
       item => { item.geometry.x += 1; },
       item => { item.geometry.rotation = 90; },
       item => { item.image.assetId = 'asset:rId3'; },
+      item => { item.extensions.pptxImage.orientation = 6; },
       item => { item.extensions.pptxImage.crop.left = 10000; },
       item => { item.extensions.pptxImage.flipH = true; },
     ]) {
@@ -814,10 +814,13 @@ describe('native image appearance proofs', () => {
     expect(isNativeImageAppearanceValid(extraKey)).toBe(false);
   });
 
-  it('rejects a proof whose image sidecar disagrees with the object', () => {
+  it('rejects a sidecar change through the input binding, not a duplicate copy', () => {
     const object = withProof();
     object.extensions.pptxImage.crop.right = 5000;
     expect(isNativeImageAppearanceValid(object)).toBe(false);
+    const forged = withProof();
+    forged.extensions.stagecraftNativeAppearance.image = { ...forged.extensions.pptxImage };
+    expect(isNativeImageAppearanceValid(forged)).toBe(false);
   });
 
   it('admits only stretch fill, no effects, png or jpeg, and a resolvable asset', () => {
@@ -827,7 +830,6 @@ describe('native image appearance proofs', () => {
       item => { item.extensions.pptxImage.format = 'svg'; },
       item => { item.image.assetId = ''; },
       item => { delete item.image; },
-      item => { item.image.alt = 'x'.repeat(513); },
       item => { item.type = 'shape'; },
     ];
     for (const mutate of cases) {
@@ -850,6 +852,17 @@ describe('native image appearance proofs', () => {
     const accepted = imageObject();
     accepted.extensions.pptxImage.crop = { left: 10000, top: 20000, right: 30000, bottom: 40000 };
     expect(isNativeImageAppearanceValid(withProof(accepted))).toBe(true);
+  });
+
+  it('requires a recorded EXIF orientation of 1 to 8', () => {
+    for (const orientation of [0, 9, 1.5, '6', undefined]) {
+      const object = imageObject();
+      object.extensions.pptxImage.orientation = orientation;
+      expect(isNativeImageAppearanceValid(withProof(object)), String(orientation)).toBe(false);
+    }
+    const rotated = imageObject();
+    rotated.extensions.pptxImage.orientation = 6;
+    expect(isNativeImageAppearanceValid(withProof(rotated))).toBe(true);
   });
 
   it('requires a positive finite frame and a finite rotation', () => {
