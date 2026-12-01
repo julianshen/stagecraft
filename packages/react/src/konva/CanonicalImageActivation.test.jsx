@@ -183,6 +183,51 @@ it('revisits a decoded image slide on its first committed render without cache r
   editor.dispose();
 });
 
+it('re-decodes a revisited image slide after LRU eviction instead of using closed handles or sticking on SVG', async () => {
+  vi.resetModules();
+  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => {
+    const handles = [...imageHandles.values()];
+    const closed = handles.some(bitmap => bitmap.closed);
+    return <div data-testid="konva-image-surface" data-images={handles.length} data-closed={String(closed)} />;
+  } }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => actual.createCanonicalImageCache({ ...options, limitBytes: 8 }) };
+  });
+  const decoded = [];
+  const createBitmap = vi.fn(async () => {
+    const bitmap = { width: 1, height: 1, closed: false, close() { this.closed = true; } };
+    decoded.push(bitmap);
+    return bitmap;
+  });
+  vi.stubGlobal('createImageBitmap', createBitmap);
+  const editor = editorWithPicture({ secondSlidePicture: true });
+  const resolver = vi.fn(() => ({ bytes: PNG, contentType: 'image/png' }));
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas, usePresentationEditor } = await import('../PresentationEditor.jsx');
+  const Navigation = () => {
+    const ui = usePresentationEditor();
+    return <>
+      <button onClick={() => ui.selectSlide('s2')}>Show LRU competitor</button>
+      <button onClick={() => ui.selectSlide('s1')}>Return to evicted images</button>
+      <PresentationCanvas surface="konva" />
+    </>;
+  };
+  render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(resolver)}><Navigation /></PresentationEditorProvider></EditorProvider>);
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show LRU competitor' })));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '1'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Return to evicted images' })));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  expect(createBitmap).toHaveBeenCalledTimes(4);
+  expect(decoded.slice(0, 2).some(bitmap => bitmap.closed)).toBe(true);
+  expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-closed', 'false');
+  expect(screen.queryByLabelText('Slide artwork')).toBeNull();
+  editor.dispose();
+});
+
 it('ignores a gated old-source ensure after source replacement and never paints its bitmap', async () => {
   vi.resetModules();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
