@@ -95,12 +95,15 @@ export async function decodeImageBitmap(bytes, contentType, options = {}) {
   return { bitmap, width: bitmap.width, height: bitmap.height };
 }
 
-const assetPrefix = (sessionKey, assetId) => `${sessionKey}|${assetId}|`;
+// Key components are escaped so a session key or asset id can never prefix-match another one.
+const keyPart = value => encodeURIComponent(String(value ?? ''));
+const assetPrefix = (sessionKey, assetId) => `${keyPart(sessionKey)}|${keyPart(assetId)}|`;
 // A decode is identified by the session, the asset, the exact source region and the target size: two
 // pictures may share one asset with different a:srcRect crops, and those are different decodes.
 const regionKey = (sessionKey, assetId, rect, target) =>
-  `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|${target.width}x${target.height}`;
-const regionPrefix = (sessionKey, assetId, rect) => `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|`;
+  `${regionPrefix(sessionKey, assetId, rect)}${target.width}x${target.height}`;
+const regionPrefix = (sessionKey, assetId, rect) =>
+  `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|`;
 
 /**
  * The decoded-image store.
@@ -253,19 +256,25 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       for (const result of settled) if (result) decoded.push(result);
     }
 
-    // Store each decode once (same-crop twins share one result) and never retire a live bitmap.
-    const stored = new Set();
+    // Store each decode once (same-crop twins share one result) and never retire a live bitmap: the
+    // existing entry is only replaced when the incoming bitmap is a different object.
     for (const { key, entry } of decoded) {
-      if (stored.has(key)) { protectedKeys.add(key); continue; }
-      stored.add(key);
       const existing = entries.get(key);
       if (existing) {
-        if (existing.bitmap !== entry.bitmap) retire(remove(key).bitmap);
-        else { touch(key, entry); protectedKeys.add(key); continue; }
+        if (existing.bitmap === entry.bitmap) { touch(key, entry); protectedKeys.add(key); continue; }
+        retire(remove(key).bitmap);
       }
       entries.set(key, entry);
       totalBytes += entry.bytes;
       protectedKeys.add(key);
+      // A larger decode of the same region supersedes the smaller ones: retire them now instead of
+      // leaving them to hold cap budget until LRU eviction.
+      const prefix = key.slice(0, key.lastIndexOf('|') + 1);
+      for (const [candidate, smaller] of [...entries]) {
+        if (candidate === key || !candidate.startsWith(prefix) || protectedKeys.has(candidate)) continue;
+        if (smaller.width > entry.width || smaller.height > entry.height) continue;
+        retire(remove(candidate).bitmap);
+      }
     }
     if (!evictWhileOverLimit(protectedKeys)) {
       // Everything left is this slide's: it cannot be admitted.

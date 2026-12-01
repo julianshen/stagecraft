@@ -327,6 +327,74 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('does not reuse one crop for another across separate ensures (R1)', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const square = { width: 400, height: 400 };
+    const shared = async () => ({ bytes: new Uint8Array(400).fill(7), contentType: 'image/png', width: square.width, height: square.height });
+    const frame = { x: 0, y: 0, width: 400, height: 400 };
+    try {
+      const first = await cache.ensure([descriptor({ id: 'left-10', assetId: 'same', frame, crop: { left: 0.1, top: 0, right: 0, bottom: 0 } })], shared, { sessionKey: 's' });
+      const second = await cache.ensure([descriptor({ id: 'left-20', assetId: 'same', frame, crop: { left: 0.2, top: 0, right: 0, bottom: 0 } })], shared, { sessionKey: 's' });
+      const rects = decode.mock.calls.filter(([, , options]) => options?.rect).map(([, , options]) => options.rect);
+      expect(rects).toEqual([
+        { sx: 40, sy: 0, sw: 360, sh: 400 },
+        { sx: 80, sy: 0, sw: 320, sh: 400 },
+      ]);
+      expect(second.handles.get('left-20')).not.toBe(first.handles.get('left-10'));
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('keeps the live bitmap when two ensures share one in-flight decode (R2)', async () => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+      await gate;
+      const image = bitmap(10, 10);
+      created.push(image);
+      return { bitmap: image, width: 10, height: 10 };
+    };
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      const first = cache.ensure([descriptor({ id: 'one', assetId: 'same', frame })], ten, { sessionKey: 's' });
+      const second = cache.ensure([descriptor({ id: 'two', assetId: 'same', frame })], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // both awaits are parked on the same decode
+      release();
+      const [a, b] = await Promise.all([first, second]);
+      expect(a.handles.get('one')).toBe(b.handles.get('two'));
+      expect(created).toHaveLength(1);
+      await cache.ensure([], ten, { sessionKey: 's' }); // flushes anything retired
+      expect(created[0].close).not.toHaveBeenCalled();
+      expect(cache.get('s', 'same')).toBe(created[0]);
+      expect(cache.getStats().retired).toBe(0);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('retires a superseded smaller decode of the same region (R5)', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], ten, { sessionKey: 's' }); // 8x8
+      expect(cache.getStats().entries).toBe(1);
+      const larger = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], ten, { sessionKey: 's' }); // 10x10
+      expect(larger.handles.get('pic-1').width).toBe(10);
+      // The 8x8 entry is superseded: retired now, closed on the next ensure, not left to LRU.
+      expect(cache.getStats().retired).toBe(1);
+      expect(cache.getStats().entries).toBe(1);
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('reuses a larger decode for a smaller target of the same region', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
@@ -356,6 +424,8 @@ describe('canonical image cache', () => {
       expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
       expect(result.handles.size).toBe(0);
       expect(cache.getStats().entries).toBe(0);
+      // The early check is the point: no picture decode is started for a disposed cache.
+      expect(decode.mock.calls.filter(([, , options]) => options?.rect)).toHaveLength(0);
     } finally {
       cache.dispose();
     }
