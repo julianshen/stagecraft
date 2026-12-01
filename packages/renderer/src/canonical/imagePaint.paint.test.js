@@ -37,6 +37,7 @@ async function decode(bytes, contentType, source, crop = descriptor().crop, orie
 const EXACT = 1;
 const ROTATED = 8;
 const JPEG = 40;
+const DOWNSCALED = 8;
 
 const BLUE = [31, 79, 216];
 const YELLOW = [242, 183, 5];
@@ -54,6 +55,43 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
       expect(near(view.at(160, 90), YELLOW, EXACT)).toBe(true);
       expect(near(view.at(280, 90), RED, EXACT)).toBe(true);
     } finally { cache.dispose(); }
+  });
+
+  it('paints the far edge of an odd-size crop without a transparent seam', async () => {
+    // 161 wide with half the left cropped: the rectangle is x 81..161, and a rectangle that rounded
+    // its length separately would read one column past the source, which the decode pads transparent.
+    const bytes = bandRaster(161, 161, ['#1f4fd8', '#f2b705', '#e2492a']);
+    const { cache, bitmap } = await decode(bytes, 'image/png', { width: 161, height: 161 }, { left: 0.5, top: 0, right: 0, bottom: 0 });
+    try {
+      expect(bitmap.width).toBe(80);
+      expect(bitmap.height).toBe(161);
+      const view = await surface({ dpr, background: '#00ff00' });
+      expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(true);
+      // The last frame column is the picture, not the background showing through a padded edge.
+      expect(near(view.at(319, 90), RED, EXACT)).toBe(true);
+      expect(near(view.at(318, 90), RED, EXACT)).toBe(true);
+    } finally { cache.dispose(); }
+  });
+
+  it('downsamples a source larger than the frame needs, with and without a crop', async () => {
+    // 4000x2250 into a 320x180 frame: the decode target is frame x 4 x 2 = 2560x1440, so the bitmap
+    // really is downsampled. Cropping to the middle 2000 wide caps the target at the source.
+    const bytes = bandRaster(4000, 2250, ['#1f4fd8', '#f2b705', '#e2492a']);
+    const source = { width: 4000, height: 2250 };
+    for (const [label, crop, size] of [
+      ['uncropped', descriptor().crop, [2560, 1440]],
+      ['cropped', { left: 0.25, top: 0, right: 0.25, bottom: 0 }, [2000, 1440]],
+    ]) {
+      const { cache, bitmap } = await decode(bytes, 'image/png', source, crop);
+      try {
+        expect([bitmap.width, bitmap.height], label).toEqual(size);
+        const view = await surface({ dpr });
+        expect(paintCanonicalImage(view.context, descriptor(), bitmap), label).toBe(true);
+        expect(near(view.at(40, 90), BLUE, DOWNSCALED), label).toBe(true);
+        expect(near(view.at(160, 90), YELLOW, DOWNSCALED), label).toBe(true);
+        expect(near(view.at(280, 90), RED, DOWNSCALED), label).toBe(true);
+      } finally { cache.dispose(); }
+    }
   });
 
   it('applies a noncentral crop before fitting the frame', async () => {

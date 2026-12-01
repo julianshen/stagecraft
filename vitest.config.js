@@ -107,6 +107,7 @@ export default defineConfig({
         'packages/renderer/src/canvas/scene.js',
         'packages/renderer/src/canonical/*.js',
         'packages/renderer/src/canvas/imageCache.js',
+        'packages/renderer/src/canvas/decodeCapability.js',
         'packages/renderer/src/canvas/paint.js',
         'packages/renderer/src/canvas/assets.js',
         'packages/renderer/src/text/canonicalTextBody.js',

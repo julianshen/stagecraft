@@ -36,20 +36,30 @@ export const decodedImageBytes = (width, height) => width * height * 4;
 const pixels = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
 const clampFraction = value => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
 
+// A crop edge in source pixels: rounded, inside [0, size].
+const edge = (fraction, size) => Math.min(size, Math.max(0, Math.round(clampFraction(fraction) * size)));
+
 /** The source rectangle a crop shows, in source pixels, and the size it should decode at. */
 export function imageDecodeRegion({ source, crop, frame, zoom = 4, dpr = 2 }) {
   const region = crop ?? {};
   const sourceWidth = pixels(source?.width, 1);
   const sourceHeight = pixels(source?.height, 1);
-  const left = clampFraction(region.left) * sourceWidth;
-  const top = clampFraction(region.top) * sourceHeight;
-  const width = Math.max(1, Math.round(sourceWidth * (1 - clampFraction(region.left) - clampFraction(region.right))));
-  const height = Math.max(1, Math.round(sourceHeight * (1 - clampFraction(region.top) - clampFraction(region.bottom))));
+  // Edges, not lengths: rounding the offset and the length separately can end a pixel past the source
+  // on an odd size, and createImageBitmap pads the overflow with transparent black. The rectangle is
+  // then shifted back inside rather than shortened, so a crop always keeps at least one pixel.
+  const left = edge(region.left, sourceWidth);
+  const right = edge(1 - clampFraction(region.right), sourceWidth);
+  const top = edge(region.top, sourceHeight);
+  const bottom = edge(1 - clampFraction(region.bottom), sourceHeight);
+  const width = Math.max(1, right - left);
+  const height = Math.max(1, bottom - top);
   // The largest on-slide display size at 400% / DPR 2, capped at the cropped source and never below 1.
   const displayWidth = Math.max(1, Math.ceil(pixels(frame?.width, 1) * zoom * dpr));
   const displayHeight = Math.max(1, Math.ceil(pixels(frame?.height, 1) * zoom * dpr));
   return {
-    rect: { sx: Math.round(left), sy: Math.round(top), sw: Math.min(width, sourceWidth), sh: Math.min(height, sourceHeight) },
+    rect: {
+      sx: Math.min(left, sourceWidth - width), sy: Math.min(top, sourceHeight - height), sw: width, sh: height,
+    },
     target: { width: Math.max(1, Math.min(width, displayWidth)), height: Math.max(1, Math.min(height, displayHeight)) },
   };
 }

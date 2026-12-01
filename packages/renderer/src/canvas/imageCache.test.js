@@ -43,6 +43,27 @@ describe('image decode region', () => {
   });
 });
 
+  it('never reads past the source when the crop edges round apart', () => {
+    // Rounding the offset and the length separately can end one pixel past the source on an odd size,
+    // and createImageBitmap pads that with transparent black. Edges, not lengths.
+    for (const size of [1, 3, 7, 161, 1601]) {
+      for (const [left, right] of [[0.5, 0], [0, 0.5], [0.1, 0.1], [0.3, 0.3], [0.9, 0], [0, 0.9]]) {
+        const { rect } = imageDecodeRegion({
+          source: { width: size, height: size },
+          crop: { left, top: left, right, bottom: right },
+          frame: { width: 10, height: 10 },
+        });
+        const label = `size ${size}, crop ${left}/${right}`;
+        expect(rect.sx, label).toBeGreaterThanOrEqual(0);
+        expect(rect.sy, label).toBeGreaterThanOrEqual(0);
+        expect(rect.sw, label).toBeGreaterThanOrEqual(1);
+        expect(rect.sh, label).toBeGreaterThanOrEqual(1);
+        expect(rect.sx + rect.sw, label).toBeLessThanOrEqual(size);
+        expect(rect.sy + rect.sh, label).toBeLessThanOrEqual(size);
+      }
+    }
+  });
+
 const pngHeader = (width, height) => {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -563,6 +584,39 @@ describe('canonical image cache', () => {
       expect(result.status).toBe('refused');
       expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
       expect(decode.mock.calls.length).toBe(decodesBefore); // no decode was started
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('keeps the most recently used entry when the cap forces an eviction', async () => {
+    // a, b, then a again: a is now the most recently used, so the next entry evicts b.
+    const created = [];
+    const cache = createCanonicalImageCache({
+      limitBytes: 2 * decodedImageBytes(10, 10),
+      decode: decodeHook({
+        picture: () => {
+          const image = bitmap(10, 10);
+          created.push(image);
+          return { bitmap: image, width: 10, height: 10 };
+        },
+      }),
+    });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' }); // promotes a
+      await cache.ensure([descriptor({ assetId: 'c', frame })], ten, { sessionKey: 's' }); // evicts b
+      expect(created[1].close).not.toHaveBeenCalled(); // retired, not closed mid-paint
+      await cache.ensure([], ten, { sessionKey: 's' }); // flush
+      expect(created[1].close).toHaveBeenCalledTimes(1);
+      expect(created[0].close).not.toHaveBeenCalled();
+      expect(cache.getStats().entries).toBe(2);
+      const again = await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      expect(again.handles.get('pic-1')).toBe(created[0]); // a was not re-decoded
+      expect(created).toHaveLength(3);
     } finally {
       cache.dispose();
     }

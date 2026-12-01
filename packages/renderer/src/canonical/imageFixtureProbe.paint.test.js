@@ -18,10 +18,10 @@ const xml = {
 };
 
 const FRAME = { x: 914400, y: 914400, width: 3048000, height: 1714500 };
-const pic = ({ rid = 'rId2', frame = FRAME, fill = '<a:stretch><a:fillRect/></a:stretch>', blipKids = '', spPrExtra = '', prst = 'rect', style = '', ph = '', media = 'opaque.png', rel = '../media/opaque.png' } = {}) => ({
+const pic = ({ rid = 'rId2', frame = FRAME, xfrmAttrs = '', fill = '<a:stretch><a:fillRect/></a:stretch>', blipKids = '', spPrExtra = '', prst = 'rect', style = '', ph = '', media = 'opaque.png', rel = '../media/opaque.png' } = {}) => ({
   xml: `<p:sld ${NS}>${tree(`<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="Fixture"/><p:cNvPicPr/><p:nvPr>${ph}</p:nvPr></p:nvPicPr>`
     + `<p:blipFill><a:blip r:embed="${rid}">${blipKids}</a:blip>${fill}</p:blipFill>`
-    + `<p:spPr><a:xfrm><a:off x="${frame.x}" y="${frame.y}"/><a:ext cx="${frame.width}" cy="${frame.height}"/></a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${style}</p:pic>`)}</p:sld>`,
+    + `<p:spPr><a:xfrm${xfrmAttrs}><a:off x="${frame.x}" y="${frame.y}"/><a:ext cx="${frame.width}" cy="${frame.height}"/></a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${style}</p:pic>`)}</p:sld>`,
   rels: [[rid, 'image', rel]],
   media: { [media]: null },
 });
@@ -104,14 +104,32 @@ describe.each([1, 2])('fixture probe at DPR %i', dpr => {
     expect(near(at(40, 90), BLUE, EXACT)).toBe(true);
   });
 
-  it('applies the fixture crop and mirrors the fixture flips', async () => {
+  it('applies the fixture crop', async () => {
     const cropped = await paint(pic({ fill: '<a:srcRect l="10000" r="40000"/><a:stretch><a:fillRect/></a:stretch>' }), PNG, { dpr });
     expect(near(cropped.at(20, 90), BLUE, EXACT)).toBe(true);
     expect(near(cropped.at(300, 90), YELLOW, EXACT)).toBe(true);
-    const flipped = await paint(pic({ fill: '<a:stretch><a:fillRect/></a:stretch>', spPrExtra: '' }), PNG, { dpr });
-    expect(flipped.descriptor.flipH).toBe(false);
-    const flips = await loadPicture(pic(), PNG);
-    expect(flips.descriptor.flipH).toBe(false);
+  });
+
+  it('mirrors a flipped fixture and carries its rotation', async () => {
+    // The descriptor is read from the package, and the painter mirrors about the frame.
+    const horizontal = await paint(pic({ xfrmAttrs: ' flipH="1"' }), PNG, { dpr });
+    expect(horizontal.descriptor.flipH).toBe(true);
+    expect(horizontal.descriptor.flipV).toBe(false);
+    expect(near(horizontal.at(40, 90), RED, EXACT)).toBe(true);
+    expect(near(horizontal.at(280, 90), BLUE, EXACT)).toBe(true);
+
+    // Vertical bands cannot show a vertical flip, so this one paints horizontal bands.
+    const bands = bandRaster(160, 90, ['#1f4fd8', '#f2b705', '#e2492a'], 'image/png', (context, width, height, colours) => colours.forEach((colour, index) => {
+      context.fillStyle = colour;
+      context.fillRect(0, Math.round((height * index) / colours.length), width, Math.ceil(height / colours.length));
+    }));
+    const vertical = await paint(pic({ xfrmAttrs: ' flipV="1"' }), bands, { dpr });
+    expect(vertical.descriptor.flipV).toBe(true);
+    expect(near(vertical.at(160, 10), RED, EXACT)).toBe(true);
+    expect(near(vertical.at(160, 170), BLUE, EXACT)).toBe(true);
+
+    const rotated = await paint(pic({ xfrmAttrs: ' rot="16200000"' }), PNG, { dpr });
+    expect(rotated.descriptor.frame.rotation).toBe(270);
   });
 
   it('paints the JPEG fixture', async () => {
