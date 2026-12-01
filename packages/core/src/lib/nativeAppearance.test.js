@@ -865,6 +865,21 @@ describe('native image appearance proofs', () => {
     expect(isNativeImageAppearanceValid(withProof(rotated))).toBe(true);
   });
 
+  it('refuses a frame whose far edge overflows the safe integer range', () => {
+    // The renderer's shared geometry rule refuses such a rectangle; the proof must refuse it too, or
+    // a proof and its consumer disagree about the same object.
+    const overflowingX = imageObject();
+    overflowingX.geometry = { x: Number.MAX_SAFE_INTEGER, y: 0, width: 2, height: 1000, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(overflowingX))).toBe(false);
+    const overflowingY = imageObject();
+    overflowingY.geometry = { x: 0, y: Number.MAX_SAFE_INTEGER, width: 1000, height: 2, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(overflowingY))).toBe(false);
+    // One unit below the edge is still a representable rectangle.
+    const atEdge = imageObject();
+    atEdge.geometry = { x: Number.MAX_SAFE_INTEGER - 1, y: 0, width: 1, height: 1000, rotation: 0 };
+    expect(isNativeImageAppearanceValid(withProof(atEdge))).toBe(true);
+  });
+
   it('requires a positive finite frame and a finite rotation', () => {
     const cases = [
       item => { item.geometry.width = 0; },

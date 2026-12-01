@@ -377,6 +377,9 @@ export function isNativeImageAppearanceValid(object) {
   const geometry = object.geometry;
   if (!record(geometry) || !['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(geometry[key]))) return false;
   if (geometry.width <= 0 || geometry.height <= 0) return false;
+  // The far edge has to be representable too: the renderer's shared geometry rule refuses an
+  // overflowing rectangle, and a proof must not admit what its consumer refuses.
+  if (!Number.isSafeInteger(geometry.x + geometry.width) || !Number.isSafeInteger(geometry.y + geometry.height)) return false;
   return geometry.rotation === undefined || Number.isFinite(geometry.rotation);
 }
 
