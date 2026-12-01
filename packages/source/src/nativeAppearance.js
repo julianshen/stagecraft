@@ -692,16 +692,23 @@ const cropPercent = (rect, key) => {
 };
 // A blipFill chooses one fill: stretch is the only admitted one, so any other child refuses.
 const BLIP_FILL_CHILDREN = ['blip', 'srcRect', 'stretch', 'extLst'];
-// Extension lists are opaque to this projector, so only the URI PowerPoint writes for local DPI
-// metadata is tolerated, and only when it carries no markup. svgBlip and anything unknown refuse:
-// PowerPoint would draw the SVG while we would draw the PNG fallback.
-const HARMLESS_EXTENSIONS = new Set(['{28A0092B-C50C-407E-A947-70E740481C1C}']); // useLocalDpi
-const harmlessExtensionList = extLst => {
-  const entries = children(extLst);
-  return entries.every(entry => is(entry, 'a', 'ext')
-    && HARMLESS_EXTENSIONS.has(entry.getAttribute('uri'))
-    && children(entry).length === 0);
+// Extension lists are opaque to this projector, so only the one extension PowerPoint writes for
+// local DPI metadata is tolerated, and only in the shape PowerPoint writes it: a single
+// a14:useLocalDpi carrying a boolean val. svgBlip and anything unknown refuse — PowerPoint would
+// draw the SVG while we would draw the PNG fallback.
+const LOCAL_DPI_URI = '{28A0092B-C50C-407E-A947-70E740481C1C}';
+const A14_NAMESPACE = 'http://schemas.microsoft.com/office/drawing/2010/main';
+const localDpiExtension = entry => {
+  const kids = children(entry);
+  if (kids.length !== 1) return false;
+  const [value] = kids;
+  return value.namespaceURI === A14_NAMESPACE
+    && value.localName === 'useLocalDpi'
+    && onOff(value.getAttribute('val')) !== null;
 };
+const harmlessExtensionList = extLst => children(extLst).every(entry => is(entry, 'a', 'ext')
+  && entry.getAttribute('uri') === LOCAL_DPI_URI
+  && localDpiExtension(entry));
 const extensionListsHarmless = node => {
   const lists = children(node).filter(item => is(item, 'a', 'extLst'));
   return lists.every(harmlessExtensionList);

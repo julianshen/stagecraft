@@ -1579,16 +1579,29 @@ describe('picture appearance projection', () => {
     }
   });
 
-  it('admits only known-harmless blip extension URIs', async () => {
-    const svgBlip = '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId2"/></a:ext></a:extLst>';
-    const unknown = '<a:extLst><a:ext uri="{11111111-2222-3333-4444-555555555555}"/></a:extLst>';
-    const useLocalDpi = '<a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"/></a:extLst>';
-    for (const [name, kids] of Object.entries({ 'svg blip': svgBlip, 'unknown ext': unknown })) {
+  const A14 = 'http://schemas.microsoft.com/office/drawing/2010/main';
+  const localDpiExt = (inner = `<a14:useLocalDpi xmlns:a14="${A14}" val="0"/>`) =>
+    `<a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}">${inner}</a:ext></a:extLst>`;
+
+  it('admits exactly the useLocalDpi extension PowerPoint writes', async () => {
+    const admitted = await pictureFixture(picture({ blipKids: localDpiExt() }));
+    expect(isNativeImageAppearanceValid(imageObject(admitted))).toBe(true);
+  });
+
+  it('refuses every other extension, and useLocalDpi markup it cannot prove', async () => {
+    const cases = {
+      'svg blip': '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId2"/></a:ext></a:extLst>',
+      'unknown ext': '<a:extLst><a:ext uri="{11111111-2222-3333-4444-555555555555}"/></a:extLst>',
+      'useLocalDpi without its value element': '<a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"/></a:extLst>',
+      'useLocalDpi with two children': localDpiExt(`<a14:useLocalDpi xmlns:a14="${A14}" val="0"/><a14:useLocalDpi xmlns:a14="${A14}" val="1"/>`),
+      'useLocalDpi in the wrong namespace': localDpiExt('<a:useLocalDpi val="0"/>'),
+      'useLocalDpi with an unprovable value': localDpiExt(`<a14:useLocalDpi xmlns:a14="${A14}" val="maybe"/>`),
+      'useLocalDpi with unexpected markup': localDpiExt(`<a14:useLocalDpi xmlns:a14="${A14}" val="0"/><a14:other xmlns:a14="${A14}"/>`),
+    };
+    for (const [name, kids] of Object.entries(cases)) {
       const session = await pictureFixture(picture({ blipKids: kids }));
       expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
     }
-    const admitted = await pictureFixture(picture({ blipKids: useLocalDpi }));
-    expect(isNativeImageAppearanceValid(imageObject(admitted))).toBe(true);
   });
 
   it('admits only rect pictures without a visible outline', async () => {
