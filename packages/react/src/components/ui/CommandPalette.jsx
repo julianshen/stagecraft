@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import { menuRowClass } from '../../ui/menu-parts.jsx';
 
 // ⌘K command palette: a filterable list of the editor commands that apply
 // right now (from lib/commands.js). ↑/↓ move the highlight, Enter or a click
@@ -26,9 +27,9 @@ export function CommandPalette({ getCommands, onClose }) {
   };
 
   return (
-    <div className="modal-backdrop palette-backdrop" onClick={onClose}>
-      <div className="modal small palette" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
-        <div className="palette-search">
+    <div className="modal-backdrop palette-backdrop bg-foreground/40 backdrop-blur-[2px]" onClick={onClose}>
+      <div className="modal small palette w-[560px] rounded-lg border border-border bg-popover p-0 shadow-lg" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
+        <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground">
           <Icon name="search" size={13} />
           <input
             ref={inputRef}
@@ -42,15 +43,15 @@ export function CommandPalette({ getCommands, onClose }) {
             onKeyDown={onKeyDown}
           />
         </div>
-        <ul className="palette-list" id={listId} role="listbox">
-          {commands.length === 0 && <li className="palette-empty">No matching commands</li>}
+        <ul className="palette-list max-h-[320px] overflow-auto p-1.5" id={listId} role="listbox">
+          {commands.length === 0 && <li className="palette-empty px-2 py-3 text-[12.5px] text-muted-foreground">No matching commands</li>}
           {commands.map((c, i) => (
             <li
               key={c.id}
               id={`${paletteId}-${c.id}`}
               role="option"
               aria-selected={i === current}
-              className={`ctx-item${i === current ? ' active' : ''}`}
+              className={`ctx-item ${menuRowClass(i === current)}`}
               onMouseEnter={() => setActive(i)}
               onClick={() => run(c)}
             >

@@ -1,5 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { IconButton } from '../../ui/Primitives.jsx';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { MenuIconTile, MenuSectionLabel, menuRowClass, menuRowDescriptionClass } from '../../../ui/menu-parts.jsx';
 
 const COMPONENT_GROUPS = [
   {
@@ -24,39 +27,35 @@ const COMPONENT_GROUPS = [
   },
 ];
 
+/** Insert-component picker. Radix Popover supplies the focus trap, Escape and aria-expanded. */
 export default function ComponentMenu({ onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`iconbtn${open ? ' active' : ''}`} title="Components" onClick={() => setOpen(v => !v)}>
-        <Icon name="component" size={14} />
-      </button>
-      {open && (
-        <div className="cmp-pop">
-          <div className="tsp-label" style={{ textAlign: 'left', marginBottom: 6 }}>Insert component</div>
-          {COMPONENT_GROUPS.map(g => (
-            <div key={g.group} className="cmp-group">
-              <div className="cmp-group-label">{g.group}</div>
-              {g.items.map(it => (
-                <button key={it.id} className="cmp-item" onClick={() => { onPick && onPick(it.id); setOpen(false); }}>
-                  <span className="cmp-ic"><Icon name={it.icon} size={14} /></span>
-                  <span className="cmp-meta">
-                    <span className="cmp-name">{it.label}</span>
-                    <span className="cmp-desc">{it.desc}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <IconButton name="component" title="Components" active={open} aria-haspopup="menu" aria-expanded={open} />
+      </PopoverTrigger>
+      <PopoverContent className="menu-pop w-[264px]">
+        <div className="px-2 pb-1 pt-1 text-[13px] font-semibold text-foreground">Insert component</div>
+        {COMPONENT_GROUPS.map(group => (
+          <div key={group.group} className="cmp-group">
+            <MenuSectionLabel>{group.group}</MenuSectionLabel>
+            {group.items.map(item => (
+              <button
+                key={item.id}
+                className={`${menuRowClass()} cmp-item h-auto items-start py-1`}
+                onClick={() => { onPick && onPick(item.id); setOpen(false); }}
+              >
+                <MenuIconTile><Icon name={item.icon} size={14} /></MenuIconTile>
+                <span className="cmp-meta flex min-w-0 flex-col">
+                  <span className="cmp-name text-[12.5px] font-medium text-foreground">{item.label}</span>
+                  <span className={`cmp-desc ${menuRowDescriptionClass}`}>{item.desc}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

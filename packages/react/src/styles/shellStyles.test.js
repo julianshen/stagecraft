@@ -75,14 +75,15 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const uiCss = readCss('packages/react/src/styles/ui.css');
     expect(uiCss).toContain('.focus-visible\\:outline-ring:focus-visible');
     expect(uiCss).toContain('outline-color: var(--sc-ring)');
+    // Menu rows (context menu, popovers, palette) moved to the shared row vocabulary, which carries the
+    // ring itself — asserted here so the contract cannot silently lose it.
+    const menuParts = readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8');
+    expect(menuParts).toContain('focus-visible:outline-2');
+    expect(menuParts).toContain('focus-visible:outline-ring');
     const requiredSelectors = [
       '.inspector-tabs button',
       '.seg button',
       '.menu-item',
-      '.ctx-item',
-      '.theme-opt',
-      '.text-opt',
-      '.cmp-item',
       '.chip',
       '.slide-thumb',
       '.sorter-card',

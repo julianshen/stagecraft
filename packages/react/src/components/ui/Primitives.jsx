@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
+import { menuRowClass } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -45,7 +46,7 @@ export function Button({ children, variant = 'ghost', size, icon, kbd, style, cl
   );
 }
 
-export function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false }) {
+export function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false, ...rest }) {
   const label = soon ? `${title} — coming soon` : title;
   return (
     <UiButton
@@ -66,6 +67,7 @@ export function IconButton({ name, active, title, size = 14, onClick, style, dis
       aria-disabled={soon || undefined}
       style={style}
       disabled={disabled}
+      {...rest}
     >
       <Icon name={name} size={size} />
     </UiButton>
@@ -157,18 +159,67 @@ export function ScaledSlide({ children, fit = 'contain', className = '', style }
   );
 }
 
-// ---------------- Tooltip-ish title menu ----------------
+// ---------------- Context menu ----------------
+// A positioned menu (the caller owns the click point), with the semantics a hand-rolled list usually
+// lacks: role=menu/menuitem, arrow + Home/End + Enter navigation, Escape, focus moved in on open and
+// returned on close. Rows use the shared menu vocabulary so the context menu hovers like every other
+// menu (it used to be the only one with a solid accent fill).
 export function Menu({ items, style, onClose }) {
+  const ref = useRef(null);
+  const returnTo = useRef(null);
+  const [active, setActive] = useState(() => items.findIndex(it => it && it !== '-' && !it.header));
+  const actionable = items.map((it, i) => (it && it !== '-' && !it.header ? i : -1)).filter(i => i >= 0);
+
+  useEffect(() => {
+    returnTo.current = document.activeElement;
+    ref.current?.focus({ preventScroll: true });
+    return () => { if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true }); };
+  }, []);
+
+  const step = (from, delta) => {
+    if (actionable.length === 0) return;
+    const at = actionable.indexOf(from);
+    const next = at < 0 ? (delta > 0 ? 0 : actionable.length - 1) : (at + delta + actionable.length) % actionable.length;
+    setActive(actionable[next]);
+  };
+
+  const onKeyDown = event => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); step(active, 1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); step(active, -1); }
+    else if (event.key === 'Home') { event.preventDefault(); setActive(actionable[0] ?? -1); }
+    else if (event.key === 'End') { event.preventDefault(); setActive(actionable[actionable.length - 1] ?? -1); }
+    else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const item = items[active];
+      if (item && item !== '-' && !item.header) { item.onClick && item.onClick(); onClose && onClose(); }
+    } else if (event.key === 'Escape') { event.preventDefault(); onClose && onClose(); }
+  };
+
   return (
-    <div className="ctx" style={style} onClick={e => e.stopPropagation()}>
+    <div
+      ref={ref}
+      className="ctx rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none"
+      role="menu"
+      tabIndex={-1}
+      style={style}
+      onClick={e => e.stopPropagation()}
+      onKeyDown={onKeyDown}
+    >
       {items.map((it, i) =>
-        it === '-' ? <div className="ctx-sep" key={i} /> :
-        it.header ? <div className="ctx-head" key={i}>{it.header}</div> :
-        <div key={i} className="ctx-item" onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}>
-          {it.icon && <span className="ico"><Icon name={it.icon} size={13} /></span>}
-          <span className="lbl">{it.label}</span>
-          {it.kbd && <span className="kbd">{it.kbd}</span>}
-        </div>
+        it === '-' ? <div role="separator" className="ctx-sep my-1 h-px bg-border" key={i} /> :
+        it.header ? <div className="ctx-head px-2 pb-1 pt-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground" key={i}>{it.header}</div> :
+        <div
+          key={i}
+          role="menuitem"
+          tabIndex={-1}
+          className={`ctx-item ${menuRowClass(i === active)}`}
+          onMouseEnter={() => setActive(i)}
+          onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}
+        >
+          {it.icon && <span className="ico shrink-0 text-muted-foreground"><Icon name={it.icon} size={13} /></span>}
+          <span className="lbl flex-1">{it.label}</span>
+          {it.kbd && <span className="kbd ml-3">{it.kbd}</span>}
+        </div>,
       )}
     </div>
   );

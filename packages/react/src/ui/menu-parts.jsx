@@ -1,0 +1,45 @@
+import React from 'react';
+
+import { cn } from './utils.js';
+
+/**
+ * The row vocabulary shared by every menu, popover and the command palette.
+ *
+ * Before UI-SHADCN there were three hover languages in three adjacent menus (solid accent fill in the
+ * context menu, an accent wash in the component menu, plain grey in the theme menu). These helpers make
+ * one: hover/focus = `bg-accent` + full-contrast text, selected = `bg-accent-wash` + accent text, and the
+ * brand accent fill is reserved for primary actions.
+ */
+export const menuRowClass = (selected = false) => cn(
+  'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-[12.5px] text-foreground outline-none',
+  'transition-colors hover:bg-accent focus-visible:bg-accent data-[highlighted]:bg-accent',
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+  selected && 'bg-accent-wash text-primary hover:bg-accent-wash',
+);
+
+export const menuRowDescriptionClass = 'text-[11px] leading-4 text-muted-foreground';
+
+export function MenuSectionLabel({ className, children }) {
+  return (
+    <div className={cn('px-2 pb-1 pt-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground', className)}>
+      {children}
+    </div>
+  );
+}
+
+export function MenuKbd({ children }) {
+  return <span className="ml-auto font-mono text-[10.5px] text-muted-foreground">{children}</span>;
+}
+
+export function MenuSeparator() {
+  return <div role="separator" className="my-1 h-px bg-border" />;
+}
+
+/** An icon tile in a two-line menu row: 20 px glyph on the muted surface, never an accent fill. */
+export function MenuIconTile({ children }) {
+  return (
+    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+      {children}
+    </span>
+  );
+}

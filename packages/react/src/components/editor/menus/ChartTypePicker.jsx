@@ -1,8 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
 import { CHART_TYPES, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { MenuSectionLabel } from '../../../ui/menu-parts.jsx';
 
 // An icon per pickable type; the list and labels come from chartSpec.
 const ICONS = {
@@ -15,31 +17,28 @@ const PICKER_TYPES = CHART_TYPES.map((id) => ({ id, label: CHART_TYPE_LABELS[id]
 
 export default function ChartTypePicker({ onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add chart" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(v => !v)}>
-        <Icon name="chart-bar" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
-      </Button>
-      {open && (
-        <div className="ctp-pop">
-          <div className="tsp-label">Chart type</div>
-          <div className="ctp-grid">
-            {PICKER_TYPES.map(ct => (
-              <button key={ct.id} className="ctp-cell" onClick={() => { onPick && onPick(ct.id); setOpen(false); }}>
-                <svg viewBox="0 0 24 24" width="38" height="38">{ct.draw}</svg>
-                <span>{ct.label}</span>
-              </button>
-            ))}
-          </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add chart" aria-expanded={open} aria-haspopup="menu">
+          <Icon name="chart-bar" size={14} /> <Icon name="chevron-down" size={11} className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="ctp-pop w-[268px]">
+        <MenuSectionLabel>Chart type</MenuSectionLabel>
+        <div className="ctp-grid grid grid-cols-2 gap-1">
+          {PICKER_TYPES.map(chart => (
+            <button
+              key={chart.id}
+              className="ctp-cell flex flex-col items-center gap-1 rounded-md border border-border px-2 py-3 text-[12px] text-foreground outline-none transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              onClick={() => { onPick && onPick(chart.id); setOpen(false); }}
+            >
+              <svg viewBox="0 0 24 24" width="32" height="32">{chart.draw}</svg>
+              <span>{chart.label}</span>
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

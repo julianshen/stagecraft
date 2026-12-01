@@ -34,8 +34,8 @@ export default function TableSizePicker({ onPick }) {
         <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
       </Button>
       {open && (
-        <div className="tsp-pop" onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}>
-          <div className="tsp-label">{label}</div>
+        <div className="tsp-pop menu-pop rounded-lg border border-border bg-popover p-1.5 shadow-lg" onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}>
+          <div className="tsp-label px-2 pb-1 pt-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">{label}</div>
           <div
             className="tsp-grid"
             onMouseDown={() => setDragging(true)}
