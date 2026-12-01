@@ -9,7 +9,7 @@ import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '
 import { buildCanonicalScene, canonicalInlineTextMetrics, layoutCanonicalTextBody, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
-import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import '../PresentationEditor.css';
 
@@ -270,6 +270,7 @@ describe('Konva inline text editing', () => {
       const sceneResult = buildCanonicalScene(document, document.slides[0].id);
       expect(sceneResult.status).toBe('ready');
       await waitForKonvaCanvas(view.container, sceneResult.scene);
+      expect(view.container.querySelector('[data-konva-rulers]')).toBeTruthy();
       const Konva = (await import('konva/lib/Core.js')).default;
       const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
       await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0));
@@ -295,8 +296,10 @@ describe('Konva inline text editing', () => {
     const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
     try {
       await waitForKonvaCanvas(view.container, sceneResult.scene);
+      expect(view.container.querySelector('[data-konva-rulers]')).toBeTruthy();
       const Konva = (await import('konva/lib/Core.js')).default;
-      const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
+      const stage = getStageForContainer(Konva, view.container);
+      const objectNode = stage.findOne('.text-1');
       let before;
       await waitFor(() => {
         before = readCanvasInkBox(objectNode);
@@ -718,7 +721,7 @@ describe('Konva inline text editing', () => {
       viewport.scrollLeft = 200;
       viewport.scrollTop = 100;
       fireEvent.scroll(viewport);
-      await waitFor(() => expect(stage.x()).toBe(-200));
+      await waitFor(() => expect(stageOriginMatchesPaper(stage, view.container)).toBe(true));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const scrolledEditor = await screen.findByRole('textbox', { name: 'Edit text' });
       await waitFor(() => {
@@ -1338,8 +1341,7 @@ describe('Konva inline text editing', () => {
       const stage = getStageForContainer(Konva, view.container);
       const node = stage.findOne('.text-1');
       await waitFor(() => {
-        expect(stage.x()).toBe(-viewport.scrollLeft);
-        expect(stage.y()).toBe(-viewport.scrollTop);
+        expect(stageOriginMatchesPaper(stage, view.container)).toBe(true);
       });
       const afterRect = inline.closest('.stagecraft-konva-inline-frame')?.getBoundingClientRect() ?? inline.getBoundingClientRect();
       const nodeRect = node.getClientRect();
@@ -1450,7 +1452,8 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(540));
+      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100, true).stageHeight));
       const node = stage.findOne('.text-1');
       const point = node.getAbsoluteTransform().point({ x: node.width() - 12, y: node.height() - 12 });
       const layerCanvases = [...stage.container().querySelectorAll('canvas')];
@@ -1491,7 +1494,8 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(540));
+      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100, true).stageHeight));
       const node = stage.findOne('.text-1');
       stage.draw();
       await waitFor(() => expect(readCanvasInkBox(node).count).toBeGreaterThan(0));

@@ -2,8 +2,11 @@ import { Component, useLayoutEffect, useRef, useState } from 'react';
 import InlineRunEditor from '../InlineRunEditor.jsx';
 import KonvaStage from './KonvaStage.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
+import KonvaRulers from './KonvaRulers.jsx';
+import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import { resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
+import { readGeneralSettings } from '../lib/generalSettings.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -28,6 +31,7 @@ class KonvaErrorBoundary extends Component {
 
 export default function KonvaSurfaceShell({
   scene,
+  showRulers: showRulersOverride,
   revision,
   ownerKey,
   policyKey,
@@ -54,6 +58,8 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
+  const [settingShowRulers] = useState(() => readGeneralSettings().showRulers);
+  const showRulers = showRulersOverride ?? settingShowRulers;
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
@@ -73,7 +79,8 @@ export default function KonvaSurfaceShell({
     };
   }, []);
 
-  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 });
+  const rulerGutter = showRulers ? RULER_GUTTER_PX : 0;
+  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 }, rulerGutter);
   const inlineNode = inlineEdit ? scene.nodes.find(candidate => candidate.id === inlineEdit.objectId) : null;
   const inlineBody = inlineNode?.paint?.text?.body;
   const inlineTheme = inlineNode?.paint?.text?.theme;
@@ -136,7 +143,23 @@ export default function KonvaSurfaceShell({
         </div>
       </div>
       <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
-        <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
+        <div
+          className={`stagecraft-konva-scroll-spacer${showRulers ? ' has-rulers' : ''}`}
+          style={{
+            width: `${layout.spacerWidth}px`,
+            height: `${layout.spacerHeight}px`,
+            '--konva-ruler-gutter': `${rulerGutter}px`,
+          }}
+        >
+          {showRulers && <KonvaRulers
+            sceneWidth={scene.width}
+            sceneHeight={scene.height}
+            scale={layout.scale}
+            paperLeft={layout.paperLeft}
+            paperTop={layout.paperTop}
+            contentLeft={layout.contentLeft}
+            contentTop={layout.contentTop}
+          />}
           <div
             className="stagecraft-konva-paper-rect"
             aria-hidden="true"
@@ -147,7 +170,7 @@ export default function KonvaSurfaceShell({
               height: `${layout.slideHeight}px`,
             }}
           />
-          <div className="stagecraft-konva-stage-viewport stagecraft-konva-paper" style={{ width: `${layout.viewportWidth}px`, height: `${layout.viewportHeight}px`, touchAction: 'none' }}>
+          <div className="stagecraft-konva-stage-viewport" style={{ width: `${layout.contentViewportWidth}px`, height: `${layout.contentViewportHeight}px`, top: `${layout.contentTop}px`, left: `${layout.contentLeft}px`, touchAction: 'none' }}>
             <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
               <KonvaStage
                 scene={scene}
@@ -207,7 +230,7 @@ export default function KonvaSurfaceShell({
                 />
               </div>;
             })()}
-        </div>
+          </div>
       </div>
     </div>
   );

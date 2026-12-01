@@ -1,12 +1,79 @@
-import { waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
+import { createElement, Profiler } from 'react';
+import { expect } from 'vitest';
+import Konva from 'konva/lib/Core.js';
+import KonvaSurfaceShell from '../src/konva/KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from '../src/konva/stageViewportLayout.js';
+import { RULER_GUTTER_PX } from '../src/konva/rulerGeometry.js';
 
-export async function waitForKonvaCanvas(container, scene) {
+export function stageViewport(container) {
+  return container.querySelector('.stagecraft-konva-stage-viewport');
+}
+
+export function expectedStageLayout(container, scene, zoom, showRulers) {
+  const viewport = container.querySelector('[data-konva-scroll-viewport]');
+  if (!viewport) throw new Error('Expected a Konva scroll viewport');
+  return stageViewportLayout(zoom, scene, {
+    width: viewport.clientWidth,
+    height: viewport.clientHeight,
+  }, showRulers ? RULER_GUTTER_PX : 0);
+}
+
+export async function mountKonvaShell({
+  scene,
+  zoom = 100,
+  width = 480,
+  height = 320,
+  selectionId = 'target',
+  onSelect = () => {},
+  onMove = () => true,
+  onRender = () => {},
+  showRulers = true,
+  theme,
+  inlineEdit = null,
+} = {}) {
+  localStorage.removeItem('stagecraft.general');
+  const ownerKey = {};
+  const policyKey = {};
+  const shellProps = {
+    scene, revision: 0, ownerKey, policyKey, selectionId, zoom, showRulers, canMove: () => true, canRotate: () => true,
+    onSelect, onMove, inlineEdit,
+  };
+  const wrap = props => createElement('div', {
+    'data-testid': 'host',
+    className: theme ? 'stagecraft-editor' : undefined,
+    'data-theme': theme,
+    style: { position: 'relative', width, height },
+  }, createElement(Profiler, { id: 'konva-surface-shell', onRender }, createElement(KonvaSurfaceShell, { ...shellProps, ...props })));
+  const view = render(wrap({}));
+  const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
+  await waitFor(() => { if (!viewport) throw new Error('Konva scroll viewport not mounted'); });
+  const canvas = await waitFor(() => {
+    const found = view.container.querySelector('.stagecraft-konva-scroll-viewport canvas');
+    if (!found) throw new Error('Konva canvas not mounted');
+    return found;
+  });
+  const stage = getStageForContainer(Konva, view.container);
+  await waitFor(() => expect(stage?.getLayers().length).toBe(2));
+  return {
+    ...view,
+    scene,
+    showRulers,
+    viewport,
+    canvas,
+    stage,
+    host: view.getByTestId('host'),
+    shellProps,
+    rerenderShell: overrides => view.rerender(wrap(overrides)),
+  };
+}
+
+export async function waitForKonvaCanvas(container, scene, showRulers = true) {
   if (!scene || !Number.isFinite(scene.width) || !Number.isFinite(scene.height)) {
     throw new TypeError('waitForKonvaCanvas requires the rendered scene');
   }
   const canvas = await waitFor(() => {
-    const found = container.querySelector('.stagecraft-konva-paper canvas');
+    const found = container.querySelector('.stagecraft-konva-stage-viewport canvas, .stagecraft-konva-paper canvas');
     if (!found) throw new Error('Konva canvas not mounted');
     return found;
   }, { timeout: 5000 });
@@ -14,10 +81,7 @@ export async function waitForKonvaCanvas(container, scene) {
   const zoomInput = container.querySelector('input[aria-label="Zoom"]');
   if (viewport && zoomInput) {
     await waitFor(() => {
-      const layout = stageViewportLayout(Number(zoomInput.value) || 100, scene, {
-        width: viewport.clientWidth,
-        height: viewport.clientHeight,
-      });
+      const layout = expectedStageLayout(container, scene, Number(zoomInput.value) || 100, showRulers);
       const rect = canvas.getBoundingClientRect();
       if (Math.abs(rect.width - layout.stageWidth) > 1 || Math.abs(rect.height - layout.stageHeight) > 1) {
         throw new Error('Waiting for viewport-sized stage');
@@ -47,4 +111,11 @@ export function getStageForContainer(Konva, container) {
   const stage = Konva.stages.find(candidate => container.contains(candidate.content));
   if (!stage) throw new Error('Could not find Konva stage for container');
   return stage;
+}
+
+export function stageOriginMatchesPaper(stage, container) {
+  const paper = container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
+  const canvas = stage.container().getBoundingClientRect();
+  return Math.abs(stage.x() - (paper.left - canvas.left)) <= 1
+    && Math.abs(stage.y() - (paper.top - canvas.top)) <= 1;
 }

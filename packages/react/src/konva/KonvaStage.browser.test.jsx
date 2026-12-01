@@ -6,6 +6,7 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
 import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { RULER_GUTTER_PX } from './rulerGeometry.js';
 
 const PT = 12700;
 
@@ -269,14 +270,16 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
 
       rerender(
         <EditorProvider editor={editor}>
-          <PresentationEditor surface="konva" />
+          <PresentationEditor surface="konva" showRulers={true} />
         </EditorProvider>,
       );
       const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
       const konvaBox = konvaCanvas.getBoundingClientRect();
       const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
-      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, viewport.clientWidth))).toBeLessThanOrEqual(1);
-      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, viewport.clientHeight))).toBeLessThanOrEqual(1);
+      const contentWidth = Math.max(1, viewport.clientWidth - RULER_GUTTER_PX);
+      const contentHeight = Math.max(1, viewport.clientHeight - RULER_GUTTER_PX);
+      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, contentWidth))).toBeLessThanOrEqual(1);
+      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, contentHeight))).toBeLessThanOrEqual(1);
       expect(konvaCanvas.width).toBe(Math.round(konvaBox.width * (window.devicePixelRatio || 1)));
 
       rerender(
@@ -717,8 +720,8 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
       </EditorProvider>,
     );
     const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
-    const paper = container.querySelector('.stagecraft-konva-paper');
-    expect(getComputedStyle(paper).touchAction).toBe('none');
+    const stageViewport = container.querySelector('.stagecraft-konva-stage-viewport');
+    expect(getComputedStyle(stageViewport).touchAction).toBe('none');
 
     const { default: Konva } = await import('konva/lib/Core.js');
     const shapeNode = getStageForContainer(Konva, container).findOne('.r1');
