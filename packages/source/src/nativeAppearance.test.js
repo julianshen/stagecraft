@@ -1522,8 +1522,8 @@ describe('picture appearance projection', () => {
   const PNG = pngBytes(2, 2);
   // sniffImage wants the end-of-image marker; jpegBytes leaves it to the caller.
   const JPEG = new Uint8Array([...jpegBytes(2, 2), 0xff, 0xd9]);
-  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
-    `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+  const picture = ({ id = 2, xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
+    `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
     + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
     + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${extra}</p:pic>`;
   const pictureFixture = async (picXml, { media = { 'image1.png': PNG }, rel = [['rId2', 'image', '../media/image1.png']] } = {}) =>
@@ -1683,6 +1683,24 @@ describe('picture appearance projection', () => {
     // preset geometry carries no adjustments, and a bare stretch inherits the default fill.
     const session = await pictureFixture(picture({ fill: '<a:stretch/>', prst: 'rect' }).replace('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', '<a:prstGeom prst="rect"/>'));
     expect(imageObject(session)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
+  });
+
+  it('reads each picture asset its own EXIF orientation, once per asset', async () => {
+    // Two assets with different orientations on one slide: a cache keyed by anything but the asset
+    // would hand the second picture the first one's orientation.
+    const upright = new Uint8Array([...jpegBytes(2, 2), 0xff, 0xd9]);
+    const rotated = exifJpeg(6, { w: 2, h: 2 });
+    const slide = picture({ id: 2, blipAttrs: 'r:embed="rId2"' }) + picture({ id: 3, blipAttrs: 'r:embed="rId3"' });
+    const session = await pictureFixture(slide, {
+      media: { 'image1.jpg': upright, 'image2.jpg': rotated },
+      rel: [['rId2', 'image', '../media/image1.jpg'], ['rId3', 'image', '../media/image2.jpg']],
+    });
+    const pictures = session.document.slides[0].objects.filter(object => object.type === 'image');
+    expect(pictures.map(object => object.extensions.pptxImage.orientation)).toEqual([1, 6]);
+    // The same asset placed twice records the same orientation both times.
+    const twice = picture({ id: 2, blipAttrs: 'r:embed="rId3"' }) + picture({ id: 3, blipAttrs: 'r:embed="rId3"', xfrm: '<a:off x="0" y="0"/><a:ext cx="1828800" cy="1371600"/>' });
+    const repeated = await pictureFixture(twice, { media: { 'image2.jpg': rotated }, rel: [['rId3', 'image', '../media/image2.jpg']] });
+    expect(repeated.document.slides[0].objects.filter(object => object.type === 'image').map(object => object.extensions.pptxImage.orientation)).toEqual([6, 6]);
   });
 
   it('refuses a picture that inherits its frame from a placeholder', async () => {

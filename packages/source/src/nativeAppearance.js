@@ -612,7 +612,7 @@ function allPlaceholdersOrLists(node) {
 const EFFECT_TAGS = ['effectLst', 'effectDag', 'scene3d', 'sp3d'];
 const hiddenNode = (nvProps) => {
   const hidden = child(nvProps, 'p', 'cNvPr')?.getAttribute('hidden');
-  return hidden !== null && hidden !== undefined && onOff(hidden) !== false;
+  return hidden != null && onOff(hidden) !== false;
 };
 
 async function projectObject(document, object, slide, load) {
