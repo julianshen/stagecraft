@@ -96,7 +96,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           const isCollapsed = collapsed.has(sec.id);
           return (
           <React.Fragment key={sec.id}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 2 }}>
+            <div className="sec-row sticky top-0 z-10 flex w-full items-center gap-0.5 border-b border-border bg-muted py-1">
               {editingId === sec.id ? (
                 <input
                   autoFocus
@@ -116,13 +116,13 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   data-section-id={sec.id}
                   onClick={() => toggleSection(sec.id)}
                   aria-expanded={!isCollapsed}
-                  style={{ flex: 1, padding: '10px 4px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                  className="flex flex-1 cursor-pointer items-center justify-between px-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
-                  <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />
                     {String(si + 1).padStart(2, '0')} · {sec.name}
                   </span>
-                  <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10, color: 'var(--ink-4)' }}>{sec.slides.length}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{sec.slides.length}</span>
                 </button>
               )}
               {editingId !== sec.id && <>

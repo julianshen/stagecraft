@@ -161,8 +161,14 @@
 .stagecraft-editor .sticky, .stagecraft-presentation .sticky {
     position: sticky;
   }
+.stagecraft-editor .top-0, .stagecraft-presentation .top-0 {
+    top: 0px;
+  }
 .stagecraft-editor .isolate, .stagecraft-presentation .isolate {
     isolation: isolate;
+  }
+.stagecraft-editor .z-10, .stagecraft-presentation .z-10 {
+    z-index: 10;
   }
 .stagecraft-editor .z-50, .stagecraft-presentation .z-50 {
     z-index: 50;
@@ -228,6 +234,10 @@
     width: calc(var(--spacing) * 4);
     height: calc(var(--spacing) * 4);
   }
+.stagecraft-editor .size-5, .stagecraft-presentation .size-5 {
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
+  }
 .stagecraft-editor .size-6, .stagecraft-presentation .size-6 {
     width: calc(var(--spacing) * 6);
     height: calc(var(--spacing) * 6);
@@ -272,6 +282,9 @@
   }
 .stagecraft-editor .h-\[var\(--sc-control-h\)\], .stagecraft-presentation .h-\[var\(--sc-control-h\)\] {
     height: var(--sc-control-h);
+  }
+.stagecraft-editor .h-\[var\(--statusbar-h\)\], .stagecraft-presentation .h-\[var\(--statusbar-h\)\] {
+    height: var(--statusbar-h);
   }
 .stagecraft-editor .h-\[var\(--x\)\], .stagecraft-presentation .h-\[var\(--x\)\] {
     height: var(--x);
@@ -351,6 +364,9 @@
 .stagecraft-editor .transform, .stagecraft-presentation .transform {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
   }
+.stagecraft-editor .cursor-pointer, .stagecraft-presentation .cursor-pointer {
+    cursor: pointer;
+  }
 .stagecraft-editor .touch-none, .stagecraft-presentation .touch-none {
     touch-action: none;
   }
@@ -365,6 +381,9 @@
   }
 .stagecraft-editor .grid-cols-8, .stagecraft-presentation .grid-cols-8 {
     grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+.stagecraft-editor .grid-cols-\[1fr_auto_1fr\], .stagecraft-presentation .grid-cols-\[1fr_auto_1fr\] {
+    grid-template-columns: 1fr auto 1fr;
   }
 .stagecraft-editor .grid-cols-\[16px_1fr_auto\], .stagecraft-presentation .grid-cols-\[16px_1fr_auto\] {
     grid-template-columns: 16px 1fr auto;
@@ -381,8 +400,14 @@
 .stagecraft-editor .items-start, .stagecraft-presentation .items-start {
     align-items: flex-start;
   }
+.stagecraft-editor .justify-between, .stagecraft-presentation .justify-between {
+    justify-content: space-between;
+  }
 .stagecraft-editor .justify-center, .stagecraft-presentation .justify-center {
     justify-content: center;
+  }
+.stagecraft-editor .justify-end, .stagecraft-presentation .justify-end {
+    justify-content: flex-end;
   }
 .stagecraft-editor .gap-0\.5, .stagecraft-presentation .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
@@ -395,6 +420,9 @@
   }
 .stagecraft-editor .gap-2, .stagecraft-presentation .gap-2 {
     gap: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .gap-3, .stagecraft-presentation .gap-3 {
+    gap: calc(var(--spacing) * 3);
   }
 .stagecraft-editor .overflow-auto, .stagecraft-presentation .overflow-auto {
     overflow: auto;
@@ -554,6 +582,9 @@
 .stagecraft-editor .pb-2, .stagecraft-presentation .pb-2 {
     padding-bottom: calc(var(--spacing) * 2);
   }
+.stagecraft-editor .text-center, .stagecraft-presentation .text-center {
+    text-align: center;
+  }
 .stagecraft-editor .text-left, .stagecraft-presentation .text-left {
     text-align: left;
   }
@@ -612,6 +643,10 @@
 .stagecraft-editor .tracking-\[0\.04em\], .stagecraft-presentation .tracking-\[0\.04em\] {
     --tw-tracking: 0.04em;
     letter-spacing: 0.04em;
+  }
+.stagecraft-editor .tracking-\[0\.06em\], .stagecraft-presentation .tracking-\[0\.06em\] {
+    --tw-tracking: 0.06em;
+    letter-spacing: 0.06em;
   }
 .stagecraft-editor .whitespace-nowrap, .stagecraft-presentation .whitespace-nowrap {
     white-space: nowrap;
@@ -1106,10 +1141,6 @@
 .stagecraft-editor .size-1\.5 {
     width: calc(var(--spacing) * 1.5);
     height: calc(var(--spacing) * 1.5);
-  }
-.stagecraft-editor .size-5 {
-    width: calc(var(--spacing) * 5);
-    height: calc(var(--spacing) * 5);
   }
 .stagecraft-editor .size-\[5px\] {
     width: 5px;

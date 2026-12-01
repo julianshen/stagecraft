@@ -32,3 +32,12 @@ describe('StatusBar', () => {
     expect(screen.getByText(/Box · x 10 y 20 · w 30 h 40/)).toBeInTheDocument();
   });
 });
+
+describe('StatusBar accessible names', () => {
+  it('names every zoom control, so the only unnamed icon buttons in the app are gone', () => {
+    render(<StatusBar zoom={62} setZoom={() => {}} selected={null} />);
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Fit slide' })).toBeTruthy();
+  });
+});
