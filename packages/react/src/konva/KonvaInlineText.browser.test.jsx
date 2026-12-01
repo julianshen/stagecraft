@@ -300,7 +300,6 @@ describe('Konva inline text editing', () => {
       const objectNode = stage.findOne('.text-1');
       let before;
       await waitFor(() => {
-        stage.draw();
         before = readCanvasInkBox(objectNode);
         expect(before.count).toBeGreaterThan(0);
       });
@@ -311,7 +310,7 @@ describe('Konva inline text editing', () => {
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
       expect(editor.getSnapshot().revision).toBe(revision);
-      stage.draw();
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
       await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBe(before.count));
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
@@ -1453,7 +1452,7 @@ describe('Konva inline text editing', () => {
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
       const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
-      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100).stageHeight));
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100, true).stageHeight));
       const node = stage.findOne('.text-1');
       const point = node.getAbsoluteTransform().point({ x: node.width() - 12, y: node.height() - 12 });
       const layerCanvases = [...stage.container().querySelectorAll('canvas')];
@@ -1495,7 +1494,7 @@ describe('Konva inline text editing', () => {
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
       const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
-      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100).stageHeight));
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100, true).stageHeight));
       const node = stage.findOne('.text-1');
       stage.draw();
       await waitFor(() => expect(readCanvasInkBox(node).count).toBeGreaterThan(0));

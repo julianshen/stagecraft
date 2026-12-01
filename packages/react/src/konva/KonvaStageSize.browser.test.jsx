@@ -211,7 +211,7 @@ describe('Konva viewport-sized stage', () => {
       const stageRect = content.getBoundingClientRect();
       expect(view.stage.width()).toBe(240);
       expect(view.stage.height()).toBe(135);
-      const layout = expectedStageLayout(view.container, view.scene, 25);
+      const layout = expectedStageLayout(view.container, view.scene, 25, view.showRulers);
       expect(stageRect.left + stageRect.width / 2).toBeCloseTo(viewportRect.left + layout.contentLeft + layout.contentViewportWidth / 2, 0);
       expect(stageRect.top + stageRect.height / 2).toBeCloseTo(viewportRect.top + layout.contentTop + layout.contentViewportHeight / 2, 0);
     } finally {
@@ -229,7 +229,7 @@ describe('Konva viewport-sized stage', () => {
       const viewportRect = view.viewport.getBoundingClientRect();
       expect(paperRect.width).toBeCloseTo(240, 0);
       expect(paperRect.height).toBeCloseTo(135, 0);
-      const layout = expectedStageLayout(view.container, view.scene, 25);
+      const layout = expectedStageLayout(view.container, view.scene, 25, view.showRulers);
       expect(paperRect.left).toBeCloseTo(viewportRect.left + layout.paperLeft, 0);
       expect(paperRect.top).toBeCloseTo(viewportRect.top + layout.paperTop, 0);
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
@@ -244,13 +244,12 @@ describe('Konva viewport-sized stage', () => {
       expect(outsideTarget?.closest('[data-konva-scroll-viewport]')).toBe(view.viewport);
       expect(outsideTarget?.closest('.konvajs-content')).toBeNull();
       const canvas = view.container.querySelector('.konvajs-content canvas');
-      view.stage.draw();
       const context = canvas.getContext('2d');
       const canvasRect = canvas.getBoundingClientRect();
       const ratio = canvas.width / canvasRect.width;
       const insidePixelX = Math.floor((paperRect.left + paperRect.width / 2 - canvasRect.left) * ratio);
       const insidePixelY = Math.floor((paperRect.top + paperRect.height / 2 - canvasRect.top) * ratio);
-      expect(Array.from(context.getImageData(insidePixelX, insidePixelY, 1, 1).data)).toEqual([255, 255, 255, 255]);
+      await waitFor(() => expect(Array.from(context.getImageData(insidePixelX, insidePixelY, 1, 1).data)).toEqual([255, 255, 255, 255]));
     } finally {
       view.unmount();
     }
@@ -272,7 +271,7 @@ describe('Konva viewport-sized stage', () => {
       const paperRect = paper.getBoundingClientRect();
       const canvasRect = view.stage.container().getBoundingClientRect();
       const rulerContent = view.container.querySelector('.stagecraft-konva-stage-viewport').getBoundingClientRect();
-      const layout = expectedStageLayout(view.container, view.scene, zoom);
+      const layout = expectedStageLayout(view.container, view.scene, zoom, view.showRulers);
       expect(view.stage.width()).toBe(layout.stageWidth);
       expect(view.stage.height()).toBe(layout.stageHeight);
       expect(rulerContent.left).toBeCloseTo(view.viewport.getBoundingClientRect().left + layout.contentLeft, 0);
@@ -282,7 +281,6 @@ describe('Konva viewport-sized stage', () => {
       expect(canvasRect.right).toBeCloseTo(paperRect.right, 0);
       expect(canvasRect.bottom).toBeCloseTo(paperRect.bottom, 0);
 
-      view.stage.draw();
       const painted = view.container.querySelector('.konvajs-content canvas');
       const rect = painted.getBoundingClientRect();
       const ratio = painted.width / rect.width;
@@ -291,8 +289,10 @@ describe('Konva viewport-sized stage', () => {
       const row = Math.floor(rect.height * ratio / 2);
       const column = Math.floor(rect.width * ratio / 2);
       const context = painted.getContext('2d');
-      expect(context.getImageData(rightEdge, row, 1, 1).data[3]).toBe(255);
-      expect(context.getImageData(column, bottomEdge, 1, 1).data[3]).toBe(255);
+      await waitFor(() => {
+        expect(context.getImageData(rightEdge, row, 1, 1).data[3]).toBe(255);
+        expect(context.getImageData(column, bottomEdge, 1, 1).data[3]).toBe(255);
+      });
 
       const node = view.stage.findOne('.near-bottom-right');
       const point = node.getAbsolutePosition();
@@ -319,7 +319,7 @@ describe('Konva viewport-sized stage', () => {
       act(() => view.viewport.dispatchEvent(new Event('scroll')));
       await waitFor(() => {
         const paperRect = paper.getBoundingClientRect();
-        const layout = expectedStageLayout(view.container, view.scene, 400);
+        const layout = expectedStageLayout(view.container, view.scene, 400, view.showRulers);
         expect(paperRect.left).toBeCloseTo(viewportRect.left + layout.paperLeft - 500, 0);
         expect(paperRect.top).toBeCloseTo(viewportRect.top + layout.paperTop - 300, 0);
         expect(paperRect.left).toBeLessThan(viewportRect.left);
@@ -333,7 +333,6 @@ describe('Konva viewport-sized stage', () => {
       expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       const canvas = view.container.querySelector('.konvajs-content canvas');
       expect(canvas).toBeTruthy();
-      view.stage.draw();
       const canvasRect = canvas.getBoundingClientRect();
       const ratio = canvas.width / canvasRect.width;
       const hit = document.elementFromPoint(viewportRect.left + 8, viewportRect.top + 8);
@@ -341,7 +340,7 @@ describe('Konva viewport-sized stage', () => {
       expect(hit?.closest('.konvajs-content')).toBeNull();
       const pixelX = Math.floor((viewportRect.left + 40 - canvasRect.left) * ratio);
       const pixelY = Math.floor((viewportRect.top + 40 - canvasRect.top) * ratio);
-      expect(Array.from(canvas.getContext('2d').getImageData(pixelX, pixelY, 1, 1).data)).toEqual([255, 255, 255, 255]);
+      await waitFor(() => expect(Array.from(canvas.getContext('2d').getImageData(pixelX, pixelY, 1, 1).data)).toEqual([255, 255, 255, 255]));
     } finally {
       view.unmount();
     }

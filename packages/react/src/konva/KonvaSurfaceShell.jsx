@@ -31,6 +31,7 @@ class KonvaErrorBoundary extends Component {
 
 export default function KonvaSurfaceShell({
   scene,
+  showRulers: showRulersOverride,
   revision,
   ownerKey,
   policyKey,
@@ -57,7 +58,8 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const [{ showRulers }] = useState(readGeneralSettings);
+  const [defaultShowRulers] = useState(() => showRulersOverride === undefined ? readGeneralSettings().showRulers : undefined);
+  const showRulers = showRulersOverride ?? defaultShowRulers;
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;

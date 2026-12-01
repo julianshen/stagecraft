@@ -63,7 +63,7 @@
 .stagecraft-konva-rulers { display:contents; color:var(--ink-2,var(--stagecraft-presentation-text)); font-family:var(--f-mono,monospace); font-size:var(--konva-ruler-label-size); font-variant-numeric:tabular-nums; line-height:1; }
 .stagecraft-konva-ruler-horizontal,
 .stagecraft-konva-ruler-vertical,
-.stagecraft-konva-ruler-corner { position:sticky; z-index:4; overflow:hidden; pointer-events:none; background:var(--bg-2,var(--stagecraft-presentation-background)); }
+.stagecraft-konva-ruler-corner { position:sticky; z-index:4; overflow:hidden; pointer-events:auto; background:var(--bg-2,var(--stagecraft-presentation-background)); }
 .stagecraft-konva-ruler-horizontal { grid-column:2; grid-row:1; top:0; height:var(--konva-ruler-gutter); }
 .stagecraft-konva-ruler-vertical { grid-column:1; grid-row:2; left:0; width:var(--konva-ruler-gutter); }
 .stagecraft-konva-ruler-corner { grid-column:1; grid-row:1; top:0; left:0; width:var(--konva-ruler-gutter); height:var(--konva-ruler-gutter); }

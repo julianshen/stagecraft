@@ -32,24 +32,23 @@ function KonvaRulers({ sceneWidth, sceneHeight, scale, paperLeft, paperTop, cont
     <div
       className="stagecraft-konva-rulers"
       data-konva-rulers
-      aria-hidden="true"
       style={{
         '--konva-ruler-gutter': `${RULER_GUTTER_PX}px`,
         '--konva-ruler-label-size': `${RULER_LABEL_FONT_SIZE_PX}px`,
         '--konva-ruler-pixel-scale': `${1 / ratio}`,
       }}
     >
-      <div className="stagecraft-konva-ruler-horizontal" data-konva-ruler="horizontal">
+      <div className="stagecraft-konva-ruler-horizontal" data-konva-ruler="horizontal" aria-hidden="true">
         <div className="stagecraft-konva-ruler-track stagecraft-konva-ruler-track-x" style={{ width: `${sceneWidth * scale}px` }}>
           <RulerTicks axis="x" ticks={horizontalTicks} scale={scale} ratio={ratio} origin={paperLeft - contentLeft} />
         </div>
       </div>
-      <div className="stagecraft-konva-ruler-vertical" data-konva-ruler="vertical">
+      <div className="stagecraft-konva-ruler-vertical" data-konva-ruler="vertical" aria-hidden="true">
         <div className="stagecraft-konva-ruler-track stagecraft-konva-ruler-track-y" style={{ height: `${sceneHeight * scale}px` }}>
           <RulerTicks axis="y" ticks={verticalTicks} scale={scale} ratio={ratio} origin={paperTop - contentTop} />
         </div>
       </div>
-      <div className="stagecraft-konva-ruler-corner" data-konva-ruler="corner" />
+      <div className="stagecraft-konva-ruler-corner" data-konva-ruler="corner" aria-hidden="true" />
     </div>
   );
 }

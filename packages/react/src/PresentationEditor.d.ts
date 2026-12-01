@@ -43,6 +43,8 @@ export type PresentationSurfaceOutcome = {
 };
 export interface PresentationCanvasProps extends RegionProps {
   surface?: PresentationSurface;
+  /** Show Konva canvas rulers. When omitted, the General setting is used. */
+  showRulers?: boolean;
   onSurfaceChange?: (outcome: PresentationSurfaceOutcome) => void;
 }
 
@@ -118,6 +120,8 @@ export interface PresentationEditorProps extends RegionProps, Omit<PresentationE
   onDeckSelect?: (id: string) => void;
   renderToolbar?: () => ReactNode;
   surface?: PresentationSurface;
+  /** Show Konva canvas rulers. When omitted, the General setting is used. */
+  showRulers?: boolean;
   onSurfaceChange?: (outcome: PresentationSurfaceOutcome) => void;
 }
 

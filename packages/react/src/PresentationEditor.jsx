@@ -976,6 +976,7 @@ export function PresentationCanvas({
   className = '',
   style,
   surface = 'svg',
+  showRulers,
   onSurfaceChange,
 }) {
   const ui = usePresentationEditor(),
@@ -1574,6 +1575,7 @@ export function PresentationCanvas({
     {!ui.canonical ? <p role="alert">PresentationEditor requires a canonical v1 document (schemaVersion 1, emu units).</p> : !ui.activeSlide ? <p>No slides. Add a slide to begin.</p> : konvaActive ? (
       <KonvaShell
         scene={sceneResult.scene}
+        showRulers={showRulers}
         revision={ui.snapshot.revision}
         ownerKey={ownerKey}
         policyKey={policyKey}
@@ -2832,10 +2834,11 @@ export function PresentationEditor({
   onDeckSelect,
   renderToolbar,
   surface = 'svg',
+  showRulers,
   onSurfaceChange,
   className = '',
   style,
   ...providerProps
 }) {
-  return <PresentationEditorProvider {...providerProps}><section aria-label="Presentation editor" className={`stagecraft-presentation ${className}`} style={style}>{showToolbar && (renderToolbar ? renderToolbar() : <PresentationToolbar />)}<div className="stagecraft-presentation-workspace">{showDeckList && <DeckList items={decks} activeId={activeDeckId} onSelect={onDeckSelect} />} {showSlideList && <SlideList />}<PresentationCanvas surface={surface} onSurfaceChange={onSurfaceChange} />{showAttributePanel && <AttributePanel />}</div>{showNotesPanel && <NotesPanel />}</section></PresentationEditorProvider>;
+  return <PresentationEditorProvider {...providerProps}><section aria-label="Presentation editor" className={`stagecraft-presentation ${className}`} style={style}>{showToolbar && (renderToolbar ? renderToolbar() : <PresentationToolbar />)}<div className="stagecraft-presentation-workspace">{showDeckList && <DeckList items={decks} activeId={activeDeckId} onSelect={onDeckSelect} />} {showSlideList && <SlideList />}<PresentationCanvas surface={surface} showRulers={showRulers} onSurfaceChange={onSurfaceChange} />{showAttributePanel && <AttributePanel />}</div>{showNotesPanel && <NotesPanel />}</section></PresentationEditorProvider>;
 }

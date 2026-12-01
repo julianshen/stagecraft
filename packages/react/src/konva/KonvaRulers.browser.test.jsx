@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, waitFor } from '@testing-library/react';
-import { createDocument } from '@stagecraft/core/document';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { createEditor } from '@stagecraft/core/editor';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
+import { EditorProvider } from '../EditorProvider.jsx';
+import { PresentationEditor } from '../PresentationEditor.jsx';
 import { expectedStageLayout, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import '../PresentationEditor.css';
@@ -27,7 +30,7 @@ function makeScene() {
   return buildCanonicalScene(doc, 'ruler-slide').scene;
 }
 
-async function mount({ zoom = 100, showRulers, inlineEdit = null, width = 300, height = 220, theme = 'light', onRender = () => {} } = {}) {
+async function mount({ zoom = 100, showRulers = true, inlineEdit = null, width = 300, height = 220, theme = 'light', onRender = () => {} } = {}) {
   const scene = makeScene();
   return mountKonvaShell({ scene, zoom, showRulers, inlineEdit, width, height, theme, onRender, selectionId: 'ruler-text' });
 }
@@ -49,18 +52,21 @@ afterEach(() => {
 });
 
 describe('Konva canvas rulers', () => {
-  it('reserves the fixed top and left gutters by default and removes them without shifting the canvas when disabled', async () => {
-    const enabled = await mount();
+  it('reserves fixed gutters when enabled and removes them when disabled', async () => {
+    const enabled = await mount({ showRulers: true });
     try {
       const horizontal = enabled.container.querySelector('[data-konva-ruler="horizontal"]');
       const vertical = enabled.container.querySelector('[data-konva-ruler="vertical"]');
       const corner = enabled.container.querySelector('[data-konva-ruler="corner"]');
       expect(horizontal && vertical && corner).toBeTruthy();
+      expect(horizontal).toHaveAttribute('aria-hidden', 'true');
+      expect(vertical).toHaveAttribute('aria-hidden', 'true');
+      expect(corner).toHaveAttribute('aria-hidden', 'true');
       const viewportRect = enabled.viewport.getBoundingClientRect();
       expect(horizontal.getBoundingClientRect().top).toBe(viewportRect.top);
       expect(vertical.getBoundingClientRect().left).toBe(viewportRect.left);
       const stageViewport = enabled.container.querySelector('.stagecraft-konva-stage-viewport');
-      const layout = expectedStageLayout(enabled.container, enabled.scene, 100);
+      const layout = expectedStageLayout(enabled.container, enabled.scene, 100, enabled.showRulers);
       expect(stageViewport.getBoundingClientRect().left).toBe(viewportRect.left + layout.contentLeft);
       expect(stageViewport.getBoundingClientRect().top).toBe(viewportRect.top + layout.contentTop);
       const paperRect = enabled.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
@@ -83,6 +89,32 @@ describe('Konva canvas rulers', () => {
       expect(stageOriginMatchesPaper(disabled.stage, disabled.container)).toBe(true);
     } finally {
       disabled.unmount();
+    }
+
+    localStorage.setItem('stagecraft.general', JSON.stringify({ showRulers: true }));
+    const doc = createDocument({
+      id: 'presentation-show-rulers',
+      slides: [{ id: 'slide', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [] }],
+    });
+    const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    const consumer = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showRulers={false} showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+    try {
+      await waitFor(() => expect(consumer.container.querySelector('[data-konva-scroll-viewport]')).toBeTruthy());
+      expect(consumer.container.querySelector('[data-konva-ruler]')).toBeNull();
+    } finally {
+      act(() => editor.dispose());
+      consumer.unmount();
+    }
+
+    const storedEditor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    localStorage.setItem('stagecraft.general', JSON.stringify({ showRulers: false }));
+    const storedConsumer = render(<EditorProvider editor={storedEditor}><PresentationEditor surface="konva" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+    try {
+      await waitFor(() => expect(storedConsumer.container.querySelector('[data-konva-scroll-viewport]')).toBeTruthy());
+      expect(storedConsumer.container.querySelector('[data-konva-ruler]')).toBeNull();
+    } finally {
+      act(() => storedEditor.dispose());
+      storedConsumer.unmount();
     }
   });
 
@@ -149,6 +181,38 @@ describe('Konva canvas rulers', () => {
       });
       expectRulerAligned(view, 'x', view.scene.nodes[0].frame.x, node);
       expectRulerAligned(view, 'y', view.scene.nodes[0].frame.y, node);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps clicks on a sticky ruler rail from reaching an inline editor underneath', async () => {
+    const view = await mount({ zoom: 100, inlineEdit: { objectId: 'ruler-text', runId: 'run', draft: 'Editing ruler text' } });
+    try {
+      const horizontal = view.container.querySelector('[data-konva-ruler="horizontal"]');
+      const initialRailRect = horizontal.getBoundingClientRect();
+      const initialEditorRect = view.container.querySelector('.stagecraft-konva-inline-frame').getBoundingClientRect();
+      const initialViewportRect = view.viewport.getBoundingClientRect();
+      view.viewport.scrollTop = Math.max(0, view.viewport.scrollTop + initialEditorRect.top - initialRailRect.top - 4);
+      view.viewport.scrollLeft = Math.max(0, view.viewport.scrollLeft + initialEditorRect.left + initialEditorRect.width / 2 - (initialViewportRect.left + initialViewportRect.width / 2));
+      act(() => view.viewport.dispatchEvent(new Event('scroll')));
+      const editor = view.container.querySelector('.stagecraft-konva-inline-frame');
+      expect(editor).toBeTruthy();
+      const railRect = horizontal.getBoundingClientRect();
+      const viewportRect = view.viewport.getBoundingClientRect();
+      const hitY = railRect.top + railRect.height / 2;
+      const editorRect = editor.getBoundingClientRect();
+      const overlapLeft = Math.max(railRect.left, editorRect.left, viewportRect.left);
+      const overlapRight = Math.min(railRect.right, editorRect.right, viewportRect.right);
+      expect(overlapRight).toBeGreaterThan(overlapLeft);
+      const hitX = (overlapLeft + overlapRight) / 2;
+      expect(hitX).toBeGreaterThanOrEqual(editorRect.left);
+      expect(hitX).toBeLessThan(editorRect.right);
+      expect(hitY).toBeGreaterThanOrEqual(editorRect.top);
+      expect(hitY).toBeLessThan(editorRect.bottom);
+      const target = document.elementFromPoint(hitX, hitY);
+      expect(target?.closest('[data-konva-ruler="horizontal"]')).toBe(horizontal);
+      expect(target).not.toBe(editor);
     } finally {
       view.unmount();
     }
@@ -267,26 +331,42 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it('snaps tick positions and the scrolled track transform to physical pixels at fractional zoom', async () => {
+  it.each([1, 1.5, 2])('keeps tick offsets on the slide-relative device grid at DPR %s', async ratio => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: ratio });
+    const view = await mount({ zoom: 133, showRulers: true });
+    try {
+      const canvasRect = view.stage.container().getBoundingClientRect();
+      const ticks = [...view.container.querySelectorAll('[data-ruler-x]')];
+      for (const tick of ticks) {
+        const offset = (tick.getBoundingClientRect().left - canvasRect.left) * ratio;
+        expect(Math.abs(offset - Math.round(offset))).toBeLessThan(0.02);
+        const line = new DOMMatrixReadOnly(getComputedStyle(tick, '::before').transform);
+        expect(line.a * ratio).toBeCloseTo(1, 5);
+      }
+    } finally {
+      view.unmount();
+      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
+      else delete window.devicePixelRatio;
+    }
+  });
+
+  it('keeps tick offsets from the slide origin on device pixels at fractional zoom', async () => {
     const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
     Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
     const view = await mount({ zoom: 133 });
     try {
-      const rulers = view.container.querySelector('[data-konva-rulers]');
-      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
+      const canvas = view.stage.container();
       const tick = [...view.container.querySelectorAll('[data-ruler-x]')].find(element => (
         Number(element.dataset.rulerX) * 1.33 * 1.5 % 1 !== 0
       ));
       expect(tick).toBeTruthy();
-      view.viewport.scrollLeft = 2;
-      act(() => view.viewport.dispatchEvent(new Event('scroll')));
-      await new Promise(resolve => requestAnimationFrame(() => resolve()));
-
       const ratio = 1.5;
-      const tickInDevicePixels = (tick.getBoundingClientRect().left - view.viewport.getBoundingClientRect().left) * ratio;
-      expect(Math.abs(tickInDevicePixels - Math.round(tickInDevicePixels))).toBeLessThan(0.02);
-      expect(getComputedStyle(track).transform).toBe('none');
-      expect(10 * 1.33 * ratio % 1).not.toBe(0);
+      const slideOrigin = canvas.getBoundingClientRect().left;
+      const tickOffsetInDevicePixels = (tick.getBoundingClientRect().left - slideOrigin) * ratio;
+      expect(Math.abs(tickOffsetInDevicePixels - Math.round(tickOffsetInDevicePixels))).toBeLessThan(0.02);
+      const lineTransform = new DOMMatrixReadOnly(getComputedStyle(tick, '::before').transform);
+      expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
     } finally {
       view.unmount();
       if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);

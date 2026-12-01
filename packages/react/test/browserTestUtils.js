@@ -10,17 +10,13 @@ export function stageViewport(container) {
   return container.querySelector('.stagecraft-konva-stage-viewport');
 }
 
-export function rulerGutterFor(container) {
-  return container.querySelector('[data-konva-rulers]') ? RULER_GUTTER_PX : 0;
-}
-
-export function expectedStageLayout(container, scene, zoom) {
+export function expectedStageLayout(container, scene, zoom, showRulers) {
   const viewport = container.querySelector('[data-konva-scroll-viewport]');
   if (!viewport) throw new Error('Expected a Konva scroll viewport');
   return stageViewportLayout(zoom, scene, {
     width: viewport.clientWidth,
     height: viewport.clientHeight,
-  }, rulerGutterFor(container));
+  }, showRulers ? RULER_GUTTER_PX : 0);
 }
 
 export async function mountKonvaShell({
@@ -32,16 +28,16 @@ export async function mountKonvaShell({
   onSelect = () => {},
   onMove = () => true,
   onRender = () => {},
-  showRulers,
+  showRulers = true,
   theme,
   inlineEdit = null,
 } = {}) {
+  const rulersEnabled = showRulers;
   localStorage.removeItem('stagecraft.general');
-  if (showRulers !== undefined) localStorage.setItem('stagecraft.general', JSON.stringify({ showRulers }));
   const ownerKey = {};
   const policyKey = {};
   const shellProps = {
-    scene, revision: 0, ownerKey, policyKey, selectionId, zoom, canMove: () => true, canRotate: () => true,
+    scene, revision: 0, ownerKey, policyKey, selectionId, zoom, ...(rulersEnabled === undefined ? {} : { showRulers: rulersEnabled }), canMove: () => true, canRotate: () => true,
     onSelect, onMove, inlineEdit,
   };
   function CountedShell(props) {
@@ -67,6 +63,7 @@ export async function mountKonvaShell({
   return {
     ...view,
     scene,
+    showRulers: rulersEnabled ?? true,
     viewport,
     canvas,
     stage,
@@ -76,7 +73,7 @@ export async function mountKonvaShell({
   };
 }
 
-export async function waitForKonvaCanvas(container, scene) {
+export async function waitForKonvaCanvas(container, scene, showRulers = true) {
   if (!scene || !Number.isFinite(scene.width) || !Number.isFinite(scene.height)) {
     throw new TypeError('waitForKonvaCanvas requires the rendered scene');
   }
@@ -89,7 +86,7 @@ export async function waitForKonvaCanvas(container, scene) {
   const zoomInput = container.querySelector('input[aria-label="Zoom"]');
   if (viewport && zoomInput) {
     await waitFor(() => {
-      const layout = expectedStageLayout(container, scene, Number(zoomInput.value) || 100);
+      const layout = expectedStageLayout(container, scene, Number(zoomInput.value) || 100, showRulers);
       const rect = canvas.getBoundingClientRect();
       if (Math.abs(rect.width - layout.stageWidth) > 1 || Math.abs(rect.height - layout.stageHeight) > 1) {
         throw new Error('Waiting for viewport-sized stage');

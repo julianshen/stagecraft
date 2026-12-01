@@ -1248,7 +1248,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const zoomInput = within(container).getByLabelText(/Zoom/i);
     fireEvent.change(zoomInput, { target: { value: '200' } });
     fireEvent.blur(zoomInput);
-    const expectedLayout = expectedStageLayout(container, { width: 16, height: 9 }, 200);
+    const expectedLayout = expectedStageLayout(container, { width: 16, height: 9 }, 200, true);
     await waitFor(() => expect(Math.round(stage.width())).toBe(expectedLayout.stageWidth));
 
     selectObject(container, 'r1');
