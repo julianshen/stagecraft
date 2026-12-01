@@ -296,9 +296,10 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
     // Store each decode once (same-crop twins share one result) and never retire a live bitmap.
     for (const { key, entry } of decoded) {
-      // A concurrent ensure can store this key first. It is the same decode (the in-flight map shares
-      // the result), so keep that entry. The bitmap comparison is a leak guard only: it fires if a key
-      // ever decodes twice again, which the one-job-per-key queue above rules out.
+      // A concurrent ensure can store this key first: the in-flight map clears as soon as the first
+      // result settles, so an ensure that passed its reuse check before that decodes the key again and
+      // arrives here second. The live entry wins, and the incoming bitmap must be retired — nothing
+      // else holds it, so dropping it would leak it until the cache is disposed.
       const live = entries.get(key);
       if (live) {
         touch(key, live);

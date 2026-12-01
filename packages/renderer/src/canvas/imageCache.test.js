@@ -681,6 +681,63 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('retires the losing bitmap when a concurrent ensure decodes the same key again', async () => {
+    // A holds the decode; B (size known, entry missing) parks on its bytes resolve. A settles, clears
+    // the in-flight map and stores the key; B then decodes the key again. Only the store loop's guard
+    // closes B's bitmap — without it that bitmap leaks.
+    const created = [];
+    let releaseDecode;
+    const decodeGate = new Promise(resolve => { releaseDecode = resolve; });
+    let releaseBytes;
+    const bytesGate = new Promise(resolve => { releaseBytes = resolve; });
+    let armAt = -1;
+    const decode = decodeHook({
+      picture: async () => {
+        if (created.length === armAt) await decodeGate;
+        const image = bitmap(10, 10);
+        created.push(image);
+        return { bitmap: image, width: 10, height: 10 };
+      },
+    });
+    const cache = createCanonicalImageCache({ decode, limitBytes: decodedImageBytes(10, 10) });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      // Prime the size of x, then evict it so both ensures below must decode.
+      await cache.ensure([descriptor({ assetId: 'x', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'y', frame })], ten, { sessionKey: 's' });
+      armAt = created.length;
+      const first = cache.ensure([descriptor({ id: 'a', assetId: 'x', frame })], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // A is parked on its decode
+      const second = cache.ensure(
+        [descriptor({ id: 'b', assetId: 'x', frame })],
+        async () => {
+          await bytesGate;
+          return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+        },
+        { sessionKey: 's' },
+      );
+      await new Promise(resolve => setTimeout(resolve, 0)); // B is parked on its bytes
+      releaseDecode();
+      const resultA = await first;
+      releaseBytes();
+      const resultB = await second;
+
+      expect(created).toHaveLength(armAt + 2); // A decoded, then B decoded the same key again
+      const [aBitmap, bBitmap] = created.slice(armAt);
+      expect(resultA.handles.get('a')).toBe(aBitmap);
+      // B is served the live entry, and its own decode is retired rather than dropped.
+      expect(resultB.handles.get('b')).toBe(aBitmap);
+      expect(bBitmap.close).not.toHaveBeenCalled();
+      await cache.ensure([], ten, { sessionKey: 's' }); // flush
+      expect(bBitmap.close).toHaveBeenCalledTimes(1);
+      expect(aBitmap.close).not.toHaveBeenCalled();
+      expect(cache.getStats().entries).toBe(1); // x; y was evicted by it
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('keeps sessions and assets that differ only in a separator apart', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
