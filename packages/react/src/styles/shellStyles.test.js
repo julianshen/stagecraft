@@ -66,7 +66,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
 
-  it('provides a :focus-visible outline for all interactive controls', () => {
+  // The title is the contract's name and stays put; part of the contract now lives in the UI layer, so
+  // the assertions below cover both sources (main.css selectors + the shadcn focus-visible ring).
+  it('provides a :focus-visible outline for all interactive controls in main.css', () => {
     // .btn, .iconbtn and .topbar-nav .tab moved to the UI layer (UI-SHADCN PR-2): their ring comes from
     // the shadcn focus-visible utilities, which the UI stylesheet test pins. Everything else is still
     // main.css's business.

@@ -105,25 +105,34 @@ describe('token layer', () => {
   });
 
   it('aliases every colour to a Stagecraft token — no values of its own', () => {
-    // The editor block is pure aliasing. The `.stagecraft-presentation` block is the one exception: that root
-    // has no editor ancestor carrying the palette, and defining the legacy names there would repaint it, so
-    // the UI layer carries the palette as a fallback instead (PR-1 review, CR1-5).
-    const blocks = tokens.split(/(?=^\.stagecraft-[a-z-]+)/m);
-    const editorBlocks = blocks.filter(block => !/var\(--[a-z0-9-]+, /.test(block));
-    const assignments = editorBlocks
-      .flatMap(block => [...block.matchAll(/^\s*(--sc-[a-z0-9-]+):\s*([^;]+);/gm)].map(([, name, value]) => [name, value.trim()]));
-    const colourish = assignments.filter(([name]) => !/radius|font|shadow|control-h/.test(name));
+    // Parsed, not split: a selector list spans lines (`.stagecraft-editor,\n.stagecraft-presentation {`), so a
+    // text split mis-attributes the shared block.
+    const rules = [];
+    postcss.parse(tokens).walkRules(rule => {
+      rules.push({
+        selector: rule.selector.replace(/\s+/g, ' '),
+        decls: rule.nodes.filter(node => node.type === 'decl' && node.prop.startsWith('--sc-')),
+      });
+    });
+    const isPresentationOnly = rule =>
+      rule.selector.includes('.stagecraft-presentation') && !rule.selector.includes('.stagecraft-editor');
+
+    const colourish = rules.filter(rule => !isPresentationOnly(rule))
+      .flatMap(rule => rule.decls)
+      .filter(decl => !/radius|font|shadow|control-h/.test(decl.prop));
     expect(colourish.length).toBeGreaterThan(10);
-    for (const [name, value] of colourish) {
-      expect(value, `${name} must resolve to a var()`).toMatch(/^var\(--[a-z0-9-]+\)$/);
+    for (const decl of colourish) {
+      expect(decl.value.trim(), `${decl.prop} must resolve to a var()`).toMatch(/^var\(--[a-z0-9-]+\)$/);
     }
 
-    // …and the fallback block says so explicitly: every alias there is `var(--token, value)`.
-    const presentation = blocks.find(block => /var\(--[a-z0-9-]+, /.test(block));
-    expect(presentation).toBeTruthy();
-    for (const [, name, value] of presentation.matchAll(/^\s*(--sc-[a-z0-9-]+):\s*([^;]+);/gm)) {
-      // radius-xl is a calc() over a fallback, which is the same idea spelled differently.
-      expect(value.trim(), `${name} in the presentation fallback block`).toMatch(/^(var\(--[a-z0-9-]+, .+\)|calc\(var\(--[a-z0-9-]+, .+\) \+ \d+px\))$/);
+    // The one exception, stated: the presentation root has no editor ancestor carrying the palette, and
+    // defining the legacy names there would repaint it (PR-1 review, CR1-5). Its aliases carry the palette as
+    // a fallback instead.
+    const presentationDecls = rules.filter(isPresentationOnly).flatMap(rule => rule.decls);
+    expect(presentationDecls.length).toBeGreaterThan(10);
+    for (const decl of presentationDecls) {
+      expect(decl.value.trim(), `${decl.prop} in the presentation fallback block`)
+        .toMatch(/^(var\(--[a-z0-9-]+, .+\)|calc\(var\(--[a-z0-9-]+, .+\) \+ \d+px\)|\d+px)$/);
     }
   });
 

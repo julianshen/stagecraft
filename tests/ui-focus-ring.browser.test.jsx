@@ -86,11 +86,18 @@ describe('a standalone presentation root resolves the token layer', () => {
     expect(getComputedStyle(input).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('follows the density of the root it is inside', () => {
-    const compact = getComputedStyle(mountBare('compact')).getPropertyValue('--sc-control-h').trim();
+  it('takes its control height from the shell token, and falls back to the default without one', () => {
+    // `--sc-control-h` reads the shell's own `--ctrl-h` (one source of density). A bare presentation root has
+    // no legacy density tokens by design (CR1-5 narrowed), so it gets the default — and inside an editor,
+    // whose density sets `--ctrl-h`, it follows.
+    const bare = getComputedStyle(mountBare()).getPropertyValue('--sc-control-h').trim();
+    expect(bare).toBe('26px');
     cleanup();
-    const cozy = getComputedStyle(mountBare('cozy')).getPropertyValue('--sc-control-h').trim();
-    expect(compact).toBe('22px');
-    expect(cozy).toBe('30px');
+    const inShell = render(
+      <div className="stagecraft-presentation" data-theme="light" style={{ '--ctrl-h': '22px' }}>
+        <Input aria-label="Dense input" />
+      </div>,
+    ).container.querySelector('.stagecraft-presentation');
+    expect(getComputedStyle(inShell).getPropertyValue('--sc-control-h').trim()).toBe('22px');
   });
 });
