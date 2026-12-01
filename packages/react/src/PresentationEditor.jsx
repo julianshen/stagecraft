@@ -34,11 +34,30 @@ export {
 } from './presentationPlugins.jsx';
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
+import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
 const editorPanelRefs = new WeakMap();
 const PT = 12700;
+const IMAGE_FRAME_MAX_WIDTH_PT = 240;
+const IMAGE_FRAME_MAX_HEIGHT_PT = 180;
+function imageFrameSize(bytes) {
+  const dimensions = imageBytesSize(bytes);
+  if (!dimensions) return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
+  const ratio = dimensions.w / dimensions.h;
+  if (ratio >= IMAGE_FRAME_MAX_WIDTH_PT / IMAGE_FRAME_MAX_HEIGHT_PT) {
+    return {
+      width: IMAGE_FRAME_MAX_WIDTH_PT * PT,
+      height: Math.max(PT, Math.round((IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT)),
+    };
+  }
+  return {
+    width: Math.max(PT, Math.round(IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT)),
+    height: IMAGE_FRAME_MAX_HEIGHT_PT * PT,
+  };
+}
 /** EMU → points as an input string (two decimals); undefined → ''. */
 const emuToPt = emu => (emu === undefined ? '' : String(Math.round((emu / PT) * 100) / 100));
 const singleEditableTextRun = object => {
@@ -100,12 +119,14 @@ export function PresentationEditorProvider({
   const plugins = mergePlugins(contextPlugins, propPlugins);
   const [, setPluginRevision] = useState(0);
   useEffect(() => editor.on('plugin', () => setPluginRevision(value => value + 1)), [editor]);
-  const [selected, setSelected] = useState({
+  const [selected, setSelectedState] = useState({
     editor,
     source,
     slideId: null,
     objectId: null
   });
+  const selectedRef = useRef(selected);
+  const imageInsertContextRef = useRef(null);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
     [exporting, setExporting] = useState(false),
@@ -123,7 +144,7 @@ export function PresentationEditorProvider({
     setExporting(false);
     setExportedRevision(null);
     setError(null);
-    setSelected({
+    updateSelected({
       editor,
       source,
       slideId: null,
@@ -152,6 +173,10 @@ export function PresentationEditorProvider({
     }
   }, [selection.slideId, selection.objectId, editor, source]);
   const locked = readOnly || source?.capabilities.readOnly === true;
+  function updateSelected(value) {
+    selectedRef.current = value;
+    setSelectedState(value);
+  }
   const fitAllowed = useRef(false), resizeAllowed = useRef(false);
   useLayoutEffect(() => {
     fitAllowed.current = !locked && source?.capabilities.edits.includes('text-body-layout');
@@ -161,8 +186,23 @@ export function PresentationEditorProvider({
   function hasCommand(id) {
     return commandIds.has(id);
   }
+  function canIn(context, capability) {
+    return !context.locked && context.source?.capabilities.readOnly !== true && context.canonical &&
+      (capabilityCommands[capability]?.every(command => context.commandIds.has(command)) ?? false) &&
+      (!context.source || context.source.capabilities.edits.includes(capability));
+  }
   function can(capability) {
-    return !locked && canonical && (capabilityCommands[capability]?.every(command => commandIds.has(command)) ?? false) && (!source || source.capabilities.edits.includes(capability));
+    return canIn({ source, locked, canonical, commandIds }, capability);
+  }
+  useLayoutEffect(() => {
+    imageInsertContextRef.current = { editor, source, locked, canonical, commandIds };
+  });
+  function canContinueImageInsert(expectedEditor, expectedSource, slideId, token) {
+    const live = imageInsertContextRef.current;
+    return !!token && lifecycle.current === token && !!slideId && live?.editor === expectedEditor && live.source === expectedSource &&
+      canIn(live, 'object-image') &&
+      typeof live.source?.registerImage === 'function' &&
+      live.editor.getSnapshot().document?.slides?.some(slide => slide.id === slideId);
   }
   function reportSecondaryError(code, cause) {
     setError(previous => [previous, `${code}: ${cause instanceof Error ? cause.message : String(cause)}`].filter(Boolean).join('; '));
@@ -192,7 +232,7 @@ export function PresentationEditorProvider({
     }
   }
   function selectSlide(id) {
-    if (slides.some(s => s.id === id)) setSelected({
+    if (slides.some(s => s.id === id)) updateSelected({
       editor,
       source,
       slideId: id,
@@ -200,7 +240,7 @@ export function PresentationEditorProvider({
     });
   }
   function selectObject(id) {
-    if (id === null || findObjectInSlide(activeSlide, id)) setSelected({
+    if (id === null || findObjectInSlide(activeSlide, id)) updateSelected({
       editor,
       source,
       slideId: activeSlide?.id ?? null,
@@ -211,7 +251,7 @@ export function PresentationEditorProvider({
     const slideId = uuid();
     if (dispatch('presentation.addSlide', {
       slideId
-    }, 'slide-structure')) setSelected({
+    }, 'slide-structure')) updateSelected({
       editor,
       source,
       slideId,
@@ -256,11 +296,11 @@ export function PresentationEditorProvider({
       object
     }, 'object-structure')) selectObjectAfterInsert(id);
   }
-  function selectObjectAfterInsert(id) {
-    setSelected({
+  function selectObjectAfterInsert(id, slideId = activeSlide?.id) {
+    updateSelected({
       editor,
       source,
-      slideId: activeSlide.id,
+      slideId,
       objectId: id
     });
   }
@@ -269,7 +309,7 @@ export function PresentationEditorProvider({
       slideId: activeSlide.id,
       objectId: selectedObject.id
     }, 'object-structure')) {
-      setSelected({
+      updateSelected({
         editor,
         source,
         slideId: activeSlide.id,
@@ -328,18 +368,22 @@ export function PresentationEditorProvider({
     if (ok) selectObjectAfterInsert(id);
     return ok;
   }
-  function addImage(bytes, contentType, alt, slideId = activeSlide?.id) {
-    if (!slideId || typeof source?.registerImage !== 'function' || !can('object-image')) return false;
+  async function addImage(bytes, contentType, alt, slideId = activeSlide?.id, shouldContinue = () => true) {
+    const token = lifecycle.current;
+    if (!canContinueImageInsert(editor, source, slideId, token)) return false;
     let registration = null;
     let commandSucceeded = false;
     try {
-      registration = source.registerImage({ bytes, contentType });
+      const storedBytes = contentType === 'image/jpeg' && jpegOrientation(bytes) !== 1 ? await uprightJpegBytes(bytes) : bytes;
+      if (!shouldContinue() || !canContinueImageInsert(editor, source, slideId, token)) return false;
+      const liveSnapshot = imageInsertContextRef.current.editor.getSnapshot();
+      registration = source.registerImage({ bytes: storedBytes, contentType });
       const { assetId } = registration;
       const id = uuid();
       const object = {
         id,
         type: 'image',
-        geometry: { x: 72 * PT, y: 72 * PT, width: 240 * PT, height: 180 * PT },
+        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(storedBytes) },
         extensions: { stagecraftAuthored: true },
         image: { assetId, ...(alt ? { alt: String(alt).slice(0, 512) } : {}) }
       };
@@ -347,11 +391,16 @@ export function PresentationEditorProvider({
         slideId,
         object,
         asset: { id: assetId, contentType },
-      }, 'object-image');
+      }, 'object-image', liveSnapshot.revision);
       if (ok) {
         commandSucceeded = true;
         try { registration.commit?.(); } catch (cause) { reportSecondaryError('Warning: Image inserted. IMAGE_COMMIT_FAILED', cause); }
-        if (slideId === activeSlide?.id) selectObjectAfterInsert(id);
+        const liveSelection = selectedRef.current;
+        const liveActiveSlideId = liveSelection.editor === editor && liveSelection.source === source &&
+          liveSnapshot.document.slides.some(slide => slide.id === liveSelection.slideId)
+          ? liveSelection.slideId
+          : liveSnapshot.document.slides[0]?.id;
+        if (slideId === liveActiveSlideId) selectObjectAfterInsert(id, slideId);
       }
       return ok;
     } catch (reason) {
@@ -633,7 +682,7 @@ export function PresentationToolbar({
       if (!contentType) throw new Error('Only PNG and JPEG images are supported.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (imageLifecycleRef.current !== token) return;
-      ui.addImage(bytes, contentType, file.name, token.slideId);
+      ui.addImage(bytes, contentType, file.name, token.slideId, () => imageLifecycleRef.current === token);
     } catch (reason) {
       if (imageLifecycleRef.current !== token) return;
       ui.reportError(reason);
@@ -686,7 +735,7 @@ export function PresentationToolbar({
   </header>;
 }
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-function ImagePreview({ assetId, alt, source }) {
+function ImagePreview({ assetId, alt, source, isAuthored }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     if (!assetId || typeof source?.getImage !== 'function' || typeof URL?.createObjectURL !== 'function') {
@@ -712,7 +761,7 @@ function ImagePreview({ assetId, alt, source }) {
   if (!url) {
     return <span className="stagecraft-presentation-placeholder">Image: {alt || assetId}</span>;
   }
-  return <img className="stagecraft-presentation-image" src={url} alt={alt || ''} />;
+  return <img className={`stagecraft-presentation-image${isAuthored ? ' is-authored' : ''}`} src={url} alt={alt || ''} />;
 }
 
 function formatNumberBullet(index, format) {
@@ -919,7 +968,7 @@ function Artwork({
                 : object.type === 'table' && object.table
                   ? <table className="stagecraft-presentation-table"><tbody>{object.table.rows.map(row => <tr key={row.id}>{row.cells.map(cell => <td key={cell.id}>{(cell.text?.paragraphs ?? []).map(p => <p key={p.id}>{p.runs.map(run => <span key={run.id} style={runStyle(run, scale)}>{run.text}</span>)}</p>)}</td>)}</tr>)}</tbody></table>
                   : object.type === 'image' && object.image
-                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} />
+                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} />
                     : object.type === 'chart' && object.chart
                       ? <PresentationChart chart={object.chart} />
                       : <span className="stagecraft-presentation-placeholder">Unsupported preview: {object.type}</span>}

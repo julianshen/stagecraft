@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
-import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from './EditorProvider.jsx';
 import { INLINE_TEXT_CONFLICT_MESSAGE } from './inlineEditState.js';
+import { exifJpeg, pngBytes } from '../../../tests/helpers/imageBytes.js';
 import {
   PresentationEditor,
   PresentationEditorProvider,
@@ -13,6 +14,7 @@ import {
   AttributePanel,
   NotesPanel,
   usePresentationPlugins,
+  usePresentationEditor,
   createPresentationPluginRegistry,
 } from './PresentationEditor.jsx';
 import { PresentationPluginProvider as PluginProviderDirect, usePresentationPlugins as usePluginsDirect } from './presentationPlugins.jsx';
@@ -57,6 +59,55 @@ function makeEngine(doc = makeCanonicalDoc(), dispatchSpy) {
     },
   };
 }
+
+describe('Inserted picture frame sizing', () => {
+  const cases = [
+    ['16:9 PNG', 'landscape.png', pngBytes(1600, 900), 240 * PT, 135 * PT],
+    ['portrait JPEG', 'portrait.jpg', exifJpeg(1, { w: 900, h: 1600 }), 101.25 * PT, 180 * PT],
+    ['awkward-ratio PNG', 'awkward.png', pngBytes(1000, 777), Math.round((180 * 1000 / 777) * PT), 180 * PT],
+    ['wide awkward-ratio PNG', 'wide-awkward.png', pngBytes(1001, 555), 240 * PT, Math.round((240 * 555 / 1001) * PT)],
+    ['100000:1 PNG', 'very-wide.png', pngBytes(100000, 1), 240 * PT, PT],
+    ['maximum-width PNG', 'maximum-width.png', pngBytes(0xffffffff, 1), 240 * PT, PT],
+    ['maximum-height PNG', 'maximum-height.png', pngBytes(1, 0xffffffff), PT, 180 * PT],
+    ['unreadable image bytes', 'unknown.png', new Uint8Array([1, 2, 3, 4]), 240 * PT, 180 * PT],
+  ];
+
+  it.each(cases)('fits the %s frame within 240 × 180 pt without changing its aspect', async (_name, filename, bytes, width, height, contentType) => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const source = {
+      capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] },
+      registerImage: vi.fn(() => ({ assetId: 'inserted-image' })),
+      export: vi.fn(),
+    };
+    const view = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor source={source} />
+      </EditorProvider>
+    );
+
+    try {
+      fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
+      const file = new File([bytes], filename, { type: contentType ?? (filename.endsWith('.jpg') ? 'image/jpeg' : 'image/png') });
+      file.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      await act(async () => {
+        fireEvent.change(document.querySelector('input[type="file"][accept="image/png,image/jpeg"]'), { target: { files: [file] } });
+      });
+
+      const inserted = editor.getSnapshot().document.slides[0].objects.find(object => object.type === 'image');
+      expect(inserted).toBeDefined();
+      expect(inserted.geometry.width).toBeCloseTo(width);
+      expect(inserted.geometry.height).toBeCloseTo(height);
+      expect(Number.isInteger(inserted.geometry.width)).toBe(true);
+      expect(Number.isInteger(inserted.geometry.height)).toBe(true);
+      expect(inserted.geometry.width).toBeGreaterThanOrEqual(1);
+      expect(inserted.geometry.height).toBeGreaterThanOrEqual(1);
+      expect(validateDocument(editor.getSnapshot().document)).toBe(true);
+    } finally {
+      act(() => editor.dispose());
+      view.unmount();
+    }
+  });
+});
 
 describe('Presentation UI plugin registry & error isolation', () => {
   it('supports declarative plugins, imperative registerPlugin cleanup, custom renderers, toolbar actions, and inspector sections', () => {
@@ -687,6 +738,256 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
       rejectRead(new Error('disk-read-failed'));
     });
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('does not register a rotated image when its editor/source becomes stale during normalization', async () => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage = vi.fn(() => ({ assetId: 'stale-image' }));
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let stillCurrent = true;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1', () => stillCurrent); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+    stillCurrent = false;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      await insertion;
+    });
+
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
+  });
+
+  it('inserts a normalized image at the live revision and preserves the live slide selection', async () => {
+    const editor = makeEngine(makeCanonicalDoc([
+      { id: 's1', objects: [] },
+      { id: 's2', objects: [] },
+    ]));
+    const registration = { assetId: 'normalized-image', commit: vi.fn(), release: vi.fn() };
+    const registerImage = vi.fn(() => registration);
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <>
+        <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>
+        <button onClick={() => ui.selectSlide('s2')}>Select second slide</button>
+        <output data-testid="active-slide">{ui.selection.slideId}</output>
+      </>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    const shape = {
+      id: 'concurrent-edit',
+      type: 'shape',
+      shape: 'rect',
+      geometry: { x: PT, y: PT, width: 20 * PT, height: 20 * PT },
+      fill: '#4472C4',
+      extensions: { stagecraftAuthored: true },
+    };
+    act(() => editor.dispatch('presentation.addObject', { slideId: 's1', object: shape }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select second slide' }));
+    expect(screen.getByTestId('active-slide')).toHaveTextContent('s2');
+    const revisionAfterEdit = editor.getSnapshot().revision;
+
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      await insertion;
+    });
+
+    const slides = editor.getSnapshot().document.slides;
+    expect(slides[0].objects.map(object => object.id)).toContain('concurrent-edit');
+    expect(slides[0].objects.some(object => object.type === 'image' && object.image.assetId === 'normalized-image')).toBe(true);
+    expect(slides[1].objects).toHaveLength(0);
+    expect(editor.getSnapshot().revision).toBe(revisionAfterEdit + 1);
+    expect(registration.commit).toHaveBeenCalledTimes(1);
+    expect(registration.release).not.toHaveBeenCalled();
+    expect(screen.getByTestId('active-slide')).toHaveTextContent('s2');
+    view.unmount();
+  });
+
+  it('does not register a normalized image if its target slide is removed while encoding', async () => {
+    const editor = makeEngine(makeCanonicalDoc([
+      { id: 's1', objects: [] },
+      { id: 's2', objects: [] },
+    ]));
+    const registerImage = vi.fn(() => ({ assetId: 'removed-slide-image', commit: vi.fn(), release: vi.fn() }));
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+    let inserted;
+    await act(async () => {
+      editor.dispatch('presentation.removeSlide', { slideId: 's1' });
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides.map(slide => slide.id)).toEqual(['s2']);
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    view.unmount();
+  });
+
+  it.each(['readOnly', 'source'])('does not register an image when %s changes during normalization', async change => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage1 = vi.fn(() => ({ assetId: 'stale-context-image', commit: vi.fn(), release: vi.fn() }));
+    const registerImage2 = vi.fn(() => ({ assetId: 'replacement-context-image', commit: vi.fn(), release: vi.fn() }));
+    const source1 = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage: registerImage1, export: vi.fn() };
+    const source2 = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage: registerImage2, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source1}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    view.rerender(<EditorProvider editor={editor}><PresentationEditorProvider source={change === 'source' ? source2 : source1} readOnly={change === 'readOnly'}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    let inserted;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage1).not.toHaveBeenCalled();
+    expect(registerImage2).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
+  });
+
+  it.each(['editor', 'capability'])('does not register an image when the live %s changes during normalization', async change => {
+    const editor1 = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const editor2 = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage = vi.fn(() => ({ assetId: 'stale-live-context-image', commit: vi.fn(), release: vi.fn() }));
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor1}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    if (change === 'editor') {
+      view.rerender(<EditorProvider editor={editor2}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    } else {
+      source.capabilities.edits = ['slide-structure'];
+    }
+    let inserted;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor1.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    expect(editor2.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
+  });
+
+  it('does not register a normalized image after its provider unmounts', async () => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage = vi.fn(() => ({ assetId: 'unmounted-provider-image', commit: vi.fn(), release: vi.fn() }));
+    const onError = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    function Host({ showProvider }) {
+      return <EditorProvider editor={editor}>{showProvider && <PresentationEditorProvider source={source} onError={onError}><InsertHarness /></PresentationEditorProvider>}</EditorProvider>;
+    }
+    const view = render(<Host showProvider />);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    view.rerender(<Host showProvider={false} />);
+    let inserted;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    expect(onError).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+    view.unmount();
+    consoleError.mockRestore();
   });
 
   it('cancels pending image file reads when transitioning to readOnly', async () => {

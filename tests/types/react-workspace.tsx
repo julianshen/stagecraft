@@ -61,10 +61,12 @@ function CustomToolbar() {
   const paraFmt: ParagraphFormatInput = { alignment: 'center', bullet: { type: 'none' } };
   const bodyLayout: TextBodyLayoutInput = { autofit: 'resize', insets: { left: 12700 } };
   const resetInsets: TextBodyLayoutInput = { insets: null };
+  const imageInsert: Promise<boolean> = ui.addImage(new Uint8Array(), 'image/jpeg', 'alt', 'slide', () => true);
   const rangeInput: RunRangeInput = {
     start: { paragraphId: 'p', runId: 'r', offset: 0 },
     end: { paragraphId: 'p', runId: 'r', offset: 1 },
   };
+  void imageInsert;
   void (canPara && ui.setParagraphFormat('p', paraFmt) && ui.setTextBodyLayout('o', bodyLayout) && ui.setTextBodyLayout('o', resetInsets) && ui.setRunRangeFormat('o', rangeInput, { bold: true }));
   return <button onClick={() => ui.addObject('text')}>Text</button>;
 }

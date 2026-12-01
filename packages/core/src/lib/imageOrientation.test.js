@@ -1,19 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { jpegOrientation, clearOrientation, uprightSlides } from './imageOrientation.js';
+import { jpegOrientation, clearOrientation, uprightJpegBytes, uprightSlides } from './imageOrientation.js';
+import { imageBytesSize } from './imageSize.js';
+import { exifJpeg } from '../../../../tests/helpers/imageBytes.js';
 
 const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
-// A JPEG: optional leading segments, an APP1 EXIF IFD0 with one entry
-// (Orientation, 0x0112, by default), then a SOF0 frame of w×h.
-function exifJpeg(orientation, { bigEndian = false, lead = [], tag = 0x0112, type = 3, count = 1, w = 40, h = 30 } = {}) {
-  const u16 = (n) => (bigEndian ? [n >> 8, n & 255] : [n & 255, n >> 8]);
-  const u32 = (n) => (bigEndian ? [0, 0, n >> 8, n & 255] : [n & 255, n >> 8, 0, 0]);
-  const tiff = [...ascii(bigEndian ? 'MM' : 'II'), ...u16(42), ...u32(8),
-    ...u16(1), ...u16(tag), ...u16(type), ...u32(count), ...u16(orientation), 0, 0, ...u32(0)];
-  const app1 = [...ascii('Exif'), 0, 0, ...tiff];
-  const len = app1.length + 2;
-  const sof = [0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0];
-  return new Uint8Array([0xff, 0xd8, ...lead, 0xff, 0xe1, len >> 8, len & 255, ...app1, ...sof, 0xff, 0xd9]);
-}
 const b64 = (bytes) => { let s = ''; for (const x of bytes) s += String.fromCharCode(x); return btoa(s); };
 const dataUrl = (bytes, mime = 'image/jpeg') => `data:${mime};base64,${b64(bytes)}`;
 const bytesOf = (url) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
@@ -89,6 +79,44 @@ describe('clearOrientation', () => {
     for (const url of [dataUrl(exifJpeg(1)), dataUrl([0x89, ...ascii('PNG')], 'image/png'), 'data:image/jpeg;base64,%%%']) {
       expect(clearOrientation(url)).toBe(url);
     }
+  });
+});
+
+describe('uprightJpegBytes', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('normalizes a rotated JPEG byte array and preserves already-upright bytes', async () => {
+    const source = exifJpeg(6, { w: 40, h: 30 });
+    const untouched = exifJpeg(1, { w: 40, h: 30 });
+    expect(await uprightJpegBytes(untouched)).toBe(untouched);
+
+    vi.stubGlobal('createImageBitmap', vi.fn(async (blob) => {
+      const [width, height] = blob.size === 321 ? [1, 2] : [30, 40];
+      return { width, height, close: vi.fn() };
+    }));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag => {
+      if (tag !== 'canvas') return createElement(tag);
+      const canvas = {
+        width: 0, height: 0,
+        getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }),
+        toBlob: vi.fn((callback) => callback(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }))),
+      };
+      return canvas;
+    }));
+    const normalized = await uprightJpegBytes(source);
+    expect(jpegOrientation(normalized)).toBe(1);
+    expect(imageBytesSize(normalized)).toEqual({ w: 30, h: 40 });
+  });
+
+  it('reports a failed JPEG re-encode when canvas.toBlob returns null', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => callback(null) }
+      : createElement(tag));
+
+    await expect(uprightJpegBytes(exifJpeg(6, { w: 40, h: 30 }))).rejects.toThrow('Could not encode upright JPEG');
   });
 });
 

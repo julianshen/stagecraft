@@ -135,7 +135,7 @@ async function honoursOrientation() {
 
 // The upright re-encode of a rotated JPEG data URL; anything else → src.
 // `browserTurns()` resolves whether the decode already applies the orientation.
-async function upright(src, browserTurns) {
+async function upright(src, browserTurns, { requireEncoding = false } = {}) {
   const jpeg = jpegBytes(src);
   const o = jpeg ? scanJpeg(jpeg.bytes).orientation : 1;
   if (o === 1) return src;
@@ -153,11 +153,27 @@ async function upright(src, browserTurns) {
     if (turnHere) ctx.transform(...TURN[o](w, h));
     ctx.drawImage(picture.source, 0, 0);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob && requireEncoding) throw new Error('Could not encode upright JPEG');
     return blob ? await blobToDataUrl(blob) : src;
   } finally {
     picture.close();
     canvas.width = canvas.height = 0; // release the full-size backing store now, not at GC
   }
+}
+
+/**
+ * Re-encode a rotated JPEG byte array with its displayed orientation baked
+ * into the pixels. PowerPoint ignores EXIF orientation on embedded pictures.
+ * Non-JPEG and already-upright inputs are returned by identity.
+ */
+export async function uprightJpegBytes(bytes) {
+  if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected JPEG bytes');
+  const info = scanJpeg(bytes);
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || info.orientation === 1) return bytes;
+  const src = `data:image/jpeg;base64,${encode(bytes)}`;
+  const result = jpegBytes(await upright(src, honoursOrientation, { requireEncoding: true }));
+  if (!result) throw new Error('Could not normalize JPEG orientation');
+  return result.bytes;
 }
 
 /** The slides with every rotated JPEG picture upright (copies); the same array when there are none. */

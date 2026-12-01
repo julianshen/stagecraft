@@ -1,0 +1,189 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createEditor } from '@stagecraft/core/editor';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
+import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { EditorProvider } from './EditorProvider.jsx';
+import { PresentationEditor } from './PresentationEditor.jsx';
+import './PresentationEditor.css';
+
+afterEach(cleanup);
+
+async function twoColorPng() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2;
+  canvas.height = 1;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#ff0000';
+  context.fillRect(0, 0, 1, 1);
+  context.fillStyle = '#0000ff';
+  context.fillRect(1, 0, 1, 1);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+async function exif6Jpeg() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2;
+  canvas.height = 1;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#ff0000'; context.fillRect(0, 0, 1, 1);
+  context.fillStyle = '#0000ff'; context.fillRect(1, 0, 1, 1);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 1));
+  const jpeg = new Uint8Array(await blob.arrayBuffer());
+  const app1 = new Uint8Array([
+    0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0,
+    0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0,
+    0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
+  ]);
+  return new Uint8Array([...jpeg.subarray(0, 2), ...app1, ...jpeg.subarray(2)]);
+}
+
+it('fills authored pictures, contains imported pictures, and draws their actual pixels in Standard view', async () => {
+  const bytes = await twoColorPng();
+  const slideId = 'image-fit-slide';
+  const assetId = 'two-color-image';
+  const doc = createDocument({
+    assets: [{ id: assetId, extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+    slides: [{
+      id: slideId,
+      extensions: { stagecraftAuthored: true },
+      objects: [
+        { id: 'authored-frame', type: 'image', geometry: { x: 127000, y: 127000, width: 1270000, height: 2540000 }, image: { assetId, alt: 'Authored image' }, extensions: { stagecraftAuthored: true } },
+        { id: 'imported-frame', type: 'image', geometry: { x: 2540000, y: 127000, width: 1270000, height: 2540000 }, image: { assetId, alt: 'Imported image' }, extensions: {} },
+      ],
+    }],
+  });
+  const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+  const source = {
+    capabilities: { readOnly: false, edits: [] },
+    getImage: id => id === assetId ? { bytes: bytes.slice(), contentType: 'image/png' } : null,
+  };
+  const view = render(
+    <EditorProvider editor={editor}>
+      <PresentationEditor source={source} surface="svg" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} />
+    </EditorProvider>,
+  );
+
+  try {
+    let authoredImage;
+    let importedImage;
+    await waitFor(() => {
+      const images = view.container.querySelectorAll('img.stagecraft-presentation-image');
+      authoredImage = images[0];
+      importedImage = images[1];
+      expect(authoredImage?.naturalWidth).toBe(2);
+      expect(importedImage?.naturalWidth).toBe(2);
+    });
+    expect(authoredImage.naturalHeight).toBe(1);
+    expect(authoredImage.closest('.stagecraft-presentation-object').getBoundingClientRect().height)
+      .toBeGreaterThan(authoredImage.closest('.stagecraft-presentation-object').getBoundingClientRect().width);
+    expect(getComputedStyle(authoredImage).objectFit).toBe('fill');
+    expect(getComputedStyle(importedImage).objectFit).toBe('contain');
+    expect(getComputedStyle(importedImage).imageOrientation).toBe('none');
+
+    const screenshot = await page.screenshot({ save: false });
+    const rendered = new Image();
+    rendered.src = `data:image/png;base64,${screenshot}`;
+    await rendered.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = rendered.naturalWidth;
+    canvas.height = rendered.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(rendered, 0, 0);
+    const ratio = canvas.width / window.innerWidth;
+    const sample = (element, fx, fy) => {
+      const rect = element.getBoundingClientRect();
+      const x = Math.round((rect.left + rect.width * fx) * ratio);
+      const y = Math.round((rect.top + rect.height * fy) * ratio);
+      return [...context.getImageData(x, y, 1, 1).data].slice(0, 3);
+    };
+    const red = (rgb) => rgb[0] > 220 && rgb[1] < 40 && rgb[2] < 40;
+    const blue = (rgb) => rgb[0] < 40 && rgb[1] < 40 && rgb[2] > 220;
+    const white = (rgb) => rgb.every(channel => channel > 230);
+    expect(red(sample(authoredImage, 0.08, 0.25))).toBe(true);
+    expect(blue(sample(authoredImage, 0.92, 0.75))).toBe(true);
+    expect(white(sample(importedImage, 0.5, 0.08))).toBe(true);
+    expect(red(sample(importedImage, 0.08, 0.46))).toBe(true);
+    expect(blue(sample(importedImage, 0.92, 0.54))).toBe(true);
+  } finally {
+    act(() => editor.dispose());
+    view.unmount();
+  }
+});
+
+it('normalizes an EXIF-6 JPEG before image registration and sizes from the upright stored pixels', async () => {
+  const bytes = await exif6Jpeg();
+  expect(jpegOrientation(bytes)).toBe(6);
+  const editor = createEditor({ document: createDocument({ slides: [{ id: 'insert-slide', objects: [] }] }), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+  let storedBytes;
+  const source = {
+    capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] },
+    registerImage: vi.fn(({ bytes: registered }) => { storedBytes = registered.slice(); return { assetId: 'upright-image' }; }),
+    getImage: () => ({ bytes: storedBytes, contentType: 'image/jpeg' }),
+  };
+  const view = render(<EditorProvider editor={editor}><PresentationEditor source={source} /></EditorProvider>);
+  try {
+    fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
+    const file = new File([bytes], 'phone.jpg', { type: 'image/jpeg' });
+    file.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    await act(async () => {
+      fireEvent.change(document.querySelector('input[type="file"][accept="image/png,image/jpeg"]'), { target: { files: [file] } });
+    });
+    await waitFor(() => expect(source.registerImage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(storedBytes).toBeInstanceOf(Uint8Array));
+    expect(jpegOrientation(storedBytes)).toBe(1);
+    expect(imageBytesSize(storedBytes)).toEqual({ w: 1, h: 2 });
+    const inserted = editor.getSnapshot().document.slides[0].objects.find(object => object.type === 'image');
+    expect(inserted.geometry.width).toBe(90 * 12700);
+    expect(inserted.geometry.height).toBe(180 * 12700);
+  } finally {
+    act(() => editor.dispose());
+    view.unmount();
+  }
+});
+
+it('renders imported EXIF-6 picture pixels in stored orientation like PowerPoint', async () => {
+  const bytes = await exif6Jpeg();
+  const assetId = 'imported-exif-6';
+  const editor = createEditor({ document: createDocument({
+    assets: [{ id: assetId, extensions: { contentType: 'image/jpeg' } }],
+    slides: [{ id: 'import-slide', objects: [{
+      id: 'imported-exif-frame', type: 'image',
+      geometry: { x: 127000, y: 127000, width: 1270000, height: 2540000 },
+      image: { assetId }, extensions: {},
+    }] }],
+  }), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+  const source = {
+    capabilities: { readOnly: true, edits: [] },
+    getImage: id => id === assetId ? { bytes, contentType: 'image/jpeg' } : null,
+  };
+  const view = render(<EditorProvider editor={editor}><PresentationEditor source={source} surface="svg" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+  try {
+    let image;
+    await waitFor(() => {
+      image = view.container.querySelector('img.stagecraft-presentation-image');
+      expect(image?.naturalWidth).toBeGreaterThan(0);
+    });
+    expect(getComputedStyle(image).imageOrientation).toBe('none');
+    const screenshot = await page.screenshot({ save: false });
+    const rendered = new Image();
+    rendered.src = `data:image/png;base64,${screenshot}`;
+    await rendered.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = rendered.naturalWidth;
+    canvas.height = rendered.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(rendered, 0, 0);
+    const rect = image.getBoundingClientRect();
+    const ratio = canvas.width / window.innerWidth;
+    const pixel = (x, y) => [...context.getImageData(Math.round((rect.left + rect.width * x) * ratio), Math.round((rect.top + rect.height * y) * ratio), 1, 1).data].slice(0, 3);
+    expect(pixel(0.25, 0.5)[0]).toBeGreaterThan(200);
+    expect(pixel(0.75, 0.5)[2]).toBeGreaterThan(200);
+  } finally {
+    act(() => editor.dispose());
+    view.unmount();
+  }
+});
