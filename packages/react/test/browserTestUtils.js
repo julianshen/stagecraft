@@ -1,5 +1,5 @@
 import { render, waitFor } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, Profiler } from 'react';
 import { expect } from 'vitest';
 import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from '../src/konva/KonvaSurfaceShell.jsx';
@@ -39,16 +39,12 @@ export async function mountKonvaShell({
     scene, revision: 0, ownerKey, policyKey, selectionId, zoom, showRulers, canMove: () => true, canRotate: () => true,
     onSelect, onMove, inlineEdit,
   };
-  function CountedShell(props) {
-    onRender();
-    return createElement(KonvaSurfaceShell, props);
-  }
   const wrap = props => createElement('div', {
     'data-testid': 'host',
     className: theme ? 'stagecraft-editor' : undefined,
     'data-theme': theme,
     style: { position: 'relative', width, height },
-  }, createElement(CountedShell, { ...shellProps, ...props }));
+  }, createElement(Profiler, { id: 'konva-surface-shell', onRender }, createElement(KonvaSurfaceShell, { ...shellProps, ...props })));
   const view = render(wrap({}));
   const viewport = view.container.querySelector('[data-konva-scroll-viewport]');
   await waitFor(() => { if (!viewport) throw new Error('Konva scroll viewport not mounted'); });

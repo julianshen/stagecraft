@@ -30,8 +30,7 @@ function makeScene() {
   return buildCanonicalScene(doc, 'ruler-slide').scene;
 }
 
-async function mount({ zoom = 100, showRulers = true, inlineEdit = null, width = 300, height = 220, theme = 'light', onRender = () => {} } = {}) {
-  const scene = makeScene();
+async function mount({ zoom = 100, showRulers = true, inlineEdit = null, width = 300, height = 220, theme = 'light', onRender = () => {}, scene = makeScene() } = {}) {
   return mountKonvaShell({ scene, zoom, showRulers, inlineEdit, width, height, theme, onRender, selectionId: 'ruler-text' });
 }
 
@@ -134,6 +133,7 @@ describe('Konva canvas rulers', () => {
         expect(majorLabels[index].getBoundingClientRect().left - majorLabels[index - 1].getBoundingClientRect().right).toBeGreaterThanOrEqual(0);
       }
 
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const beforeScrollRenders = renders;
       view.viewport.scrollLeft = Math.min(100, view.viewport.scrollWidth - view.viewport.clientWidth);
       view.viewport.scrollTop = Math.min(70, view.viewport.scrollHeight - view.viewport.clientHeight);
@@ -153,6 +153,46 @@ describe('Konva canvas rulers', () => {
       expectRulerAligned(view, 'y', view.scene.nodes[0].frame.y, node);
     } finally {
       view.unmount();
+    }
+  });
+
+  it.each([25, 50])('keeps rulers aligned to a fitted, centred slide at %s%% zoom', async zoom => {
+    const view = await mount({ zoom, width: 700, height: 500 });
+    try {
+      const layout = expectedStageLayout(view.container, view.scene, zoom, true);
+      expect(layout.paperLeft).toBeGreaterThan(layout.contentLeft);
+      const node = view.stage.findOne('.ruler-text');
+      expectRulerAligned(view, 'x', view.scene.nodes[0].frame.x, node);
+      expectRulerAligned(view, 'y', view.scene.nodes[0].frame.y, node);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it.each([50, 100, 200])('keeps four-digit vertical labels clear of tick lines at zoom %s in light and dark themes', async zoom => {
+    const scene = { ...makeScene(), width: 1920, height: 1080 };
+    for (const theme of ['light', 'dark']) {
+      const view = await mount({ zoom, width: 700, height: 600, theme, scene });
+      try {
+        const labels = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-y .is-major .stagecraft-konva-ruler-label')]
+          .filter(label => label.textContent.length === 4);
+        expect(labels.length).toBeGreaterThan(0);
+        const ticks = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-tick')];
+        for (const label of labels) {
+          const labelRect = label.getBoundingClientRect();
+          for (const tick of ticks) {
+            const tickRect = tick.getBoundingClientRect();
+            const lineWidth = parseFloat(getComputedStyle(tick, '::before').width);
+            const lineHeight = 1 / window.devicePixelRatio;
+            const lineRect = { left: tickRect.right - lineWidth, right: tickRect.right, top: tickRect.top, bottom: tickRect.top + lineHeight };
+            const intersects = labelRect.left < lineRect.right && labelRect.right > lineRect.left
+              && labelRect.top < lineRect.bottom && labelRect.bottom > lineRect.top;
+            expect(intersects, `${theme} ${zoom}% label ${label.textContent} overlaps tick ${tick.dataset.rulerY}`).toBe(false);
+          }
+        }
+      } finally {
+        view.unmount();
+      }
     }
   });
 
@@ -353,20 +393,24 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it('keeps tick offsets from the slide origin on device pixels at fractional zoom', async () => {
+  it('keeps tick offsets from the slide origin on device pixels at fractional zoom and centred origin', async () => {
     const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
     Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
-    const view = await mount({ zoom: 133 });
+    const view = await mount({ zoom: 133, width: 1401, height: 1001 });
     try {
-      const canvas = view.stage.container();
+      const layout = expectedStageLayout(view.container, view.scene, 133, true);
       const tick = [...view.container.querySelectorAll('[data-ruler-x]')].find(element => (
-        Number(element.dataset.rulerX) * 1.33 * 1.5 % 1 !== 0
+        Number(element.dataset.rulerX) * layout.scale * 1.5 % 1 !== 0
       ));
       expect(tick).toBeTruthy();
       const ratio = 1.5;
-      const slideOrigin = canvas.getBoundingClientRect().left;
-      const tickOffsetInDevicePixels = (tick.getBoundingClientRect().left - slideOrigin) * ratio;
-      expect(Math.abs(tickOffsetInDevicePixels - Math.round(tickOffsetInDevicePixels))).toBeLessThan(0.02);
+      expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
+      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
+      const slideOrigin = track.getBoundingClientRect().left + layout.paperLeft - layout.contentLeft;
+      const measuredOffset = tick.getBoundingClientRect().left - slideOrigin;
+      const expectedOffset = Math.round(Number(tick.dataset.rulerX) * layout.scale * ratio) / ratio;
+      expect(measuredOffset).toBeCloseTo(expectedOffset, 1);
+      expect(Math.abs(measuredOffset * ratio - Math.round(measuredOffset * ratio))).toBeLessThan(0.02);
       const lineTransform = new DOMMatrixReadOnly(getComputedStyle(tick, '::before').transform);
       expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
     } finally {

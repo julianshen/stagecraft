@@ -270,6 +270,7 @@ describe('Konva inline text editing', () => {
       const sceneResult = buildCanonicalScene(document, document.slides[0].id);
       expect(sceneResult.status).toBe('ready');
       await waitForKonvaCanvas(view.container, sceneResult.scene);
+      expect(view.container.querySelector('[data-konva-rulers]')).toBeTruthy();
       const Konva = (await import('konva/lib/Core.js')).default;
       const objectNode = getStageForContainer(Konva, view.container).findOne('.text-1');
       await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBeGreaterThan(0));
@@ -295,6 +296,7 @@ describe('Konva inline text editing', () => {
     const view = render(<EditorProvider editor={editor}><PresentationEditor surface="konva" showToolbar /></EditorProvider>);
     try {
       await waitForKonvaCanvas(view.container, sceneResult.scene);
+      expect(view.container.querySelector('[data-konva-rulers]')).toBeTruthy();
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
       const objectNode = stage.findOne('.text-1');
@@ -310,8 +312,7 @@ describe('Konva inline text editing', () => {
       expect(screen.queryByRole('textbox', { name: 'Edit text' })).toBeNull();
       expect(screen.queryByRole('textbox', { name: 'Edit run text' })).toBeNull();
       expect(editor.getSnapshot().revision).toBe(revision);
-      await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      await waitFor(() => expect(readCanvasInkBox(objectNode).count).toBe(before.count));
+      expect(readCanvasInkBox(objectNode).count).toBe(before.count);
     } finally { act(() => editor.dispose()); view.unmount(); }
   });
 
