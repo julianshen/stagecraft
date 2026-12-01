@@ -9,7 +9,7 @@ import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '
 import { buildCanonicalScene, canonicalInlineTextMetrics, layoutCanonicalTextBody, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
-import { getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import '../PresentationEditor.css';
 
@@ -1452,7 +1452,8 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(view.container.querySelector('.stagecraft-konva-stage-viewport').clientHeight));
+      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100).stageHeight));
       const node = stage.findOne('.text-1');
       const point = node.getAbsoluteTransform().point({ x: node.width() - 12, y: node.height() - 12 });
       const layerCanvases = [...stage.container().querySelectorAll('canvas')];
@@ -1493,7 +1494,8 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(view.container.querySelector('.stagecraft-konva-stage-viewport').clientHeight));
+      const scene = buildCanonicalScene(view.editor.getSnapshot().document, 'slide-1').scene;
+      await waitFor(() => expect(stage.height()).toBe(expectedStageLayout(view.container, scene, 100).stageHeight));
       const node = stage.findOne('.text-1');
       stage.draw();
       await waitFor(() => expect(readCanvasInkBox(node).count).toBeGreaterThan(0));

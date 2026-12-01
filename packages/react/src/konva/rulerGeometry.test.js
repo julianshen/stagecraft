@@ -26,4 +26,8 @@ describe('Konva ruler geometry', () => {
       [...new Set(ticks.filter(tick => tick.label !== null).map(tick => tick.value))],
     );
   });
+
+  it('keeps an appended extent tick minor and unlabeled', () => {
+    expect(buildRulerTicks(973, 1).at(-1)).toEqual({ value: 973, major: false, label: null });
+  });
 });

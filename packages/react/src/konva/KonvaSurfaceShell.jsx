@@ -78,7 +78,7 @@ export default function KonvaSurfaceShell({
   }, []);
 
   const rulerGutter = showRulers ? RULER_GUTTER_PX : 0;
-  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 }, { gutter: rulerGutter });
+  const layout = stageViewportLayout(zoom, scene, viewportSize ?? { width: 1, height: 1 }, rulerGutter);
   const inlineNode = inlineEdit ? scene.nodes.find(candidate => candidate.id === inlineEdit.objectId) : null;
   const inlineBody = inlineNode?.paint?.text?.body;
   const inlineTheme = inlineNode?.paint?.text?.theme;
@@ -140,20 +140,35 @@ export default function KonvaSurfaceShell({
           ))}
         </div>
       </div>
-      <div className="stagecraft-konva-viewport-frame" data-konva-viewport-frame>
-        <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
-          <div className="stagecraft-konva-scroll-spacer" style={{ width: `${layout.spacerWidth}px`, height: `${layout.spacerHeight}px` }}>
+      <div ref={viewportRef} className="stagecraft-konva-scroll-viewport" data-konva-scroll-viewport>
+        <div
+          className={`stagecraft-konva-scroll-spacer${showRulers ? ' has-rulers' : ''}`}
+          style={{
+            width: `${layout.spacerWidth}px`,
+            height: `${layout.spacerHeight}px`,
+            '--konva-ruler-gutter': `${rulerGutter}px`,
+          }}
+        >
+          {showRulers && <KonvaRulers
+            sceneWidth={scene.width}
+            sceneHeight={scene.height}
+            scale={layout.scale}
+            paperLeft={layout.paperLeft}
+            paperTop={layout.paperTop}
+            contentLeft={layout.contentLeft}
+            contentTop={layout.contentTop}
+          />}
           <div
             className="stagecraft-konva-paper-rect"
             aria-hidden="true"
             style={{
-              left: `${rulerGutter + layout.paperLeft}px`,
-              top: `${rulerGutter + layout.paperTop}px`,
+              left: `${layout.paperLeft}px`,
+              top: `${layout.paperTop}px`,
               width: `${layout.slideWidth}px`,
               height: `${layout.slideHeight}px`,
             }}
           />
-          <div className="stagecraft-konva-stage-viewport" style={{ width: `${layout.contentViewportWidth}px`, height: `${layout.contentViewportHeight}px`, top: `${rulerGutter}px`, left: `${rulerGutter}px`, touchAction: 'none' }}>
+          <div className="stagecraft-konva-stage-viewport" style={{ width: `${layout.contentViewportWidth}px`, height: `${layout.contentViewportHeight}px`, top: `${layout.contentTop}px`, left: `${layout.contentLeft}px`, touchAction: 'none' }}>
             <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
               <KonvaStage
                 scene={scene}
@@ -184,8 +199,8 @@ export default function KonvaSurfaceShell({
               const node = inlineNode;
               if (!node || node.type !== 'text' || !inlineRun || !inlineTextStyle) return null;
               return <div className="stagecraft-konva-inline-frame" style={{
-                left: `${rulerGutter + layout.paperLeft + node.frame.x * layout.scale}px`,
-                top: `${rulerGutter + layout.paperTop + node.frame.y * layout.scale}px`,
+                left: `${layout.paperLeft + node.frame.x * layout.scale}px`,
+                top: `${layout.paperTop + node.frame.y * layout.scale}px`,
                 width: `${node.frame.width * layout.scale}px`,
                 height: `${node.frame.height * layout.scale}px`,
                 transform: node.frame.rotation ? `rotate(${node.frame.rotation}deg)` : undefined,
@@ -214,15 +229,6 @@ export default function KonvaSurfaceShell({
               </div>;
             })()}
           </div>
-        </div>
-        {showRulers && <KonvaRulers
-          sceneWidth={scene.width}
-          sceneHeight={scene.height}
-          scale={layout.scale}
-          paperLeft={layout.paperLeft}
-          paperTop={layout.paperTop}
-          scrollContainerRef={viewportRef}
-        />}
       </div>
     </div>
   );

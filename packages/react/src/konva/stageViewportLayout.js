@@ -7,7 +7,7 @@ export function clampZoom(value) {
 }
 
 /** Shared geometry for the slide paper, scroll spacer, and viewport-sized Konva stage. */
-export function stageViewportLayout(zoom, scene, measured = {}, { gutter = 0 } = {}) {
+export function stageViewportLayout(zoom, scene, measured = {}, gutter = 0) {
   const normalizedZoom = clampZoom(zoom);
   const slideWidth = 960 * normalizedZoom / 100;
   const slideHeight = (scene.height * slideWidth) / scene.width;
@@ -29,15 +29,15 @@ export function stageViewportLayout(zoom, scene, measured = {}, { gutter = 0 } =
     scale: slideWidth / scene.width,
     slideWidth,
     slideHeight,
-    viewportWidth,
-    viewportHeight,
+    contentLeft: gutterSize,
+    contentTop: gutterSize,
     contentViewportWidth,
     contentViewportHeight,
     stageWidth,
     stageHeight,
     spacerWidth: Math.max(viewportWidth, slideWidth + gutterSize),
     spacerHeight: Math.max(viewportHeight, slideHeight + gutterSize),
-    paperLeft,
-    paperTop,
+    paperLeft: gutterSize + paperLeft,
+    paperTop: gutterSize + paperTop,
   };
 }

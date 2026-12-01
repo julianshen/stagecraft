@@ -1,25 +1,17 @@
 export const RULER_MIN_LABEL_SPACING_PX = 48;
 export const RULER_LABEL_FONT_SIZE_PX = 9;
 export const RULER_GUTTER_PX = 32;
-const NICE_STEPS = [1, 2, 5];
+const NICE_STEPS = [1, 2, 5, 10];
 
-function niceCeiling(value) {
-  const exponent = Math.floor(Math.log10(value));
-  const magnitude = 10 ** exponent;
-  const normalized = value / magnitude;
-  const step = NICE_STEPS.find(candidate => candidate >= normalized);
-  return (step ?? 1) * (step ? magnitude : magnitude * 10);
-}
-
-export function chooseRulerMajorStep(scale, minSpacingPx = RULER_MIN_LABEL_SPACING_PX) {
+export function chooseRulerMajorStep(scale) {
   const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
-  const safeSpacing = Number.isFinite(minSpacingPx) && minSpacingPx > 0
-    ? minSpacingPx
-    : RULER_MIN_LABEL_SPACING_PX;
-  return niceCeiling(safeSpacing / safeScale);
+  const target = RULER_MIN_LABEL_SPACING_PX / safeScale;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const normalized = target / magnitude;
+  return NICE_STEPS.find(step => step >= normalized) * magnitude;
 }
 
-/** Build slide-coordinate ticks; labels remain CSS-sized after the track is scaled. */
+/** Build slide-coordinate ticks; labels remain CSS-sized in the sticky ruler. */
 export function buildRulerTicks(length, scale) {
   const extent = Number.isFinite(length) ? Math.max(0, length) : 0;
   const majorStep = chooseRulerMajorStep(scale);
@@ -40,11 +32,10 @@ export function buildRulerTicks(length, scale) {
 
   const last = ticks.at(-1)?.value;
   if (last !== extent) {
-    const major = Math.abs(extent / majorStep - Math.round(extent / majorStep)) < 1e-9;
     ticks.push({
       value: extent,
-      major,
-      label: major ? String(extent) : null,
+      major: false,
+      label: null,
     });
   }
   return ticks;

@@ -7,30 +7,13 @@
 // and loaded its fonts. The width follows the container (or `width`), and the
 // height the deck's slide size.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDevicePixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { buildScene } from '@stagecraft/renderer/canvas/scene.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { paintSlide } from '@stagecraft/renderer/canvas/paint.js';
 import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 
 const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
-const currentDpr = () => globalThis.devicePixelRatio || 1;
-
-// The screen's pixel ratio, kept current: it changes when the window moves to
-// a display with another density (or on a pinch zoom), without any resize.
-// It is tracked uncapped, so the query re-arms at every new ratio (one past
-// the cap included); only the backing store is capped.
-function useDevicePixelRatio() {
-  const [dpr, setDpr] = useState(currentDpr);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return undefined;
-    const mql = matchMedia(`(resolution: ${dpr}dppx)`);
-    const update = () => setDpr(currentDpr());
-    mql.addEventListener('change', update);
-    return () => mql.removeEventListener('change', update);
-  }, [dpr]); // re-armed at each new ratio: the query matches one value
-  return Math.min(dpr, MAX_DPR);
-}
-
 /** The text a slide's scene shows, in z-order — the canvas's accessible label. */
 export const sceneText = (scene) => scene.nodes.filter((n) => n.kind === 'text').map((n) => n.content.trim()).filter(Boolean).join('. ');
 
@@ -38,7 +21,7 @@ export default function SlideCanvas({ slide, deck, width, env = sharedPaintEnv, 
   const canvasRef = useRef(null);
   const paintRef = useRef(() => {});
   const [measured, setMeasured] = useState(0);
-  const dpr = useDevicePixelRatio();
+  const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
   // The deck's slide size is the only deck input a K1 scene reads (K3's layout
   // compilers widen this to the full render key, decision 2), so an unrelated
   // deck edit doesn't rebuild — and repaint — every thumbnail.

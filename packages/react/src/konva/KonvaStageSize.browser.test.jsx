@@ -11,13 +11,9 @@ import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
-import { getStageForContainer, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, getStageForContainer, mountKonvaShell, stageOriginMatchesPaper, stageViewport } from '../../test/browserTestUtils.js';
 
 const PX = 9525;
-
-function stageViewport(container) {
-  return container.querySelector('.stagecraft-konva-stage-viewport');
-}
 
 function testScene() {
   const doc = createDocument({ slides: [{
@@ -44,32 +40,8 @@ function testScene() {
   return buildCanonicalScene(doc, 's1').scene;
 }
 
-async function mountShell({ scene = testScene(), zoom = 100, width = 480, height = 320, selectionId = 'target', onSelect = () => {}, onMove = () => true, onRender = () => {} } = {}) {
-  const ownerKey = {};
-  const policyKey = {};
-  const shellProps = {
-    scene, revision: 0, ownerKey, policyKey, selectionId, zoom,
-    canMove: () => true, canRotate: () => true, onSelect, onMove,
-  };
-  function CountedShell(props) {
-    onRender();
-    return <KonvaSurfaceShell {...props} />;
-  }
-  const result = render(
-    <div data-testid="host" style={{ width, height, position: 'relative' }}>
-      <CountedShell {...shellProps} />
-    </div>,
-  );
-  const viewport = result.container.querySelector('.stagecraft-konva-scroll-viewport');
-  await waitFor(() => expect(viewport).toBeTruthy());
-  const canvas = await waitFor(() => {
-    const found = result.container.querySelector('.stagecraft-konva-scroll-viewport canvas');
-    if (!found) throw new Error('Konva canvas not mounted');
-    return found;
-  });
-  const stage = getStageForContainer(Konva, result.container);
-  await waitFor(() => expect(stage?.getLayers().length).toBe(2));
-  return { ...result, scene, viewport, canvas, stage, host: result.getByTestId('host'), shellProps };
+async function mountShell(options = {}) {
+  return mountKonvaShell({ scene: testScene(), ...options });
 }
 
 function pointerAt(canvas, point, type = 'mousedown', extra = {}) {
@@ -239,8 +211,9 @@ describe('Konva viewport-sized stage', () => {
       const stageRect = content.getBoundingClientRect();
       expect(view.stage.width()).toBe(240);
       expect(view.stage.height()).toBe(135);
-      expect(stageRect.left + stageRect.width / 2).toBeCloseTo(viewportRect.left + 32 + (view.viewport.clientWidth - 32) / 2, 0);
-      expect(stageRect.top + stageRect.height / 2).toBeCloseTo(viewportRect.top + 32 + (view.viewport.clientHeight - 32) / 2, 0);
+      const layout = expectedStageLayout(view.container, view.scene, 25);
+      expect(stageRect.left + stageRect.width / 2).toBeCloseTo(viewportRect.left + layout.contentLeft + layout.contentViewportWidth / 2, 0);
+      expect(stageRect.top + stageRect.height / 2).toBeCloseTo(viewportRect.top + layout.contentTop + layout.contentViewportHeight / 2, 0);
     } finally {
       view.unmount();
     }
@@ -256,8 +229,9 @@ describe('Konva viewport-sized stage', () => {
       const viewportRect = view.viewport.getBoundingClientRect();
       expect(paperRect.width).toBeCloseTo(240, 0);
       expect(paperRect.height).toBeCloseTo(135, 0);
-      expect(paperRect.left).toBeCloseTo(viewportRect.left + 32 + (view.viewport.clientWidth - 32 - 240) / 2, 0);
-      expect(paperRect.top).toBeCloseTo(viewportRect.top + 32 + (view.viewport.clientHeight - 32 - 135) / 2, 0);
+      const layout = expectedStageLayout(view.container, view.scene, 25);
+      expect(paperRect.left).toBeCloseTo(viewportRect.left + layout.paperLeft, 0);
+      expect(paperRect.top).toBeCloseTo(viewportRect.top + layout.paperTop, 0);
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
       expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       const outsideX = paperRect.left - 20;
@@ -298,10 +272,11 @@ describe('Konva viewport-sized stage', () => {
       const paperRect = paper.getBoundingClientRect();
       const canvasRect = view.stage.container().getBoundingClientRect();
       const rulerContent = view.container.querySelector('.stagecraft-konva-stage-viewport').getBoundingClientRect();
-      expect(view.stage.width()).toBeCloseTo(960 * zoom / 100, 0);
-      expect(view.stage.height()).toBeCloseTo(540 * zoom / 100, 0);
-      expect(rulerContent.left).toBeCloseTo(view.viewport.getBoundingClientRect().left + 32, 0);
-      expect(rulerContent.top).toBeCloseTo(view.viewport.getBoundingClientRect().top + 32, 0);
+      const layout = expectedStageLayout(view.container, view.scene, zoom);
+      expect(view.stage.width()).toBe(layout.stageWidth);
+      expect(view.stage.height()).toBe(layout.stageHeight);
+      expect(rulerContent.left).toBeCloseTo(view.viewport.getBoundingClientRect().left + layout.contentLeft, 0);
+      expect(rulerContent.top).toBeCloseTo(view.viewport.getBoundingClientRect().top + layout.contentTop, 0);
       expect(canvasRect.left).toBeCloseTo(paperRect.left, 0);
       expect(canvasRect.top).toBeCloseTo(paperRect.top, 0);
       expect(canvasRect.right).toBeCloseTo(paperRect.right, 0);
@@ -344,8 +319,9 @@ describe('Konva viewport-sized stage', () => {
       act(() => view.viewport.dispatchEvent(new Event('scroll')));
       await waitFor(() => {
         const paperRect = paper.getBoundingClientRect();
-        expect(paperRect.left).toBeCloseTo(viewportRect.left + 32 - 500, 0);
-        expect(paperRect.top).toBeCloseTo(viewportRect.top + 32 - 300, 0);
+        const layout = expectedStageLayout(view.container, view.scene, 400);
+        expect(paperRect.left).toBeCloseTo(viewportRect.left + layout.paperLeft - 500, 0);
+        expect(paperRect.top).toBeCloseTo(viewportRect.top + layout.paperTop - 300, 0);
         expect(paperRect.left).toBeLessThan(viewportRect.left);
         expect(paperRect.right).toBeGreaterThan(viewportRect.right);
         expect(paperRect.top).toBeLessThan(viewportRect.top);
@@ -567,8 +543,8 @@ describe('Konva viewport-sized stage', () => {
       expect(view.stage.height()).toBe(stageViewport(view.container).clientHeight);
       expect(initialLayerCanvas.width).toBeGreaterThan(0);
 
-      view.viewport.style.width = '360px';
-      view.viewport.style.height = '250px';
+      view.host.style.width = '360px';
+      view.host.style.height = '250px';
       await waitFor(() => {
         expect(view.stage.width()).toBe(stageViewport(view.container).clientWidth);
         expect(view.stage.height()).toBe(stageViewport(view.container).clientHeight);

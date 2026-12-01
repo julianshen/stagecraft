@@ -7,8 +7,7 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
-import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
-import { stageViewportLayout } from './stageViewportLayout.js';
+import { expectedStageLayout, getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 
 const PT = 12700;
 const PX = 9525;
@@ -1249,11 +1248,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const zoomInput = within(container).getByLabelText(/Zoom/i);
     fireEvent.change(zoomInput, { target: { value: '200' } });
     fireEvent.blur(zoomInput);
-    const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
-    const expectedLayout = stageViewportLayout(200, { width: 16, height: 9 }, {
-      width: viewport.clientWidth,
-      height: viewport.clientHeight,
-    }, { gutter: container.querySelector('[data-konva-rulers]') ? 32 : 0 });
+    const expectedLayout = expectedStageLayout(container, { width: 16, height: 9 }, 200);
     await waitFor(() => expect(Math.round(stage.width())).toBe(expectedLayout.stageWidth));
 
     selectObject(container, 'r1');
