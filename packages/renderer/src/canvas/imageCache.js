@@ -12,6 +12,39 @@
 /** Hard cap on decoded image memory (contract §2). */
 export const IMAGE_CACHE_LIMIT_BYTES = 256 * 1024 * 1024;
 
+/**
+ * The source pixel size read from the encoded bytes, `{ w, h }` or null when unreadable. This mirrors
+ * core's `imageBytesSize` (IMG-0 is adding it; import that instead once it is on the branch) and covers
+ * exactly the formats the picture proof admits: PNG and JPEG.
+ */
+export function readImageSourceSize(bytes) {
+  if (!bytes || bytes.length < 24) return null;
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  if (png) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16);
+    const height = view.getUint32(20);
+    return width > 0 && height > 0 ? { w: width, h: height } : null;
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    // Walk the JPEG segments to the first frame header (SOF0-SOF15, excluding DHT/JPG/DAC).
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let at = 2;
+    while (at + 9 < bytes.length) {
+      if (bytes[at] !== 0xff) return null;
+      while (bytes[at + 1] === 0xff) at += 1;
+      const marker = bytes[at + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        const height = view.getUint16(at + 5);
+        const width = view.getUint16(at + 7);
+        return width > 0 && height > 0 ? { w: width, h: height } : null;
+      }
+      at += 2 + view.getUint16(at + 2);
+    }
+  }
+  return null;
+}
+
 /** Decoded bytes for a bitmap: RGBA, whatever the compressed size was. */
 export const decodedImageBytes = (width, height) => width * height * 4;
 
@@ -150,8 +183,14 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       if (!descriptor?.assetId) continue;
       const input = await resolve(descriptor.assetId);
       if (!input?.bytes) { diagnostics.push({ code: 'image-asset-missing', objectId: descriptor.id }); continue; }
-      const cropped = descriptor.crop && (descriptor.crop.left > 0 || descriptor.crop.top > 0 || descriptor.crop.right > 0 || descriptor.crop.bottom > 0);
-      if (cropped && !(input.width > 0 && input.height > 0)) { diagnostics.push({ code: 'image-size-unknown', objectId: descriptor.id }); continue; }
+      // The source size decides the crop rectangle and the downsample target. A resolver that does not
+      // know it is fine: read it from the bytes, and refuse only when they are unreadable.
+      if (!(input.width > 0 && input.height > 0)) {
+        const measured = readImageSourceSize(input.bytes);
+        if (!measured) { diagnostics.push({ code: 'image-size-unknown', objectId: descriptor.id }); continue; }
+        input.width = measured.w;
+        input.height = measured.h;
+      }
       if ((descriptor.orientation ?? 1) !== 1 && !(await orientationSupported())) {
         diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
         continue;

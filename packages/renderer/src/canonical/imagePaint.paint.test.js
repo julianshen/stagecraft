@@ -195,6 +195,29 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
     }
   });
 
+  it('sizes a picture from its own bytes when the resolver gives no size (B9)', async () => {
+    const bytes = encode(160, 90, ['#1f4fd8', '#f2b705', '#e2492a']);
+    const cache = createCanonicalImageCache();
+    try {
+      const { status, handles, diagnostics } = await cache.ensure(
+        [descriptor()],
+        async () => ({ bytes: bytes.slice(), contentType: 'image/png' }), // no width/height at all
+        { sessionKey: 'dimensionless' },
+      );
+      expect({ status, diagnostics }).toEqual({ status: 'ready', diagnostics: [] });
+      const bitmap = handles.get('asset:1');
+      expect([bitmap.width, bitmap.height]).toEqual([160, 90]);
+      const view = await surface({ dpr });
+      expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(true);
+      // All three bands, not a stretched top-left pixel.
+      expect(isNear(view.at(40, 90), BLUE, EXACT)).toBe(true);
+      expect(isNear(view.at(160, 90), YELLOW, EXACT)).toBe(true);
+      expect(isNear(view.at(280, 90), RED, EXACT)).toBe(true);
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('refuses a decode failure and leaves the surface untouched', async () => {
     const broken = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
     const { cache, status, bitmap, diagnostics } = await decode(broken, 'image/png', { width: 160, height: 90 });

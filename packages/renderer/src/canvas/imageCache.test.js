@@ -3,8 +3,10 @@ import {
   IMAGE_CACHE_LIMIT_BYTES,
   createCanonicalImageCache,
   decodedImageBytes,
+  decodeImageBitmap,
   imageDecodeRegion,
   imageDecodeSize,
+  readImageSourceSize,
 } from './imageCache.js';
 
 const descriptor = (overrides = {}) => ({
@@ -44,8 +46,61 @@ describe('image decode region', () => {
     expect(imageDecodeSize({ source, crop: descriptor().crop, frame: descriptor().frame })).toEqual({ width: 1600, height: 900 });
     expect(imageDecodeRegion({ source: { width: 3, height: 3 }, crop: { left: 0.99, top: 0, right: 0, bottom: 0 }, frame: { width: 10, height: 10 } }).target)
       .toEqual({ width: 1, height: 3 });
+    // Out-of-range and non-finite crop fractions clamp instead of producing a negative region.
+    expect(imageDecodeRegion({ source, crop: { left: -1, right: 2, top: Number.NaN }, frame: { width: 10, height: 10 } }).target)
+      .toEqual({ width: 1, height: 80 }); // width clamps to 1, height is the 10pt display size x 8
+    // A missing source width falls back to one pixel; the display size then caps the other axis.
+    expect(imageDecodeRegion({ source: { width: Number.NaN, height: 90 }, crop: {}, frame: {} }).target).toEqual({ width: 1, height: 8 });
     expect(decodedImageBytes(160, 90)).toBe(160 * 90 * 4);
     expect(IMAGE_CACHE_LIMIT_BYTES).toBe(256 * 1024 * 1024);
+  });
+});
+
+const pngHeader = (width, height) => {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width); view.setUint32(20, height);
+  return bytes;
+};
+const jpegHeader = (width, height) => {
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0, 0xff, 0xd9]);
+  return bytes;
+};
+
+describe('image source size', () => {
+  it('reads PNG and JPEG headers and refuses anything unreadable', () => {
+    expect(readImageSourceSize(pngHeader(160, 90))).toEqual({ w: 160, h: 90 });
+    expect(readImageSourceSize(jpegHeader(320, 180))).toEqual({ w: 320, h: 180 });
+    expect(readImageSourceSize(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(readImageSourceSize(null)).toBeNull();
+    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBeNull();
+    // A JPEG that runs out of segments, or whose segment stream is not markers, has no size.
+    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, ...Array.from({ length: 30 }, () => 0x00)]))).toBeNull();
+    expect(readImageSourceSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 100, ...Array.from({ length: 40 }, () => 0x11)]))).toBeNull();
+    // Zero dimensions are as unreadable as garbage.
+    expect(readImageSourceSize(pngHeader(0, 90))).toBeNull();
+    expect(readImageSourceSize(jpegHeader(160, 0))).toBeNull();
+  });
+
+  it('sizes a picture from its bytes when the resolver does not know the size (B9)', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    try {
+      // No width/height from the resolver, and a 160x90 PNG header in the bytes.
+      const dimensionless = async () => ({ bytes: pngHeader(160, 90), contentType: 'image/png' });
+      const result = await cache.ensure([descriptor()], dimensionless, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      const options = decode.mock.calls.at(-1)[2];
+      expect(options.rect).toEqual({ sx: 0, sy: 0, sw: 160, sh: 90 });
+      expect(options.target).toEqual({ width: 160, height: 90 });
+      // A crop works too, because the size no longer has to come from the resolver.
+      const cropped = await cache.ensure([descriptor({ assetId: 'cropped', crop: { left: 0.1, top: 0, right: 0.4, bottom: 0 } })], dimensionless, { sessionKey: 's' });
+      expect(cropped.status).toBe('ready');
+      expect(decode.mock.calls.at(-1)[2].rect).toEqual({ sx: 16, sy: 0, sw: 80, sh: 90 });
+    } finally {
+      cache.dispose();
+    }
   });
 });
 
@@ -134,6 +189,58 @@ describe('canonical image cache', () => {
     } finally {
       cache.dispose();
     }
+  });
+
+  it('treats a failing orientation probe as unsupported', async () => {
+    const cache = createCanonicalImageCache({ decode: async () => { throw new Error('no probe'); } });
+    try {
+      const result = await cache.ensure([descriptor({ orientation: 6 })], resolver, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toEqual([{ code: 'image-orientation-unsupported', objectId: 'pic-1' }]);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('rolls a slide back when its decodes turn out larger than planned', async () => {
+    // The planned size fits, but the decode returns a bigger bitmap; with nothing else cached to
+    // evict, the slide cannot be admitted and the partial entries are removed again.
+    const cache = createCanonicalImageCache({
+      limitBytes: 2 * decodedImageBytes(10, 10),
+      decode: async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(20, 20)),
+    });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      const result = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toEqual([{ code: 'image-memory-cap', objectId: 'pic-1' }]);
+      expect(cache.getStats().entries).toBe(0);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('handles empty slides, unknown lookups and repeated orientation probes', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    try {
+      expect((await cache.ensure([], resolver, { sessionKey: 's' })).status).toBe('ready');
+      expect((await cache.ensure([{ id: 'no-asset' }, null], resolver, { sessionKey: 's' })).status).toBe('ready');
+      expect(cache.get('s', 'never-decoded')).toBeNull();
+      await cache.ensure([descriptor({ orientation: 6 })], resolver, { sessionKey: 's' });
+      const probeCalls = decode.mock.calls.filter(([, , options]) => options?.rect === undefined).length;
+      await cache.ensure([descriptor({ assetId: 'second', orientation: 6 })], resolver, { sessionKey: 's' });
+      expect(decode.mock.calls.filter(([, , options]) => options?.rect === undefined).length).toBe(probeCalls);
+      cache.flushRetired();
+      cache.dispose();
+      cache.dispose(); // idempotent
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('refuses to decode without a browser bitmap constructor', async () => {
+    await expect(decodeImageBitmap(new Uint8Array([1]), 'image/png', {})).rejects.toThrow(/decode unavailable/);
   });
 
   it('closes retired bitmaps on demand and reports the queue', async () => {
