@@ -330,6 +330,55 @@ const validParagraphProof = (paragraph, canonical) => {
   });
 };
 
+const IMAGE_FORMATS = ['png', 'jpeg'];
+const validImageCrop = crop => record(crop) && exactKeys(crop, ['left', 'top', 'right', 'bottom'])
+  && [crop.left, crop.top, crop.right, crop.bottom].every(value => Number.isInteger(value) && value >= 0 && value <= 100000)
+  && crop.left + crop.right < 100000 && crop.top + crop.bottom < 100000;
+const validImageAppearance = value => record(value)
+  && exactKeys(value, ['format', 'fill', 'effects', 'flipH', 'flipV', 'crop'])
+  && IMAGE_FORMATS.includes(value.format)
+  && value.fill === 'stretch'
+  && value.effects === 'none'
+  && typeof value.flipH === 'boolean' && typeof value.flipV === 'boolean'
+  && validImageCrop(value.crop);
+
+/**
+ * Appearance-determining inputs for a canonical picture. Paint resolves no theme colours for an
+ * image, so unlike shapes and text this input carries no theme or inherited-appearance bindings:
+ * geometry, the asset id and the projected blip facts are the whole appearance.
+ */
+export function nativeImageAppearanceInput(object) {
+  return stableJson({
+    type: object.type,
+    source: sourceInput(object.source),
+    geometry: object.geometry,
+    image: { assetId: object.image?.assetId },
+    imageAppearance: object.extensions?.pptxImage,
+  });
+}
+
+/**
+ * A picture is admissible only when its proof matches the object exactly, its blip facts are in the
+ * admitted subset (stretch fill, no effects, PNG or JPEG, a crop that leaves a source area) and its
+ * frame is a positive integer rectangle with an optional finite rotation.
+ */
+export function isNativeImageAppearanceValid(object) {
+  const proof = object?.extensions?.stagecraftNativeAppearance;
+  const appearance = object?.extensions?.pptxImage;
+  if (!record(proof) || !exactKeys(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input', 'image'])) return false;
+  if (proof.version !== NATIVE_APPEARANCE_VERSION || proof.sourceFormat !== 'pptx' || proof.appearanceResolved !== true) return false;
+  if (typeof proof.input !== 'string' || inputBytes(proof.input) > NATIVE_APPEARANCE_INPUT_MAX_BYTES) return false;
+  if (object.type !== 'image' || object.source?.format !== 'pptx') return false;
+  if (typeof object.image?.assetId !== 'string' || object.image.assetId.length === 0) return false;
+  if (object.image.alt !== undefined && (typeof object.image.alt !== 'string' || object.image.alt.length > 512)) return false;
+  if (!validImageAppearance(appearance) || stableJson(proof.image) !== stableJson(appearance)) return false;
+  if (proof.input !== nativeImageAppearanceInput(object)) return false;
+  const geometry = object.geometry;
+  if (!record(geometry) || !['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(geometry[key]))) return false;
+  if (geometry.width <= 0 || geometry.height <= 0) return false;
+  return geometry.rotation === undefined || Number.isFinite(geometry.rotation);
+}
+
 export function isNativeObjectAppearanceValid(object, context) {
   const proof = object?.extensions?.stagecraftNativeAppearance;
   if (!exactKeys(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input', 'fill', 'stroke'], ['adjust', 'text'])
