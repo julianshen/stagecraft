@@ -433,30 +433,80 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it('keeps tick offsets from the slide origin on device pixels at fractional zoom and centred origin', async () => {
+  it('snaps tick positions to the device grid when the centred paper origin is fractional', async () => {
     const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
     Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
-    const view = await mount({ zoom: 133, width: 1401, height: 1001 });
+    const view = await mount({ zoom: 25, width: 1401, height: 1001 });
     try {
-      const layout = expectedStageLayout(view.container, view.scene, 133, true);
-      const tick = [...view.container.querySelectorAll('[data-ruler-x]')].find(element => (
-        Number(element.dataset.rulerX) * layout.scale * 1.5 % 1 !== 0
-      ));
-      expect(tick).toBeTruthy();
-      const ratio = 1.5;
-      expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
-      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
-      const slideOrigin = track.getBoundingClientRect().left + layout.paperLeft - layout.contentLeft;
-      const measuredOffset = tick.getBoundingClientRect().left - slideOrigin;
-      const expectedOffset = Math.round(Number(tick.dataset.rulerX) * layout.scale * ratio) / ratio;
-      expect(measuredOffset).toBeCloseTo(expectedOffset, 1);
-      expect(Math.abs(measuredOffset * ratio - Math.round(measuredOffset * ratio))).toBeLessThan(0.02);
-      const lineTransform = new DOMMatrixReadOnly(getComputedStyle(tick, '::before').transform);
-      expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
+      const layout = expectedStageLayout(view.container, view.scene, 25, true);
+      const origin = layout.paperLeft - layout.contentLeft;
+      // The whole point of the case: the paper is centred, so its origin is not on the device grid.
+      expect((origin * 1.5) % 1).not.toBe(0);
+      const rail = view.container.querySelector('[data-konva-ruler="horizontal"]');
+      const railRect = rail.getBoundingClientRect();
+      const ticks = [...view.container.querySelectorAll('[data-ruler-x]')];
+      expect(ticks.length).toBeGreaterThan(2);
+      for (const tick of ticks) {
+        const offset = (tick.getBoundingClientRect().left - railRect.left) * 1.5;
+        expect(Math.abs(offset - Math.round(offset)), `tick ${tick.dataset.rulerX}`).toBeLessThan(0.02);
+      }
     } finally {
       view.unmount();
       if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
       else delete window.devicePixelRatio;
     }
   });
-});
+
+  it('keeps a constant vertical label-to-tick gap regardless of the digit count', async () => {
+    const scene = { ...makeScene(), width: 1920, height: 1080 };
+    const view = await mount({ zoom: 100, width: 700, height: 600, scene });
+    try {
+      const labels = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-y .is-major .stagecraft-konva-ruler-label')];
+      expect(new Set(labels.map(label => label.textContent.length)).size).toBeGreaterThan(1);
+      const gaps = labels.map(label => {
+        const tick = label.closest('.stagecraft-konva-ruler-tick');
+        const tickRect = tick.getBoundingClientRect();
+        const lineWidth = parseFloat(getComputedStyle(tick, '::before').width);
+        return +(tickRect.right - lineWidth - label.getBoundingClientRect().right).toFixed(3);
+      });
+      expect(new Set(gaps.map(gap => Math.round(gap * 100))).size, JSON.stringify(gaps)).toBe(1);
+      expect(Math.min(...gaps)).toBeGreaterThan(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('keeps every tick on the absolute device grid at fractional zoom and centred origin', async () => {
+    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
+    const view = await mount({ zoom: 133, width: 1401, height: 1001 });
+    try {
+      const ratio = 1.5;
+      const layout = expectedStageLayout(view.container, view.scene, 133, true);
+      // The paper is centred, so its origin is not on the device grid: snapping the offset alone
+      // would leave every tick off-grid by the origin's remainder.
+      expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
+      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
+      const trackRect = track.getBoundingClientRect();
+      const ticks = [...view.container.querySelectorAll('[data-ruler-x]')];
+      expect(ticks.length).toBeGreaterThan(2);
+      for (const element of ticks) {
+        const position = (element.getBoundingClientRect().left - trackRect.left) * ratio;
+        expect(Math.abs(position - Math.round(position)), `tick ${element.dataset.rulerX}`).toBeLessThan(0.02);
+        const lineTransform = new DOMMatrixReadOnly(getComputedStyle(element, '::before').transform);
+        expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
+      }
+      // Against the painted slide origin the residual stays within one device pixel: half from
+      // snapping the origin, half from snapping the slide-relative offset.
+      const tick = ticks.find(element => Number(element.dataset.rulerX) * layout.scale * ratio % 1 !== 0);
+      expect(tick).toBeTruthy();
+      const slideOrigin = trackRect.left + layout.paperLeft - layout.contentLeft;
+      const measuredOffset = tick.getBoundingClientRect().left - slideOrigin;
+      const snappedOffset = Math.round(Number(tick.dataset.rulerX) * layout.scale * ratio) / ratio;
+      expect(Math.abs(measuredOffset - snappedOffset)).toBeLessThanOrEqual(1 / ratio);
+    } finally {
+      view.unmount();
+      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
+      else delete window.devicePixelRatio;
+    }
+  });});

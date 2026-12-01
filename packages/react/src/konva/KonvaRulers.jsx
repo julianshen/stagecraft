@@ -8,7 +8,7 @@ function snapToDevicePixel(value, ratio) {
 
 function RulerTicks({ axis, ticks, scale, ratio, origin }) {
   return ticks.map(tick => {
-    const position = origin + snapToDevicePixel(tick.value * scale, ratio);
+    const position = snapToDevicePixel(origin, ratio) + snapToDevicePixel(tick.value * scale, ratio);
     const isHorizontal = axis === 'x';
     return (
       <span
