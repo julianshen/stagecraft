@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Profiler } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
@@ -8,6 +9,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.doUnmock('./KonvaSurfaceShell.jsx');
+  vi.doUnmock('@stagecraft/renderer/canvas/imageCache.js');
 });
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWMkAAAAASUVORK5CYII='), c => c.charCodeAt(0));
@@ -21,13 +23,13 @@ function picture(id, assetId) {
   object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
   return object;
 }
-function editorWithPicture() {
+function editorWithPicture({ secondSlidePicture = false } = {}) {
   const doc = createDocument({
     id: 'image-activation', extensions: { sourceFormat: 'pptx' },
-    assets: ['asset:rId2', 'asset:rId3'].map(id => ({ id, extensions: { stagecraftAuthored: true, contentType: 'image/png' } })),
+    assets: ['asset:rId2', 'asset:rId3', ...(secondSlidePicture ? ['asset:rId4'] : [])].map(id => ({ id, extensions: { stagecraftAuthored: true, contentType: 'image/png' } })),
     slides: [
       { id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [picture('picture-1', 'asset:rId2'), picture('picture-2', 'asset:rId3')] },
-      { id: 's2', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [] },
+      { id: 's2', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: secondSlidePicture ? [picture('picture-3', 'asset:rId4')] : [] },
     ],
   });
   return createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
@@ -96,5 +98,149 @@ it('maps image-cache refusals to the sanitized load-failed surface', async () =>
   expect(screen.getByRole('status').textContent).toContain('canvas view could not start');
   expect(screen.getByLabelText('Slide artwork')).toBeTruthy();
   expect(screen.queryByTestId('konva-image-surface')).toBeNull();
+  editor.dispose();
+});
+
+it('revisits a decoded image slide on its first committed render without cache resolution or decoding', async () => {
+  vi.resetModules();
+  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => (
+    <div data-testid="konva-image-surface" data-images={imageHandles.size} />
+  ) }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  const decoded = [];
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache(options);
+      vi.spyOn(cache, 'ensure');
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const createBitmap = vi.fn(async () => {
+    const bitmap = { width: 1, height: 1, close: vi.fn() };
+    decoded.push(bitmap);
+    return bitmap;
+  });
+  vi.stubGlobal('createImageBitmap', createBitmap);
+  const editor = editorWithPicture({ secondSlidePicture: true });
+  const resolver = vi.fn(assetId => assetId === 'asset:rId4' ? null : ({ bytes: PNG, contentType: 'image/png' }));
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas, usePresentationEditor } = await import('../PresentationEditor.jsx');
+  const Navigation = () => {
+    const ui = usePresentationEditor();
+    return <>
+      <button onClick={() => ui.selectSlide('s2')}>Leave picture slide</button>
+      <button onClick={() => ui.selectSlide('s1')}>Revisit picture slide</button>
+      <PresentationCanvas surface="konva" />
+    </>;
+  };
+  render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(resolver)}><Navigation /></PresentationEditorProvider></EditorProvider>);
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Leave picture slide' })));
+  await waitFor(() => expect(screen.getByRole('status').getAttribute('data-diagnostic-code')).toBe('image-asset-missing'));
+  const ensuresBeforeRevisit = caches[0].ensure.mock.calls.length;
+  const decodesBeforeRevisit = createBitmap.mock.calls.length;
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Revisit picture slide' }));
+    await Promise.resolve();
+  });
+
+  // No waitFor: observe the first committed DOM after slide selection, before another ensure can settle.
+  expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2');
+  expect(screen.queryByLabelText('Slide artwork')).toBeNull();
+  expect(caches[0].ensure).toHaveBeenCalledTimes(ensuresBeforeRevisit);
+  expect(createBitmap).toHaveBeenCalledTimes(decodesBeforeRevisit);
+  expect(decoded).toHaveLength(2);
+  editor.dispose();
+});
+
+it('ignores a gated old-source ensure after source replacement and never paints its bitmap', async () => {
+  vi.resetModules();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  const pending = [];
+  vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise(resolve => pending.push(resolve))));
+  const caches = [];
+  const renderedImageTags = [];
+  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => {
+    const tag = imageHandles.get('picture-1')?.tag ?? 'none';
+    renderedImageTags.push(tag);
+    return <div data-testid="konva-image-surface" data-first-image={tag} />;
+  } }));
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache(options);
+      const dispose = cache.dispose.bind(cache);
+      vi.spyOn(cache, 'dispose').mockImplementation(dispose);
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const editor = editorWithPicture();
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  const firstSource = sourceFor(vi.fn(() => ({ bytes: PNG, contentType: 'image/png' })));
+  const nextSource = sourceFor(vi.fn(() => ({ bytes: PNG, contentType: 'image/png' })));
+  let commits = 0;
+  const tree = source => <EditorProvider editor={editor}><PresentationEditorProvider source={source}><Profiler id="image-canvas" onRender={() => { commits += 1; }}><PresentationCanvas surface="konva" /></Profiler></PresentationEditorProvider></EditorProvider>;
+  const view = render(tree(firstSource));
+  await waitFor(() => expect(pending).toHaveLength(2));
+  renderedImageTags.length = 0;
+  view.rerender(tree(nextSource));
+  await waitFor(() => expect(pending).toHaveLength(4));
+  expect(caches).toHaveLength(2);
+  expect(caches[0].getStats().disposed).toBe(true);
+  expect(renderedImageTags).not.toContain('old-source');
+
+  const nextBitmaps = [0, 1].map(() => ({ width: 1, height: 1, tag: 'new-source', close: vi.fn() }));
+  await act(async () => { pending[2](nextBitmaps[0]); pending[3](nextBitmaps[1]); await Promise.resolve(); });
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-first-image', 'new-source'));
+  const commitsBeforeOldCompletion = commits;
+  const oldBitmaps = [0, 1].map(() => ({ width: 1, height: 1, tag: 'old-source', close: vi.fn() }));
+  await act(async () => { pending[0](oldBitmaps[0]); pending[1](oldBitmaps[1]); await Promise.resolve(); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-first-image', 'new-source');
+  expect(screen.queryByLabelText('Slide artwork')).toBeNull();
+  expect(nextBitmaps.every(bitmap => bitmap.close.mock.calls.length === 0)).toBe(true);
+  expect(commits).toBe(commitsBeforeOldCompletion);
+  view.unmount();
+  editor.dispose();
+});
+
+it('disposes and retires a decode that completes after the provider unmounts', async () => {
+  vi.resetModules();
+  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: () => <div data-testid="konva-image-surface" /> }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  const resolveDecodes = [];
+  vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise(resolve => { resolveDecodes.push(resolve); })));
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache(options);
+      const dispose = cache.dispose.bind(cache);
+      vi.spyOn(cache, 'dispose').mockImplementation(dispose);
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const editor = editorWithPicture();
+  const errors = vi.fn();
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }))} onError={errors}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
+  await waitFor(() => expect(resolveDecodes).toHaveLength(2));
+  view.unmount();
+  expect(caches).toHaveLength(1);
+  expect(caches[0].getStats().disposed).toBe(true);
+  const lateBitmaps = [0, 1].map(() => ({ width: 1, height: 1, close: vi.fn() }));
+  await act(async () => { resolveDecodes[0](lateBitmaps[0]); resolveDecodes[1](lateBitmaps[1]); await Promise.resolve(); await Promise.resolve(); });
+  expect(errors).not.toHaveBeenCalled();
   editor.dispose();
 });

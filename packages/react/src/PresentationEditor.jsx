@@ -1127,6 +1127,14 @@ export function PresentationCanvas({
       peekedImageSceneRef.current = null;
       return undefined;
     }
+    const cached = cache?.peek(sceneImages, { sessionKey: 'presentation' });
+    if (cached?.status === 'ready') {
+      peekedImageSceneRef.current = { scene: imageScene, cache, signature: imageSignature };
+      setImageState(current => current.scene === imageScene && current.cache === cache && current.status === 'ready'
+        ? current
+        : { scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
+      return undefined;
+    }
     let cancelled = false;
     if (!cache || typeof ui.source?.getImage !== 'function') {
       setImageState({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }] });

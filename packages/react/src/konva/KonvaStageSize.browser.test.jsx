@@ -95,6 +95,53 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
+  it('keeps the gesture-start image handle for the entire drag when newer handles arrive', async () => {
+    const image = {
+      id: 'picture', type: 'image', source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+      geometry: { x: 40 * PX, y: 40 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },
+      image: { assetId: 'asset:rId2' },
+      extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
+    };
+    image.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(image);
+    const doc = createDocument({
+      assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+      slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [image] }],
+    });
+    const scene = buildCanonicalScene(doc, 's1').scene;
+    const paint = color => {
+      const bitmap = document.createElement('canvas');
+      bitmap.width = bitmap.height = 2;
+      const context = bitmap.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 2, 2);
+      return bitmap;
+    };
+    const gestureBitmap = paint('#e2492a');
+    const replacementBitmap = paint('#2678d8');
+    const view = await mountKonvaShell({
+      scene,
+      selectionId: 'picture',
+    });
+    try {
+      const node = view.stage.findOne('.picture');
+      await act(async () => view.rerenderShell({ imageHandles: new Map([['picture', gestureBitmap]]), imageEpoch: 1 }));
+      const beforeGesture = view.stage.toCanvas({ pixelRatio: 1 });
+      const beforeCenter = node.getAbsoluteTransform().point({ x: 100, y: 50 });
+      const beforePixel = beforeGesture.getContext('2d').getImageData(Math.floor(beforeCenter.x), Math.floor(beforeCenter.y), 1, 1).data;
+      expect(Array.from(beforePixel)).toEqual([226, 73, 42, 255]);
+      act(() => node.fire('dragstart', { evt: { buttons: 1 }, target: node }));
+      await act(async () => view.rerenderShell({ imageHandles: new Map([['picture', replacementBitmap]]), imageEpoch: 2 }));
+      act(() => { node.fire('dragmove', { evt: { buttons: 1 }, target: node }); node.getLayer().draw(); });
+
+      const painted = view.stage.toCanvas({ pixelRatio: 1 });
+      const center = node.getAbsoluteTransform().point({ x: 100, y: 50 });
+      const pixel = painted.getContext('2d').getImageData(Math.floor(center.x), Math.floor(center.y), 1, 1).data;
+      expect(Array.from(pixel)).toEqual([226, 73, 42, 255]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('never allocates a slide-sized backing canvas on the initial 400% mount', () => {
     const scene = testScene();
     const host = document.createElement('div');

@@ -25,7 +25,7 @@ it('admits a proved picture and keeps it admitted through a frame edit',()=>{
   expect(buildCanonicalScene(changed,'s')).toMatchObject({status:'ready',scene:{nodes:[{id:'picture',type:'image'}]}});
  }
  const stale=structuredClone(d);stale.slides[0].objects[0].image.assetId='asset:rId3';
- expect(buildCanonicalScene(stale,'s')).toMatchObject({status:'unsupported',reason:'unresolved-appearance'});
+ expect(buildCanonicalScene(stale,'s')).toMatchObject({status:'unsupported',reason:'unresolved-appearance',diagnostics:[{code:'native-appearance-stale',objectId:'picture'}]});
 });
 it('does not mistake supported native metrics for a full appearance model',()=>{
  const r=buildCanonicalScene(deck([box({source:{format:'pptx'},extensions:{pptxTextMetrics:{supported:true},editableGeometry:true}})]),'s');
