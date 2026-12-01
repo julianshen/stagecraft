@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
-import { expectedStageLayout, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, fakeDisplayRatio, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import '../PresentationEditor.css';
 import '../styles/main.css';
@@ -197,8 +197,7 @@ describe('Konva canvas rulers', () => {
   });
 
   it('keeps every rotated vertical label fully inside the rail at DPR 2', async () => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+    const displayRatio = fakeDisplayRatio(2);
     const scene = { ...makeScene(), width: 1920, height: 1080 };
     const view = await mount({ zoom: 200, width: 700, height: 2400, scene });
     try {
@@ -215,8 +214,7 @@ describe('Konva canvas rulers', () => {
       }
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
@@ -285,8 +283,7 @@ describe('Konva canvas rulers', () => {
   });
 
   it.each([1, 2])('uses a one-device-pixel tick at DPR %i', async dpr => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: dpr });
+    const displayRatio = fakeDisplayRatio(dpr);
     const view = await mount();
     try {
       const tick = view.container.querySelector('[data-ruler-x="100"]');
@@ -304,8 +301,7 @@ describe('Konva canvas rulers', () => {
       );
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
@@ -397,38 +393,23 @@ describe('Konva canvas rulers', () => {
   });
 
   it('updates tick pixel snapping when the display DPR changes', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    const previousMatchMedia = window.matchMedia;
-    // More than one component subscribes through the shared hook now, so the fake has to keep
-    // every listener and fire them all: the old single-listener fake only reached the last one.
-    const listeners = new Set();
-    window.devicePixelRatio = 1;
-    window.matchMedia = vi.fn(query => ({
-      media: query,
-      matches: true,
-      addEventListener: (_type, callback) => { listeners.add(callback); },
-      removeEventListener: (_type, callback) => { listeners.delete(callback); },
-    }));
+    const displayRatio = fakeDisplayRatio(1);
     const view = await mount();
     try {
       expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
-      window.devicePixelRatio = 2;
-      act(() => { for (const listener of [...listeners]) listener(); });
+      act(() => displayRatio.set(2));
       await waitFor(() => {
         expect(view.container.querySelector('[data-konva-rulers]').style.getPropertyValue('--konva-ruler-pixel-scale')).toBe('0.5');
         expect(window.matchMedia).toHaveBeenLastCalledWith('(resolution: 2dppx)');
       });
     } finally {
       view.unmount();
-      window.matchMedia = previousMatchMedia;
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
   it.each([1, 1.5, 2])('keeps tick offsets on the slide-relative device grid at DPR %s', async ratio => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: ratio });
+    const displayRatio = fakeDisplayRatio(ratio);
     const view = await mount({ zoom: 133, showRulers: true });
     try {
       const canvasRect = view.stage.container().getBoundingClientRect();
@@ -441,32 +422,7 @@ describe('Konva canvas rulers', () => {
       }
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
-    }
-  });
-
-  it('snaps tick positions to the device grid when the centred paper origin is fractional', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
-    const view = await mount({ zoom: 25, width: 1401, height: 1001 });
-    try {
-      const layout = expectedStageLayout(view.container, view.scene, 25, true);
-      const origin = layout.paperLeft - layout.contentLeft;
-      // The whole point of the case: the paper is centred, so its origin is not on the device grid.
-      expect((origin * 1.5) % 1).not.toBe(0);
-      const rail = view.container.querySelector('[data-konva-ruler="horizontal"]');
-      const railRect = rail.getBoundingClientRect();
-      const ticks = [...view.container.querySelectorAll('[data-ruler-x]')];
-      expect(ticks.length).toBeGreaterThan(2);
-      for (const tick of ticks) {
-        const offset = (tick.getBoundingClientRect().left - railRect.left) * 1.5;
-        expect(Math.abs(offset - Math.round(offset)), `tick ${tick.dataset.rulerX}`).toBeLessThan(0.02);
-      }
-    } finally {
-      view.unmount();
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
@@ -489,13 +445,14 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it('keeps every tick on the absolute device grid at fractional zoom and centred origin', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
-    const view = await mount({ zoom: 133, width: 1401, height: 1001 });
+  it.each([{ zoom: 25 }, { zoom: 133 }])(
+    'keeps every tick on the absolute device grid at $zoom% zoom with a centred, fractional origin',
+    async ({ zoom }) => {
+      const displayRatio = fakeDisplayRatio(1.5);
+    const view = await mount({ zoom, width: 1401, height: 1001 });
     try {
       const ratio = 1.5;
-      const layout = expectedStageLayout(view.container, view.scene, 133, true);
+      const layout = expectedStageLayout(view.container, view.scene, zoom, true);
       // The paper is centred, so its origin is not on the device grid: snapping the offset alone
       // would leave every tick off-grid by the origin's remainder.
       expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
@@ -523,7 +480,7 @@ describe('Konva canvas rulers', () => {
       }
     } finally {
       view.unmount();
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });});
+

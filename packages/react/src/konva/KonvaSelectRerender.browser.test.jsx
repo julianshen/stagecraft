@@ -5,7 +5,7 @@ import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
-import { getStageForContainer, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { mountKonvaPresentationEditor, nextFrame, waitForStage } from '../../test/browserTestUtils.js';
 import { EMU_PER_PX } from './transformGeometry.js';
 import '../PresentationEditor.css';
 
@@ -49,16 +49,6 @@ function sceneWith(objects) {
   return buildCanonicalScene(doc, 's1').scene;
 }
 
-const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-async function waitForStage(container, scene) {
-  // waitForKonvaCanvas also waits for the viewport-sized stage, so a pending resize redraw cannot
-  // land inside a later spy window.
-  await waitForKonvaCanvas(container, scene);
-  const stage = await waitFor(() => getStageForContainer(Konva, container), { timeout: 8000 });
-  await nextFrame();
-  return stage;
-}
 
 async function mountShell({
   scene = sceneWith([makeRect('a', 60, 60, 100, 80), makeRect('b', 260, 60, 100, 80), makeText('c', 460, 60)]),
@@ -376,21 +366,7 @@ describe('Konva selection re-render cost through PresentationEditor', () => {
 describe('Konva selection repaint through a canvas press', () => {
   // The request's path: a press on the canvas goes through handleStagePointerDown and its
   // clearStaticCache() branch, not through the object list or a selection prop.
-  async function mountEditorAt(objects) {
-    const { createEditor } = await import('@stagecraft/core/editor');
-    const { documentPlugin, presentationPlugin, validateDocument } = await import('@stagecraft/core/document');
-    const { EditorProvider } = await import('../EditorProvider.jsx');
-    const { PresentationEditor } = await import('../PresentationEditor.jsx');
-    const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects }] });
-    const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
-    const view = render(
-      <EditorProvider editor={editor}>
-        <PresentationEditor surface="konva" showNotesPanel={false} style={{ width: 900, height: 620 }} />
-      </EditorProvider>,
-    );
-    const stage = await waitForStage(view.container, sceneWith(objects));
-    return { view, editor, stage, dispose: () => { act(() => editor.dispose()); view.unmount(); } };
-  }
+  const mountEditorAt = objects => mountKonvaPresentationEditor({ objects });
 
   it('selects an unselected node from a canvas press without repainting the scene layer', async () => {
     const objects = [makeRect('a', 60, 60, 100, 80), makeRect('b', 560, 60, 100, 80), makeText('c', 1060, 60)];

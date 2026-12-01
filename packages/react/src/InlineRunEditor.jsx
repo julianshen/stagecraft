@@ -48,13 +48,17 @@ export default function InlineRunEditor({
     : draftLayout?.height ?? 0;
   const hasDraftOverflow = draftLayout && draftMetrics
     && (draftLayoutTop < 0 || draftLayoutBottom > draftLayout.height);
-  const baselineCorrection = Number.isFinite(baselineOffset) ? baselineOffset : 0;
+  // The one-device-pixel baseline inset belongs to rendering, not to the measurement: a density
+  // change re-renders the style without re-running getComputedStyle/measureText. It is part of the
+  // correction too, so the overflow extents keep the arithmetic they had before the split.
+  const devicePixelInset = 1 / dpr;
+  const baselineCorrection = Number.isFinite(baselineOffset) ? baselineOffset + devicePixelInset : 0;
   const topCorrection = hasDraftOverflow ? Math.min(0, baselineCorrection) : 0;
   const bottomCorrection = hasDraftOverflow ? Math.max(0, baselineCorrection) : 0;
   // Native textarea scrollHeight rounds its final line beyond the painter line box.
   const overflowSafety = hasDraftOverflow ? 4 * draftLayout.scale : 0;
   const requestedPaddingTop = Number.isFinite(baselineOffset)
-    ? baselineOffset
+    ? baselineOffset + devicePixelInset
     : Number.parseFloat(style?.paddingTop) || 0;
   useLayoutEffect(() => {
     const textarea = ref.current;
@@ -80,9 +84,9 @@ export default function InlineRunEditor({
     }
     const lineHeight = draftMetrics.lineHeightPx * draftLayout.scale;
     const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
-    const next = draftMetrics.baselinePx * draftLayout.scale - draftLayoutTop * draftLayout.scale - lineBaseline + 1 / dpr;
+    const next = draftMetrics.baselinePx * draftLayout.scale - draftLayoutTop * draftLayout.scale - lineBaseline;
     setBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
-  }, [draftLayout?.scale, draftMetrics, draftLayoutTop, dpr, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
+  }, [draftLayout?.scale, draftMetrics, draftLayoutTop, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
   const editorStyle = {
     ...style,
     ...(draftFontFamily ? { fontFamily: draftFontFamily } : {}),

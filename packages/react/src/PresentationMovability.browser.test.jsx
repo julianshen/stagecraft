@@ -1,19 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 
 vi.mock('./lib/objectPolicy.js', async importOriginal => {
   const actual = await importOriginal();
   return { ...actual, movableObjectIds: vi.fn(actual.movableObjectIds) };
 });
 
-import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
-import { createEditor } from '@stagecraft/core/editor';
-import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
-import Konva from 'konva/lib/Core.js';
+import { movableObjectIds } from './lib/objectPolicy.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
-import { movableObjectIds } from './lib/objectPolicy.js';
-import { getStageForContainer, waitForKonvaCanvas } from '../test/browserTestUtils.js';
+import { mountKonvaPresentationEditor } from '../test/browserTestUtils.js';
 import './PresentationEditor.css';
 import './styles/main.css';
 
@@ -31,18 +27,7 @@ const objects = [makeRect('a', 60), makeRect('b', 260), makeRect('c', 460), make
 
 afterEach(() => cleanup());
 
-async function mountEditor(surfaceProps = {}) {
-  const doc = createDocument({ slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, objects }] });
-  const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
-  const view = render(
-    <EditorProvider editor={editor}>
-      <PresentationEditor surface="konva" showNotesPanel={false} style={{ width: 900, height: 620 }} {...surfaceProps} />
-    </EditorProvider>,
-  );
-  await waitForKonvaCanvas(view.container, buildCanonicalScene(doc, 's1').scene);
-  const stage = await waitFor(() => getStageForContainer(Konva, view.container), { timeout: 8000 });
-  return { view, editor, stage };
-}
+const mountEditor = surfaceProps => mountKonvaPresentationEditor({ objects, surfaceProps });
 
 describe('PresentationEditor movability', () => {
   it('computes the movable set once per slide and not again per render', async () => {
@@ -77,9 +62,6 @@ describe('PresentationEditor movability', () => {
         screen.getByRole('button', { name: 'Select object d' }).click();
       });
       movableObjectIds.mockClear();
-      act(() => {
-        stage.findOne('.d').fire('click', { evt: { button: 0 } });
-      });
       const dNode = stage.findOne('.d');
       act(() => {
         dNode.fire('dragstart', { evt: { buttons: 1 }, target: dNode });

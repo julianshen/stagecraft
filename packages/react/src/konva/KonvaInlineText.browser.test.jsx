@@ -9,7 +9,7 @@ import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '
 import { buildCanonicalScene, canonicalInlineTextMetrics, layoutCanonicalTextBody, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
-import { expectedStageLayout, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas, waitForStableCount } from '../../test/browserTestUtils.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import '../PresentationEditor.css';
 
@@ -1543,16 +1543,7 @@ describe('Konva inline text editing', () => {
   });
 
   it('re-measures the one-device-pixel inline baseline inset when the display DPR changes', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    const previousMatchMedia = window.matchMedia;
-    const listeners = new Set();
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
-    window.matchMedia = vi.fn(query => ({
-      media: query,
-      matches: true,
-      addEventListener: (_type, callback) => { listeners.add(callback); },
-      removeEventListener: (_type, callback) => { listeners.delete(callback); },
-    }));
+    const ratio = fakeDisplayRatio(1);
     const scene = buildCanonicalScene(makeEditor({}).getSnapshot().document, 'slide-1').scene;
     const node = scene.nodes[0];
     const inlineEdit = { objectId: node.id, runId: node.textIds[0].runIds[0], draft: node.paint.text.body.paragraphs[0].runs[0].text };
@@ -1569,14 +1560,11 @@ describe('Konva inline text editing', () => {
         expect(atOneDevicePixel).toBeGreaterThan(0);
       });
       // The inset is 1/dpr, so moving the window to a DPR 2 display must re-measure it 0.5 px smaller.
-      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
-      act(() => { for (const listener of [...listeners]) listener(); });
+      act(() => ratio.set(2));
       await waitFor(() => expect(parseFloat(getComputedStyle(editor).paddingTop)).toBeCloseTo(atOneDevicePixel - 0.5, 3));
     } finally {
       view.unmount();
-      window.matchMedia = previousMatchMedia;
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+      ratio.restore();
     }
   });
 
@@ -1588,14 +1576,7 @@ describe('Konva inline text editing', () => {
       // Wait for the render count itself to stop moving rather than for a guessed 80 ms: opening the
       // editor re-renders the shell, and any commit still in flight must land before the probe is
       // zeroed or it would be attributed to typing.
-      let previousRenders = -1;
-      let stableFrames = 0;
-      for (let frame = 0; frame < 120 && stableFrames < 3; frame += 1) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        if (stageRenderProbe.renders === previousRenders) stableFrames += 1;
-        else { previousRenders = stageRenderProbe.renders; stableFrames = 0; }
-      }
-      expect(stableFrames, 'stage renders never settled').toBeGreaterThanOrEqual(3);
+      await waitForStableCount(() => stageRenderProbe.renders);
       stageRenderProbe.renders = 0;
       fireEvent.change(editor, { target: { value: 'a longer draft that exercises many keystrokes' } });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

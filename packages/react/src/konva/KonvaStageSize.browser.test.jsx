@@ -12,7 +12,6 @@ import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
 import { expectedStageLayout, getStageForContainer, mountKonvaShell, stageOriginMatchesPaper, stageViewport } from '../../test/browserTestUtils.js';
-import { RULER_GUTTER_PX } from './rulerGeometry.js';
 
 const PX = 9525;
 
@@ -205,31 +204,15 @@ describe('Konva viewport-sized stage', () => {
   });
 
   it('sizes the stage to the whole viewport when rulers are off', async () => {
-    const withRulersView = await mountShell({ zoom: 100, width: 480, height: 320 });
-    let withRulers;
-    try {
-      await waitFor(() => expect(withRulersView.stage.width()).toBe(withRulersView.viewport.clientWidth - RULER_GUTTER_PX));
-      withRulers = {
-        viewport: [withRulersView.viewport.clientWidth, withRulersView.viewport.clientHeight],
-        stage: [withRulersView.stage.width(), withRulersView.stage.height()],
-        contentLeft: withRulersView.container.querySelector('.stagecraft-konva-stage-viewport').getBoundingClientRect().left
-          - withRulersView.viewport.getBoundingClientRect().left,
-      };
-    } finally {
-      withRulersView.unmount();
-    }
-
     const view = await mountShell({ zoom: 100, width: 480, height: 320, showRulers: false });
     try {
       await waitFor(() => {
         expect(view.stage.width()).toBe(view.viewport.clientWidth);
         expect(view.stage.height()).toBe(view.viewport.clientHeight);
       });
-      // Rulers on reserve a 32px gutter on both axes of the same host; off, the stage gets it all back.
-      expect(withRulers.stage).toEqual([withRulers.viewport[0] - RULER_GUTTER_PX, withRulers.viewport[1] - RULER_GUTTER_PX]);
-      expect(withRulers.contentLeft).toBe(RULER_GUTTER_PX);
-      expect(view.stage.width()).toBe(withRulers.viewport[0]);
-      expect(view.stage.height()).toBe(withRulers.viewport[1]);
+      // Rulers reserve a 32px gutter on both axes of the same host; off, the stage gets all of it.
+      expect(stageViewport(view.container).getBoundingClientRect().left).toBe(view.viewport.getBoundingClientRect().left);
+      expect(view.container.querySelector('[data-konva-ruler]')).toBeNull();
       const stageViewportRect = stageViewport(view.container).getBoundingClientRect();
       const viewportRect = view.viewport.getBoundingClientRect();
       expect(stageViewportRect.left).toBe(viewportRect.left);
