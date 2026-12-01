@@ -1,0 +1,49 @@
+// Scope pass for the generated UI CSS (UI-SHADCN §2.1.1).
+//
+// Tailwind v4 emits global selectors (`.flex`, `:root, :host`). A library cannot ship those: they
+// would restyle the host page of every consumer, and Tailwind v4 has no utility prefix to avoid it.
+// This pass wraps every selector in the Stagecraft scopes, so the generated CSS can only match inside
+// an editor root, and rewrites Tailwind's `:root, :host` block to the same scopes so no global custom
+// property is emitted at all.
+
+export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'];
+
+const AT_RULES_WITHOUT_SELECTORS = new Set(['keyframes', '-webkit-keyframes', 'font-face', 'property', 'counter-style', 'page']);
+
+/** Split a selector list on top-level commas (no :is()/:where() nesting in Tailwind output). */
+const splitSelectors = selector => selector.split(',').map(part => part.trim()).filter(Boolean);
+
+/**
+ * Prefix one selector with every scope, deduped. `:root`/`:host` become the scopes themselves: the
+ * theme block Tailwind emits for its defaults then lives on our roots instead of the document.
+ */
+export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
+  const parts = splitSelectors(selector);
+  if (parts.length === 0) return selector;
+  const out = [];
+  for (const part of parts) {
+    if (part === ':root' || part === ':host' || part === ':root, :host') {
+      for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
+      continue;
+    }
+    for (const scope of scopes) {
+      const scoped = `${scope} ${part}`;
+      if (!out.includes(scoped)) out.push(scoped);
+    }
+  }
+  return out.join(', ');
+}
+
+/** The PostCSS plugin. `once` is enough: Tailwind output is flat apart from @layer blocks. */
+export const scopePlugin = (scopes = SCOPE_SELECTORS) => ({
+  postcssPlugin: 'stagecraft-ui-scope',
+  Once(root) {
+    root.walkRules(rule => {
+      const parent = rule.parent;
+      if (parent?.type === 'atrule' && AT_RULES_WITHOUT_SELECTORS.has(parent.name.replace(/^-\w+-/, ''))) return;
+      // At-rule preludes (@media, @supports, @layer) are not selectors; walkRules only yields style rules.
+      rule.selector = scopeSelector(rule.selector, scopes);
+    });
+  },
+});
+scopePlugin.postcss = true;

@@ -1,0 +1,67 @@
+/* The Stagecraft design tokens, aliased to the names shadcn/ui components use. */
+/* */
+/* Authored once and included by every scope that hosts our chrome. The aliases point at the existing */
+/* `--bg` / `--ink` / `--accent*` tokens, which already carry light and dark values (main.css, design.md) */
+/* — so both themes come for free and this file contains no colour values of its own. */
+/* */
+/* `--sc-accent` is shadcn's hover surface, not our brand accent: our accent is `--sc-primary`. */
+
+.stagecraft-editor,
+.stagecraft-presentation {
+  /* surfaces */
+  --sc-background: var(--bg);
+  --sc-foreground: var(--ink);
+  --sc-card: var(--panel);
+  --sc-card-foreground: var(--ink);
+  --sc-popover: var(--panel);
+  --sc-popover-foreground: var(--ink);
+  --sc-muted: var(--bg-2);
+  /* Measured (Appendix A of the PR): --ink-3 is 3.87:1 on --bg-2 in light, below the 4.5:1 text
+     threshold; --ink-2 is 8.32:1. Meta text on our surfaces therefore uses --ink-2. */
+  --sc-muted-foreground: var(--ink-2);
+
+  /* actions */
+  --sc-primary: var(--accent);
+  --sc-primary-foreground: var(--accent-ink);
+  --sc-secondary: var(--bg-3);
+  --sc-secondary-foreground: var(--ink-2);
+  --sc-accent: var(--bg-3);
+  --sc-accent-foreground: var(--ink);
+  --sc-destructive: var(--danger);
+  --sc-destructive-foreground: var(--accent-ink);
+
+  /* lines and state */
+  --sc-border: var(--line);
+  --sc-input: var(--line-2);
+  --sc-ring: var(--accent);
+  --sc-success: var(--success);
+  --sc-warning: var(--warn);
+
+  /* radii */
+  --sc-radius-sm: var(--radius-s);
+  --sc-radius: var(--radius);
+  --sc-radius-lg: var(--radius-l);
+  --sc-radius-xl: calc(var(--radius-l) + 2px);
+
+  /* type */
+  --sc-font-sans: var(--f-sans);
+  --sc-font-mono: var(--f-mono);
+
+  /* elevation */
+  --sc-shadow-1: var(--shadow-1);
+  --sc-shadow-2: var(--shadow-2);
+  --sc-shadow-3: var(--shadow-3);
+
+  /* Dense pro-tool control height. [data-density] on the scope (or an ancestor) moves it. */
+  --sc-control-h: 26px;
+}
+
+.stagecraft-editor[data-density="compact"],
+[data-density="compact"] .stagecraft-editor:not([data-density]) {
+  --sc-control-h: 22px;
+}
+
+.stagecraft-editor[data-density="cozy"],
+[data-density="cozy"] .stagecraft-editor:not([data-density]) {
+  --sc-control-h: 30px;
+}

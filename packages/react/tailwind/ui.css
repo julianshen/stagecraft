@@ -1,0 +1,59 @@
+/* Tailwind v4 input for the Stagecraft UI layer (UI-SHADCN, PR-1).
+ *
+ * Two things matter here and both are load-bearing:
+ *   1. `theme.css` + `utilities.css` instead of `tailwindcss` — the full import pulls preflight, and
+ *      preflight would reset the *host page* of any library consumer. No preflight, no reset.
+ *   2. `@theme inline` — every alias below resolves at build time, so the generated CSS carries
+ *      `var(--sc-*)` (our scoped tokens) and emits no global `:root` block of its own.
+ *
+ * The generated file is post-processed by scripts/ui-css-scope.mjs, which wraps every selector in
+ * `.stagecraft-editor, .stagecraft-presentation`. Tailwind v4 has no utility prefix, so scoping is
+ * what keeps these class names off the host page.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@source "../src/ui";
+@source "../src/components";
+/* Test files describe classes in prose; scanning them would emit utilities nobody uses. */
+@source not "../src/**/*.test.{js,jsx}";
+
+@theme inline {
+  /* surfaces */
+  --color-background: var(--sc-background);
+  --color-foreground: var(--sc-foreground);
+  --color-card: var(--sc-card);
+  --color-card-foreground: var(--sc-card-foreground);
+  --color-popover: var(--sc-popover);
+  --color-popover-foreground: var(--sc-popover-foreground);
+  --color-muted: var(--sc-muted);
+  --color-muted-foreground: var(--sc-muted-foreground);
+
+  /* actions — note shadcn's `accent` is a hover surface, our brand accent is `primary` */
+  --color-primary: var(--sc-primary);
+  --color-primary-foreground: var(--sc-primary-foreground);
+  --color-secondary: var(--sc-secondary);
+  --color-secondary-foreground: var(--sc-secondary-foreground);
+  --color-accent: var(--sc-accent);
+  --color-accent-foreground: var(--sc-accent-foreground);
+  --color-destructive: var(--sc-destructive);
+  --color-destructive-foreground: var(--sc-destructive-foreground);
+
+  /* lines and state */
+  --color-border: var(--sc-border);
+  --color-input: var(--sc-input);
+  --color-ring: var(--sc-ring);
+  --color-success: var(--sc-success);
+  --color-warning: var(--sc-warning);
+
+  /* radii, type, elevation */
+  --radius-sm: var(--sc-radius-sm);
+  --radius-md: var(--sc-radius);
+  --radius-lg: var(--sc-radius-lg);
+  --radius-xl: var(--sc-radius-xl);
+  --font-sans: var(--sc-font-sans);
+  --font-mono: var(--sc-font-mono);
+  --shadow-xs: var(--sc-shadow-1);
+  --shadow-md: var(--sc-shadow-2);
+  --shadow-lg: var(--sc-shadow-3);
+}

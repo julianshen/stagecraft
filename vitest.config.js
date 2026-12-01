@@ -51,6 +51,7 @@ export default defineConfig({
         'packages/pptx/src/adapter.js',
         'packages/server/src/index.js',
 
+        'packages/react/src/ui/**/*.{js,jsx}',
         'packages/react/src/StagecraftEditor.jsx',
         'packages/react/src/EditorProvider.jsx',
         'packages/react/src/CanonicalEditorSurface.jsx',

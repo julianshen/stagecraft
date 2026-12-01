@@ -192,6 +192,44 @@ Available icons: `chevron-down`, `chevron-right`, `chevron-left`, `chevron-up`, 
 
 ---
 
+## UI layer (shadcn/ui) — token aliases
+
+The chrome is built on shadcn/ui primitives (Tailwind v4 + Radix, vendored in `packages/react/src/ui`)
+whose CSS variables alias the tokens above. **No colour value exists in the UI layer**: both themes come
+from these aliases, so `[data-theme="dark"]` and `[data-density]` keep working unchanged.
+
+| shadcn variable | Token | Role |
+|---|---|---|
+| `--sc-background` | `--bg` | app background |
+| `--sc-foreground` | `--ink` | primary text |
+| `--sc-card` / `--sc-popover` | `--panel` | cards, panels, menus, dialogs |
+| `--sc-card-foreground` / `--sc-popover-foreground` | `--ink` | text on those surfaces |
+| `--sc-primary` | `--accent` | primary action (Present, confirm) |
+| `--sc-primary-foreground` | `--accent-ink` | text on primary |
+| `--sc-secondary` | `--bg-3` | secondary action surface |
+| `--sc-secondary-foreground` | `--ink-2` | text on secondary |
+| `--sc-muted` | `--bg-2` | panes, rails |
+| `--sc-muted-foreground` | `--ink-2` | meta text — measured 3.87:1 for `--ink-3` on `--bg-2` (light), so text uses `--ink-2` (8.32:1) |
+| `--sc-accent` | `--bg-3` | hover surface (shadcn's meaning; **not** our brand accent) |
+| `--sc-accent-foreground` | `--ink` | text on hover |
+| `--sc-destructive` | `--danger` | destructive action |
+| `--sc-border` / `--sc-input` | `--line` / `--line-2` | borders |
+| `--sc-ring` | `--accent` | focus ring (2 px, 2 px offset) |
+| `--sc-radius*` | `--radius-s` / `--radius` / `--radius-l` | radii |
+| `--sc-font-sans` / `--sc-font-mono` | `--f-sans` / `--f-mono` | Inter / JetBrains Mono |
+| `--sc-control-h` | new: 26 px (`compact` 22, `cozy` 30) | density-preserving control height |
+
+Generated stylesheet: `packages/react/src/styles/ui.css` (`npm run build:ui-css`, CI-checked by
+`npm run check:ui-css`). It contains no preflight and every selector is scoped to `.stagecraft-editor` /
+`.stagecraft-presentation`, so a consumer's page is never touched; consumers import
+`@stagecraft/react/styles.css` and need no Tailwind.
+
+**Known brand constraint (measured):** `--accent-ink` on `--accent` is 3.32:1 in both themes — fine for
+large text and UI components, below 4.5:1 for 12.5 px labels. Reaching 4.5 would mean changing the accent
+lightness (a brand decision), not a UI-layer one.
+
+---
+
 ## Themes (deck themes — separate from app theme)
 
 Deck themes change the accent used inside slide content:

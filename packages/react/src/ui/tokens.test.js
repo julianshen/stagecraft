@@ -1,0 +1,125 @@
+// Guards for the generated UI stylesheet and the token layer (UI-SHADCN PR-1).
+//
+// These are cheap text assertions on purpose: the shipped artefact is a committed CSS file, and the
+// properties that matter (scoped, no preflight, no global :root, tokens only) are all visible in it.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import postcss from 'postcss';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
+const UI_CSS = path.join(ROOT, 'packages/react/src/styles/ui.css');
+const TOKENS_CSS = path.join(ROOT, 'packages/react/src/ui/tokens.css');
+const UI_DIR = path.join(ROOT, 'packages/react/src/ui');
+
+const SCOPES = ['.stagecraft-editor', '.stagecraft-presentation'];
+const css = readFileSync(UI_CSS, 'utf8');
+const root = postcss.parse(css);
+
+const rules = [];
+root.walkRules(rule => {
+  const parent = rule.parent;
+  if (parent?.type === 'atrule' && /keyframes|font-face|property|counter-style|page/.test(parent.name)) return;
+  rules.push(rule);
+});
+
+const selectors = rules.flatMap(rule => rule.selector.split(',').map(part => part.trim()).filter(Boolean));
+
+describe('generated UI stylesheet', () => {
+  it('scopes every selector to an editor root, so nothing reaches a host page', () => {
+    expect(selectors.length).toBeGreaterThan(50);
+    // A selector is scoped when it names an editor root anywhere: `.stagecraft-editor .flex`,
+    // `.stagecraft-editor[data-density="compact"]`, or the ancestor form
+    // `[data-density="compact"] .stagecraft-editor:not([data-density])`.
+    const unscoped = selectors.filter(selector => !SCOPES.some(scope => selector.includes(scope)));
+    expect(unscoped).toEqual([]);
+  });
+
+  it('emits no global :root/:host block and no preflight', () => {
+    expect(selectors.filter(selector => /(^|\s):(root|host)\b/.test(selector))).toEqual([]);
+    expect(css).not.toMatch(/box-sizing:\s*border-box/);
+    expect(css).not.toMatch(/\*\s*,\s*::?before/);
+  });
+
+  it('carries the utilities the components depend on (a broken @source would drop them)', () => {
+    // A curated set, not a parse of the components: these are the classes whose absence would mean the
+    // build stopped seeing `src/ui` at all. Arbitrary values included, because the dense control height
+    // is one of them.
+    // Variant prefixes escape the colon (`focus-visible\:outline-ring:focus-visible`), so match the
+    // utility name anywhere in the file rather than a whole selector.
+    const required = [
+      'inline-flex', 'items-center', 'justify-center', 'whitespace-nowrap', 'rounded-md',
+      'border-border', 'border-input', 'bg-primary', 'bg-secondary', 'bg-popover',
+      'text-foreground', 'text-muted-foreground', 'text-primary-foreground', 'text-popover-foreground',
+      'outline-ring', 'shadow-md', 'size-full', 'transition-colors', 'select-none',
+    ];
+    const missing = required.filter(name => !css.includes(name));
+    expect(missing).toEqual([]);
+    // Arbitrary values are escaped in the output: `h-[var(…)]` → `.h-\[var\(…\)\]`.
+    const escaped = name => name.replace(/[.[\]()%+,/]/g, character => `\\${character}`);
+    expect(css).toContain(escaped('h-[var(--sc-control-h)]'));
+    expect(css).toContain(escaped('size-[var(--sc-control-h)]'));
+  });
+});
+
+describe('token layer', () => {
+  const tokens = readFileSync(TOKENS_CSS, 'utf8');
+  const declared = [...tokens.matchAll(/^\s*(--sc-[a-z0-9-]+):/gm)].map(match => match[1]);
+
+  it('declares exactly the documented aliases', () => {
+    expect(new Set(declared)).toEqual(new Set([
+      '--sc-background', '--sc-foreground', '--sc-card', '--sc-card-foreground',
+      '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
+      '--sc-primary', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
+      '--sc-accent', '--sc-accent-foreground', '--sc-destructive', '--sc-destructive-foreground',
+      '--sc-border', '--sc-input', '--sc-ring', '--sc-success', '--sc-warning',
+      '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
+      '--sc-font-sans', '--sc-font-mono',
+      '--sc-shadow-1', '--sc-shadow-2', '--sc-shadow-3',
+      '--sc-control-h',
+    ]));
+  });
+
+  it('aliases every colour to a Stagecraft token — no values of its own', () => {
+    const assignments = [...tokens.matchAll(/^\s*(--sc-[a-z0-9-]+):\s*([^;]+);/gm)]
+      .map(([, name, value]) => [name, value.trim()]);
+    const colourish = assignments.filter(([name]) => !/radius|font|shadow|control-h/.test(name));
+    expect(colourish.length).toBeGreaterThan(10);
+    for (const [name, value] of colourish) {
+      expect(value, `${name} must resolve to a var()`).toMatch(/^var\(--[a-z0-9-]+\)$/);
+    }
+  });
+
+  it('keeps the dense control height on the density attribute', () => {
+    expect(tokens).toMatch(/--sc-control-h:\s*26px/);
+    expect(tokens).toMatch(/\[data-density="compact"\][\s\S]*--sc-control-h:\s*22px/);
+    expect(tokens).toMatch(/\[data-density="cozy"\][\s\S]*--sc-control-h:\s*30px/);
+  });
+});
+
+describe('token-only rule', () => {
+  it('has no colour literal anywhere in the vendored components', () => {
+    const offenders = [];
+    for (const file of readdirSync(UI_DIR)) {
+      if (!/\.(jsx|js|css)$/.test(file) || file === 'tokens.css') continue;
+      const source = readFileSync(path.join(UI_DIR, file), 'utf8');
+      for (const match of source.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)) {
+        offenders.push(`${file}: ${match[0]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('has no hard-coded colour in the vendored component directory tree', () => {
+    // Same rule, recursively, so a future `ui/` subdirectory cannot escape it.
+    const walk = dir => readdirSync(dir).flatMap(entry => {
+      const full = path.join(dir, entry);
+      return statSync(full).isDirectory() ? walk(full) : [full];
+    });
+    const offenders = walk(UI_DIR)
+      .filter(full => /\.(jsx|js)$/.test(full))
+      .flatMap(full => [...readFileSync(full, 'utf8').matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)]
+        .map(match => `${path.relative(UI_DIR, full)}: ${match[0]}`));
+    expect(offenders).toEqual([]);
+  });
+});
