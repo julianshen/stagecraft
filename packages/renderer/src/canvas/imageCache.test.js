@@ -395,6 +395,109 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('retires the losing bitmap when a same-key decode lands after the first stored (R7)', async () => {
+    // With one decode slot the twins are decoded in turn: the second decode starts after the first
+    // cleared the in-flight map, so both results carry the same key but different bitmaps. The loser
+    // must be retired, not silently dropped (which leaked it).
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+      const image = bitmap(10, 10);
+      created.push(image);
+      return { bitmap: image, width: 10, height: 10 };
+    };
+    const cache = createCanonicalImageCache({ decode, concurrency: 1 });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      const result = await cache.ensure([
+        descriptor({ id: 'twin-a', assetId: 'same', frame }),
+        descriptor({ id: 'twin-b', assetId: 'same', frame }),
+      ], ten, { sessionKey: 's' });
+      expect(created).toHaveLength(2);
+      expect(result.handles.get('twin-a')).toBe(created[0]);
+      expect(result.handles.get('twin-b')).toBe(created[0]);
+      // The second bitmap lost the key race and is retired rather than dropped.
+      expect(cache.getStats().retired).toBe(1);
+      await cache.ensure([], ten, { sessionKey: 's' });
+      expect(created[1].close).toHaveBeenCalledTimes(1);
+      expect(created[0].close).not.toHaveBeenCalled();
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('never retires a smaller decode this ensure still returns (R8)', async () => {
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+      const image = bitmap(options.target.width, options.target.height);
+      created.push({ image, width: options.target.width, height: options.target.height });
+      return { bitmap: image, width: options.target.width, height: options.target.height };
+    };
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      // Same asset and crop, two frame sizes on one slide: the small decode is handed out by this
+      // same ensure, so the larger one must not retire it.
+      const result = await cache.ensure([
+        descriptor({ id: 'small', assetId: 'same', frame: { x: 0, y: 0, width: 1, height: 1 } }),
+        descriptor({ id: 'large', assetId: 'same', frame: { x: 0, y: 0, width: 2, height: 2 } }),
+      ], ten, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      expect(created.map(item => item.width)).toEqual([8, 10]);
+      expect(result.handles.get('small')).toBe(created[0].image);
+      expect(result.handles.get('large')).toBe(created[1].image);
+      expect(created[0].image.close).not.toHaveBeenCalled();
+      expect(cache.getStats().entries).toBe(2);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('stops before decoding when a disposal lands during the orientation probe (R9)', async () => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined) { await gate; return decoded(2, 1); } // the probe is held
+      const image = bitmap(10, 10);
+      created.push(image);
+      return { bitmap: image, width: 10, height: 10 };
+    };
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      const pending = cache.ensure([descriptor({ orientation: 6 })], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // the probe is in flight
+      cache.dispose();
+      release();
+      const result = await pending;
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toContainEqual({ code: 'image-cache-disposed' });
+      expect(created).toHaveLength(0); // no picture decode was started
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('keeps sessions and assets that differ only in a separator apart (R10)', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      await cache.ensure([descriptor({ id: 'first', assetId: 'y|z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x' });
+      const second = await cache.ensure([descriptor({ id: 'second', assetId: 'z', frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 'x|y' });
+      expect(second.status).toBe('ready');
+      expect(cache.getStats().entries).toBe(2);
+      expect(cache.get('x', 'y|z')).toBeTruthy();
+      expect(cache.get('x|y', 'z')).toBeTruthy();
+      expect(cache.get('x|y', 'z')).not.toBe(cache.get('x', 'y|z'));
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('reuses a larger decode for a smaller target of the same region', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });

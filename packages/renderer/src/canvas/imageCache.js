@@ -214,10 +214,13 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
         input.width = measured.w;
         input.height = measured.h;
       }
-      if ((descriptor.orientation ?? 1) !== 1 && !(await orientationSupported())) {
+      if ((descriptor.orientation ?? 1) !== 1) {
+        const supported = await orientationSupported();
         if (disposed) return disposedRefusal();
-        diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
-        continue;
+        if (!supported) {
+          diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
+          continue;
+        }
       }
       // The crop is part of the decode identity: two pictures may share one asset with different
       // a:srcRect crops, and those must not alias each other.
@@ -259,9 +262,16 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     // Store each decode once (same-crop twins share one result) and never retire a live bitmap: the
     // existing entry is only replaced when the incoming bitmap is a different object.
     for (const { key, entry } of decoded) {
-      // A same-key entry is always the same decode: the key names the exact region and target, and
-      // in-flight deduplication hands concurrent asks the same result, so there is nothing to replace.
-      if (entries.has(key)) { touch(key, entries.get(key)); protectedKeys.add(key); continue; }
+      // A second decode of the same key can still land: the in-flight map clears as soon as the first
+      // result settles, so a run that passed its reuse check before that stores afterwards. The live
+      // entry wins; the incoming bitmap is retired rather than dropped, which would leak it.
+      if (entries.has(key)) {
+        const live = entries.get(key);
+        touch(key, live);
+        protectedKeys.add(key);
+        if (live.bitmap !== entry.bitmap) retire(entry.bitmap);
+        continue;
+      }
       entries.set(key, entry);
       totalBytes += entry.bytes;
       protectedKeys.add(key);
