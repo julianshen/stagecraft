@@ -909,6 +909,46 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     view.unmount();
   });
 
+  it.each(['editor', 'capability'])('does not register an image when the live %s changes during normalization', async change => {
+    const editor1 = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const editor2 = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage = vi.fn(() => ({ assetId: 'stale-live-context-image', commit: vi.fn(), release: vi.fn() }));
+    const source = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness() {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor1}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    if (change === 'editor') {
+      view.rerender(<EditorProvider editor={editor2}><PresentationEditorProvider source={source}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    } else {
+      source.capabilities.edits = ['slide-structure'];
+    }
+    let inserted;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage).not.toHaveBeenCalled();
+    expect(editor1.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    expect(editor2.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
+  });
+
   it('cancels pending image file reads when transitioning to readOnly', async () => {
     const spy = vi.fn();
     const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]), spy);
