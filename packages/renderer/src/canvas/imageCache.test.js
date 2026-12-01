@@ -545,6 +545,29 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('refuses when a disposal lands while the decode bytes are being resolved', async () => {
+    // The size is known and the bitmap was evicted, so the only resolver call is the one that fetches
+    // the bytes; a disposal during it must refuse rather than start a decode.
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode, limitBytes: decodedImageBytes(10, 10) });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], sized(10, 10), { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], sized(10, 10), { sessionKey: 's' }); // evicts a
+      const decodesBefore = decode.mock.calls.length;
+      const disposing = async () => {
+        cache.dispose();
+        return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+      };
+      const result = await cache.ensure([descriptor({ assetId: 'a', frame })], disposing, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
+      expect(decode.mock.calls.length).toBe(decodesBefore); // no decode was started
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('keeps sessions and assets that differ only in a separator apart', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
