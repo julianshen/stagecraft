@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
-import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from './EditorProvider.jsx';
 import { INLINE_TEXT_CONFLICT_MESSAGE } from './inlineEditState.js';
 import {
@@ -82,6 +82,7 @@ describe('Inserted picture frame sizing', () => {
     ['16:9 PNG', 'landscape.png', imageBytes.png(1600, 900), 240 * PT, 135 * PT],
     ['portrait JPEG', 'portrait.jpg', imageBytes.jpeg(900, 1600), 101.25 * PT, 180 * PT],
     ['EXIF-6 landscape JPEG', 'rotated.jpg', imageBytes.jpeg(1600, 900, 6), 101.25 * PT, 180 * PT],
+    ['awkward-ratio PNG', 'awkward.png', imageBytes.png(1000, 777), Math.round((180 * 1000 / 777) * PT), 180 * PT],
     ['unreadable image bytes', 'unknown.png', new Uint8Array([1, 2, 3, 4]), 240 * PT, 180 * PT],
   ];
 
@@ -107,8 +108,12 @@ describe('Inserted picture frame sizing', () => {
       });
 
       const inserted = editor.getSnapshot().document.slides[0].objects.find(object => object.type === 'image');
+      expect(inserted).toBeDefined();
       expect(inserted.geometry.width).toBeCloseTo(width);
       expect(inserted.geometry.height).toBeCloseTo(height);
+      expect(Number.isInteger(inserted.geometry.width)).toBe(true);
+      expect(Number.isInteger(inserted.geometry.height)).toBe(true);
+      expect(validateDocument(editor.getSnapshot().document)).toBe(true);
     } finally {
       act(() => editor.dispose());
       view.unmount();
