@@ -872,6 +872,43 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     view.unmount();
   });
 
+  it.each(['readOnly', 'source'])('does not register an image when %s changes during normalization', async change => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const registerImage1 = vi.fn(() => ({ assetId: 'stale-context-image', commit: vi.fn(), release: vi.fn() }));
+    const registerImage2 = vi.fn(() => ({ assetId: 'replacement-context-image', commit: vi.fn(), release: vi.fn() }));
+    const source1 = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage: registerImage1, export: vi.fn() };
+    const source2 = { capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] }, registerImage: registerImage2, export: vi.fn() };
+    let finishEncode;
+    let insertion;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 30, height: 40, close: vi.fn() })));
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => tag === 'canvas'
+      ? { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }), toBlob: (callback) => { finishEncode = callback; } }
+      : Document.prototype.createElement.call(document, tag));
+
+    function InsertHarness({ source, readOnly }) {
+      const ui = usePresentationEditor();
+      return <button onClick={() => { insertion = ui.addImage(exifJpeg(6, { w: 40, h: 30 }), 'image/jpeg', 'rotated.jpg', 's1'); }}>Insert rotated JPEG</button>;
+    }
+    const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source1}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert rotated JPEG' }));
+    await act(async () => {
+      await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
+    });
+
+    view.rerender(<EditorProvider editor={editor}><PresentationEditorProvider source={change === 'source' ? source2 : source1} readOnly={change === 'readOnly'}><InsertHarness /></PresentationEditorProvider></EditorProvider>);
+    let inserted;
+    await act(async () => {
+      finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
+      inserted = await insertion;
+    });
+
+    expect(inserted).toBe(false);
+    expect(registerImage1).not.toHaveBeenCalled();
+    expect(registerImage2).not.toHaveBeenCalled();
+    expect(editor.getSnapshot().document.slides[0].objects).toHaveLength(0);
+    view.unmount();
+  });
+
   it('cancels pending image file reads when transitioning to readOnly', async () => {
     const spy = vi.fn();
     const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]), spy);
