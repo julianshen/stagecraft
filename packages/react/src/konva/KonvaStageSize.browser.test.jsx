@@ -11,7 +11,7 @@ import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../PresentationEditor.css';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
-import { getStageForContainer } from '../../test/browserTestUtils.js';
+import { getStageForContainer, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
 
 const PX = 9525;
 
@@ -134,8 +134,7 @@ describe('Konva viewport-sized stage', () => {
 
       const target = view.stage.findOne('.target');
       await waitFor(() => {
-        expect(view.stage.x()).toBe(-view.viewport.scrollLeft);
-        expect(view.stage.y()).toBe(-view.viewport.scrollTop);
+        expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true);
       });
       const point = target.getAbsolutePosition();
       expect(view.stage.getIntersection(point)).toBe(target);
@@ -165,8 +164,7 @@ describe('Konva viewport-sized stage', () => {
       view.viewport.scrollTop = 400;
       act(() => view.viewport.dispatchEvent(new Event('scroll')));
       await waitFor(() => {
-        expect(view.stage.x()).toBe(-700);
-        expect(view.stage.y()).toBe(-400);
+        expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true);
       });
       const dragged = view.stage.findOne('.dragged');
       const start = dragged.getAbsolutePosition();
@@ -247,28 +245,42 @@ describe('Konva viewport-sized stage', () => {
   it('keeps the paper to the 25% slide bounds and exposes the panel background outside it', async () => {
     const view = await mountShell({ zoom: 25, width: 640, height: 420 });
     try {
+      await waitFor(() => expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true));
       const paper = view.container.querySelector('.stagecraft-konva-paper-rect');
       expect(paper).toBeTruthy();
       const paperRect = paper.getBoundingClientRect();
       const viewportRect = view.viewport.getBoundingClientRect();
       expect(paperRect.width).toBeCloseTo(240, 0);
       expect(paperRect.height).toBeCloseTo(135, 0);
-      expect(paperRect.left).toBeCloseTo(viewportRect.left + (view.viewport.clientWidth - 240) / 2, 0);
-      expect(paperRect.top).toBeCloseTo(viewportRect.top + (view.viewport.clientHeight - 135) / 2, 0);
+      expect(paperRect.left).toBeCloseTo(viewportRect.left + 32 + (view.viewport.clientWidth - 32 - 240) / 2, 0);
+      expect(paperRect.top).toBeCloseTo(viewportRect.top + 32 + (view.viewport.clientHeight - 32 - 135) / 2, 0);
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
       expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      const outsideX = paperRect.left - 2;
+      const outsideX = paperRect.left - 20;
       const outsideY = paperRect.top + paperRect.height / 2;
       expect(outsideX).toBeGreaterThanOrEqual(viewportRect.left);
       expect(outsideX).toBeLessThan(paperRect.left);
       expect(outsideY).toBeGreaterThan(paperRect.top);
       const outsideTarget = document.elementFromPoint(outsideX, outsideY);
       expect(outsideTarget).not.toBe(paper);
-      expect(outsideTarget).not.toBe(view.container.querySelector('.stagecraft-konva-stage-viewport'));
-      expect(outsideTarget === view.viewport || outsideTarget === view.container.querySelector('.stagecraft-konva-scroll-spacer')).toBe(true);
+      expect(outsideTarget?.closest('[data-konva-scroll-viewport]')).toBe(view.viewport);
+      expect(outsideTarget?.closest('.konvajs-content')).toBeNull();
       const canvas = view.container.querySelector('.konvajs-content canvas');
+      view.stage.draw();
       const context = canvas.getContext('2d');
-      expect(Array.from(context.getImageData(4, 4, 1, 1).data)).toEqual([255, 255, 255, 255]);
+      const canvasRect = canvas.getBoundingClientRect();
+      const ratio = canvas.width / canvasRect.width;
+      const transparentCanvasPointX = paperRect.left - 2;
+      const outsidePixelX = Math.floor((transparentCanvasPointX - canvasRect.left) * ratio);
+      const outsidePixelY = Math.floor((outsideY - canvasRect.top) * ratio);
+      expect(outsidePixelX).toBeGreaterThanOrEqual(0);
+      expect(outsidePixelX).toBeLessThan(canvas.width);
+      expect(outsidePixelY).toBeGreaterThanOrEqual(0);
+      expect(outsidePixelY).toBeLessThan(canvas.height);
+      expect(context.getImageData(outsidePixelX, outsidePixelY, 1, 1).data[3]).toBe(0);
+      const insidePixelX = Math.floor((paperRect.left + paperRect.width / 2 - canvasRect.left) * ratio);
+      const insidePixelY = Math.floor((paperRect.top + paperRect.height / 2 - canvasRect.top) * ratio);
+      expect(Array.from(context.getImageData(insidePixelX, insidePixelY, 1, 1).data)).toEqual([255, 255, 255, 255]);
     } finally {
       view.unmount();
     }
@@ -289,21 +301,27 @@ describe('Konva viewport-sized stage', () => {
       act(() => view.viewport.dispatchEvent(new Event('scroll')));
       await waitFor(() => {
         const paperRect = paper.getBoundingClientRect();
-        expect(paperRect.left).toBeCloseTo(viewportRect.left - 500, 0);
-        expect(paperRect.top).toBeCloseTo(viewportRect.top - 300, 0);
+        expect(paperRect.left).toBeCloseTo(viewportRect.left + 32 - 500, 0);
+        expect(paperRect.top).toBeCloseTo(viewportRect.top + 32 - 300, 0);
         expect(paperRect.left).toBeLessThan(viewportRect.left);
         expect(paperRect.right).toBeGreaterThan(viewportRect.right);
         expect(paperRect.top).toBeLessThan(viewportRect.top);
         expect(paperRect.bottom).toBeGreaterThan(viewportRect.bottom);
+        expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true);
       });
       expect(getComputedStyle(paper).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(getComputedStyle(view.viewport).backgroundColor).toBe('rgb(238, 241, 246)');
       expect(getComputedStyle(view.container.querySelector('.stagecraft-konva-stage-viewport')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       const canvas = view.container.querySelector('.konvajs-content canvas');
       expect(canvas).toBeTruthy();
+      view.stage.draw();
+      const canvasRect = canvas.getBoundingClientRect();
+      const ratio = canvas.width / canvasRect.width;
       const hit = document.elementFromPoint(viewportRect.left + 8, viewportRect.top + 8);
       expect(hit?.parentElement?.classList.contains('konvajs-content')).toBe(true);
-      expect(Array.from(canvas.getContext('2d').getImageData(4, 4, 1, 1).data)).toEqual([255, 255, 255, 255]);
+      const pixelX = Math.floor((viewportRect.left + 40 - canvasRect.left) * ratio);
+      const pixelY = Math.floor((viewportRect.top + 40 - canvasRect.top) * ratio);
+      expect(Array.from(canvas.getContext('2d').getImageData(pixelX, pixelY, 1, 1).data)).toEqual([255, 255, 255, 255]);
     } finally {
       view.unmount();
     }
@@ -433,7 +451,7 @@ describe('Konva viewport-sized stage', () => {
       view.viewport.scrollLeft = 400;
       view.viewport.scrollTop = 120;
       act(() => view.viewport.dispatchEvent(new Event('scroll')));
-      await waitFor(() => expect(view.stage.x()).toBe(-400));
+      await waitFor(() => expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true));
       const target = view.stage.findOne('.target');
       const point = target.getAbsolutePosition();
       await waitFor(() => expect(view.stage.getIntersection(point)).toBe(target));
@@ -478,12 +496,12 @@ describe('Konva viewport-sized stage', () => {
       view.viewport.dispatchEvent(new Event('scroll'));
       view.viewport.scrollLeft = 80;
       view.viewport.dispatchEvent(new Event('scroll'));
-      expect(view.stage.x()).toBeCloseTo(0);
-      expect(view.stage.y()).toBeCloseTo(0);
+      expect(view.stage.x()).toBeCloseTo(32);
+      expect(view.stage.y()).toBeCloseTo(32);
       expect(onRender).toHaveBeenCalledTimes(rendersBeforeScroll);
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      expect(view.stage.x()).toBe(-80);
-      expect(view.stage.y()).toBeCloseTo(0);
+      expect(view.stage.x()).toBe(-48);
+      expect(view.stage.y()).toBeCloseTo(32);
       expect(batchDraw).not.toHaveBeenCalled();
       expect(directDraw).toHaveBeenCalledTimes(1);
     } finally {

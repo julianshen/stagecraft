@@ -717,8 +717,8 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
       </EditorProvider>,
     );
     const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
-    const paper = container.querySelector('.stagecraft-konva-paper');
-    expect(getComputedStyle(paper).touchAction).toBe('none');
+    const stageViewport = container.querySelector('.stagecraft-konva-stage-viewport');
+    expect(getComputedStyle(stageViewport).touchAction).toBe('none');
 
     const { default: Konva } = await import('konva/lib/Core.js');
     const shapeNode = getStageForContainer(Konva, container).findOne('.r1');

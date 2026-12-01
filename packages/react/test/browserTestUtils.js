@@ -6,7 +6,7 @@ export async function waitForKonvaCanvas(container, scene) {
     throw new TypeError('waitForKonvaCanvas requires the rendered scene');
   }
   const canvas = await waitFor(() => {
-    const found = container.querySelector('.stagecraft-konva-paper canvas');
+    const found = container.querySelector('.stagecraft-konva-stage-viewport canvas, .stagecraft-konva-paper canvas');
     if (!found) throw new Error('Konva canvas not mounted');
     return found;
   }, { timeout: 5000 });
@@ -47,4 +47,11 @@ export function getStageForContainer(Konva, container) {
   const stage = Konva.stages.find(candidate => container.contains(candidate.content));
   if (!stage) throw new Error('Could not find Konva stage for container');
   return stage;
+}
+
+export function stageOriginMatchesPaper(stage, container) {
+  const paper = container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
+  const canvas = stage.container().getBoundingClientRect();
+  return Math.abs(stage.x() - (paper.left - canvas.left)) <= 1
+    && Math.abs(stage.y() - (paper.top - canvas.top)) <= 1;
 }

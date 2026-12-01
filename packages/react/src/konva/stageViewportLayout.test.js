@@ -31,6 +31,30 @@ describe('stageViewportLayout', () => {
     });
   });
 
+  it('reserves ruler gutters while centring small slides and extending the large-slide spacer', () => {
+    const scene = { width: 1920, height: 1080 };
+    expect(stageViewportLayout(25, scene, { width: 640, height: 420 }, { gutter: 32 })).toMatchObject({
+      stageWidth: 240,
+      stageHeight: 135,
+      spacerWidth: 640,
+      spacerHeight: 420,
+      paperLeft: 184,
+      paperTop: 126.5,
+      contentOffsetX: 16,
+      contentOffsetY: 16,
+    });
+    expect(stageViewportLayout(400, scene, { width: 480, height: 320 }, { gutter: 32 })).toMatchObject({
+      stageWidth: 480,
+      stageHeight: 320,
+      spacerWidth: 3872,
+      spacerHeight: 2192,
+      paperLeft: 0,
+      paperTop: 0,
+      contentOffsetX: 32,
+      contentOffsetY: 32,
+    });
+  });
+
   it('clamps an explicitly measured zero-sized viewport to one pixel', () => {
     expect(stageViewportLayout(100, { width: 16, height: 9 }, { width: 0, height: 0 })).toMatchObject({
       viewportWidth: 1,
