@@ -59,7 +59,10 @@ export function IconButton({ name, active, title, size = 14, onClick, style, dis
       onClick={soon ? undefined : onClick}
       title={label}
       aria-label={label}
-      aria-pressed={active || undefined}
+      // `active` is a tri-state: undefined means "not a toggle at all" (no attribute), true/false are
+      // real states. `active || undefined` collapsed false into absent, so every unpressed toolbar tool
+      // read as a plain button to assistive tech.
+      aria-pressed={active === undefined ? undefined : active}
       aria-disabled={soon || undefined}
       style={style}
       disabled={disabled}

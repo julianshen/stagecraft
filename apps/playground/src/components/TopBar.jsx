@@ -111,7 +111,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
           icon="settings"
           title="Settings"
           aria-label="Settings"
-          aria-pressed={view === 'settings' || undefined}
+          aria-pressed={view === 'settings'}
           onClick={() => setView(view === 'settings' ? 'editor' : 'settings')}
           className={cn(view === 'settings' && 'active bg-accent text-primary hover:bg-accent hover:text-primary')}
         >
