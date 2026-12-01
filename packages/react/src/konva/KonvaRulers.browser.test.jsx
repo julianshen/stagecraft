@@ -196,6 +196,30 @@ describe('Konva canvas rulers', () => {
     }
   });
 
+  it('keeps every rotated vertical label fully inside the rail at DPR 2', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+    const scene = { ...makeScene(), width: 1920, height: 1080 };
+    const view = await mount({ zoom: 200, width: 700, height: 2400, scene });
+    try {
+      const rail = view.container.querySelector('[data-konva-ruler="vertical"]');
+      const railRect = rail.getBoundingClientRect();
+      const labels = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-label')];
+      expect(labels.length).toBeGreaterThan(0);
+      for (const label of labels) {
+        const rect = label.getBoundingClientRect();
+        expect(rect.left, `label ${label.textContent} left`).toBeGreaterThanOrEqual(railRect.left);
+        expect(rect.right, `label ${label.textContent} right`).toBeLessThanOrEqual(railRect.right);
+        expect(rect.top, `label ${label.textContent} top`).toBeGreaterThanOrEqual(railRect.top);
+        expect(rect.bottom, `label ${label.textContent} bottom`).toBeLessThanOrEqual(railRect.bottom);
+      }
+    } finally {
+      view.unmount();
+      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
+      else delete window.devicePixelRatio;
+    }
+  });
+
   it.each([100, 400])('keeps inline text and the selected Transformer aligned to rulers while scrolled at %s%%', async zoom => {
     const inlineEdit = { objectId: 'ruler-text', runId: 'run', draft: 'Editing ruler text' };
     const view = await mount({ zoom, inlineEdit });
