@@ -5,6 +5,8 @@ import Konva from 'konva/lib/Core.js';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
+import { createCanonicalImageCache, decodeImageBitmap } from '@stagecraft/renderer/canvas/imageCache.js';
 import { BenchKonvaSurface, createKonvaShellBenchMount } from './konva-shell-bench.jsx';
 import { stageViewportLayout } from '../../packages/react/src/konva/stageViewportLayout.js';
 import { EditorProvider } from '../../packages/react/src/EditorProvider.jsx';
@@ -15,7 +17,7 @@ const ZOOM_1600 = (1600 / 960) * 100;
 const VIEWPORT = { width: 1600, height: 900 };
 
 function createViewportMount(zoom, scene) {
-  return createKonvaShellBenchMount({ width: VIEWPORT.width, height: VIEWPORT.height, scene, zoom });
+  return createKonvaShellBenchMount({ width: VIEWPORT.width, height: VIEWPORT.height, scene, zoom, showRulers: false });
 }
 
 async function revealPoint(viewport, getPoint) {
@@ -50,9 +52,9 @@ const timed = fn => {
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(ts => resolve(ts)));
 
-function make256Objects() {
+function make192Objects() {
   const objects = [];
-  for (let i = 0; i < 256; i++) {
+  for (let i = 0; i < 192; i++) {
     const col = i % 16;
     const row = Math.floor(i / 16);
     if (i % 4 === 0) {
@@ -102,8 +104,64 @@ function make256Objects() {
   return objects;
 }
 
+async function makeImageWorkload() {
+  const objects = [];
+  const assets = [];
+  const bytesById = new Map();
+  for (let i = 0; i < 64; i++) {
+    const assetId = `asset:bench-image-${i}`;
+    const width = i < 6 ? 1024 : 256;
+    const height = i < 6 ? 768 : 128;
+    const bitmap = document.createElement('canvas');
+    bitmap.width = width;
+    bitmap.height = height;
+    const ctx = bitmap.getContext('2d');
+    const pixels = ctx.createImageData(width, height);
+    let seed = (0x9e3779b9 ^ (i + 1) * 0x85ebca6b) >>> 0;
+    for (let p = 0; p < pixels.data.length; p += 4) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      pixels.data[p] = seed & 255;
+      pixels.data[p + 1] = (seed >>> 8) & 255;
+      pixels.data[p + 2] = (seed >>> 16) & 255;
+      pixels.data[p + 3] = i % 2 === 0 && (p / 4) % 5 === 0 ? 0 : 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    const blob = await new Promise(resolve => bitmap.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error(`Unable to encode benchmark image ${i}`);
+    bytesById.set(assetId, { bytes: new Uint8Array(await blob.arrayBuffer()), contentType: 'image/png', width, height });
+    assets.push({ id: assetId, extensions: { stagecraftAuthored: true, contentType: 'image/png' } });
+    const col = i % 16;
+    const row = 12 + Math.floor(i / 16);
+    const object = {
+      id: `img${i}`,
+      type: 'image',
+      source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [i] },
+      geometry: {
+        x: (20 + col * 96) * PT,
+        y: (20 + row * 54) * PT,
+        width: 82 * PT,
+        height: 40 * PT,
+        rotation: i % 8 === 0 ? 15 : 0,
+      },
+      image: { assetId },
+      extensions: {
+        pptxImage: {
+          format: 'png', fill: 'stretch', effects: 'none', flipH: i % 3 === 0, flipV: i % 5 === 0,
+          crop: { left: i % 4 === 0 ? 5000 : 0, top: i % 6 === 0 ? 3000 : 0, right: i % 7 === 0 ? 4000 : 0, bottom: 0 },
+          orientation: 1,
+        },
+      },
+    };
+    object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
+    objects.push(object);
+  }
+  return { objects, assets, bytesById };
+}
+
 window.__runKonvaTransformerBench = async () => {
-  const objects = make256Objects();
+  const shapeTextObjects = make192Objects();
+  const imageWorkload = await makeImageWorkload();
+  const objects = [...shapeTextObjects, ...imageWorkload.objects];
   const doc = createDocument({
     id: 'bench-k4-256',
     size: { width: 1600 * PT, height: 900 * PT },
@@ -118,6 +176,7 @@ window.__runKonvaTransformerBench = async () => {
         },
       },
     }],
+    assets: imageWorkload.assets,
     slides: [{
       id: 's1',
       layoutId: 'l1',
@@ -128,6 +187,102 @@ window.__runKonvaTransformerBench = async () => {
   });
 
   const built = buildCanonicalScene(doc, 's1');
+  if (built.status !== 'ready' || built.scene.nodes.length !== 256) {
+    throw new Error(`Expected 256 admitted image/shape/text nodes, got ${built.status} ${built.scene?.nodes?.length}`);
+  }
+  const imageDescriptors = built.scene.nodes.filter(node => node.type === 'image').map(node => node.paint.image);
+  if (imageDescriptors.length !== 64) throw new Error(`Expected 64 images, got ${imageDescriptors.length}`);
+  const sourceByteCount = [...imageWorkload.bytesById.values()].reduce((sum, image) => sum + image.bytes.byteLength, 0);
+  if (sourceByteCount > 32 * 1024 * 1024) throw new Error(`Image source bytes exceed the 32 MiB session cap: ${sourceByteCount}`);
+  const sceneBuildSamples = [];
+  for (let sample = 0; sample < 20; sample++) {
+    const started = performance.now();
+    const repeated = buildCanonicalScene(doc, 's1');
+    sceneBuildSamples.push(performance.now() - started);
+    if (repeated.status !== 'ready' || repeated.scene.nodes.length !== 256) throw new Error(`Scene build ${sample} refused`);
+  }
+
+  const coldPreparation = [];
+  const coldResolveMs = [];
+  const coldDecodeMs = [];
+  let imageHandles = null;
+  let imageCache = null;
+  for (let sample = 0; sample < 20; sample++) {
+    const resolveMs = [];
+    const decodeMs = [];
+    const cache = createCanonicalImageCache({
+      decode: async (...args) => {
+        const started = performance.now();
+        const result = await decodeImageBitmap(...args);
+        decodeMs.push(performance.now() - started);
+        return result;
+      },
+    });
+    const started = performance.now();
+    const prepared = await cache.ensure(imageDescriptors, async assetId => {
+      const resolveStart = performance.now();
+      const data = imageWorkload.bytesById.get(assetId);
+      resolveMs.push(performance.now() - resolveStart);
+      return data;
+    }, { sessionKey: `cold-${sample}` });
+    const wallMs = performance.now() - started;
+    if (prepared.status !== 'ready' || prepared.handles.size !== 64) throw new Error(`Cold image prepare ${sample} refused`);
+    coldPreparation.push(wallMs);
+    coldResolveMs.push(resolveMs.reduce((sum, value) => sum + value, 0));
+    coldDecodeMs.push(decodeMs.reduce((sum, value) => sum + value, 0));
+    cache.dispose();
+  }
+
+  const warmDecodeMs = [];
+  imageCache = createCanonicalImageCache({
+    decode: async (...args) => {
+      const started = performance.now();
+      const result = await decodeImageBitmap(...args);
+      warmDecodeMs.push(performance.now() - started);
+      return result;
+    },
+  });
+  let byteResolveCalls = 0;
+  const resolveImage = assetId => {
+    byteResolveCalls += 1;
+    const stored = imageWorkload.bytesById.get(assetId);
+    return stored ? { ...stored, bytes: new Uint8Array(stored.bytes) } : null;
+  };
+  const initialPrepareStart = performance.now();
+  const preparedImages = await imageCache.ensure(imageDescriptors, resolveImage, { sessionKey: 'warm-session' });
+  const firstImagePreparationMs = performance.now() - initialPrepareStart;
+  if (preparedImages.status !== 'ready' || preparedImages.handles.size !== 64) throw new Error('Initial image preparation refused');
+  imageHandles = preparedImages.handles;
+  const decodedMemoryBytes = [...imageHandles.values()].reduce((sum, bitmap) => sum + bitmap.width * bitmap.height * 4, 0);
+  const imagePreparation = {
+    workload: { objectCount: objects.length, shapeTextCount: shapeTextObjects.length, imageCount: imageDescriptors.length },
+    sourceByteCount,
+    sourceByteLimitBytes: 32 * 1024 * 1024,
+    sceneBuildSamples: 20,
+    sceneBuildMs: stats(sceneBuildSamples),
+    coldSamples: 20,
+    coldPrepareWallMs: stats(coldPreparation),
+    coldResolverWorkMs: stats(coldResolveMs),
+    coldDecodeWorkMs: stats(coldDecodeMs),
+    firstPrepareWallMs: Number(firstImagePreparationMs.toFixed(3)),
+    firstDecodeWorkMs: Number(warmDecodeMs.reduce((sum, value) => sum + value, 0).toFixed(3)),
+    firstResolvedAssetCount: byteResolveCalls,
+    warmupEnsures: 10,
+    warmEnsureMs: null,
+    decodedMemoryBytes,
+    decodedMemoryMiB: Number((decodedMemoryBytes / (1024 * 1024)).toFixed(2)),
+    cacheLimitBytes: 256 * 1024 * 1024,
+  };
+  const warmEnsureSamples = [];
+  for (let i = 0; i < 10; i++) {
+    const started = performance.now();
+    const warm = await imageCache.ensure(imageDescriptors, resolveImage, { sessionKey: 'warm-session' });
+    warmEnsureSamples.push(performance.now() - started);
+    if (warm.status !== 'ready' || warm.handles.size !== 64) throw new Error(`Warm image ensure ${i} refused`);
+    imageHandles = warm.handles;
+  }
+  imagePreparation.warmEnsureMs = stats(warmEnsureSamples);
+  imagePreparation.warmResolverCalls = byteResolveCalls - 64;
 
   const measureCase = async (label, selectionIdx, zoom = ZOOM_1600, { disableCache = false } = {}) => {
     const mount = createViewportMount(zoom, built.scene);
@@ -139,6 +294,9 @@ window.__runKonvaTransformerBench = async () => {
         root.render(
           <BenchKonvaSurface
             scene={built.scene}
+            imageHandles={imageHandles}
+            imageEpoch={1}
+            showRulers={false}
             revision={0}
             ownerKey={{}}
             policyKey={{}}
@@ -163,14 +321,27 @@ window.__runKonvaTransformerBench = async () => {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
       }
 
+      const canvas = stage.getContent().querySelector('canvas');
+      const layer0Ctx = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
+      const firstPaintMs = timed(() => {
+        stage.draw();
+        layer0Ctx.getImageData(0, 0, 1, 1);
+      }).ms;
       for (let i = 0; i < 10; i++) {
         stage.draw();
         await nextFrame();
       }
-
-      const canvas = stage.getContent().querySelector('canvas');
-      const layer0Ctx = canvas.getContext('2d');
-      const rect = canvas.getBoundingClientRect();
+      const warmRepaintMs = [];
+      if (label === 'edge-o0') {
+        for (let i = 0; i < 80; i++) {
+          const started = performance.now();
+          stage.draw();
+          layer0Ctx.getImageData(0, 0, 1, 1);
+          warmRepaintMs.push(performance.now() - started);
+          await nextFrame();
+        }
+      }
 
       // 0. Measure anchor pointerdown capture and the first move frame separately.
       const br = tr.findOne('.bottom-right');
@@ -290,7 +461,10 @@ window.__runKonvaTransformerBench = async () => {
         dpr: window.devicePixelRatio,
         viewportCss: [mount.viewport.clientWidth, mount.viewport.clientHeight],
         stageCss: [stage.width(), stage.height()],
-        samples: { warmup: 10, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
+        samples: { warmup: 10, warmRepaint: warmRepaintMs.length, pointerDown: 20, firstMove: 20, drag: 80, resize: 80 },
+        firstPaintMs: Number(firstPaintMs.toFixed(3)),
+        ...(warmRepaintMs.length ? { warmRepaintMs: stats(warmRepaintMs) } : {}),
+        imagePreparation,
         transformerAttachedNodes: tr.nodes().length,
         wasTransforming,
         pointerDownFrameMs: stats(pointerDownFrameMs),
@@ -383,6 +557,9 @@ window.__runKonvaTransformerBench = async () => {
           root.render(
             <BenchKonvaSurface
               scene={built.scene}
+              imageHandles={imageHandles}
+              imageEpoch={1}
+              showRulers={false}
               revision={0}
               ownerKey={ownerKey}
               policyKey={policyKey}
@@ -410,8 +587,9 @@ window.__runKonvaTransformerBench = async () => {
         // Same case through the real editor, which owns its stage, selection state and
         // memoized ownerKey/policyKey. Its selection render lands on a later task than the press.
         const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+        const imageSource = { format: 'pptx', capabilities: { readOnly: false, edits: ['object-geometry'] }, getImage: resolveImage };
         flushSync(() => {
-          root.render(<EditorProvider editor={editor}><PresentationEditor surface="konva" /></EditorProvider>);
+          root.render(<EditorProvider editor={editor}><PresentationEditor source={imageSource} surface="konva" showRulers={false} /></EditorProvider>);
         });
         // Match the stage-only case's zoom, so the two surfaces are measured at the same stage size.
         const viewTab = [...host.querySelectorAll('button[role="tab"]')].find(b => b.textContent.trim() === 'View');
@@ -457,6 +635,10 @@ window.__runKonvaTransformerBench = async () => {
         stage.getLayers()[0].toCanvas = () => { throw new Error('bench-uncached'); };
       }
 
+      const firstPaintMs = timed(() => {
+        stage.draw();
+        canvas.getContext('2d').getImageData(0, 0, 1, 1);
+      }).ms;
       for (let i = 0; i < 10; i++) {
         stage.draw();
         await nextFrame();
@@ -722,6 +904,8 @@ window.__runKonvaTransformerBench = async () => {
         dpr: window.devicePixelRatio,
         viewportCss: [stage.width(), stage.height()],
         samples: { warmup: 10, pointerDown: 20, firstMove: 20 },
+        firstPaintMs: Number(firstPaintMs.toFixed(3)),
+        imagePreparation,
         initialObjectId: initialId,
         targetObjectId: targetId,
         pointerDownFrameMs: stats(pointerDownFrameMs),
@@ -762,13 +946,13 @@ window.__runKonvaTransformerBench = async () => {
   };
   results.unselectedPointerDown = await measureUnselectedPressCase('unselected-o128', 0, 128);
   results.unselectedPointerDownUncached = await measureUnselectedPressCase('unselected-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true });
+  results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
+  results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
+  results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
+  results.middleZoom400Uncached = await measureCase('middle-z400-o128-uncached', 128, 400, { disableCache: true });
+  results.imagePreparation = imagePreparation;
+  imageCache.dispose();
   results.unselectedEditorPointerDown = await measureUnselectedPressCase('unselected-editor-o128', 0, 128, ZOOM_1600, { surface: 'editor' });
   results.unselectedEditorPointerDownUncached = await measureUnselectedPressCase('unselected-editor-o128-uncached', 0, 128, ZOOM_1600, { disableCache: true, surface: 'editor' });
-  if (window.devicePixelRatio >= 2) {
-    results.edgeZoom400 = await measureCase('edge-z400-o0', 0, 400);
-    results.edgeZoom400Uncached = await measureCase('edge-z400-o0-uncached', 0, 400, { disableCache: true });
-    results.middleZoom400 = await measureCase('middle-z400-o128', 128, 400);
-    results.middleZoom400Uncached = await measureCase('middle-z400-o128-uncached', 128, 400, { disableCache: true });
-  }
   return results;
 };
