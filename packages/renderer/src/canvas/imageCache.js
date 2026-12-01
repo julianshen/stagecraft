@@ -1,7 +1,13 @@
 // Canonical image decode cache (contract §2): one bounded store of decoded pictures per renderer,
-// keyed by source-session identity + asset id + decode size, with in-flight deduplication, an LRU
-// across slides and a hard decoded-memory cap. The host supplies the bytes through a resolver backed
-// by its source session; nothing here fetches, opens URLs or touches the DOM at import time.
+// keyed by source-session identity + asset id, with in-flight deduplication, an LRU across slides and
+// a hard decoded-memory cap. The host supplies the bytes through a resolver backed by its source
+// session; nothing here fetches, opens URLs or touches the DOM at import time.
+//
+// Two rules make the decoding correct rather than merely bounded:
+//   * the crop is decoded, not painted — `createImageBitmap` takes the source rectangle, so a cropped
+//     picture keeps its pixel density instead of upscaling a shrunken slice;
+//   * an entry is only reused when it is at least as large as the frame now needs, so a picture that
+//     is enlarged re-decodes instead of staying blurry.
 
 /** Hard cap on decoded image memory (contract §2). */
 export const IMAGE_CACHE_LIMIT_BYTES = 256 * 1024 * 1024;
@@ -10,121 +16,213 @@ export const IMAGE_CACHE_LIMIT_BYTES = 256 * 1024 * 1024;
 export const decodedImageBytes = (width, height) => width * height * 4;
 
 const pixels = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
+const clampFraction = value => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
 
-/**
- * The decode size for one picture: the largest on-slide display size at maximum supported zoom
- * (400%) and DPR 2, capped at the cropped source dimensions and never below one pixel. The crop is
- * applied first, so a cropped picture decodes only the source pixels it can show.
- */
-export function imageDecodeSize({ source, crop, frame, zoom = 4, dpr = 2 }) {
-  const region = crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
-  const croppedWidth = Math.max(1, Math.round(pixels(source?.width, 1) * (1 - (region.left ?? 0) - (region.right ?? 0))));
-  const croppedHeight = Math.max(1, Math.round(pixels(source?.height, 1) * (1 - (region.top ?? 0) - (region.bottom ?? 0))));
+/** The source rectangle a crop shows, in source pixels, and the size it should decode at. */
+export function imageDecodeRegion({ source, crop, frame, zoom = 4, dpr = 2 }) {
+  const region = crop ?? {};
+  const sourceWidth = pixels(source?.width, 1);
+  const sourceHeight = pixels(source?.height, 1);
+  const left = clampFraction(region.left) * sourceWidth;
+  const top = clampFraction(region.top) * sourceHeight;
+  const width = Math.max(1, Math.round(sourceWidth * (1 - clampFraction(region.left) - clampFraction(region.right))));
+  const height = Math.max(1, Math.round(sourceHeight * (1 - clampFraction(region.top) - clampFraction(region.bottom))));
+  // The largest on-slide display size at 400% / DPR 2, capped at the cropped source and never below 1.
   const displayWidth = Math.max(1, Math.ceil(pixels(frame?.width, 1) * zoom * dpr));
   const displayHeight = Math.max(1, Math.ceil(pixels(frame?.height, 1) * zoom * dpr));
-  return { width: Math.max(1, Math.min(croppedWidth, displayWidth)), height: Math.max(1, Math.min(croppedHeight, displayHeight)) };
+  return {
+    rect: { sx: Math.round(left), sy: Math.round(top), sw: Math.min(width, sourceWidth), sh: Math.min(height, sourceHeight) },
+    target: { width: Math.max(1, Math.min(width, displayWidth)), height: Math.max(1, Math.min(height, displayHeight)) },
+  };
 }
 
-/** Byte-backed, downsampled decode that never applies EXIF orientation (see IMG-0 IC2 / IR4). */
-export async function decodeImageBitmap(bytes, contentType, target) {
+/** Backwards-compatible size helper: the decode target alone. */
+export const imageDecodeSize = options => imageDecodeRegion(options).target;
+
+// A 2×1 JPEG tagged EXIF orientation 6 — the stored raster comes back 2×1 only when the decode
+// honours `imageOrientation: 'none'`. Same probe bytes core imageOrientation.js uses for the reverse
+// question ("does this engine apply EXIF?").
+const ORIENTATION_PROBE = '/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAABAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKAAD//Z';
+const probeBytes = () => Uint8Array.from(atob(ORIENTATION_PROBE), character => character.charCodeAt(0));
+
+/**
+ * Byte-backed, downsampled, crop-aware decode that never applies EXIF orientation (IMG-0 IC2 / IR4).
+ * `options.rect` is the source rectangle in source pixels; `options.target` the size to resize to.
+ */
+export async function decodeImageBitmap(bytes, contentType, options = {}) {
   if (typeof createImageBitmap !== 'function' || typeof Blob !== 'function') throw new Error('decode unavailable');
   const blob = new Blob([bytes], { type: contentType || 'application/octet-stream' });
-  const options = { imageOrientation: 'none' };
-  if (target) Object.assign(options, { resizeWidth: target.width, resizeHeight: target.height, resizeQuality: 'high' });
-  const bitmap = await createImageBitmap(blob, options);
+  const init = { imageOrientation: 'none' };
+  if (options.target) Object.assign(init, { resizeWidth: options.target.width, resizeHeight: options.target.height, resizeQuality: 'high' });
+  // The crop rectangle is the createImageBitmap overload (image, sx, sy, sw, sh, options); passing
+  // sx/sy/sw/sh as option keys is silently ignored and would squash the whole picture into the size.
+  const bitmap = options.rect
+    ? await createImageBitmap(blob, options.rect.sx, options.rect.sy, options.rect.sw, options.rect.sh, init)
+    : await createImageBitmap(blob, init);
   return { bitmap, width: bitmap.width, height: bitmap.height };
 }
 
 const identity = (sessionKey, assetId) => `${sessionKey}|${assetId}`;
 
 /**
- * The decoded-image store. `ensure` takes the picture descriptors a scene wants to paint and the host
- * resolver, and answers with a bitmap per asset id — or a refusal that keeps the caller on the SVG
- * surface. Evicted bitmaps are not closed (a paint may still be holding one); `dispose` closes them
- * once the renderer is finished, which is also when a source session is replaced.
+ * The decoded-image store.
+ *
+ * `ensure(descriptors, resolve, { sessionKey })` answers `{ status, handles, diagnostics }`:
+ *   - `image-asset-missing`   the resolver has no bytes for the asset,
+ *   - `image-size-unknown`    the picture is cropped and the resolver did not give the source size,
+ *   - `image-orientation-unsupported` the proof records EXIF orientation ≠ 1 and this engine cannot
+ *                             guarantee a stored-raster decode,
+ *   - `image-decode-failed`   the decode rejected,
+ *   - `image-memory-cap`      the slide's pictures cannot fit the cap after downsampling and eviction.
+ *
+ * Evicted or replaced bitmaps are queued and closed at the start of the next `ensure` — by then the
+ * paint that followed the previous `ensure` has finished (paint is synchronous after it resolves), so
+ * no live draw can be holding one. `dispose()` closes everything, queued or not.
  */
-export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES, decode = decodeImageBitmap } = {}) {
+export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES, decode = decodeImageBitmap, concurrency = 4 } = {}) {
   const entries = new Map();
   const inFlight = new Map();
+  const retired = [];
   let totalBytes = 0;
   let disposed = false;
+  let orientationSupport = null;
 
-  const drop = key => {
+  const retire = bitmap => { if (bitmap?.close) retired.push(bitmap); };
+  const flushRetired = () => { while (retired.length) retired.pop().close(); };
+
+  const remove = key => {
     const entry = entries.get(key);
-    if (!entry) return;
+    if (!entry) return null;
     entries.delete(key);
     totalBytes -= entry.bytes;
+    return entry;
   };
 
-  const remember = (key, entry) => {
-    entries.set(key, entry);
-    totalBytes += entry.bytes;
-    while (totalBytes > limitBytes && entries.size > 1) drop(entries.keys().next().value);
-  };
-
-  const lookup = (sessionKey, assetId) => {
-    const prefix = `${identity(sessionKey, assetId)}|`;
-    for (const [key, entry] of entries) {
-      if (!key.startsWith(prefix)) continue;
-      entries.delete(key);
-      entries.set(key, entry); // touch: most recently used last
-      return { key, entry };
+  const evictWhileOverLimit = protectedKeys => {
+    while (totalBytes > limitBytes) {
+      const victim = [...entries.keys()].find(key => !protectedKeys.has(key));
+      if (!victim) return false;
+      retire(remove(victim).bitmap);
     }
-    return null;
+    return true;
   };
 
-  async function load(descriptor, input, sessionKey) {
-    const target = input.width && input.height
-      ? imageDecodeSize({ source: { width: input.width, height: input.height }, crop: descriptor.crop, frame: descriptor.frame })
-      : null;
-    const key = `${identity(sessionKey, descriptor.assetId)}|${target ? `${target.width}x${target.height}` : 'source'}`;
-    const pending = inFlight.get(key);
-    if (pending) return pending;
-    const promise = Promise.resolve()
-      .then(() => decode(input.bytes, input.contentType, target))
-      .then(decoded => {
-        const bytes = decodedImageBytes(decoded.width, decoded.height);
-        if (bytes > limitBytes) {
+  async function orientationSupported() {
+    if (orientationSupport === null) {
+      orientationSupport = Promise.resolve()
+        .then(() => decode(probeBytes(), 'image/jpeg', {}))
+        .then(decoded => {
+          const stored = decoded.width === 2 && decoded.height === 1;
           decoded.bitmap?.close?.();
-          return null;
-        }
-        remember(key, { bitmap: decoded.bitmap, bytes, sessionKey, assetId: descriptor.assetId });
-        return decoded.bitmap;
-      })
-      .finally(() => inFlight.delete(key));
-    inFlight.set(key, promise);
-    return promise;
+          return stored;
+        })
+        .catch(() => false);
+    }
+    return orientationSupport;
   }
+
+  async function decodeOne(descriptor, input, sessionKey) {
+    const { rect, target } = imageDecodeRegion({ source: { width: input.width, height: input.height }, crop: descriptor.crop, frame: descriptor.frame });
+    const key = identity(sessionKey, descriptor.assetId);
+    const inFlightKey = `${key}|${target.width}x${target.height}`;
+    // One decode per session, asset and size, even when two ensures ask at once.
+    if (!inFlight.has(inFlightKey)) {
+      inFlight.set(inFlightKey, decode(input.bytes, input.contentType, { rect, target }).then(decoded => ({
+        key,
+        entry: { bitmap: decoded.bitmap, width: decoded.width, height: decoded.height, bytes: decodedImageBytes(decoded.width, decoded.height), sessionKey, assetId: descriptor.assetId },
+      })).finally(() => inFlight.delete(inFlightKey)));
+    }
+    return inFlight.get(inFlightKey);
+  }
+
+  /** An entry is reusable only when it is at least as large as the frame now needs (B2). */
+  const reusable = (entry, target) => entry.width >= target.width && entry.height >= target.height;
 
   async function ensure(descriptors, resolve, { sessionKey = '' } = {}) {
     if (disposed) throw new Error('CANONICAL_IMAGE_CACHE_DISPOSED');
+    flushRetired();
     const handles = new Map();
     const diagnostics = [];
+    const wanted = [];
+    const protectedKeys = new Set();
+
     for (const descriptor of descriptors ?? []) {
       if (!descriptor?.assetId) continue;
-      const cached = lookup(sessionKey, descriptor.assetId);
-      if (cached) { handles.set(descriptor.assetId, cached.entry.bitmap); continue; }
       const input = await resolve(descriptor.assetId);
       if (!input?.bytes) { diagnostics.push({ code: 'image-asset-missing', objectId: descriptor.id }); continue; }
-      let bitmap = null;
-      try { bitmap = await load(descriptor, input, sessionKey); }
-      catch { diagnostics.push({ code: 'image-decode-failed', objectId: descriptor.id }); continue; }
-      if (!bitmap) { diagnostics.push({ code: 'image-memory-cap', objectId: descriptor.id }); continue; }
-      handles.set(descriptor.assetId, bitmap);
+      const cropped = descriptor.crop && (descriptor.crop.left > 0 || descriptor.crop.top > 0 || descriptor.crop.right > 0 || descriptor.crop.bottom > 0);
+      if (cropped && !(input.width > 0 && input.height > 0)) { diagnostics.push({ code: 'image-size-unknown', objectId: descriptor.id }); continue; }
+      if ((descriptor.orientation ?? 1) !== 1 && !(await orientationSupported())) {
+        diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
+        continue;
+      }
+      const key = identity(sessionKey, descriptor.assetId);
+      const target = imageDecodeRegion({ source: { width: input.width ?? 1, height: input.height ?? 1 }, crop: descriptor.crop, frame: descriptor.frame }).target;
+      const existing = entries.get(key);
+      if (existing && reusable(existing, target)) {
+        entries.delete(key); entries.set(key, existing); // touch
+        handles.set(descriptor.assetId, existing.bitmap);
+        protectedKeys.add(key);
+        continue;
+      }
+      wanted.push({ descriptor, input, key, target });
     }
+
+    // B3: the slide has to fit after downsampling. Decode sizes are known before decoding.
+    let newBytes = 0;
+    for (const item of wanted) {
+      const { target } = imageDecodeRegion({ source: { width: item.input.width ?? 1, height: item.input.height ?? 1 }, crop: item.descriptor.crop, frame: item.descriptor.frame });
+      newBytes += decodedImageBytes(target.width, target.height);
+    }
+    if (newBytes > limitBytes) {
+      for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
+      return { status: 'refused', handles, diagnostics };
+    }
+
+    // B8: decode a slide's pictures a few at a time rather than one await at a time.
+    const decoded = [];
+    for (let at = 0; at < wanted.length; at += concurrency) {
+      const batch = wanted.slice(at, at + concurrency);
+      const settled = await Promise.all(batch.map(async item => {
+        try { return await decodeOne(item.descriptor, item.input, sessionKey); }
+        catch { diagnostics.push({ code: 'image-decode-failed', objectId: item.descriptor.id }); return null; }
+      }));
+      for (const result of settled) if (result) decoded.push(result);
+    }
+
+    for (const { key, entry } of decoded) {
+      const replaced = remove(key);
+      if (replaced) retire(replaced.bitmap);
+      entries.set(key, entry);
+      totalBytes += entry.bytes;
+      protectedKeys.add(key);
+    }
+    if (!evictWhileOverLimit(protectedKeys)) {
+      // Everything left is this slide's: it cannot be admitted.
+      for (const { key } of decoded) {
+        const removed = remove(key);
+        if (removed) retire(removed.bitmap);
+      }
+      for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
+      return { status: 'refused', handles, diagnostics };
+    }
+    for (const { key, entry } of decoded) handles.set(entry.assetId, entry.bitmap);
     return { status: diagnostics.length ? 'refused' : 'ready', handles, diagnostics };
   }
 
   return {
     ensure,
-    get(sessionKey, assetId) { return lookup(sessionKey, assetId)?.entry.bitmap ?? null; },
-    getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, disposed }; },
+    get(sessionKey, assetId) { return entries.get(identity(sessionKey, assetId))?.bitmap ?? null; },
+    getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, retired: retired.length, disposed }; },
+    /** Close bitmaps retired by eviction or replacement once no paint can hold them. */
+    flushRetired,
     dispose() {
       disposed = true;
       for (const { bitmap } of entries.values()) bitmap?.close?.();
       entries.clear();
       totalBytes = 0;
       inFlight.clear();
+      flushRetired();
     },
   };
 }

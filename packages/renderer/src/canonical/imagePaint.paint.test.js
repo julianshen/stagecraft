@@ -56,18 +56,25 @@ async function surface({ width = 400, height = 240, dpr = 1, background = '#ffff
   };
 }
 
-async function decode(bytes, contentType, source) {
+async function decode(bytes, contentType, source, crop = descriptor().crop, orientation = 1) {
   const cache = createCanonicalImageCache();
+  // The cache decodes the crop region; paint then draws the whole bitmap.
   const { status, handles, diagnostics } = await cache.ensure(
-    [descriptor()],
+    [descriptor({ crop, orientation })],
     async () => ({ bytes: bytes.slice(), contentType, width: source.width, height: source.height }),
     { sessionKey: 'probe' },
   );
   return { cache, status, bitmap: handles.get('asset:1'), diagnostics };
 }
 
-const isNear = (pixel, [red, green, blue], tolerance = 24) =>
-  Math.abs(pixel.r - red) <= tolerance && Math.abs(pixel.g - green) <= tolerance && Math.abs(pixel.b - blue) <= tolerance;
+// One named tolerance per case class, as the contract asks: PNG band interiors are exact (the bands
+// are flat, so even a scaled draw resamples to the same colour away from a band edge), rotation
+// resamples, and JPEG is lossy.
+const EXACT = { perChannel: 1 };
+const ROTATED = { perChannel: 8 };
+const JPEG = { perChannel: 40 };
+const isNear = (pixel, [red, green, blue], { perChannel }) =>
+  Math.abs(pixel.r - red) <= perChannel && Math.abs(pixel.g - green) <= perChannel && Math.abs(pixel.b - blue) <= perChannel;
 
 const BLUE = [31, 79, 216];
 const YELLOW = [242, 183, 5];
@@ -81,22 +88,23 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
       expect(status).toBe('ready');
       const view = await surface({ dpr });
       expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(true);
-      expect(isNear(view.at(40, 90), BLUE)).toBe(true);
-      expect(isNear(view.at(160, 90), YELLOW)).toBe(true);
-      expect(isNear(view.at(280, 90), RED)).toBe(true);
+      expect(isNear(view.at(40, 90), BLUE, EXACT)).toBe(true);
+      expect(isNear(view.at(160, 90), YELLOW, EXACT)).toBe(true);
+      expect(isNear(view.at(280, 90), RED, EXACT)).toBe(true);
     } finally { cache.dispose(); }
   });
 
   it('applies a noncentral crop before fitting the frame', async () => {
     const bytes = encode(160, 90, ['#1f4fd8', '#f2b705', '#e2492a']);
-    const { cache, bitmap } = await decode(bytes, 'image/png', { width: 160, height: 90 });
+    const { cache, bitmap } = await decode(bytes, 'image/png', { width: 160, height: 90 }, { left: 0.1, top: 0, right: 0.4, bottom: 0 });
     try {
       const view = await surface({ dpr, background: '#00ff00' });
-      // Visible source is x 16..112 (blue to 54, yellow to 107): the red band is cropped away.
-      expect(paintCanonicalImage(view.context, descriptor({ crop: { left: 0.1, top: 0, right: 0.3, bottom: 0 } }), bitmap)).toBe(true);
-      expect(isNear(view.at(20, 90), BLUE)).toBe(true);
-      expect(isNear(view.at(300, 90), YELLOW)).toBe(true);
-      expect(isNear(view.at(300, 90), RED)).toBe(false);
+      // Visible source is x 16..96 (blue to 54, yellow to 107): the red band is cropped away, and the
+      // decode is the crop region itself, so the bitmap is 80x90 and is stretched over the frame.
+      expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(true);
+      expect(isNear(view.at(20, 90), BLUE, EXACT)).toBe(true);
+      expect(isNear(view.at(300, 90), YELLOW, EXACT)).toBe(true);
+      expect(isNear(view.at(300, 90), RED, EXACT)).toBe(false);
     } finally { cache.dispose(); }
   });
 
@@ -115,11 +123,11 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
           const flipped = await surface({ dpr });
           paintCanonicalImage(flipped.context, descriptor({ [flag]: true }), source.bitmap);
           if (flag === 'flipH') {
-            expect(isNear(flipped.at(40, 90), RED)).toBe(true);
-            expect(isNear(flipped.at(280, 90), BLUE)).toBe(true);
+            expect(isNear(flipped.at(40, 90), RED, EXACT)).toBe(true);
+            expect(isNear(flipped.at(280, 90), BLUE, EXACT)).toBe(true);
           } else {
-            expect(isNear(flipped.at(160, 20), expectTip)).toBe(true);
-            expect(isNear(flipped.at(160, 160), BLUE)).toBe(true);
+            expect(isNear(flipped.at(160, 20), expectTip, EXACT)).toBe(true);
+            expect(isNear(flipped.at(160, 160), BLUE, EXACT)).toBe(true);
           }
         } finally { if (pixels) source.cache.dispose(); }
       } finally { cache.dispose(); }
@@ -132,8 +140,8 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
     try {
       const view = await surface({ dpr, background: '#00ff00' });
       paintCanonicalImage(view.context, descriptor(), bitmap);
-      expect(isNear(view.at(160, 90), [0, 255, 0])).toBe(true);
-      expect(isNear(view.at(40, 90), BLUE)).toBe(true);
+      expect(isNear(view.at(160, 90), [0, 255, 0], EXACT)).toBe(true);
+      expect(isNear(view.at(40, 90), BLUE, EXACT)).toBe(true);
     } finally { cache.dispose(); }
   });
 
@@ -149,8 +157,8 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
       view.context.translate(-160, -90);
       paintCanonicalImage(view.context, node, bitmap);
       view.context.restore();
-      expect(isNear(view.at(160, 90), YELLOW, 40)).toBe(true);
-      expect(isNear(view.at(4, 4), [0, 255, 0])).toBe(true);
+      expect(isNear(view.at(160, 90), YELLOW, ROTATED)).toBe(true);
+      expect(isNear(view.at(4, 4), [0, 255, 0], EXACT)).toBe(true);
     } finally { cache.dispose(); }
   });
 
@@ -160,20 +168,29 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
     try {
       const view = await surface({ dpr });
       paintCanonicalImage(view.context, descriptor(), bitmap);
-      expect(isNear(view.at(40, 90), BLUE, 40)).toBe(true);
-      expect(isNear(view.at(160, 90), YELLOW, 40)).toBe(true);
-      expect(isNear(view.at(280, 90), RED, 40)).toBe(true);
+      expect(isNear(view.at(40, 90), BLUE, JPEG)).toBe(true);
+      expect(isNear(view.at(160, 90), YELLOW, ROTATED)).toBe(true);
+      expect(isNear(view.at(280, 90), RED, JPEG)).toBe(true);
     } finally { cache.dispose(); }
   });
 
-  it('keeps stored orientation for EXIF 6 and 8 (no rotation applied)', async () => {
+  it('refuses EXIF-oriented pictures when the engine cannot guarantee a stored-raster decode', async () => {
     const plain = encode(160, 90, ['#1f4fd8', '#f2b705', '#e2492a'], 'image/jpeg');
-    for (const orientation of [1, 6, 8]) {
-      const bytes = orientation === 1 ? plain : resizeJpeg(plain, orientation);
-      const { cache, bitmap } = await decode(bytes, 'image/jpeg', { width: 160, height: 90 });
+    // Orientation 1 is the control: it decodes. For 6 and 8 the cache probes the engine with a 2x1
+    // EXIF-6 JPEG; this Chromium applies orientation inside createImageBitmap even with
+    // imageOrientation:'none', so the probe reports unsupported and the picture must refuse rather
+    // than paint a silently rotated raster (contract §1, IR4/B5).
+    const upright = await decode(plain, 'image/jpeg', { width: 160, height: 90 });
+    try {
+      expect(upright.status).toBe('ready');
+    } finally { upright.cache.dispose(); }
+    for (const orientation of [6, 8]) {
+      const bytes = resizeJpeg(plain, orientation);
+      const { cache, status, bitmap, diagnostics } = await decode(bytes, 'image/jpeg', { width: 160, height: 90 }, undefined, orientation);
       try {
-        expect(bitmap.width, `orientation ${orientation} width`).toBe(160);
-        expect(bitmap.height, `orientation ${orientation} height`).toBe(90);
+        expect(status, `orientation ${orientation}`).toBe('refused');
+        expect(bitmap, `orientation ${orientation}`).toBeUndefined();
+        expect(diagnostics, `orientation ${orientation}`).toEqual([{ code: 'image-orientation-unsupported', objectId: 'pic-1' }]);
       } finally { cache.dispose(); }
     }
   });
@@ -187,7 +204,7 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
       expect(diagnostics).toEqual([{ code: 'image-decode-failed', objectId: 'pic-1' }]);
       const view = await surface({ dpr, background: '#00ff00' });
       expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(false);
-      expect(isNear(view.at(160, 90), [0, 255, 0])).toBe(true);
+      expect(isNear(view.at(160, 90), [0, 255, 0], EXACT)).toBe(true);
     } finally { cache.dispose(); }
   });
 });
