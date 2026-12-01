@@ -227,7 +227,8 @@ export async function readPptx(zip, xml, mapping, imageAssets) {
             const off = child(xfrm, 'a', 'off'), ext = child(xfrm, 'a', 'ext');
             if (off && ext)
                 o.geometry = { x: Number(off.getAttribute('x')), y: Number(off.getAttribute('y')), width: Number(ext.getAttribute('cx')), height: Number(ext.getAttribute('cy')), ...(xfrm.hasAttribute('rot') ? { rotation: Number(xfrm.getAttribute('rot')) / 60000 } : {}) };
-            if (!nested && !group && off && ext && !xfrm.hasAttribute('flipH') && !xfrm.hasAttribute('flipV') && Object.values(o.geometry).every(Number.isFinite) && ['x','y','width','height'].every(k => Number.isSafeInteger(o.geometry[k])) && o.geometry.width > 0 && o.geometry.height > 0) o.extensions.editableGeometry = true;
+            const flippedShape = xfrm && o.type !== 'image' && (xfrm.hasAttribute('flipH') || xfrm.hasAttribute('flipV'));
+            if (!nested && !group && off && ext && !flippedShape && Object.values(o.geometry).every(Number.isFinite) && ['x','y','width','height'].every(k => Number.isSafeInteger(o.geometry[k])) && o.geometry.width > 0 && o.geometry.height > 0) o.extensions.editableGeometry = true;
             const preset = child(child(n, 'p', 'spPr'), 'a', 'prstGeom')?.getAttribute('prst');
             const props = child(n, 'p', 'spPr');
             const solid = child(child(props, 'a', 'solidFill'), 'a', 'srgbClr');
