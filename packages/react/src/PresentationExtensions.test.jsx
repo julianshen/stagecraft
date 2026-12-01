@@ -856,10 +856,9 @@ describe('NotesPanel, slide properties, rich text, native fill, tables and image
     await act(async () => {
       await vi.waitFor(() => expect(finishEncode).toBeTypeOf('function'));
     });
-    act(() => editor.dispatch('presentation.removeSlide', { slideId: 's1' }));
-
     let inserted;
     await act(async () => {
+      editor.dispatch('presentation.removeSlide', { slideId: 's1' });
       finishEncode(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }));
       inserted = await insertion;
     });
