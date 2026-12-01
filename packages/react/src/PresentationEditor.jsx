@@ -51,9 +51,15 @@ function imageFrameSize(bytes, contentType) {
   const height = swapsAxes ? dimensions.w : dimensions.h;
   const ratio = width / height;
   if (ratio >= IMAGE_FRAME_MAX_WIDTH_PT / IMAGE_FRAME_MAX_HEIGHT_PT) {
-    return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: Math.round((IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT) };
+    return {
+      width: IMAGE_FRAME_MAX_WIDTH_PT * PT,
+      height: Math.max(1, Math.round((IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT)),
+    };
   }
-  return { width: Math.round(IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT), height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
+  return {
+    width: Math.max(1, Math.round(IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT)),
+    height: IMAGE_FRAME_MAX_HEIGHT_PT * PT,
+  };
 }
 /** EMU → points as an input string (two decimals); undefined → ''. */
 const emuToPt = emu => (emu === undefined ? '' : String(Math.round((emu / PT) * 100) / 100));

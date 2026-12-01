@@ -83,6 +83,10 @@ describe('Inserted picture frame sizing', () => {
     ['portrait JPEG', 'portrait.jpg', imageBytes.jpeg(900, 1600), 101.25 * PT, 180 * PT],
     ['EXIF-6 landscape JPEG', 'rotated.jpg', imageBytes.jpeg(1600, 900, 6), 101.25 * PT, 180 * PT],
     ['awkward-ratio PNG', 'awkward.png', imageBytes.png(1000, 777), Math.round((180 * 1000 / 777) * PT), 180 * PT],
+    ['wide awkward-ratio PNG', 'wide-awkward.png', imageBytes.png(1001, 555), 240 * PT, Math.round((240 * 555 / 1001) * PT)],
+    ['100000:1 PNG', 'very-wide.png', imageBytes.png(100000, 1), 240 * PT, Math.max(1, Math.round((240 / 100000) * PT))],
+    ['maximum-width PNG', 'maximum-width.png', imageBytes.png(0xffffffff, 1), 240 * PT, 1],
+    ['maximum-height PNG', 'maximum-height.png', imageBytes.png(1, 0xffffffff), 1, 180 * PT],
     ['unreadable image bytes', 'unknown.png', new Uint8Array([1, 2, 3, 4]), 240 * PT, 180 * PT],
   ];
 
@@ -113,6 +117,8 @@ describe('Inserted picture frame sizing', () => {
       expect(inserted.geometry.height).toBeCloseTo(height);
       expect(Number.isInteger(inserted.geometry.width)).toBe(true);
       expect(Number.isInteger(inserted.geometry.height)).toBe(true);
+      expect(inserted.geometry.width).toBeGreaterThanOrEqual(1);
+      expect(inserted.geometry.height).toBeGreaterThanOrEqual(1);
       expect(validateDocument(editor.getSnapshot().document)).toBe(true);
     } finally {
       act(() => editor.dispose());
