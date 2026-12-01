@@ -3,6 +3,7 @@ import { is, all, child, children, attr, attrs, source, id, xmlPart, locate, res
 import { readPptxChartData } from './chart-authoring.js';
 import { readPptxParagraphStyle, readPptxBodyLayout } from './authoring.js';
 import { projectNativeAppearance } from './nativeAppearance.js';
+import { extractPreviewAssets } from './imageAssets.js';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
 const paragraphRuns = p => children(p).filter(n => !is(n, 'a', 'pPr') && !is(n, 'a', 'endParaRPr'));
 const runText = r => child(r, 'a', 't')?.textContent ?? (is(r, 'a', 'br') ? '\n' : r.textContent ?? '');
@@ -101,7 +102,7 @@ function notesBodyText(notes) {
     }
     return lines.join('\n');
 }
-export async function readPptx(zip, xml, mapping) {
+export async function readPptx(zip, xml, mapping, imageAssets = null) {
     const types = await xmlPart(zip, '[Content_Types].xml', xml);
     if (!is(types.documentElement, 'ct', 'Types'))
         throw new Error('Invalid content types');
@@ -334,6 +335,10 @@ export async function readPptx(zip, xml, mapping) {
             } catch { /* Unsupported chart stays opaque and is never rewritten. */ }
         }
     }
-    await projectNativeAppearance(d, zip, xml);
+    // The preview selection is decided before the appearance projection so a picture can be proved
+    // only when the session will actually serve its bytes, and those bytes are read once.
+    const selection = await extractPreviewAssets(zip, d.assets);
+    if (imageAssets) { imageAssets.previews = selection.previews; imageAssets.skipped = selection.skipped; }
+    await projectNativeAppearance(d, zip, xml, selection.previews);
     return d;
 }

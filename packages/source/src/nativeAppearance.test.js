@@ -1520,10 +1520,10 @@ describe('native PPTX appearance projection', () => {
 describe('picture appearance projection', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
   const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 2, 1, 1, 0x11, 0, 0xff, 0xd9]);
-  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect' } = {}) =>
+  const picture = ({ xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
     `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
     + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
-    + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr></p:pic>`;
+    + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${extra}</p:pic>`;
   const pictureFixture = async (picXml, { media = { 'image1.png': PNG }, rel = [['rId2', 'image', '../media/image1.png']] } = {}) =>
     openFixture(`<p:sld ${NS}>${tree(picXml)}</p:sld>`, { media, slides: [{ xml: `<p:sld ${NS}>${tree(picXml)}</p:sld>`, extraRels: rel }] });
   const imageObject = session => session.document.slides[0].objects.find(object => object.type === 'image');
@@ -1535,7 +1535,7 @@ describe('picture appearance projection', () => {
     expect(object.assetId).toBe('asset:rel:ppt/slides/slide1.xml:rId2');
     expect(object.image).toMatchObject({ assetId: 'asset:rel:ppt/slides/slide1.xml:rId2', alt: 'A picture' });
     expect(object.geometry).toMatchObject({ x: 914400, y: 914400, width: 1828800, height: 1371600 });
-    expect(object.extensions.pptxImage).toEqual({ format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } });
+    expect(object.extensions.pptxImage).toEqual({ format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 });
     expect(isNativeImageAppearanceValid(object)).toBe(true);
     expect(object.extensions.stagecraftNativeAppearance.input).toBe(nativeImageAppearanceInput(object));
   });
@@ -1620,12 +1620,81 @@ describe('picture appearance projection', () => {
     expect(isNativeImageAppearanceValid(imageObject(admitted))).toBe(true);
   });
 
+  it('refuses fillRect insets and unknown blipFill attributes', async () => {
+    const cases = {
+      'inset left': picture({ fill: '<a:stretch><a:fillRect l="10000"/></a:stretch>' }),
+      'inset bottom': picture({ fill: '<a:stretch><a:fillRect b="5000"/></a:stretch>' }),
+      'two fill rectangles': picture({ fill: '<a:stretch><a:fillRect/><a:fillRect/></a:stretch>' }),
+    };
+    for (const [name, picXml] of Object.entries(cases)) {
+      const session = await pictureFixture(picXml);
+      expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
+    }
+    const allowed = await pictureFixture(`<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+      + `<p:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="rId2"></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+      + `<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+    expect(isNativeImageAppearanceValid(imageObject(allowed))).toBe(true);
+    const unknownAttribute = await pictureFixture(`<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+      + `<p:blipFill dpi="0" crop="1"><a:blip r:embed="rId2"></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+      + `<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+    expect(imageObject(unknownAttribute)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
+  it('refuses p:style references and any spPr fill behind the picture', async () => {
+    const styled = picture({ extra: '<p:style><a:lnRef idx="1"><a:srgbClr val="000000"/></a:lnRef></p:style>' });
+    for (const [name, picXml] of Object.entries({
+      'p:style fillRef': styled,
+      'solid spPr fill': picture({ spPrExtra: '<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>' }),
+      'gradient spPr fill': picture({ spPrExtra: '<a:gradFill><a:gsLst/></a:gradFill>' }),
+      'picture spPr fill': picture({ spPrExtra: '<a:blipFill><a:blip r:embed="rId2"/></a:blipFill>' }),
+    })) {
+      const session = await pictureFixture(picXml);
+      expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null, name).toBeNull();
+    }
+    const noFill = await pictureFixture(picture({ spPrExtra: '<a:noFill/>' }));
+    expect(isNativeImageAppearanceValid(imageObject(noFill))).toBe(true);
+  });
+
+  it('refuses an unprovable flip value and reads the relationship namespace', async () => {
+    const badFlip = await pictureFixture(picture({ xfrmAttrs: ' flipH="maybe"' }));
+    expect(imageObject(badFlip)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+    const badFlipV = await pictureFixture(picture({ xfrmAttrs: ' flipV="2"' }));
+    expect(imageObject(badFlipV)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
+  it('records the JPEG EXIF orientation and refuses a PNG carrying an eXIf chunk', async () => {
+    const jpegSession = await pictureFixture(picture(), { media: { 'image1.jpg': JPEG }, rel: [['rId2', 'image', '../media/image1.jpg']] });
+    expect(imageObject(jpegSession).extensions.pptxImage).toMatchObject({ format: 'jpeg', orientation: 1 });
+
+    const exif6 = new Uint8Array(JPEG);
+    const tiff = [0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const app1Payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const app1 = new Uint8Array([0xff, 0xe1, 0, app1Payload.length + 2, ...app1Payload]);
+    const rotated = new Uint8Array(exif6.length + app1.length);
+    rotated.set(exif6.subarray(0, 2)); rotated.set(app1, 2); rotated.set(exif6.subarray(2), 2 + app1.length);
+    const rotatedSession = await pictureFixture(picture(), { media: { 'image1.jpg': rotated }, rel: [['rId2', 'image', '../media/image1.jpg']] });
+    expect(imageObject(rotatedSession).extensions.pptxImage).toMatchObject({ format: 'jpeg', orientation: 6 });
+
+    // signature + IHDR, then that chunk's CRC, then a well-formed eXIf chunk (length, type, data, CRC)
+    const eXIfPng = new Uint8Array([...PNG, 0, 0, 0, 0, 0, 0, 0, 4, 0x65, 0x58, 0x49, 0x66, 1, 2, 3, 4, 0, 0, 0, 0]);
+    const pngSession = await pictureFixture(picture(), { media: { 'image1.png': eXIfPng } });
+    expect(imageObject(pngSession)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
   it('refuses a picture that inherits its frame from a placeholder', async () => {
     const placeholder = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture 1"/><p:cNvPicPr/><p:nvPr><p:ph type="pic" idx="1"/></p:nvPr></p:nvPicPr>`
       + `<p:blipFill><a:blip r:embed="rId2"></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
       + `<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
     const session = await pictureFixture(placeholder);
     expect(session.document.slides[0].objects[0]?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
+  it('admits only pictures whose bytes the session will serve', async () => {
+    // One byte over the per-image preview limit: the asset gets no preview, so no proof.
+    const oversized = new Uint8Array(5 * 1024 * 1024 + 1);
+    oversized.set(PNG);
+    const session = await pictureFixture(picture(), { media: { 'image1.png': oversized } });
+    expect(imageObject(session)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
   });
 
   it('refuses a picture whose bytes are not png or jpeg', async () => {
