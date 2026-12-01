@@ -309,6 +309,22 @@ describe('Konva canvas rulers', () => {
     }
   });
 
+  it('asks the browser for dark classic scrollbars in the dark theme only', async () => {
+    const light = await mount();
+    try {
+      expect(getComputedStyle(light.viewport).colorScheme).not.toBe('dark');
+    } finally {
+      light.unmount();
+    }
+
+    const dark = await mount({ theme: 'dark' });
+    try {
+      expect(getComputedStyle(dark.viewport).colorScheme).toBe('dark');
+    } finally {
+      dark.unmount();
+    }
+  });
+
   it('uses the editor theme surface and line tokens in dark mode', async () => {
     const light = await mount();
     const lightBackground = getComputedStyle(light.container.querySelector('[data-konva-ruler="horizontal"]')).backgroundColor;
