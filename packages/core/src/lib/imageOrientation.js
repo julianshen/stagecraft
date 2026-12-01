@@ -51,6 +51,24 @@ function scanJpeg(b) {
 /** A JPEG's EXIF Orientation (1–8; 1 = stored upright). Unreadable → 1. */
 export const jpegOrientation = (bytes) => scanJpeg(bytes).orientation;
 
+/**
+ * Whether a PNG carries an eXIf chunk, i.e. orientation metadata the paint path does not apply.
+ * The JPEG side of the same question is jpegOrientation above.
+ */
+export const pngHasOrientation = (bytes) => {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 16) return false;
+  if (!(bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const length = view.getUint32(at);
+    const type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+    if (type === 'eXIf') return true;
+    if (type === 'IEND') return false;
+    at += 12 + length;
+  }
+  return false;
+};
+
 const JPEG_B64 = /^data:image\/jpe?g(?:;[^;,]*)*;base64,/i;
 function decode(b64) {
   const bin = atob(b64);

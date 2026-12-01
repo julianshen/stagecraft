@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { jpegOrientation, clearOrientation, uprightJpegBytes, uprightSlides } from './imageOrientation.js';
+import { jpegOrientation, pngHasOrientation, clearOrientation, uprightJpegBytes, uprightSlides } from './imageOrientation.js';
 import { imageBytesSize } from './imageSize.js';
 import { exifJpeg } from '../../../../tests/helpers/imageBytes.js';
 
@@ -63,6 +63,28 @@ describe('jpegOrientation — malformed EXIF stays inside its APP1 segment', () 
   it('ignores a TIFF header without the 42 magic', () => {
     expect(jpegOrientation(jpeg({ magic: 0, tail: fakeIfd }))).toBe(1);
     expect(jpegOrientation(jpeg({ tail: fakeIfd }))).toBe(6); // the same IFD, well-formed, is read
+  });
+});
+
+describe('pngHasOrientation', () => {
+  const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const chunk = (type, data) => [0, 0, 0, data.length, ...ascii(type), ...data, 0, 0, 0, 0];
+  const ihdr = chunk('IHDR', [0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
+  const png = (...chunks) => new Uint8Array([...SIGNATURE, ...ihdr, ...chunks.flat()]);
+
+  it('reports an eXIf chunk and stops at IEND without one', () => {
+    expect(pngHasOrientation(png(chunk('eXIf', [1, 2]), chunk('IEND', [])))).toBe(true);
+    expect(pngHasOrientation(png(chunk('IEND', [])))).toBe(false);
+    // IEND ends the walk: a chunk after it is not part of the picture.
+    expect(pngHasOrientation(png(chunk('IEND', []), chunk('eXIf', [1, 2])))).toBe(false);
+  });
+
+  it('reports false for anything that is not a whole PNG', () => {
+    expect(pngHasOrientation(null)).toBe(false);
+    expect(pngHasOrientation(new Uint8Array(4))).toBe(false);
+    expect(pngHasOrientation(new Uint8Array([...SIGNATURE, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(false);
+    // A truncated chunk header ends the walk instead of reading past the buffer.
+    expect(pngHasOrientation(new Uint8Array([...SIGNATURE, ...ihdr, 0, 0, 0, 4]))).toBe(false);
   });
 });
 
