@@ -664,6 +664,27 @@ describe('canonical image cache', () => {
     await expect(closed.ensure([], resolver, {})).rejects.toThrow(/DISPOSED/);
   });
 
+  it('counts a decode shared by two pictures once against the cap', async () => {
+    // Two pictures of one asset, same crop, same target: one decode, so it must be counted once.
+    // With the cap between one and two decodes, counting per picture would refuse a slide that fits.
+    const decode = vi.fn(async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(10, 10)));
+    const cache = createCanonicalImageCache({ decode, limitBytes: decodedImageBytes(10, 10) });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      const result = await cache.ensure([
+        descriptor({ id: 'twin-a', assetId: 'same', frame }),
+        descriptor({ id: 'twin-b', assetId: 'same', frame }),
+      ], ten, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      expect(result.diagnostics).toEqual([]);
+      expect(decode.mock.calls.filter(([, , options]) => options?.rect).length).toBe(1);
+      expect(result.handles.get('twin-a')).toBe(result.handles.get('twin-b'));
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('keeps equal asset ids from different sessions apart and dedupes in-flight decodes', async () => {
     const decode = vi.fn(async (bytes, contentType, options) => (options?.rect === undefined && bytes.length < 200 ? decoded(2, 1) : decoded(10, 10)));
     const cache = createCanonicalImageCache({ decode });

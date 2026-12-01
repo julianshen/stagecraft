@@ -226,9 +226,16 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       wanted.push({ descriptor, group, region, key: decodeKey(group, region.target) });
     }
 
-    // The slide has to fit after downsampling. Decode sizes are known before decoding.
+    // The slide has to fit after downsampling. Decode sizes are known before decoding, and pictures
+    // that share one decode (same asset, region and target) count once — counting per picture would
+    // refuse a slide that fits.
     let newBytes = 0;
-    for (const item of wanted) newBytes += decodedImageBytes(item.region.target.width, item.region.target.height);
+    const counted = new Set();
+    for (const item of wanted) {
+      if (counted.has(item.key)) continue;
+      counted.add(item.key);
+      newBytes += decodedImageBytes(item.region.target.width, item.region.target.height);
+    }
     if (newBytes > limitBytes) {
       for (const item of wanted) diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.memoryCap, objectId: item.descriptor.id });
       return refuse(diagnostics);
