@@ -38,10 +38,19 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
 export const scopePlugin = (scopes = SCOPE_SELECTORS) => ({
   postcssPlugin: 'stagecraft-ui-scope',
   Once(root) {
+    // 1. Flatten Tailwind's `@layer` wrappers. A layered rule loses to any unlayered rule regardless of
+    //    specificity, and main.css (the legacy chrome) is unlayered — so leaving the layers in would let
+    //    `.stagecraft-editor button { background: none }` beat `.stagecraft-editor .bg-primary`.
+    //    `tests/ui-cascade.browser.test.jsx` proves the resulting utility actually wins.
+    root.walkAtRules('layer', atRule => {
+      if (atRule.nodes) atRule.replaceWith(...atRule.nodes);
+      else atRule.remove(); // the `@layer theme, base, components, utilities;` declaration
+    });
+    // 2. Scope every selector to the editor roots.
     root.walkRules(rule => {
       const parent = rule.parent;
       if (parent?.type === 'atrule' && AT_RULES_WITHOUT_SELECTORS.has(parent.name.replace(/^-\w+-/, ''))) return;
-      // At-rule preludes (@media, @supports, @layer) are not selectors; walkRules only yields style rules.
+      // At-rule preludes (@media, @supports) are not selectors; walkRules only yields style rules.
       rule.selector = scopeSelector(rule.selector, scopes);
     });
   },

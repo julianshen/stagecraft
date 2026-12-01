@@ -35,6 +35,12 @@ describe('generated UI stylesheet', () => {
     expect(unscoped).toEqual([]);
   });
 
+  it('ships no @layer, so no unlayered legacy rule can outrank a utility', () => {
+    // Measured in tests/ui-cascade.browser.test.jsx: with the layers in, `.stagecraft-editor button
+    // { background: none }` (unlayered) beat `.bg-primary` (layered). The scope pass flattens them.
+    expect(css).not.toMatch(/@layer\b/);
+  });
+
   it('emits no global :root/:host block and no preflight', () => {
     expect(selectors.filter(selector => /(^|\s):(root|host)\b/.test(selector))).toEqual([]);
     expect(css).not.toMatch(/box-sizing:\s*border-box/);

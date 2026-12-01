@@ -1,0 +1,74 @@
+// The cascade contract of the UI layer (UI-SHADCN PR-1).
+//
+// Two things must be true for a prebuilt stylesheet to work next to the legacy one:
+//   1. its utilities must WIN over main.css inside the editor — Tailwind emits them in `@layer`, and a
+//      layered rule loses to any unlayered rule regardless of specificity, so the scope pass flattens
+//      the layers; and
+//   2. a bare `border-b` must paint, which needs the scoped stand-in for preflight's `border-style`
+//      (and `border-width: 0`, or every element would draw its default 3px border).
+//
+// This test loads the two stylesheets in the documented order (ui.css first, main.css second, exactly
+// what `styles/index.css` imports) and asserts *computed styles*, not that selectors exist.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
+
+import mainCss from '../packages/react/src/styles/main.css?raw';
+import uiCss from '../packages/react/src/styles/ui.css?raw';
+
+beforeAll(() => {
+  // Same order as packages/react/src/styles/index.css.
+  for (const text of [uiCss, mainCss]) {
+    const style = document.createElement('style');
+    style.textContent = text;
+    document.head.append(style);
+  }
+});
+
+const styleOf = element => getComputedStyle(element);
+
+const canvas = () => {
+  const { container } = render(
+    <div className="stagecraft-editor" data-theme="light">
+      <button data-testid="bare-button" className="bg-primary text-primary-foreground">Present</button>
+      <button data-testid="bordered" className="border border-border">Tab</button>
+      <button data-testid="underlined" className="border-b border-primary">Underlined</button>
+      <div data-testid="plain">plain</div>
+    </div>,
+  );
+  return container;
+};
+
+describe('the UI layer wins over the legacy stylesheet inside the editor', () => {
+  it('paints a background utility over main.css\'s button reset', () => {
+    const button = canvas().querySelector('[data-testid="bare-button"]');
+    // main.css has `.stagecraft-editor button { background: none; color: inherit }` — unlayered. If the
+    // Tailwind utilities stayed layered, this computed value would be `rgba(0, 0, 0, 0)`.
+    expect(styleOf(button).backgroundColor).toBe('oklch(0.62 0.17 265)');
+    expect(styleOf(button).color).toBe('oklch(0.96 0.02 265)');
+  });
+
+  it('paints a border utility (the scoped preflight stand-in supplies the style)', () => {
+    const tab = canvas().querySelector('[data-testid="bordered"]');
+    // `border` is a real utility in the shipped file (the outline button variant uses it); the test
+    // does not introduce test-only classes into production CSS.
+    expect(styleOf(tab).borderTopWidth).toBe('1px');
+    expect(styleOf(tab).borderTopStyle).toBe('solid');
+    expect(styleOf(tab).borderTopColor).toBe('oklch(0.9 0.006 85)');
+  });
+
+  it('paints a single-edge border utility too (no preflight needed)', () => {
+    const tab = canvas().querySelector('[data-testid="underlined"]');
+    expect(styleOf(tab).borderBottomWidth).toBe('1px');
+    expect(styleOf(tab).borderBottomStyle).toBe('solid');
+    expect(styleOf(tab).borderBottomColor).toBe('oklch(0.62 0.17 265)');
+  });
+
+  it('does not paint a border on an element that asked for none', () => {
+    const plain = canvas().querySelector('[data-testid="plain"]');
+    expect(styleOf(plain).borderTopWidth).toBe('0px');
+  });
+
+  it('ships no @layer at all, so nothing of ours is beaten by an unlayered rule', () => {
+    expect(uiCss).not.toMatch(/@layer\b/);
+  });
+});
