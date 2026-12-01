@@ -1,3 +1,5 @@
+import { jpegOrientation } from './imageOrientation.js';
+
 // An embedded image's natural pixel size, read from its data-URL header — no
 // decode, no DOM, so the PPTX export can size a `cover`/`contain` picture the
 // way the canvas's object-fit does. PNG, GIF, JPEG, WebP, BMP, SVG and AVIF/
@@ -135,6 +137,7 @@ const isSvg = (dataUrl, head) => /^data:image\/svg\+xml[;,]/i.test(dataUrl) || /
 const isIsoBmff = (b) => ascii(b, 4, 'ftyp'); // AVIF / HEIC
 // Formats whose size can sit beyond the decoded head (see HEAD_CHARS).
 const needsWhole = (b) => (b[0] === 0xff && b[1] === 0xd8) || isIsoBmff(b);
+const validSize = size => size && size.w > 0 && size.h > 0 ? size : null;
 
 function sizeOf(b) {
   if (b.length >= 26 && ascii(b, 0, 'BM')) {
@@ -153,8 +156,14 @@ function sizeOf(b) {
 /** `{ w, h }` in pixels for encoded image bytes, else null. */
 export function imageBytesSize(bytes) {
   if (!(bytes instanceof Uint8Array)) return null;
-  const size = sizeOf(bytes);
-  return size && size.w > 0 && size.h > 0 ? size : null;
+  return validSize(sizeOf(bytes));
+}
+
+/** `{ w, h }` in pixels after applying JPEG EXIF orientation, else null. */
+export function uprightImageSize(bytes) {
+  const size = imageBytesSize(bytes);
+  if (!size) return null;
+  return jpegOrientation(bytes) >= 5 ? { w: size.h, h: size.w } : size;
 }
 
 /** `{ w, h }` in pixels for a data-URL image (formats above), else null. */
@@ -162,6 +171,5 @@ export function dataImageSize(dataUrl) {
   let b = bytesOf(dataUrl, HEAD_CHARS);
   const svg = b && isSvg(dataUrl, b);
   if (b && (svg || needsWhole(b))) b = bytesOf(dataUrl);
-  const size = b && (svg ? svgSize(b) : sizeOf(b));
-  return size && size.w > 0 && size.h > 0 ? size : null;
+  return svg ? validSize(b && svgSize(b)) : imageBytesSize(b);
 }

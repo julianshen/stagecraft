@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { dataImageSize, imageBytesSize } from './imageSize.js';
+import { dataImageSize, imageBytesSize, uprightImageSize } from './imageSize.js';
+import { exifJpeg, jpegBytes as jpeg, pngBytes as png } from '../../../../tests/helpers/imageBytes.js';
 
 const url = (mime, bytes) => `data:${mime};base64,${btoa(String.fromCharCode(...bytes))}`;
 const be16 = (n) => [(n >> 8) & 255, n & 255];
@@ -8,10 +9,7 @@ const le16 = (n) => [n & 255, (n >> 8) & 255];
 const le24 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255];
 const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
 
-const png = (w, h) => [137, 80, 78, 71, 13, 10, 26, 10, ...be32(13), ...ascii('IHDR'), ...be32(w), ...be32(h), 8, 6, 0, 0, 0];
 const gif = (w, h) => [...ascii('GIF89a'), ...le16(w), ...le16(h), 0, 0, 0];
-// SOI, an APP0 segment to skip, then a baseline SOF0 (height before width).
-const jpeg = (w, h, sof = 0xc0) => [0xff, 0xd8, 0xff, 0xe0, ...be16(6), 1, 2, 3, 4, 0xff, sof, ...be16(11), 8, ...be16(h), ...be16(w), 1, 1, 0x11, 0];
 const riff = (chunk) => [...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBP'), ...chunk];
 
 describe('dataImageSize', () => {
@@ -160,5 +158,18 @@ describe('imageBytesSize', () => {
     expect(imageBytesSize(new Uint8Array(jpeg(900, 1600)))).toEqual({ w: 900, h: 1600 });
     expect(imageBytesSize(new Uint8Array([1, 2, 3]))).toBeNull();
     expect(imageBytesSize(null)).toBeNull();
+  });
+});
+
+describe('uprightImageSize', () => {
+  it('swaps dimensions for EXIF orientations 5–8 and preserves all other sizes', () => {
+    for (const orientation of [1, 2, 3, 4]) {
+      expect(uprightImageSize(exifJpeg(orientation, { w: 40, h: 30 }))).toEqual({ w: 40, h: 30 });
+    }
+    for (const orientation of [5, 6, 7, 8]) {
+      expect(uprightImageSize(exifJpeg(orientation, { w: 40, h: 30 }))).toEqual({ w: 30, h: 40 });
+    }
+    expect(uprightImageSize(png(90, 160))).toEqual({ w: 90, h: 160 });
+    expect(uprightImageSize(new Uint8Array([1, 2, 3]))).toBeNull();
   });
 });

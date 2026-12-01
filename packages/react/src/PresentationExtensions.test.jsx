@@ -4,6 +4,7 @@ import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from './EditorProvider.jsx';
 import { INLINE_TEXT_CONFLICT_MESSAGE } from './inlineEditState.js';
+import { exifJpeg, pngBytes } from '../../../tests/helpers/imageBytes.js';
 import {
   PresentationEditor,
   PresentationEditorProvider,
@@ -18,25 +19,6 @@ import {
 import { PresentationPluginProvider as PluginProviderDirect, usePresentationPlugins as usePluginsDirect } from './presentationPlugins.jsx';
 
 const PT = 12700;
-const imageBytes = {
-  png(width, height) {
-    const bytes = new Uint8Array(24);
-    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
-    bytes.set([width >>> 24, width >>> 16, width >>> 8, width, height >>> 24, height >>> 16, height >>> 8, height], 16);
-    return bytes;
-  },
-  jpeg(width, height, orientation = 1) {
-    const ascii = value => [...value].map(char => char.charCodeAt(0));
-    const exif = [
-      ...ascii('Exif'), 0, 0, ...ascii('II'), 42, 0, 8, 0, 0, 0, 1, 0,
-      0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0, 0, 0, 0, 0,
-    ];
-    const app1 = [0xff, 0xe1, (exif.length + 2) >>> 8, (exif.length + 2) & 255, ...exif];
-    const sof = [0xff, 0xc0, 0, 11, 8, height >>> 8, height & 255, width >>> 8, width & 255, 1, 1, 0x11, 0];
-    return new Uint8Array([0xff, 0xd8, ...app1, ...sof, 0xff, 0xd9]);
-  },
-};
 
 function makeCanonicalDoc(slides = [{
   id: 's1',
@@ -79,18 +61,19 @@ function makeEngine(doc = makeCanonicalDoc(), dispatchSpy) {
 
 describe('Inserted picture frame sizing', () => {
   const cases = [
-    ['16:9 PNG', 'landscape.png', imageBytes.png(1600, 900), 240 * PT, 135 * PT],
-    ['portrait JPEG', 'portrait.jpg', imageBytes.jpeg(900, 1600), 101.25 * PT, 180 * PT],
-    ['EXIF-6 landscape JPEG', 'rotated.jpg', imageBytes.jpeg(1600, 900, 6), 101.25 * PT, 180 * PT],
-    ['awkward-ratio PNG', 'awkward.png', imageBytes.png(1000, 777), Math.round((180 * 1000 / 777) * PT), 180 * PT],
-    ['wide awkward-ratio PNG', 'wide-awkward.png', imageBytes.png(1001, 555), 240 * PT, Math.round((240 * 555 / 1001) * PT)],
-    ['100000:1 PNG', 'very-wide.png', imageBytes.png(100000, 1), 240 * PT, Math.max(1, Math.round((240 / 100000) * PT))],
-    ['maximum-width PNG', 'maximum-width.png', imageBytes.png(0xffffffff, 1), 240 * PT, 1],
-    ['maximum-height PNG', 'maximum-height.png', imageBytes.png(1, 0xffffffff), 1, 180 * PT],
+    ['16:9 PNG', 'landscape.png', pngBytes(1600, 900), 240 * PT, 135 * PT],
+    ['portrait JPEG', 'portrait.jpg', exifJpeg(1, { w: 900, h: 1600 }), 101.25 * PT, 180 * PT],
+    ['EXIF-6 landscape JPEG', 'rotated.jpg', exifJpeg(6, { w: 1600, h: 900 }), 101.25 * PT, 180 * PT],
+    ['EXIF JPEG bytes with a PNG MIME type', 'mislabelled.png', exifJpeg(6, { w: 1600, h: 900 }), 101.25 * PT, 180 * PT, 'image/png'],
+    ['awkward-ratio PNG', 'awkward.png', pngBytes(1000, 777), Math.round((180 * 1000 / 777) * PT), 180 * PT],
+    ['wide awkward-ratio PNG', 'wide-awkward.png', pngBytes(1001, 555), 240 * PT, Math.round((240 * 555 / 1001) * PT)],
+    ['100000:1 PNG', 'very-wide.png', pngBytes(100000, 1), 240 * PT, Math.max(1, Math.round((240 / 100000) * PT))],
+    ['maximum-width PNG', 'maximum-width.png', pngBytes(0xffffffff, 1), 240 * PT, 1],
+    ['maximum-height PNG', 'maximum-height.png', pngBytes(1, 0xffffffff), 1, 180 * PT],
     ['unreadable image bytes', 'unknown.png', new Uint8Array([1, 2, 3, 4]), 240 * PT, 180 * PT],
   ];
 
-  it.each(cases)('fits the %s frame within 240 × 180 pt without changing its aspect', async (_name, filename, bytes, width, height) => {
+  it.each(cases)('fits the %s frame within 240 × 180 pt without changing its aspect', async (_name, filename, bytes, width, height, contentType) => {
     const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
     const source = {
       capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] },
@@ -105,7 +88,7 @@ describe('Inserted picture frame sizing', () => {
 
     try {
       fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
-      const file = new File([bytes], filename, { type: filename.endsWith('.jpg') ? 'image/jpeg' : 'image/png' });
+      const file = new File([bytes], filename, { type: contentType ?? (filename.endsWith('.jpg') ? 'image/jpeg' : 'image/png') });
       file.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       await act(async () => {
         fireEvent.change(document.querySelector('input[type="file"][accept="image/png,image/jpeg"]'), { target: { files: [file] } });

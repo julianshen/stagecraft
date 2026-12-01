@@ -1,19 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { jpegOrientation, clearOrientation, uprightSlides } from './imageOrientation.js';
+import { exifJpeg } from '../../../../tests/helpers/imageBytes.js';
 
 const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
-// A JPEG: optional leading segments, an APP1 EXIF IFD0 with one entry
-// (Orientation, 0x0112, by default), then a SOF0 frame of w×h.
-function exifJpeg(orientation, { bigEndian = false, lead = [], tag = 0x0112, type = 3, count = 1, w = 40, h = 30 } = {}) {
-  const u16 = (n) => (bigEndian ? [n >> 8, n & 255] : [n & 255, n >> 8]);
-  const u32 = (n) => (bigEndian ? [0, 0, n >> 8, n & 255] : [n & 255, n >> 8, 0, 0]);
-  const tiff = [...ascii(bigEndian ? 'MM' : 'II'), ...u16(42), ...u32(8),
-    ...u16(1), ...u16(tag), ...u16(type), ...u32(count), ...u16(orientation), 0, 0, ...u32(0)];
-  const app1 = [...ascii('Exif'), 0, 0, ...tiff];
-  const len = app1.length + 2;
-  const sof = [0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0];
-  return new Uint8Array([0xff, 0xd8, ...lead, 0xff, 0xe1, len >> 8, len & 255, ...app1, ...sof, 0xff, 0xd9]);
-}
 const b64 = (bytes) => { let s = ''; for (const x of bytes) s += String.fromCharCode(x); return btoa(s); };
 const dataUrl = (bytes, mime = 'image/jpeg') => `data:${mime};base64,${b64(bytes)}`;
 const bytesOf = (url) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));

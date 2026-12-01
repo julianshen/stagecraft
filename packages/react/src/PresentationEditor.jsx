@@ -34,8 +34,8 @@ export {
 } from './presentationPlugins.jsx';
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
-import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { uprightImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
@@ -43,13 +43,10 @@ const editorPanelRefs = new WeakMap();
 const PT = 12700;
 const IMAGE_FRAME_MAX_WIDTH_PT = 240;
 const IMAGE_FRAME_MAX_HEIGHT_PT = 180;
-function imageFrameSize(bytes, contentType) {
-  const dimensions = imageBytesSize(bytes);
+function imageFrameSize(bytes) {
+  const dimensions = uprightImageSize(bytes);
   if (!dimensions) return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
-  const swapsAxes = contentType === 'image/jpeg' && jpegOrientation(bytes) >= 5;
-  const width = swapsAxes ? dimensions.h : dimensions.w;
-  const height = swapsAxes ? dimensions.w : dimensions.h;
-  const ratio = width / height;
+  const ratio = dimensions.w / dimensions.h;
   if (ratio >= IMAGE_FRAME_MAX_WIDTH_PT / IMAGE_FRAME_MAX_HEIGHT_PT) {
     return {
       width: IMAGE_FRAME_MAX_WIDTH_PT * PT,
@@ -361,7 +358,7 @@ export function PresentationEditorProvider({
       const object = {
         id,
         type: 'image',
-        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(bytes, contentType) },
+        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(bytes) },
         extensions: { stagecraftAuthored: true },
         image: { assetId, ...(alt ? { alt: String(alt).slice(0, 512) } : {}) }
       };
