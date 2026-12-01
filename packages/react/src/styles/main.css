@@ -309,7 +309,8 @@
 }
 .stagecraft-editor .pane-header .actions { display: flex; gap: 2px; }
 .stagecraft-editor .pane-section {
-  padding: var(--pane-pad);
+  padding-block: 10px;
+  padding-inline: 0;
   border-bottom: 1px solid var(--line);
 }
 .stagecraft-editor .pane-section:last-child { border-bottom: 0; }
@@ -547,6 +548,10 @@
 .stagecraft-editor .inspector-body {
   flex: 1;
   overflow-y: auto;
+  /* One inset for all five panels: the body owns it, sections own only the vertical rhythm, so a panel
+     cannot end up flush against the edge because it renders its own wrapper. */
+  padding-inline: 12px;
+  overflow-x: clip;
 }
 
 .stagecraft-editor .field-row {

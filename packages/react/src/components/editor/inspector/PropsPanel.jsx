@@ -33,8 +33,8 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
 }
 
 export default function PropsPanel({ selected, setSelected, count = 0 }) {
-  if (count > 1) return <div className="pane-section" style={{ color: 'var(--ink-4)', fontSize: 12 }}>{count} elements selected — drag to move them together, or align via the toolbar.</div>;
-  if (!selected) return <div className="pane-section" style={{ color: 'var(--ink-4)', fontSize: 12 }}>Select an element.</div>;
+  if (count > 1) return <div className="pane-section text-[12px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
+  if (!selected) return <div className="pane-section text-[12px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
   // non-preset (a continuous field) so the control reflects it rather than blanking.
   const sp = selected.lineSpacing ?? 1.2;

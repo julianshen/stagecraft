@@ -9,7 +9,7 @@ import TableDataEditor from './TableDataEditor.jsx';
 // (onApply → onApplyAIPatch → sanitizeSlidePatch), so the gate is shared.
 export default function DataPanel({ slide, onApply }) {
   const hint = (text) => (
-    <div className="pane-section" style={{ color: 'var(--ink-4)', fontSize: 12 }}>{text}</div>
+    <div className="pane-section text-[12px] text-muted-foreground">{text}</div>
   );
   if (!onApply) return hint('Data editing is unavailable here.');
   if (!slide) return hint('Select a slide.');
