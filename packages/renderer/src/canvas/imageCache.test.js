@@ -738,6 +738,51 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('keeps a bitmap another in-flight ensure is about to hand out', async () => {
+    // Two-bitmap cap. A is cached; ensure(A + B) reuses A and parks on B's decode, so A's handle is
+    // already promised. A later ensure(C + D) must not evict A — it cannot fit and refuses instead.
+    const created = [];
+    let releaseB;
+    const bGate = new Promise(resolve => { releaseB = resolve; });
+    let gateArmed = false;
+    const decode = decodeHook({
+      picture: async options => {
+        const image = bitmap(options.target.width, options.target.height);
+        created.push(image);
+        if (gateArmed && created.length === 2) await bGate;
+        return { bitmap: image, width: options.target.width, height: options.target.height };
+      },
+    });
+    const cache = createCanonicalImageCache({ decode, limitBytes: 2 * decodedImageBytes(10, 10) });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    const of = id => descriptor({ id, assetId: id, frame });
+    try {
+      await cache.ensure([of('a')], ten, { sessionKey: 's' });
+      const aBitmap = created[0];
+      gateArmed = true;
+      const pending = cache.ensure([of('a'), of('b')], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // parked on b's decode, a already promised
+      const overlapping = await cache.ensure([of('c'), of('d')], ten, { sessionKey: 's' });
+      // a is promised to the in-flight ensure, so the two new pictures cannot fit.
+      expect(overlapping.status).toBe('refused');
+      expect(overlapping.diagnostics).toEqual([
+        { code: 'image-memory-cap', objectId: 'c' },
+        { code: 'image-memory-cap', objectId: 'd' },
+      ]);
+      await cache.ensure([], ten, { sessionKey: 's' }); // a flush must find nothing of a's to close
+      expect(aBitmap.close).not.toHaveBeenCalled();
+      releaseB();
+      const result = await pending;
+      expect(result.status).toBe('ready');
+      expect(result.handles.get('a')).toBe(aBitmap);
+      expect(aBitmap.close).not.toHaveBeenCalled();
+      expect(result.handles.get('b').close).not.toHaveBeenCalled();
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('keeps sessions and assets that differ only in a separator apart', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
@@ -959,5 +1004,129 @@ describe('canonical image cache', () => {
     } finally {
       cache.dispose();
     }
+  });
+});
+
+// Deterministic pseudo-randomness: a fixed seed list reproduces every schedule exactly, and the seed
+// is printed when an invariant fails.
+const mulberry32 = seed => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+describe('interleaved ensures (seeded)', () => {
+  const SEEDS = Array.from({ length: 50 }, (_, index) => index + 1);
+
+  it.each(SEEDS)('keeps every cross-ensure invariant under seed %i', async seed => {
+    const random = mulberry32(seed);
+    const pick = list => list[Math.floor(random() * list.length)];
+    const chance = fraction => random() < fraction;
+    const cap = 2 + Math.floor(random() * 2); // 2-3 bitmaps
+    const concurrency = 1 + Math.floor(random() * 4);
+    const limitBytes = cap * decodedImageBytes(10, 10);
+    const created = [];
+    const gates = [];
+    // A decode or a resolve may park until the schedule releases it, which is what makes two ensures
+    // overlap in a different order per seed.
+    const maybeGate = () => (chance(0.5) ? new Promise(resolve => gates.push(resolve)) : null);
+    const decode = decodeHook({
+      picture: async options => {
+        const gate = maybeGate();
+        if (gate) await gate;
+        const image = bitmap(options.target.width, options.target.height);
+        created.push(image);
+        return { bitmap: image, width: options.target.width, height: options.target.height };
+      },
+    });
+    const cache = createCanonicalImageCache({ decode, limitBytes, concurrency });
+    const isOpen = image => image.close.mock.calls.length === 0;
+    const frame = size => ({ x: 0, y: 0, width: size, height: size });
+    const descriptorPool = [
+      descriptor({ id: 'a1', assetId: 'a', frame: frame(10) }),
+      descriptor({ id: 'a2', assetId: 'a', frame: frame(10) }),
+      descriptor({ id: 'a3', assetId: 'a', frame: frame(20) }),
+      descriptor({ id: 'a4', assetId: 'a', frame: frame(20), crop: { left: 0.1, top: 0, right: 0, bottom: 0 } }),
+      descriptor({ id: 'b1', assetId: 'b', frame: frame(10) }),
+      descriptor({ id: 'c1', assetId: 'c', frame: frame(10) }),
+    ];
+    const resolver = async assetId => {
+      const gate = maybeGate();
+      if (gate) await gate;
+      return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+    };
+    const promised = []; // handles handed out by a ready ensure, checked before the next ensure
+    const inFlight = [];
+    let ensureSeq = 0;
+    let disposedHere = false;
+
+    const startEnsure = () => {
+      // Every handle promised so far must still be open when the next ensure begins. This is checked
+      // synchronously, so it is exact: whatever the next ensure does may close them, but only after.
+      for (const image of promised) expect(isOpen(image), `seed ${seed}: a promised handle was closed`).toBe(true);
+      promised.length = 0;
+      const size = 1 + Math.floor(random() * 3);
+      const batch = Array.from({ length: size }, () => pick(descriptorPool));
+      const order = (ensureSeq += 1);
+      const pending = cache.ensure(batch, resolver, { sessionKey: pick(['s1', 's2']) });
+      inFlight.push(pending.then(result => {
+        // The result is observed a microtask after it was produced, so a newer ensure or a disposal may
+        // legitimately have closed its handles by now; only a quiet observation can judge them.
+        const quiet = ensureSeq === order && !cache.getStats().disposed;
+        if (result.status === 'ready') {
+          for (const image of result.handles.values()) {
+            if (quiet) expect(isOpen(image), `seed ${seed}: a ready handle is closed`).toBe(true);
+            promised.push(image);
+          }
+          // A newer ensure may be mid-store (store, then evict) when this observation runs, so the cap
+          // is judged only when nothing else is in flight.
+          if (quiet) expect(cache.getStats().bytes, `seed ${seed}: over the cap after a ready return`).toBeLessThanOrEqual(limitBytes);
+        }
+        return result;
+      }, error => {
+        expect(error.message, `seed ${seed}: unexpected rejection`).toMatch(/DISPOSED/);
+        return null;
+      }));
+    };
+
+    for (let step = 0; step < 24; step += 1) {
+      const roll = random();
+      if (!disposedHere && roll < 0.55) startEnsure();
+      else if (gates.length && roll < 0.85) gates.splice(Math.floor(random() * gates.length), 1)[0]();
+      else if (!disposedHere && roll < 0.93) await cache.ensure([], resolver, { sessionKey: 's1' }); // flush
+      else if (!disposedHere) {
+        cache.dispose();
+        disposedHere = true;
+        await expect(cache.ensure([], resolver, {})).rejects.toThrow(/DISPOSED/);
+      }
+    }
+
+    // Drain: release whatever is parked until every ensure has settled. Releasing one gate can start
+    // the next decode, which may park again, so this loops instead of draining once.
+    let settled = 0;
+    for (const pending of inFlight) pending.then(() => { settled += 1; });
+    for (let round = 0; round < 200 && settled < inFlight.length; round += 1) {
+      while (gates.length) gates.pop()();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    await Promise.all(inFlight);
+
+    // After a flush every open bitmap is a live entry, and the byte total is exactly theirs. Two
+    // passes: the first may still evict down to the cap, and the second closes what it retired.
+    for (let pass = 0; pass < 2; pass += 1) await cache.ensure([], resolver, { sessionKey: 's1' }).catch(() => {});
+    const stats = cache.getStats();
+    const open = created.filter(isOpen);
+    expect(open.length, `seed ${seed}: open bitmaps vs entries`).toBe(stats.entries);
+    expect(stats.bytes, `seed ${seed}: bytes vs open bitmaps`).toBe(open.reduce((sum, image) => sum + decodedImageBytes(image.width, image.height), 0));
+    expect(stats.bytes, `seed ${seed}: bytes vs cap`).toBeLessThanOrEqual(limitBytes);
+
+    // Dispose closes everything, live or queued.
+    cache.dispose();
+    for (const image of created) expect(isOpen(image), `seed ${seed}: leaked a bitmap past dispose`).toBe(false);
   });
 });
