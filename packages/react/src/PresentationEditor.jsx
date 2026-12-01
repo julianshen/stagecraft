@@ -1104,24 +1104,33 @@ export function PresentationCanvas({
   const [imageState, setImageState] = useState({ scene: null, signature: null, cache: null, status: 'ready', handles: new Map(), diagnostics: [], epoch: 0 });
   const warmedImageScenesRef = useRef([]);
   // Cached handles are a synchronous hit-only lookup so a revisited slide never commits the SVG
-  // fallback. Only scenes already confirmed by the layout-effect peek use this path.
+  // fallback when its entries are still live. The probe is non-touching during render.
   const warmedScenes = warmedImageScenesRef.current;
-  const cacheHitWasConfirmed = warmedScenes.some(item => item.cache === ui.imageCache && item.slideId === sceneResult?.scene?.slideId && item.signature === imageSignature);
-  const cachedImageState = sceneImages.length && cacheHitWasConfirmed
+  const hasWarmMarker = warmedScenes.some(item => item.cache === ui.imageCache && item.slideId === sceneResult?.scene?.slideId && item.signature === imageSignature);
+  const cacheProbe = sceneImages.length
     ? ui.imageCache?.peek(sceneImages, { sessionKey: 'presentation', touch: false })
     : null;
+  const cacheHitWasConfirmed = hasWarmMarker && cacheProbe?.status === 'ready';
+  const sameImageState = imageState.cache === ui.imageCache && (imageState.scene === sceneResult?.scene || imageState.signature === imageSignature);
   const imageStateForScene = sceneImages.length === 0
     ? { status: 'ready', handles: new Map(), diagnostics: [] }
-    : imageState.cache === ui.imageCache && (imageState.scene === sceneResult?.scene || imageState.signature === imageSignature)
-      ? imageState
-      : cachedImageState?.status === 'ready'
-        ? { status: 'ready', handles: cachedImageState.handles, diagnostics: [], epoch: imageState.epoch }
+    : cacheProbe?.status === 'ready' && (cacheHitWasConfirmed || (sameImageState && imageState.status === 'ready'))
+      ? { status: 'ready', handles: cacheProbe.handles, diagnostics: [], epoch: imageState.epoch }
+      : sameImageState && imageState.status === 'failed'
+        ? imageState
         : { status: 'loading', handles: new Map(), diagnostics: [] };
   useLayoutEffect(() => {
     const imageScene = sceneResult?.scene;
     if (!sceneImages.length || !imageScene || !ui.imageCache) return;
+    const cachedProbe = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation', touch: false });
+    if (!cachedProbe || cachedProbe.status !== 'ready') {
+      for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
+        if (warmedScenes[index].cache === ui.imageCache && warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
+      }
+      return;
+    }
+    // Promote the still-live entries only after commit, never while rendering.
     const cached = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation' });
-    if (!cached || cached.status !== 'ready') return;
     for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
       if (warmedScenes[index].cache !== ui.imageCache || warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
     }
@@ -1134,7 +1143,19 @@ export function PresentationCanvas({
     const imageScene = sceneResult?.scene;
     if (!sceneImages.length || !imageScene) return undefined;
     const cache = ui.imageCache;
-    if (warmedScenes.some(item => item.cache === cache && item.slideId === imageScene.slideId && item.signature === imageSignature)) return undefined;
+    const cached = cache?.peek(sceneImages, { sessionKey: 'presentation', touch: false });
+    if (cached?.status === 'ready') {
+      // Promote in the effect. Returning here is safe only because peek proved every descriptor
+      // still has a live decoded handle; a stale warm marker alone is never enough.
+      cache.peek(sceneImages, { sessionKey: 'presentation' });
+      setImageState(current => current.cache === cache && current.signature === imageSignature && current.status === 'ready'
+        ? current
+        : { scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
+      return undefined;
+    }
+    for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
+      if (warmedScenes[index].cache === cache && warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
+    }
     let cancelled = false;
     if (!cache || typeof ui.source?.getImage !== 'function') {
       setImageState({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }] });
