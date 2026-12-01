@@ -9,7 +9,7 @@ vi.mock('./lib/objectPolicy.js', async importOriginal => {
 import { movableObjectIds } from './lib/objectPolicy.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
-import { mountKonvaPresentationEditor } from '../test/browserTestUtils.js';
+import { mountKonvaPresentationEditor, waitForStableCount } from '../test/browserTestUtils.js';
 import './PresentationEditor.css';
 import './styles/main.css';
 
@@ -35,6 +35,8 @@ describe('PresentationEditor movability', () => {
     const { view, editor, stage } = await mountEditor();
     try {
       await waitFor(() => expect(movableObjectIds).toHaveBeenCalledTimes(1));
+      await waitForStableCount(() => movableObjectIds.mock.calls.length);
+      expect(movableObjectIds).toHaveBeenCalledTimes(1);
       const [[slide, enabled]] = movableObjectIds.mock.calls;
       expect(slide.id).toBe('s1');
       expect(enabled).toBe(true);
@@ -70,6 +72,8 @@ describe('PresentationEditor movability', () => {
       });
       await waitFor(() => expect(editor.getSnapshot().revision).toBeGreaterThan(0));
       await waitFor(() => expect(movableObjectIds).toHaveBeenCalledTimes(1));
+      await waitForStableCount(() => movableObjectIds.mock.calls.length);
+      expect(movableObjectIds).toHaveBeenCalledTimes(1);
     } finally {
       act(() => editor.dispose());
       view.unmount();

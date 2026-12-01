@@ -186,7 +186,7 @@ export async function mountKonvaPresentationEditor({ objects, slideId = 's1', su
   const editor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
   const view = render(createElement(EditorProvider, { editor },
     createElement(PresentationEditor, { surface: 'konva', showNotesPanel: false, style: { width: 900, height: 620 }, ...surfaceProps })));
-  const stage = await waitForStage(view.container, scene ?? buildCanonicalScene(doc, slideId).scene);
+  const stage = await waitForStage(view.container, scene ?? buildCanonicalScene(doc, slideId).scene, surfaceProps.showRulers ?? true);
   return {
     view,
     editor,

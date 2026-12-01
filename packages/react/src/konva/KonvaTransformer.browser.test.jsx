@@ -2557,17 +2557,17 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
   it('subscribes to the exact fractional-DPR media query and clears the cache without cancelling the gesture', async () => {
     const { default: Konva } = await import('konva/lib/Core.js');
     const previousRatio = Konva.pixelRatio;
-    // The display density is what the shared hook observes (Konva's layer ratio mirrors it in a
-    // real browser), so pin both and move them together to model a window moved to another display.
-    const displayRatio = fakeDisplayRatio(1);
+    // The display density is what the shared hook observes. Konva's own pixel ratio is read once and
+    // does not follow a display change (recorded follow-up), so it is pinned separately here.
+    const displayRatio = fakeDisplayRatio(1.5);
     Konva.pixelRatio = 1;
     try {
       const harness = await mountInvalidationHarness();
       const pos = await harness.startDrag();
-      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
+      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1.5dppx)');
       expect(harness.gestureActive.current).toBe(true);
       expect(displayRatio.listeners.size).toBeGreaterThan(0);
-      act(() => displayRatio.set(1.5));
+      act(() => displayRatio.set(2));
       await waitFor(() => expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0));
       expect(harness.r1Node.visible()).toBe(true);
       expect(harness.gestureActive.current).toBe(true);

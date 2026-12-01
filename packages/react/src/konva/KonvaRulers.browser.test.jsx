@@ -408,7 +408,7 @@ describe('Konva canvas rulers', () => {
     }
   });
 
-  it.each([1, 1.5, 2])('keeps tick offsets on the slide-relative device grid at DPR %s', async ratio => {
+  it.each([1, 1.5, 2])('keeps tick positions on the device grid relative to the rail at DPR %s', async ratio => {
     const displayRatio = fakeDisplayRatio(ratio);
     const view = await mount({ zoom: 133, showRulers: true });
     try {
@@ -446,7 +446,7 @@ describe('Konva canvas rulers', () => {
   });
 
   it.each([{ zoom: 25 }, { zoom: 133 }])(
-    'keeps every tick on the absolute device grid at $zoom% zoom with a centred, fractional origin',
+    'keeps every tick on the device grid relative to the rail at $zoom% zoom with a centred, fractional origin',
     async ({ zoom }) => {
       const displayRatio = fakeDisplayRatio(1.5);
     const view = await mount({ zoom, width: 1401, height: 1001 });
@@ -454,7 +454,7 @@ describe('Konva canvas rulers', () => {
       const ratio = 1.5;
       const layout = expectedStageLayout(view.container, view.scene, zoom, true);
       // The paper is centred, so its origin is not on the device grid: snapping the offset alone
-      // would leave every tick off-grid by the origin's remainder.
+      // would leave every tick off the rail's grid by the origin's remainder.
       expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
       const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
       const trackRect = track.getBoundingClientRect();
@@ -469,6 +469,7 @@ describe('Konva canvas rulers', () => {
       // Against the painted slide origin (the paper rect, positioned from the same value the ticks
       // use) every snapped tick can only be half a device pixel off, because one rounding is applied
       // to the whole position. Rounding the origin and the offset separately stacks two roundings.
+      // This is the rail-relative grid; the rail's own screen position is the host's business.
       const paperRect = view.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
       for (const element of ticks) {
         const measuredOffset = element.getBoundingClientRect().left - paperRect.left;

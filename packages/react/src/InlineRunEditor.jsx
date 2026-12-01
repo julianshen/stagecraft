@@ -99,7 +99,9 @@ export default function InlineRunEditor({
       ? { lineHeight: `${draftMetrics.lineHeightPx * draftLayout.scale}px` } : {}),
     ...(draftLayout && draftMetrics
       ? { paddingTop: `${Math.max(0, requestedPaddingTop)}px` }
-      : Number.isFinite(baselineOffset) ? { paddingTop: `${baselineOffset}px` } : {}),
+      // The same inset as the measured branch, so the padding never jumps by half a device pixel
+      // when a draft loses its layout mid-edit.
+      : Number.isFinite(baselineOffset) ? { paddingTop: `${baselineOffset + devicePixelInset}px` } : {}),
   };
 
   useEffect(() => {

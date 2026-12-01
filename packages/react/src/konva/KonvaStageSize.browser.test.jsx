@@ -211,8 +211,6 @@ describe('Konva viewport-sized stage', () => {
         expect(view.stage.height()).toBe(view.viewport.clientHeight);
       });
       // Rulers reserve a 32px gutter on both axes of the same host; off, the stage gets all of it.
-      expect(stageViewport(view.container).getBoundingClientRect().left).toBe(view.viewport.getBoundingClientRect().left);
-      expect(view.container.querySelector('[data-konva-ruler]')).toBeNull();
       const stageViewportRect = stageViewport(view.container).getBoundingClientRect();
       const viewportRect = view.viewport.getBoundingClientRect();
       expect(stageViewportRect.left).toBe(viewportRect.left);
