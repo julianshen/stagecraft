@@ -3,15 +3,41 @@ import { cleanup, fireEvent, render, screen, waitFor, act, within } from '@testi
 import { useState } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { openPresentation } from '@stagecraft/source';
+import JSZip from 'jszip';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
-import { nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
+import { isNativeImageAppearanceValid, nativeImageAppearanceProof, nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
 import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { buildPptx, NS, tree, xfrm } from '../../../../tests/helpers/pptxFixture.js';
 
 const PT = 12700;
 const PX = 9525;
 let nextSyntheticPointerId = 1000;
+
+const importedPictureMaster = `<p:sldMaster ${NS}>${tree('')}<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2"/><p:txStyles><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
+const importedPictureLayout = `<p:sldLayout ${NS}>${tree('')}</p:sldLayout>`;
+async function importedFlippedPictureSource(png) {
+  const picture = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Imported flipped picture"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+    <p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+    <p:spPr>${xfrm(120, 100, 240, 120, ' rot="1800000" flipH="1" flipV="1"')}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  const bytes = await buildPptx({
+    master: importedPictureMaster,
+    layout: importedPictureLayout,
+    slides: [{ xml: `<p:sld ${NS}>${tree(picture).replace('<p:cSld>', '<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></p:bgPr></p:bg>')}</p:sld>`, extraRels: [['rId2', 'image', '../media/picture.png']] }],
+    media: { 'picture.png': png },
+  });
+  const zip = await JSZip.loadAsync(bytes);
+  zip.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>');
+  zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>');
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir || !name.endsWith('.xml')) continue;
+    const parsed = new DOMParser().parseFromString(await entry.async('string'), 'application/xml');
+    if (parsed.querySelector('parsererror')) throw new Error(`Invalid fixture XML in ${name}: ${parsed.querySelector('parsererror')?.textContent}`);
+  }
+  return openPresentation(await zip.generateAsync({ type: 'uint8array' }), { format: 'pptx' });
+}
 
 function makeDoc(objects, { slides } = {}) {
   return createDocument({
@@ -32,6 +58,25 @@ function makeRect(id, xPt = 100, yPt = 100, wPt = 200, hPt = 100, rotation = 0) 
     geometry: { x: xPt * PT, y: yPt * PT, width: wPt * PT, height: hPt * PT, rotation },
     extensions: { stagecraftAuthored: true },
   };
+}
+
+function makeImportedImage(id = 'picture') {
+  const object = {
+    id,
+    type: 'image',
+    source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+    geometry: { x: 100 * PT, y: 100 * PT, width: 200 * PT, height: 100 * PT, rotation: 0 },
+    image: { assetId: 'asset:rId2', alt: 'Imported picture' },
+    extensions: {
+      editableGeometry: true,
+      pptxImage: {
+        format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: true,
+        crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1,
+      },
+    },
+  };
+  object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
+  return object;
 }
 
 function makeEditor(objects, opts) {
@@ -364,6 +409,211 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it.each([1, 2])('imports, paints and transforms a flipped rotated picture from PPTX bytes at DPR %s', async ratio => {
+    const { default: Konva } = await import('konva/lib/Core.js');
+    const previousPixelRatio = Konva.pixelRatio;
+    const displayRatio = fakeDisplayRatio(ratio);
+    Konva.pixelRatio = ratio;
+    let source;
+    let editor;
+    let view;
+    try {
+      const imageCanvas = document.createElement('canvas');
+      imageCanvas.width = imageCanvas.height = 16;
+      const ctx = imageCanvas.getContext('2d');
+      ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, 8, 8);
+      ctx.fillStyle = '#00ff00'; ctx.fillRect(8, 0, 8, 8);
+      ctx.fillStyle = '#0000ff'; ctx.fillRect(0, 8, 8, 8);
+      ctx.fillStyle = '#ffff00'; ctx.fillRect(8, 8, 8, 8);
+      const pngBlob = await new Promise(resolve => imageCanvas.toBlob(resolve, 'image/png'));
+      const png = new Uint8Array(await pngBlob.arrayBuffer());
+      source = await importedFlippedPictureSource(png);
+      const slide = source.document.slides[0];
+      const imported = slide.objects[0];
+      expect(imported.extensions.editableGeometry).toBe(true);
+      expect(imported.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+      expect(isNativeImageAppearanceValid(imported)).toBe(true);
+      expect(source.getImage(imported.image.assetId)?.bytes).toBeTruthy();
+      expect(buildCanonicalScene(source.document, slide.id).status).toBe('ready');
+
+      editor = createEditor({ document: source.document, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+      const decodeBitmap = window.createImageBitmap.bind(window);
+      const decodeSpy = vi.fn((...args) => decodeBitmap(...args));
+      vi.stubGlobal('createImageBitmap', decodeSpy);
+      const viewResult = render(<EditorProvider editor={editor}><PresentationEditor source={source} surface="konva" /></EditorProvider>);
+      view = viewResult;
+      const { container } = viewResult;
+      const canvas = await waitForKonvaCanvas(container, buildCanonicalScene(editor.getSnapshot().document, slide.id).scene);
+      const stage = getStageForContainer(Konva, container);
+      const node = stage.find(candidate => candidate.name?.() === imported.id)[0];
+      expect(node).toBeTruthy();
+
+      const painted = (x, y) => {
+        const point = node.getAbsoluteTransform().point({ x: node.width() * x, y: node.height() * y });
+        const layerCanvas = node.getLayer().getCanvas();
+        const pixelRatio = layerCanvas.getPixelRatio();
+        const pixel = layerCanvas._canvas.getContext('2d').getImageData(Math.floor(point.x * pixelRatio), Math.floor(point.y * pixelRatio), 1, 1).data;
+        return Array.from(pixel).slice(0, 3);
+      };
+      const near = (actual, expected) => expect(actual.every((channel, i) => Math.abs(channel - expected[i]) <= 3)).toBe(true);
+      // Both flips mirror the source quadrants; rotation is applied around the picture frame.
+      await waitFor(() => {
+        stage.draw();
+        near(painted(0.25, 0.25), [255, 255, 0]);
+        near(painted(0.75, 0.25), [0, 0, 255]);
+        near(painted(0.25, 0.75), [0, 255, 0]);
+        near(painted(0.75, 0.75), [255, 0, 0]);
+      });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: `Select object ${imported.id}` })).toBeInTheDocument());
+      selectObject(container, imported.id);
+      const transformer = stage.findOne('Transformer');
+      await waitFor(() => expect(transformer.nodes()).toEqual([node]));
+      const beforeGeometry = { ...editor.getSnapshot().document.slides[0].objects[0].geometry };
+      const decodesBeforeMove = decodeSpy.mock.calls.length;
+      const geometry = { ...beforeGeometry, x: beforeGeometry.x + 28 * PX, y: beforeGeometry.y + 16 * PX };
+      act(() => expect(editor.dispatch('presentation.setGeometry', { slideId: slide.id, objectId: imported.id, geometry }).changed).toBe(true));
+      expect(decodeSpy).toHaveBeenCalledTimes(decodesBeforeMove);
+      await waitFor(() => expect(editor.getSnapshot().revision).toBe(1));
+      const moved = editor.getSnapshot().document.slides[0].objects[0];
+      expect(moved.geometry.x).toBeGreaterThan(beforeGeometry.x);
+      expect(moved.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+      expect(isNativeImageAppearanceValid(moved)).toBe(true);
+    } finally {
+      view?.unmount();
+      editor?.dispose();
+      source?.dispose();
+      displayRatio.restore();
+      Konva.pixelRatio = previousPixelRatio;
+    }
+  });
+
+  it('selects, moves, resizes, rotates, and history-edits a proved flipped picture without gesture decodes', async () => {
+    const image = makeImportedImage();
+    const doc = createDocument({
+      assets: [{ id: 'asset:rId2', extensions: { contentType: 'image/png' } }],
+      slides: [{
+        id: 's1', background: { type: 'solid', color: '#ffffff' },
+        extensions: { stagecraftAuthored: true }, objects: [image],
+      }],
+    });
+    expect(isNativeImageAppearanceValid(image)).toBe(true);
+    expect(buildCanonicalScene(doc, 's1')).toMatchObject({ status: 'ready', scene: { nodes: [{ id: 'picture', type: 'image' }] } });
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = sourceCanvas.height = 2;
+    sourceCanvas.getContext('2d').fillStyle = '#e2492a';
+    sourceCanvas.getContext('2d').fillRect(0, 0, 2, 2);
+    const pngBlob = await new Promise(resolve => sourceCanvas.toBlob(resolve, 'image/png'));
+    const png = new Uint8Array(await pngBlob.arrayBuffer());
+    const getImage = vi.fn(assetId => assetId === 'asset:rId2' ? { bytes: png, contentType: 'image/png' } : null);
+    const source = { format: 'pptx', capabilities: { readOnly: false, edits: ['object-geometry'] }, getImage };
+    const baseEditor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    const geometryCommands = [];
+    const editor = {
+      ...baseEditor,
+      dispatch: (...args) => {
+        if (args[0] === 'presentation.setGeometry') geometryCommands.push(args[1]);
+        return baseEditor.dispatch(...args);
+      },
+    };
+    const decodeBitmap = window.createImageBitmap.bind(window);
+    const decodeSpy = vi.fn((...args) => decodeBitmap(...args));
+    vi.stubGlobal('createImageBitmap', decodeSpy);
+    const { container } = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor source={source} surface="konva" />
+      </EditorProvider>,
+    );
+    try {
+      const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Select object picture' })).toBeInTheDocument());
+      selectObject(container, 'picture');
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage = getStageForContainer(Konva, container);
+      const node = stage.findOne('.picture');
+      const transformer = stage.findOne('Transformer');
+      await waitFor(() => expect(transformer.nodes()).toEqual([node]));
+      await waitFor(() => expect(decodeSpy).toHaveBeenCalledTimes(1));
+
+      const initial = { ...editor.getSnapshot().document.slides[0].objects[0].geometry };
+      const canvasBox = canvas.getBoundingClientRect();
+      const start = node.getAbsolutePosition();
+      const resolveBeforeMove = getImage.mock.calls.length;
+      const decodeBeforeMove = decodeSpy.mock.calls.length;
+      act(() => canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: canvasBox.left + start.x, clientY: canvasBox.top + start.y })));
+      act(() => window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: canvasBox.left + start.x + 30, clientY: canvasBox.top + start.y + 20 })));
+      expect(getImage).toHaveBeenCalledTimes(resolveBeforeMove);
+      expect(decodeSpy).toHaveBeenCalledTimes(decodeBeforeMove);
+      act(() => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: canvasBox.left + start.x + 30, clientY: canvasBox.top + start.y + 20 })));
+      await waitFor(() => expect(editor.getSnapshot().revision).toBe(1));
+      const moved = editor.getSnapshot().document.slides[0].objects[0];
+      expect(moved.geometry.x).toBeGreaterThan(initial.x);
+      expect(moved.geometry.y).toBeGreaterThan(initial.y);
+      expect(isNativeImageAppearanceValid(moved)).toBe(true);
+      expect(moved.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+      expect(buildCanonicalScene(editor.getSnapshot().document, 's1').status).toBe('ready');
+      expect(geometryCommands).toHaveLength(1);
+
+      act(() => editor.undo());
+      await waitFor(() => expect(editor.getSnapshot().document.slides[0].objects[0].geometry).toEqual(initial));
+      expect(isNativeImageAppearanceValid(editor.getSnapshot().document.slides[0].objects[0])).toBe(true);
+      act(() => editor.redo());
+      await waitFor(() => expect(editor.getSnapshot().document.slides[0].objects[0].geometry.x).toBe(moved.geometry.x));
+
+      const dragAnchorWithoutDecode = async (name, dx, dy) => {
+        const anchor = transformer.findOne(`.${name}`);
+        await revealPoint(canvas, () => anchor.getAbsolutePosition());
+        const pos = anchor.getAbsolutePosition();
+        const rect = canvas.getBoundingClientRect();
+        const resolvesBefore = getImage.mock.calls.length;
+        const decodesBefore = decodeSpy.mock.calls.length;
+        act(() => canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y })));
+        act(() => window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + dx, clientY: rect.top + pos.y + dy })));
+        expect(getImage).toHaveBeenCalledTimes(resolvesBefore);
+        expect(decodeSpy).toHaveBeenCalledTimes(decodesBefore);
+        act(() => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: rect.left + pos.x + dx, clientY: rect.top + pos.y + dy })));
+      };
+
+      await dragAnchorWithoutDecode('bottom-right', 24, 16);
+      await waitFor(() => expect(editor.getSnapshot().revision).toBe(4));
+      const resized = editor.getSnapshot().document.slides[0].objects[0];
+      expect(resized.geometry.width).toBeGreaterThan(moved.geometry.width);
+      expect(resized.geometry.height).toBeGreaterThan(moved.geometry.height);
+      expect(isNativeImageAppearanceValid(resized)).toBe(true);
+      expect(geometryCommands).toHaveLength(2);
+
+      await dragAnchorWithoutDecode('rotater', 30, 14);
+      await waitFor(() => expect(editor.getSnapshot().revision).toBe(5));
+      const rotated = editor.getSnapshot().document.slides[0].objects[0];
+      expect(rotated.geometry.rotation).not.toBe(resized.geometry.rotation);
+      expect(isNativeImageAppearanceValid(rotated)).toBe(true);
+      expect(rotated.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+      expect(geometryCommands).toHaveLength(3);
+
+      const beforeCancel = editor.getSnapshot();
+      const cancelAnchor = transformer.findOne('.bottom-right').getAbsolutePosition();
+      const cancelBox = canvas.getBoundingClientRect();
+      act(() => canvas.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0, buttons: 1,
+        clientX: cancelBox.left + cancelAnchor.x, clientY: cancelBox.top + cancelAnchor.y,
+      })));
+      act(() => window.dispatchEvent(new MouseEvent('mousemove', {
+        bubbles: true, cancelable: true, buttons: 1,
+        clientX: cancelBox.left + cancelAnchor.x + 20, clientY: cancelBox.top + cancelAnchor.y + 12,
+      })));
+      act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      act(() => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 })));
+      expect(editor.getSnapshot().revision).toBe(beforeCancel.revision);
+      expect(editor.getSnapshot().document.slides[0].objects[0].geometry).toEqual(rotated.geometry);
+      expect(geometryCommands).toHaveLength(3);
+      expect(decodeSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      act(() => editor.dispose());
+    }
   });
 
   it('attaches Transformer only for one eligible selected object and hides on readOnly or null selection', async () => {

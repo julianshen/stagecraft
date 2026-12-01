@@ -1555,6 +1555,54 @@ describe('picture appearance projection', () => {
     expect(isNativeImageAppearanceValid(object)).toBe(true);
   });
 
+  it('allows geometry editing for flipped pictures but keeps flipped shapes non-editable', async () => {
+    const flippedPicture = await pictureFixture(picture({ xfrmAttrs: ' flipH="1" flipV="1"' }));
+    try {
+      const object = imageObject(flippedPicture);
+      expect(object.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+      expect(object.extensions.editableGeometry).toBe(true);
+    } finally { flippedPicture.dispose(); }
+
+    const flippedShapeXml = shape(3, 'rect', 20, 20, 200, 100).replace('<a:xfrm>', '<a:xfrm flipH="1" flipV="1">');
+    const flippedShape = await openFixture(`<p:sld ${NS}>${tree(flippedShapeXml)}</p:sld>`);
+    try {
+      const object = flippedShape.document.slides[0].objects[0];
+      expect(object.type).toBe('shape');
+      expect(object.extensions.editableGeometry).not.toBe(true);
+    } finally { flippedShape.dispose(); }
+  });
+
+  it.each(['flipH', 'flipV'])('round-trips geometry edits for an imported %s picture without losing the flip', async flip => {
+    const session = await pictureFixture(picture({ xfrmAttrs: ` ${flip}="1"` }));
+    const editor = createEditor({ document: session.document, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    let reopened;
+    try {
+      const slide = session.document.slides[0];
+      const imported = imageObject(session);
+      expect(imported.extensions.editableGeometry).toBe(true);
+      const geometry = {
+        x: imported.geometry.x + 12700,
+        y: imported.geometry.y + 25400,
+        width: imported.geometry.width - 25400,
+        height: imported.geometry.height - 12700,
+        rotation: 30,
+      };
+      editor.dispatch('presentation.setGeometry', { slideId: slide.id, objectId: imported.id, geometry });
+      const output = await session.export(editor.getSnapshot().document);
+      reopened = await openPresentation(output.bytes, { format: 'pptx', xml });
+      const projected = imageObject(reopened);
+      expect(projected.geometry).toEqual(geometry);
+      expect(projected.extensions.pptxImage[flip]).toBe(true);
+      expect(isNativeImageAppearanceValid(projected)).toBe(true);
+      const archive = await JSZip.loadAsync(output.bytes);
+      const slideDoc = xml.parse(await archive.file(slide.source.part).async('string'));
+      const xfrmNode = slideDoc.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'xfrm')[0];
+      expect(xfrmNode.getAttribute(flip)).toBe('1');
+      expect(xfrmNode.getAttribute('rot')).toBe(String(geometry.rotation * 60000));
+      expect(output.dirtyParts).toEqual([slide.source.part]);
+    } finally { session.dispose(); editor.dispose(); reopened?.dispose(); }
+  });
+
   it('reads the format from the bytes and refuses a mismatched part', async () => {
     const jpegSession = await pictureFixture(picture(), { media: { 'image1.jpg': JPEG }, rel: [['rId2', 'image', '../media/image1.jpg']] });
     expect(imageObject(jpegSession).extensions.pptxImage.format).toBe('jpeg');
