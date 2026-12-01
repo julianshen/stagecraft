@@ -77,6 +77,18 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor({ type: 'shape' })).toBeNull();
   });
 
+  it('refuses frames whose far edge overflows the safe integer range', () => {
+    // A rectangle whose x+width or y+height escapes MAX_SAFE_INTEGER cannot be placed or clipped
+    // reliably, so the descriptor (like every other canonical node) must refuse it.
+    const overflowingX = picture({ geometry: { x: Number.MAX_SAFE_INTEGER, y: 0, width: 2, height: 95250, rotation: 0 } });
+    expect(imageNodeDescriptor(overflowingX)).toBeNull();
+    const overflowingY = picture({ geometry: { x: 0, y: Number.MAX_SAFE_INTEGER, width: 190500, height: 2, rotation: 0 } });
+    expect(imageNodeDescriptor(overflowingY)).toBeNull();
+    // The same frame one unit below the edge is still admissible.
+    const atEdge = picture({ geometry: { x: Number.MAX_SAFE_INTEGER - 1, y: 0, width: 1, height: 95250, rotation: 0 } });
+    expect(imageNodeDescriptor(atEdge)).toBeTruthy();
+  });
+
   it('is not activated by the scene in IMG-1a', () => {
     const document = createDocument({
       assets: [{ id: 'asset:rel:ppt/slides/slide1.xml:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],

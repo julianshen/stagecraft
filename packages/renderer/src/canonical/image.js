@@ -1,6 +1,6 @@
 import { isNativeImageAppearanceValid } from '@stagecraft/core/lib/nativeAppearance.js';
 
-import { EMU_PER_PX as PX } from './units.js';
+import { EMU_PER_PX as PX, validCanonicalGeometry } from './units.js';
 
 /**
  * The validated descriptor paint needs for a proved picture, in scene units. Everything here comes
@@ -9,7 +9,9 @@ import { EMU_PER_PX as PX } from './units.js';
  * to source pixels at decode time and uses the same numbers for the destination rectangle.
  */
 export function imageNodeDescriptor(object) {
-  if (!isNativeImageAppearanceValid(object)) return null;
+  // The proof check covers the picture cues; the frame rule is the one every canonical node shares,
+  // including the far-edge overflow check the proof does not perform.
+  if (!isNativeImageAppearanceValid(object) || !validCanonicalGeometry(object.geometry)) return null;
   const geometry = object.geometry;
   const appearance = object.extensions.pptxImage;
   return Object.freeze({
