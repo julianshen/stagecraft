@@ -640,6 +640,39 @@ describe('canonical image cache', () => {
     }
   });
 
+  it('does not promote render-only image probes in the LRU', async () => {
+    const cache = createCanonicalImageCache({ limitBytes: 2 * decodedImageBytes(10, 10), decode: decodeHook() });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], ten, { sessionKey: 's' });
+      const renderProbe = cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false });
+      expect(renderProbe?.status).toBe('ready');
+      await cache.ensure([descriptor({ assetId: 'c', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false })).toBeNull();
+      expect(cache.peek([descriptor({ assetId: 'b', frame })], { sessionKey: 's', touch: false })?.status).toBe('ready');
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('promotes effect image peeks in the LRU by default', async () => {
+    const cache = createCanonicalImageCache({ limitBytes: 2 * decodedImageBytes(10, 10), decode: decodeHook() });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's' })?.status).toBe('ready');
+      await cache.ensure([descriptor({ assetId: 'c', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false })?.status).toBe('ready');
+      expect(cache.peek([descriptor({ assetId: 'b', frame })], { sessionKey: 's', touch: false })).toBeNull();
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('decodes a repeated picture once even when the pool spans it across workers', async () => {
     // One decode key, more pictures than workers: a worker that finishes the key must not let the next
     // one decode it again.

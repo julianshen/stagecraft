@@ -10,6 +10,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.doUnmock('./KonvaSurfaceShell.jsx');
   vi.doUnmock('@stagecraft/renderer/canvas/imageCache.js');
+  vi.doUnmock('@stagecraft/renderer/canonical');
 });
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWMkAAAAASUVORK5CYII='), c => c.charCodeAt(0));
@@ -38,13 +39,18 @@ function sourceFor(getImage) {
   return { capabilities: { readOnly: false, edits: [] }, getImage };
 }
 
-it('keeps the first visit on SVG until every image is decoded, then owns and disposes the cache with its source', async () => {
+it('keeps the first visit on SVG until every image is decoded, then ignores pending fonts for text-free scenes', async () => {
   vi.resetModules();
   vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ scene, imageHandles }) => (
     <div data-testid="konva-image-surface" data-images={imageHandles.size} data-scene={scene.nodes.map(node => node.type).join(',')} />
   ) }));
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', check: () => false, load: vi.fn(() => new Promise(() => {})), ready: new Promise(() => {}) } });
+  const fontReadiness = vi.fn(() => new Promise(() => {}));
+  vi.doMock('@stagecraft/renderer/canonical', async importOriginal => ({
+    ...await importOriginal(),
+    waitForCanonicalFonts: fontReadiness,
+  }));
   const resolveDecodes = [];
   const closed = Array.from({ length: 4 }, () => vi.fn());
   const bitmaps = closed.map(close => ({ width: 1, height: 1, close }));
@@ -68,9 +74,11 @@ it('keeps the first visit on SVG until every image is decoded, then owns and dis
   await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
   expect(screen.queryByText('Slide artwork')).toBeNull();
   expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-scene', 'image,image');
+  expect(fontReadiness).toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Visit blank slide' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Visit picture slide' }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Visit blank slide' })));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '0'));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Visit picture slide' })));
   expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2');
   expect(screen.queryByLabelText('Slide artwork')).toBeNull();
   expect(createBitmap).toHaveBeenCalledTimes(2);

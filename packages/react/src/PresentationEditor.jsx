@@ -1108,7 +1108,7 @@ export function PresentationCanvas({
   const warmedScenes = warmedImageScenesRef.current;
   const cacheHitWasConfirmed = warmedScenes.some(item => item.cache === ui.imageCache && item.slideId === sceneResult?.scene?.slideId && item.signature === imageSignature);
   const cachedImageState = sceneImages.length && cacheHitWasConfirmed
-    ? ui.imageCache?.peek(sceneImages, { sessionKey: 'presentation' })
+    ? ui.imageCache?.peek(sceneImages, { sessionKey: 'presentation', touch: false })
     : null;
   const imageStateForScene = sceneImages.length === 0
     ? { status: 'ready', handles: new Map(), diagnostics: [] }
@@ -1313,6 +1313,7 @@ export function PresentationCanvas({
     return () => { cancelled = true; };
   }, [canAttemptKonva, sceneResult, sceneFontKey, ownerKey, fontRetrySeq, sceneFontSignature, fontAvailability]);
 
+  // Font readiness cannot affect a scene with no text nodes, so it must not delay image/shape canvas activation.
   const sceneHasText = Boolean(sceneResult?.scene?.nodes.some(node => node.paint.text?.body));
   const sameOwnerFontsReady = fontState.owner === ownerKey
     && fontState.status === 'ready'

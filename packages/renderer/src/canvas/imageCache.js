@@ -154,11 +154,11 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
   };
 
   /** An entry of the same region whose bitmap is at least the size now needed. */
-  const reusableFor = (group, target) => {
+  const reusableFor = (group, target, { touchEntry = true } = {}) => {
     for (const key of groups.get(group) ?? []) {
       const entry = entries.get(key);
       if (!entry || entry.width < target.width || entry.height < target.height) continue;
-      touch(key, entry);
+      if (touchEntry) touch(key, entry);
       return { key, entry };
     }
     return null;
@@ -218,8 +218,9 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
   /**
    * A synchronous hit-only lookup for a slide revisited after it was decoded. It never resolves
-   * bytes or decodes, and returns null unless every descriptor has a reusable live entry. As with
-   * ensure(), callers must consume the returned handles before the next ensure() call.
+   * bytes or decodes, and returns null unless every descriptor has a reusable live entry. The
+   * render path can pass touch:false to keep this read-only; effect/interaction callers promote hits
+   * in the LRU by default. Callers must consume returned handles before the next ensure() call.
    */
   function peek(descriptors, options = {}) {
     if (disposed) return null;
@@ -231,7 +232,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       if (!size) return null;
       const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
       const group = groupKey(sessionKey, descriptor.assetId, region.rect);
-      const reusable = reusableFor(group, region.target);
+      const reusable = reusableFor(group, region.target, { touchEntry: options.touch !== false });
       if (!reusable) return null;
       handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
     }
