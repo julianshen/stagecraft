@@ -1452,7 +1452,7 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(540));
+      await waitFor(() => expect(stage.height()).toBe(view.container.querySelector('.stagecraft-konva-stage-viewport').clientHeight));
       const node = stage.findOne('.text-1');
       const point = node.getAbsoluteTransform().point({ x: node.width() - 12, y: node.height() - 12 });
       const layerCanvases = [...stage.container().querySelectorAll('canvas')];
@@ -1493,7 +1493,7 @@ describe('Konva inline text editing', () => {
       viewport.style.flex = 'none';
       const Konva = (await import('konva/lib/Core.js')).default;
       const stage = getStageForContainer(Konva, view.container);
-      await waitFor(() => expect(stage.height()).toBe(540));
+      await waitFor(() => expect(stage.height()).toBe(view.container.querySelector('.stagecraft-konva-stage-viewport').clientHeight));
       const node = stage.findOne('.text-1');
       stage.draw();
       await waitFor(() => expect(readCanvasInkBox(node).count).toBeGreaterThan(0));

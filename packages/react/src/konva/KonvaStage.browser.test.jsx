@@ -275,8 +275,10 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
       const konvaCanvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
       const konvaBox = konvaCanvas.getBoundingClientRect();
       const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
-      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, viewport.clientWidth))).toBeLessThanOrEqual(1);
-      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, viewport.clientHeight))).toBeLessThanOrEqual(1);
+      const contentWidth = viewport.clientWidth - (container.querySelector('[data-konva-rulers]') ? 32 : 0);
+      const contentHeight = viewport.clientHeight - (container.querySelector('[data-konva-rulers]') ? 32 : 0);
+      expect(Math.abs(konvaBox.width - Math.min(svgBox.width, contentWidth))).toBeLessThanOrEqual(1);
+      expect(Math.abs(konvaBox.height - Math.min(svgBox.height, contentHeight))).toBeLessThanOrEqual(1);
       expect(konvaCanvas.width).toBe(Math.round(konvaBox.width * (window.devicePixelRatio || 1)));
 
       rerender(

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { createDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
@@ -80,8 +80,8 @@ describe('Konva canvas rulers', () => {
       expect(horizontal.getBoundingClientRect().top).toBe(viewportRect.top);
       expect(vertical.getBoundingClientRect().left).toBe(viewportRect.left);
       const stageViewport = enabled.container.querySelector('.stagecraft-konva-stage-viewport');
-      expect(stageViewport.getBoundingClientRect().left).toBe(viewportRect.left);
-      expect(stageViewport.getBoundingClientRect().top).toBe(viewportRect.top);
+      expect(stageViewport.getBoundingClientRect().left).toBe(viewportRect.left + 32);
+      expect(stageViewport.getBoundingClientRect().top).toBe(viewportRect.top + 32);
       const paperRect = enabled.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
       expect(paperRect.left).toBeGreaterThanOrEqual(viewportRect.left + 32);
       expect(paperRect.top).toBeGreaterThanOrEqual(viewportRect.top + 32);
@@ -201,21 +201,94 @@ describe('Konva canvas rulers', () => {
   it('uses the editor theme surface and line tokens in dark mode', async () => {
     const light = await mount();
     const lightBackground = getComputedStyle(light.container.querySelector('[data-konva-ruler="horizontal"]')).backgroundColor;
+    const lightCanvasBackground = getComputedStyle(light.viewport).backgroundColor;
     const lightBorder = getComputedStyle(light.container.querySelector('[data-konva-ruler="horizontal"]'), '::after').backgroundColor;
+    expect(lightBackground).not.toBe(lightCanvasBackground);
     light.unmount();
 
     const dark = await mount({ theme: 'dark' });
     try {
       const darkRuler = getComputedStyle(dark.container.querySelector('[data-konva-rulers]'));
       const darkBackground = getComputedStyle(dark.container.querySelector('[data-konva-ruler="horizontal"]')).backgroundColor;
+      const darkCanvasBackground = getComputedStyle(dark.viewport).backgroundColor;
       const darkBorder = getComputedStyle(dark.container.querySelector('[data-konva-ruler="horizontal"]'), '::after').backgroundColor;
       expect(darkBackground).not.toBe(lightBackground);
+      expect(darkBackground).not.toBe(darkCanvasBackground);
       expect(darkBorder).not.toBe(lightBorder);
       const expectedDarkInk = getComputedStyle(dark.container.querySelector('.stagecraft-editor')).getPropertyValue('--ink-2').trim();
       expect(darkRuler.color).toBe(expectedDarkInk);
       expect(getComputedStyle(dark.container.querySelector('.stagecraft-konva-ruler-label')).color).toBe(expectedDarkInk);
     } finally {
       dark.unmount();
+    }
+  });
+
+  it('bounds the fixed ruler overlay to the scroll viewport client box', async () => {
+    const view = await mount({ zoom: 400, width: 300, height: 220 });
+    const viewport = view.viewport;
+    const originalClientWidth = Object.getOwnPropertyDescriptor(viewport, 'clientWidth');
+    const originalClientHeight = Object.getOwnPropertyDescriptor(viewport, 'clientHeight');
+    try {
+      const rulers = view.container.querySelector('[data-konva-rulers]');
+      const horizontal = view.container.querySelector('[data-konva-ruler="horizontal"]');
+      const vertical = view.container.querySelector('[data-konva-ruler="vertical"]');
+      Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: viewport.clientWidth - 17 });
+      Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: viewport.clientHeight - 13 });
+      window.dispatchEvent(new Event('resize'));
+      await waitFor(() => {
+        expect(rulers.getBoundingClientRect().width).toBe(viewport.clientWidth);
+        expect(rulers.getBoundingClientRect().height).toBe(viewport.clientHeight);
+      });
+      const rootRect = rulers.getBoundingClientRect();
+      expect(horizontal.getBoundingClientRect().right).toBe(rootRect.right);
+      expect(vertical.getBoundingClientRect().bottom).toBe(rootRect.bottom);
+      expect(rootRect.width).toBeLessThan(view.container.querySelector('[data-konva-viewport-frame]').getBoundingClientRect().width);
+    } finally {
+      if (originalClientWidth) Object.defineProperty(viewport, 'clientWidth', originalClientWidth);
+      else delete viewport.clientWidth;
+      if (originalClientHeight) Object.defineProperty(viewport, 'clientHeight', originalClientHeight);
+      else delete viewport.clientHeight;
+      view.unmount();
+    }
+  });
+
+  it('anchors ruler ticks on the canvas-side edge of each rail', async () => {
+    const view = await mount();
+    try {
+      const horizontalTick = view.container.querySelector('[data-ruler-x="100"]');
+      const verticalTick = view.container.querySelector('[data-ruler-y="100"]');
+      expect(getComputedStyle(horizontalTick, '::before').bottom).toBe('0px');
+      expect(getComputedStyle(verticalTick, '::before').right).toBe('0px');
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('updates tick pixel snapping when the display DPR changes', async () => {
+    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    const previousMatchMedia = window.matchMedia;
+    let listener;
+    window.devicePixelRatio = 1;
+    window.matchMedia = vi.fn(query => ({
+      media: query,
+      matches: true,
+      addEventListener: (_type, callback) => { listener = callback; },
+      removeEventListener: (_type, callback) => { if (listener === callback) listener = null; },
+    }));
+    const view = await mount();
+    try {
+      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
+      window.devicePixelRatio = 2;
+      act(() => listener());
+      await waitFor(() => {
+        expect(view.container.querySelector('[data-konva-rulers]').style.getPropertyValue('--konva-ruler-pixel-scale')).toBe('0.5');
+        expect(window.matchMedia).toHaveBeenLastCalledWith('(resolution: 2dppx)');
+      });
+    } finally {
+      view.unmount();
+      window.matchMedia = previousMatchMedia;
+      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
+      else delete window.devicePixelRatio;
     }
   });
 });

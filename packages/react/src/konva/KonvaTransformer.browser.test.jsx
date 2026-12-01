@@ -834,7 +834,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       fireEvent.change(zoomInput, { target: { value: String(zoom) } });
       fireEvent.blur(zoomInput);
       const viewport = container.querySelector('.stagecraft-konva-scroll-viewport');
-      await waitFor(() => expect(Math.round(stage.width())).toBe(Math.round(Math.min(viewport.clientWidth, 960 * zoom / 100))));
+      const stageViewport = container.querySelector('.stagecraft-konva-stage-viewport');
+      await waitFor(() => expect(Math.round(stage.width())).toBe(Math.round(Math.min(stageViewport.clientWidth, 960 * zoom / 100))));
     };
 
     const runAtZoom = async (zoom, dx, dy) => {
@@ -1252,7 +1253,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const expectedLayout = stageViewportLayout(200, { width: 16, height: 9 }, {
       width: viewport.clientWidth,
       height: viewport.clientHeight,
-    });
+    }, { gutter: container.querySelector('[data-konva-rulers]') ? 32 : 0 });
     await waitFor(() => expect(Math.round(stage.width())).toBe(expectedLayout.stageWidth));
 
     selectObject(container, 'r1');
@@ -1551,7 +1552,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const viewport = canvas.closest('.stagecraft-konva-scroll-viewport');
     Object.assign(viewport.style, { position: 'fixed', top: '0', left: '0', width: '700px', height: '300px', flex: 'none' });
     await waitFor(() => {
-      if (Math.abs(canvas.getBoundingClientRect().width - 700) > 1) throw new Error('Waiting for text overflow test viewport');
+      const stageViewport = container.querySelector('.stagecraft-konva-stage-viewport');
+      if (Math.abs(canvas.getBoundingClientRect().width - stageViewport.clientWidth) > 1) throw new Error('Waiting for text overflow test viewport');
     });
     const { default: Konva } = await import('konva/lib/Core.js');
     const stage = getStageForContainer(Konva, container);

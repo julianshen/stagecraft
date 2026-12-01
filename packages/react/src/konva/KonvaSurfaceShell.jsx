@@ -153,7 +153,7 @@ export default function KonvaSurfaceShell({
               height: `${layout.slideHeight}px`,
             }}
           />
-          <div className="stagecraft-konva-stage-viewport" style={{ width: `${layout.viewportWidth}px`, height: `${layout.viewportHeight}px`, top: 0, left: 0, touchAction: 'none' }}>
+          <div className="stagecraft-konva-stage-viewport" style={{ width: `${layout.contentViewportWidth}px`, height: `${layout.contentViewportHeight}px`, top: `${rulerGutter}px`, left: `${rulerGutter}px`, touchAction: 'none' }}>
             <KonvaErrorBoundary resetKey={`${scene.slideId}:${revision}:${fontEpochBump}`} onError={onRenderError}>
               <KonvaStage
                 scene={scene}

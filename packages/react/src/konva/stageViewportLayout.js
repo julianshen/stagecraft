@@ -18,10 +18,12 @@ export function stageViewportLayout(zoom, scene, measured = {}, { gutter = 0 } =
   };
   const viewportWidth = sizeOrFallback(measured?.width, slideWidth);
   const viewportHeight = sizeOrFallback(measured?.height, slideHeight);
-  const stageWidth = Math.max(1, Math.round(Math.min(viewportWidth, slideWidth)));
-  const stageHeight = Math.max(1, Math.round(Math.min(viewportHeight, slideHeight)));
-  const paperLeft = Math.max(0, (viewportWidth - gutterSize - slideWidth) / 2);
-  const paperTop = Math.max(0, (viewportHeight - gutterSize - slideHeight) / 2);
+  const contentViewportWidth = Math.max(1, viewportWidth - gutterSize);
+  const contentViewportHeight = Math.max(1, viewportHeight - gutterSize);
+  const stageWidth = Math.max(1, Math.round(Math.min(contentViewportWidth, slideWidth)));
+  const stageHeight = Math.max(1, Math.round(Math.min(contentViewportHeight, slideHeight)));
+  const paperLeft = Math.max(0, (contentViewportWidth - slideWidth) / 2);
+  const paperTop = Math.max(0, (contentViewportHeight - slideHeight) / 2);
   return {
     zoom: normalizedZoom,
     scale: slideWidth / scene.width,
@@ -29,13 +31,15 @@ export function stageViewportLayout(zoom, scene, measured = {}, { gutter = 0 } =
     slideHeight,
     viewportWidth,
     viewportHeight,
+    contentViewportWidth,
+    contentViewportHeight,
     stageWidth,
     stageHeight,
     spacerWidth: Math.max(viewportWidth, slideWidth + gutterSize),
     spacerHeight: Math.max(viewportHeight, slideHeight + gutterSize),
     paperLeft,
     paperTop,
-    contentOffsetX: gutterSize + paperLeft - Math.max(0, (viewportWidth - stageWidth) / 2),
-    contentOffsetY: gutterSize + paperTop - Math.max(0, (viewportHeight - stageHeight) / 2),
+    contentOffsetX: paperLeft - Math.max(0, (contentViewportWidth - stageWidth) / 2),
+    contentOffsetY: paperTop - Math.max(0, (contentViewportHeight - stageHeight) / 2),
   };
 }

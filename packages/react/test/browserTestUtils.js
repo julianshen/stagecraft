@@ -1,5 +1,6 @@
 import { waitFor } from '@testing-library/react';
 import { stageViewportLayout } from '../src/konva/stageViewportLayout.js';
+import { RULER_GUTTER_PX } from '../src/konva/rulerGeometry.js';
 
 export async function waitForKonvaCanvas(container, scene) {
   if (!scene || !Number.isFinite(scene.width) || !Number.isFinite(scene.height)) {
@@ -17,7 +18,7 @@ export async function waitForKonvaCanvas(container, scene) {
       const layout = stageViewportLayout(Number(zoomInput.value) || 100, scene, {
         width: viewport.clientWidth,
         height: viewport.clientHeight,
-      });
+      }, { gutter: container.querySelector('[data-konva-rulers]') ? RULER_GUTTER_PX : 0 });
       const rect = canvas.getBoundingClientRect();
       if (Math.abs(rect.width - layout.stageWidth) > 1 || Math.abs(rect.height - layout.stageHeight) > 1) {
         throw new Error('Waiting for viewport-sized stage');
