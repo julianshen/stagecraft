@@ -150,6 +150,13 @@ function sizeOf(b) {
   return null;
 }
 
+/** `{ w, h }` in pixels for encoded image bytes, else null. */
+export function imageBytesSize(bytes) {
+  if (!(bytes instanceof Uint8Array)) return null;
+  const size = sizeOf(bytes);
+  return size && size.w > 0 && size.h > 0 ? size : null;
+}
+
 /** `{ w, h }` in pixels for a data-URL image (formats above), else null. */
 export function dataImageSize(dataUrl) {
   let b = bytesOf(dataUrl, HEAD_CHARS);

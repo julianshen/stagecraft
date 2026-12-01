@@ -34,11 +34,30 @@ export {
 } from './presentationPlugins.jsx';
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
+import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
 const editorPanelRefs = new WeakMap();
 const PT = 12700;
+const IMAGE_FRAME_MAX_WIDTH_PT = 240;
+const IMAGE_FRAME_MAX_HEIGHT_PT = 180;
+function imageFrameSize(bytes, contentType) {
+  const dimensions = imageBytesSize(bytes);
+  if (!dimensions) return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
+  const swapsAxes = contentType === 'image/jpeg' && jpegOrientation(bytes) >= 5;
+  const width = swapsAxes ? dimensions.h : dimensions.w;
+  const height = swapsAxes ? dimensions.w : dimensions.h;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
+  }
+  const ratio = width / height;
+  if (ratio >= IMAGE_FRAME_MAX_WIDTH_PT / IMAGE_FRAME_MAX_HEIGHT_PT) {
+    return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: (IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT };
+  }
+  return { width: IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
+}
 /** EMU → points as an input string (two decimals); undefined → ''. */
 const emuToPt = emu => (emu === undefined ? '' : String(Math.round((emu / PT) * 100) / 100));
 const singleEditableTextRun = object => {
@@ -339,7 +358,7 @@ export function PresentationEditorProvider({
       const object = {
         id,
         type: 'image',
-        geometry: { x: 72 * PT, y: 72 * PT, width: 240 * PT, height: 180 * PT },
+        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(bytes, contentType) },
         extensions: { stagecraftAuthored: true },
         image: { assetId, ...(alt ? { alt: String(alt).slice(0, 512) } : {}) }
       };

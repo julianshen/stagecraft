@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dataImageSize } from './imageSize.js';
+import { dataImageSize, imageBytesSize } from './imageSize.js';
 
 const url = (mime, bytes) => `data:${mime};base64,${btoa(String.fromCharCode(...bytes))}`;
 const be16 = (n) => [(n >> 8) & 255, n & 255];
@@ -151,5 +151,14 @@ describe('dataImageSize', () => {
     expect(dataImageSize(url('image/jpeg', [0xff, 0xd8, 0x00, 1, 2, 3, 4, 5, 6, 7, 8, 9]))).toBeNull(); // not a marker
     expect(dataImageSize(url('image/png', png(0, 10)))).toBeNull();           // degenerate
     expect(dataImageSize(url('image/webp', riff([...ascii('VP8?'), 0, 0, 0, 0])))).toBeNull();
+  });
+});
+
+describe('imageBytesSize', () => {
+  it('reads PNG and JPEG dimensions directly from bytes and rejects unreadable data', () => {
+    expect(imageBytesSize(new Uint8Array(png(1600, 900)))).toEqual({ w: 1600, h: 900 });
+    expect(imageBytesSize(new Uint8Array(jpeg(900, 1600)))).toEqual({ w: 900, h: 1600 });
+    expect(imageBytesSize(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(imageBytesSize(null)).toBeNull();
   });
 });

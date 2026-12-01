@@ -18,6 +18,25 @@ import {
 import { PresentationPluginProvider as PluginProviderDirect, usePresentationPlugins as usePluginsDirect } from './presentationPlugins.jsx';
 
 const PT = 12700;
+const imageBytes = {
+  png(width, height) {
+    const bytes = new Uint8Array(24);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+    bytes.set([width >>> 24, width >>> 16, width >>> 8, width, height >>> 24, height >>> 16, height >>> 8, height], 16);
+    return bytes;
+  },
+  jpeg(width, height, orientation = 1) {
+    const ascii = value => [...value].map(char => char.charCodeAt(0));
+    const exif = [
+      ...ascii('Exif'), 0, 0, ...ascii('II'), 42, 0, 8, 0, 0, 0, 1, 0,
+      0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    const app1 = [0xff, 0xe1, (exif.length + 2) >>> 8, (exif.length + 2) & 255, ...exif];
+    const sof = [0xff, 0xc0, 0, 11, 8, height >>> 8, height & 255, width >>> 8, width & 255, 1, 1, 0x11, 0];
+    return new Uint8Array([0xff, 0xd8, ...app1, ...sof, 0xff, 0xd9]);
+  },
+};
 
 function makeCanonicalDoc(slides = [{
   id: 's1',
@@ -57,6 +76,45 @@ function makeEngine(doc = makeCanonicalDoc(), dispatchSpy) {
     },
   };
 }
+
+describe('Inserted picture frame sizing', () => {
+  const cases = [
+    ['16:9 PNG', 'landscape.png', imageBytes.png(1600, 900), 240 * PT, 135 * PT],
+    ['portrait JPEG', 'portrait.jpg', imageBytes.jpeg(900, 1600), 101.25 * PT, 180 * PT],
+    ['EXIF-6 landscape JPEG', 'rotated.jpg', imageBytes.jpeg(1600, 900, 6), 101.25 * PT, 180 * PT],
+    ['unreadable image bytes', 'unknown.png', new Uint8Array([1, 2, 3, 4]), 240 * PT, 180 * PT],
+  ];
+
+  it.each(cases)('fits the %s frame within 240 × 180 pt without changing its aspect', async (_name, filename, bytes, width, height) => {
+    const editor = makeEngine(makeCanonicalDoc([{ id: 's1', objects: [] }]));
+    const source = {
+      capabilities: { readOnly: false, edits: ['object-image', 'slide-structure'] },
+      registerImage: vi.fn(() => ({ assetId: 'inserted-image' })),
+      export: vi.fn(),
+    };
+    const view = render(
+      <EditorProvider editor={editor}>
+        <PresentationEditor source={source} />
+      </EditorProvider>
+    );
+
+    try {
+      fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
+      const file = new File([bytes], filename, { type: filename.endsWith('.jpg') ? 'image/jpeg' : 'image/png' });
+      file.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      await act(async () => {
+        fireEvent.change(document.querySelector('input[type="file"][accept="image/png,image/jpeg"]'), { target: { files: [file] } });
+      });
+
+      const inserted = editor.getSnapshot().document.slides[0].objects.find(object => object.type === 'image');
+      expect(inserted.geometry.width).toBeCloseTo(width);
+      expect(inserted.geometry.height).toBeCloseTo(height);
+    } finally {
+      act(() => editor.dispose());
+      view.unmount();
+    }
+  });
+});
 
 describe('Presentation UI plugin registry & error isolation', () => {
   it('supports declarative plugins, imperative registerPlugin cleanup, custom renderers, toolbar actions, and inspector sections', () => {
