@@ -38,6 +38,8 @@ const EXACT = 1;
 const ROTATED = 8;
 const JPEG = 40;
 const DOWNSCALED = 8;
+// A high-quality resize averages fine detail; a nearest-neighbour one keeps the samples themselves.
+const AVERAGED = 32;
 
 const BLUE = [31, 79, 216];
 const YELLOW = [242, 183, 5];
@@ -92,6 +94,34 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
         expect(near(view.at(280, 90), RED, DOWNSCALED), label).toBe(true);
       } finally { cache.dispose(); }
     }
+  });
+
+  it('downsamples fine detail to its average, not to single samples', async () => {
+    // A 1-px checkerboard 4000 wide, decoded into a 320x180 frame (target 2560x1440). A high-quality
+    // resize averages each output pixel over the source cells it covers, so the bitmap is mid-grey;
+    // a nearest-neighbour resize would keep pure black and white pixels.
+    const checker = bandRaster(4000, 2250, ['#000000', '#ffffff'], 'image/png', (context, width, height) => {
+      const tile = document.createElement('canvas');
+      tile.width = 2; tile.height = 2;
+      const t = tile.getContext('2d');
+      t.fillStyle = '#000000'; t.fillRect(0, 0, 1, 1); t.fillRect(1, 1, 1, 1);
+      t.fillStyle = '#ffffff'; t.fillRect(1, 0, 1, 1); t.fillRect(0, 1, 1, 1);
+      context.fillStyle = context.createPattern(tile, 'repeat');
+      context.fillRect(0, 0, width, height);
+    });
+    const { cache, bitmap } = await decode(checker, 'image/png', { width: 4000, height: 2250 });
+    try {
+      expect([bitmap.width, bitmap.height]).toEqual([2560, 1440]);
+      // Sample the bitmap itself, 1:1 — the final draw smooths as well, which would hide the answer.
+      const sample = document.createElement('canvas');
+      sample.width = bitmap.width; sample.height = bitmap.height;
+      const ctx = sample.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      for (const [x, y] of [[1280, 720], [640, 360], [1920, 1080]]) {
+        const pixel = pixelAt(ctx, 1, x, y);
+        expect(near(pixel, [128, 128, 128], AVERAGED), `sample ${x},${y}: ${pixel}`).toBe(true);
+      }
+    } finally { cache.dispose(); }
   });
 
   it('applies a noncentral crop before fitting the frame', async () => {
