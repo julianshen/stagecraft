@@ -259,11 +259,9 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     // Store each decode once (same-crop twins share one result) and never retire a live bitmap: the
     // existing entry is only replaced when the incoming bitmap is a different object.
     for (const { key, entry } of decoded) {
-      const existing = entries.get(key);
-      if (existing) {
-        if (existing.bitmap === entry.bitmap) { touch(key, entry); protectedKeys.add(key); continue; }
-        retire(remove(key).bitmap);
-      }
+      // A same-key entry is always the same decode: the key names the exact region and target, and
+      // in-flight deduplication hands concurrent asks the same result, so there is nothing to replace.
+      if (entries.has(key)) { touch(key, entries.get(key)); protectedKeys.add(key); continue; }
       entries.set(key, entry);
       totalBytes += entry.bytes;
       protectedKeys.add(key);
