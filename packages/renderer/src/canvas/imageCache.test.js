@@ -14,7 +14,8 @@ const decoded = (width, height) => ({ bitmap: bitmap(width, height), width, heig
 // The orientation probe asks without a rect; answer 2x1 so the engine counts as supporting
 // imageOrientation:'none' unless a test says otherwise. Pictures answer at their target size.
 const decodeHook = ({ probe = [2, 1], picture = options => decoded(options.target.width, options.target.height) } = {}) => vi.fn(async (bytes, contentType, options) => (
-  options?.rect === undefined && bytes.length < 200 ? decoded(probe[0], probe[1]) : picture(options, bytes)
+  // A picture decode always carries its source rect; the orientation probe never does.
+  options?.rect === undefined ? decoded(probe[0], probe[1]) : picture(options, bytes)
 ));
 /** A resolver for a picture of the given pixel size. */
 const sized = (width, height, contentType = 'image/png') => async () => ({ bytes: new Uint8Array([1, 2]), contentType, width, height });
@@ -452,6 +453,8 @@ describe('canonical image cache', () => {
   });
 
   it('stops before decoding when a disposal lands during the orientation probe', async () => {
+    // The size is already known and the bitmap was evicted, so this ensure resolves nothing before the
+    // probe: the only work left is the probe, and a disposal during it must end the ensure there.
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const created = [];
@@ -461,40 +464,82 @@ describe('canonical image cache', () => {
       created.push(image);
       return { bitmap: image, width: 10, height: 10 };
     };
-    const cache = createCanonicalImageCache({ decode });
-    const ten = sized(10, 10);
+    const cache = createCanonicalImageCache({ decode, limitBytes: decodedImageBytes(10, 10) });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
     try {
-      const pending = cache.ensure([descriptor({ orientation: 6 })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'a', frame })], sized(10, 10), { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], sized(10, 10), { sessionKey: 's' }); // evicts a
+      const resolve = vi.fn(sized(10, 10));
+      const decodesBefore = created.length;
+      const pending = cache.ensure([descriptor({ assetId: 'a', orientation: 6, frame })], resolve, { sessionKey: 's' });
       await new Promise(resolve => setTimeout(resolve, 0)); // the probe is in flight
       cache.dispose();
       release();
       const result = await pending;
       expect(result.status).toBe('refused');
-      expect(result.diagnostics).toContainEqual({ code: 'image-cache-disposed' });
-      expect(created).toHaveLength(0); // no picture decode was started
+      // The disposal is the only diagnostic and the resolver is never asked for the bytes.
+      expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
+      expect(created).toHaveLength(decodesBefore); // no picture decode was started
+      expect(resolve).toHaveBeenCalledTimes(0);
     } finally {
       cache.dispose();
     }
   });
 
-  it('stops after a disposal that lands while the decode bytes are being resolved', async () => {
-    // The size is already known, so the second resolution pass fetches the bytes; a disposal during it
-    // must not start a decode either.
-    const decode = decodeHook();
+  it('resolves nothing for a picture it already holds', async () => {
+    // The size memo and the reuse check are what let a repaint skip the source session entirely.
+    const cache = createCanonicalImageCache({ decode: decodeHook() });
+    const resolve = vi.fn(sized(10, 10));
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      const first = await cache.ensure([descriptor({ frame })], resolve, { sessionKey: 's' });
+      expect(first.status).toBe('ready');
+      expect(resolve).toHaveBeenCalledTimes(1);
+      resolve.mockClear();
+      const again = await cache.ensure([descriptor({ frame })], resolve, { sessionKey: 's' });
+      expect(again.status).toBe('ready');
+      expect(again.handles.get('pic-1')).toBe(first.handles.get('pic-1'));
+      expect(resolve).toHaveBeenCalledTimes(0);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('resolves an evicted picture once, and fetches no bytes for a slide the cap refuses', async () => {
+    // The size outlives the bitmap, so a re-decode resolves once; and the cap is decided from the
+    // planned sizes, so a refused slide never asks the resolver for bytes.
+    const cache = createCanonicalImageCache({ limitBytes: decodedImageBytes(10, 10), decode: decodeHook() });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], sized(10, 10), { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], sized(10, 10), { sessionKey: 's' }); // evicts a
+      const resolve = vi.fn(sized(10, 10));
+      const again = await cache.ensure([descriptor({ assetId: 'a', frame })], resolve, { sessionKey: 's' });
+      expect(again.status).toBe('ready');
+      expect(resolve).toHaveBeenCalledTimes(1); // the bytes only: the size was remembered
+      resolve.mockClear();
+      const refused = await cache.ensure([
+        descriptor({ id: 'a-again', assetId: 'a', frame }),
+        descriptor({ id: 'fresh', assetId: 'fresh', frame }),
+      ], resolve, { sessionKey: 's' });
+      expect(refused.status).toBe('refused');
+      // Only the picture that had to decode is reported; the cached one is served and protected.
+      expect(refused.diagnostics).toEqual([{ code: 'image-memory-cap', objectId: 'fresh' }]);
+      expect(resolve).toHaveBeenCalledTimes(1); // the unknown size only, never the bytes
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('closes the orientation probe bitmap', async () => {
+    const probe = bitmap(2, 1);
+    const decode = vi.fn(async (bytes, contentType, options) => (
+      options?.rect === undefined ? { bitmap: probe, width: 2, height: 1 } : decoded(10, 10)
+    ));
     const cache = createCanonicalImageCache({ decode });
     try {
-      // Prime the size without decoding: a frame the reuse check cannot serve still needs bytes, so
-      // the first ensure caches the size and decodes; the second is the one that must stop.
-      await cache.ensure([descriptor({ id: 'first', frame: { x: 0, y: 0, width: 1, height: 1 } })], sized(10, 10), { sessionKey: 's' });
-      const decodes = decode.mock.calls.length;
-      const disposing = async () => {
-        cache.dispose();
-        return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
-      };
-      const result = await cache.ensure([descriptor({ id: 'second', assetId: 'asset:1', frame: { x: 0, y: 0, width: 2, height: 2 } })], disposing, { sessionKey: 's' });
-      expect(result.status).toBe('refused');
-      expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
-      expect(decode.mock.calls.length).toBe(decodes); // no decode was started
+      await cache.ensure([descriptor({ orientation: 6 })], sized(10, 10), { sessionKey: 's' });
+      expect(probe.close).toHaveBeenCalledTimes(1);
     } finally {
       cache.dispose();
     }
