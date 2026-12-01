@@ -32,12 +32,11 @@ export async function mountKonvaShell({
   theme,
   inlineEdit = null,
 } = {}) {
-  const rulersEnabled = showRulers;
   localStorage.removeItem('stagecraft.general');
   const ownerKey = {};
   const policyKey = {};
   const shellProps = {
-    scene, revision: 0, ownerKey, policyKey, selectionId, zoom, ...(rulersEnabled === undefined ? {} : { showRulers: rulersEnabled }), canMove: () => true, canRotate: () => true,
+    scene, revision: 0, ownerKey, policyKey, selectionId, zoom, showRulers, canMove: () => true, canRotate: () => true,
     onSelect, onMove, inlineEdit,
   };
   function CountedShell(props) {
@@ -63,7 +62,7 @@ export async function mountKonvaShell({
   return {
     ...view,
     scene,
-    showRulers: rulersEnabled ?? true,
+    showRulers,
     viewport,
     canvas,
     stage,

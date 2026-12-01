@@ -58,8 +58,8 @@ export default function KonvaSurfaceShell({
 }) {
   const viewportRef = useRef(null);
   const [viewportSize, setViewportSize] = useState(null);
-  const [defaultShowRulers] = useState(() => showRulersOverride === undefined ? readGeneralSettings().showRulers : undefined);
-  const showRulers = showRulersOverride ?? defaultShowRulers;
+  const [settingShowRulers] = useState(() => readGeneralSettings().showRulers);
+  const showRulers = showRulersOverride ?? settingShowRulers;
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;

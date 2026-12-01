@@ -101,6 +101,8 @@ describe('Konva canvas rulers', () => {
     try {
       await waitFor(() => expect(consumer.container.querySelector('[data-konva-scroll-viewport]')).toBeTruthy());
       expect(consumer.container.querySelector('[data-konva-ruler]')).toBeNull();
+      consumer.rerender(<EditorProvider editor={editor}><PresentationEditor surface="konva" showRulers={undefined} showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+      await waitFor(() => expect(consumer.container.querySelector('[data-konva-ruler="horizontal"]')).toBeTruthy());
     } finally {
       act(() => editor.dispose());
       consumer.unmount();
