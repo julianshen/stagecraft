@@ -8,7 +8,7 @@ export default function LayoutMenu({ current, onPick }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className={`select${open ? ' open' : ''}`} aria-haspopup="menu" aria-expanded={open}>
+        <button className={`select h-[var(--sc-control-h)] rounded-md border border-transparent px-1.5 text-[12px] font-medium text-secondary-foreground outline-none transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring${open ? ' open bg-accent' : ''}`} aria-haspopup="menu" aria-expanded={open}>
           <Icon name="template" size={13} /> <span className="tb-select-value">{LAYOUT_LABELS[current] || 'Blank'}</span> <Icon name="chevron-down" size={11} className="chev" />
         </button>
       </PopoverTrigger>

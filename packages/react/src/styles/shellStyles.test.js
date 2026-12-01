@@ -179,10 +179,12 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // density scale still has one source; the remaining chrome keeps using --ctrl-h directly.
     const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
     expect(tokens).toContain('--sc-control-h: var(--ctrl-h, 26px)');
+    // The toolbar's layout/theme pickers take their height from the same token through utilities.
+    expect(readFileSync('packages/react/src/components/editor/menus/LayoutMenu.jsx', 'utf8')).toContain('h-[var(--sc-control-h)]');
     for (const file of ['button.jsx', 'input.jsx', 'toggle.jsx']) {
       expect(readFileSync(`packages/react/src/ui/${file}`, 'utf8'), `${file} must use the density token`).toContain('var(--sc-control-h)');
     }
-    for (const sel of ['.stagecraft-editor .select', '.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
+    for (const sel of ['.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
       expectBody(sel, 'var(--ctrl-h)');
     }
     for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]', '.stagecraft-editor .cell-input']) {

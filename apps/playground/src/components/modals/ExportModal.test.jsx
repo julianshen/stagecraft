@@ -265,7 +265,7 @@ describe('ExportModal — PDF export (pdf-export)', () => {
 describe('ExportModal — honest options (A2)', () => {
   it('shows what will actually be exported, not an invented size or time', () => {
     const { container, getByLabelText } = render(<ExportModal deck={deck} onClose={vi.fn()} />);
-    const foot = container.querySelector('.modal-foot');
+    const foot = document.querySelector('.modal-foot');
     expect(foot.textContent).not.toMatch(/MB|est \d/);
     expect(foot.textContent).toContain('PPTX · 2 slides');
     fireEvent.change(getByLabelText('Range to'), { target: { value: '1' } });

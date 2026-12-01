@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Button, IconButton, FieldRow, Select } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Button, FieldRow, Select } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { exportToPPTX } from '@stagecraft/pptx/lib/pptxExport.js';
 import { exportToPDF } from '../../lib/pdfExport.js';
@@ -94,13 +95,12 @@ export default function ExportModal({ onClose, deck }) {
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal medium" onClick={e => e.stopPropagation()}>
-        <div className="modal-head">
-          <h3>Export · {deck?.title || 'Presentation'}</h3>
-          <IconButton name="x" onClick={onClose}/>
-        </div>
-        <div className="modal-body">
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent size="md" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>Export · {deck?.title || 'Presentation'}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           <div role="radiogroup" aria-label="Export format">
             {opts.map(o => (
               <div
@@ -150,8 +150,8 @@ export default function ExportModal({ onClose, deck }) {
               </FieldRow>
             </div>
           </div>
-        </div>
-        <div className="modal-foot">
+        </DialogBody>
+        <DialogFooter>
           <span style={{ flex: 1, fontSize: 12, fontFamily: 'var(--f-mono)', color: error ? 'var(--danger)' : 'var(--ink-3)' }} role={error ? 'alert' : undefined}>
             {error || `${fmt.toUpperCase()} · ${count} ${count === 1 ? 'slide' : 'slides'}`}
           </span>
@@ -159,8 +159,8 @@ export default function ExportModal({ onClose, deck }) {
           <Button variant="accent" icon="download" onClick={handleExport} disabled={exporting}>
             {exporting ? 'Exporting…' : `Export ${fmt.toUpperCase()}`}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -3,6 +3,7 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { TEMPLATES } from '@stagecraft/core/data/deck.js';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 
 function TemplatePreview({ vibe }) {
   const styles = {
@@ -73,11 +74,11 @@ export default function TemplatePicker({ onClose, onPick }) {
   const shown = TEMPLATES.filter(t => (cat === 'All' || t.cat === cat) && (q === '' || t.name.toLowerCase().includes(q)));
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-head">
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent size="lg" aria-describedby={undefined}>
+        <DialogHeader>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-            <h3>Templates</h3>
+            <DialogTitle>Templates</DialogTitle>
             <span style={{ fontFamily: 'var(--f-mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>{shown.length} · of {TEMPLATES.length}</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -88,8 +89,8 @@ export default function TemplatePicker({ onClose, onPick }) {
             </div>
             <IconButton name="x" onClick={onClose}/>
           </div>
-        </div>
-        <div className="modal-body" style={{ padding: '16px 20px' }}>
+        </DialogHeader>
+        <DialogBody>
           <div className="tmpl-filter">
             {cats.map(c => (
               <button key={c} className={`chip ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>{c}</button>
@@ -120,13 +121,13 @@ export default function TemplatePicker({ onClose, onPick }) {
               No templates match “{trimmed}”.
             </div>
           )}
-        </div>
-        <div className="modal-foot">
+        </DialogBody>
+        <DialogFooter>
           <span style={{ flex: 1, fontSize: 12, color: 'var(--ink-3)' }}>Templates are fully editable. Swap theme tokens any time.</span>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="accent" onClick={onClose}>Create deck</Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
