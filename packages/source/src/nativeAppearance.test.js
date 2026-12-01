@@ -1717,7 +1717,7 @@ describe('picture appearance projection', () => {
     expect(imageObject(jpegSession)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
   });
 
-  it('refuses rotWithShape="0" on a rotated picture and admits it on an upright one', async () => {
+  it('refuses rotWithShape="0" on a rotated picture and admits the flag on an upright one', async () => {
     // rotWithShape="0" means PowerPoint keeps the picture upright inside a rotated frame; the painter
     // rotates it with the frame, so the proof only admits it when there is no rotation to disagree on.
     const rotated = await pictureFixture(picture({ xfrmAttrs: ' rot="1620000"', blipFillAttrs: ' rotWithShape="0"' }));
@@ -1726,6 +1726,15 @@ describe('picture appearance projection', () => {
     expect(imageObject(upright)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
     const rotatedDefault = await pictureFixture(picture({ xfrmAttrs: ' rot="1620000"' }));
     expect(imageObject(rotatedDefault)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
+  });
+
+  it('admits rotWithShape="1" on a rotated picture, the flag PowerPoint writes by default', async () => {
+    // Refusing the attribute outright on a rotation would refuse essentially every rotated native
+    // picture; only the "0" value disagrees with what the painter does.
+    const rotated = await pictureFixture(picture({ xfrmAttrs: ' rot="1620000"', blipFillAttrs: ' rotWithShape="1"' }));
+    const pictureObject = imageObject(rotated);
+    expect(pictureObject?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
+    expect(isNativeImageAppearanceValid(pictureObject)).toBe(true);
   });
 
   it('refuses a picture that inherits its frame from a placeholder', async () => {
