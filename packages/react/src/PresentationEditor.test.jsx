@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createEditor } from '@stagecraft/core';
 import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
@@ -447,6 +447,57 @@ describe('canvas gestures and focus', () => {
     expect(target.releasePointerCapture).toHaveBeenCalledTimes(owns ? 1 : 0);
     vi.unstubAllGlobals();
   });
+  describe('geometry guards', () => {
+    // The geometry set is the active slide's; these cases pin the two guards that consume it. The
+    // command layer refuses the same writes, so the discriminating observable is the editor taking
+    // the gesture at all (preventDefault), not the document revision.
+    const notMovable = { ...object('o'), extensions: {} };
+    const variants = [
+      { name: 'a non-movable object', props: {}, objects: [notMovable], movable: false },
+      { name: 'a denied object-geometry policy', props: { readOnly: true }, objects: [object('o')], movable: false },
+      { name: 'a movable object', props: {}, objects: [object('o')], movable: true },
+    ];
+
+    it.each(variants)('decides whether an SVG pointer press starts a gesture on $name', ({ props, objects, movable }) => {
+      vi.stubGlobal('PointerEvent', MouseEvent);
+      const { editor } = mount(props, objects);
+      const target = screen.getByLabelText('Select object o');
+      target.ownerSVGElement.getBoundingClientRect = () => ({ width: 960, height: 540, left: 0, top: 0 });
+      target.setPointerCapture = vi.fn();
+      const press = createEvent.pointerDown(target, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+      fireEvent(target, press);
+      expect(press.defaultPrevented).toBe(movable);
+      expect(target.setPointerCapture).toHaveBeenCalledTimes(movable ? 1 : 0);
+      if (!movable) {
+        const canvas = screen.getByLabelText('Slide canvas');
+        fireEvent.pointerMove(canvas, { clientX: 40, clientY: 50, pointerId: 1 });
+        fireEvent.pointerUp(canvas, { pointerId: 1 });
+        expect(editor.getSnapshot().revision).toBe(0);
+        expect(editor.getSnapshot().document.slides[0].objects[0].geometry).toMatchObject({ x: 100, y: 200 });
+      }
+      vi.unstubAllGlobals();
+    });
+
+    it.each(variants)('decides whether an arrow key nudges $name', ({ props, objects, movable }) => {
+      const { editor } = mount(props, objects);
+      select('o');
+      const canvas = screen.getByLabelText('Slide canvas');
+      const nudge = createEvent.keyDown(canvas, { key: 'ArrowRight' });
+      fireEvent(canvas, nudge);
+      const shifted = createEvent.keyDown(canvas, { key: 'ArrowDown', shiftKey: true });
+      fireEvent(canvas, shifted);
+      expect(nudge.defaultPrevented || shifted.defaultPrevented).toBe(movable);
+      if (movable) {
+        // Right by 1pt, then shift+Down by 10pt: one command each.
+        expect(editor.getSnapshot().revision).toBe(2);
+        expect(editor.getSnapshot().document.slides[0].objects[0].geometry).toMatchObject({ x: 100 + 12700, y: 200 + 10 * 12700 });
+      } else {
+        expect(editor.getSnapshot().revision).toBe(0);
+        expect(editor.getSnapshot().document.slides[0].objects[0].geometry).toMatchObject({ x: 100, y: 200 });
+      }
+    });
+  });
+
   it('previews pointer movement and commits once; cancel discards', () => {
     const {
       editor
