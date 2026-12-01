@@ -19,6 +19,7 @@ import {
 import { NS, attr, attrs, child, children, is, locate, xmlPart } from './xml.js';
 import { readPptxColorMap, readPptxColorScheme, resolvePptxColor, resolvePptxSchemeColor } from './pptxColor.js';
 import { jpegOrientation, pngHasOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 
 const FILL_TAGS = ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'];
 const DEFAULT_COLOR_MAP = { bg1: 'lt1', tx1: 'dk1', bg2: 'lt2', tx2: 'dk2' };
@@ -775,6 +776,11 @@ async function projectPicture(document, object, load, previews, assetsById, orie
   const bytes = preview.bytes;
   const format = imageFormatForContentType(preview.contentType);
   if (!format) return;
+  // Sniffing only reads the signature. A picture whose header carries no size (a signature followed
+  // by junk, or a JPEG with no SOF) cannot be decoded to a region, so it is not provable. Bytes whose
+  // header parses but whose pixel data is corrupt are refused later, at the decode gate
+  // (image-decode-failed in the renderer's image cache).
+  if (!imageBytesSize(bytes)) return;
   const extension = /\.([a-z0-9]+)$/i.exec(asset.source.part)?.[1];
   if (extension && imageFormatForExtension(extension) !== format) return;
   const crop = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -794,6 +800,10 @@ async function projectPicture(document, object, load, previews, assetsById, orie
   const flipH = flipped('flipH');
   const flipV = flipped('flipV');
   if (flipH === undefined || flipV === undefined) return;
+  // rotWithShape="0" keeps the picture upright inside a rotated frame; the painter rotates it with
+  // the frame, so the proof only admits the flag when there is no rotation to disagree on.
+  const rotWithShape = blipFill.getAttribute('rotWithShape');
+  if (rotWithShape != null && onOff(rotWithShape) === false && (object.geometry?.rotation ?? 0) !== 0) return;
   // The stored raster is the oracle: PowerPoint ignores EXIF on embedded pictures, so the proof
   // records the orientation and the paint path must decode without applying it.
   const orientation = format === 'jpeg' ? orientationOf(asset) : 1;

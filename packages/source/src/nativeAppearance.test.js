@@ -1522,9 +1522,9 @@ describe('picture appearance projection', () => {
   const PNG = pngBytes(2, 2);
   // sniffImage wants the end-of-image marker; jpegBytes leaves it to the caller.
   const JPEG = new Uint8Array([...jpegBytes(2, 2), 0xff, 0xd9]);
-  const picture = ({ id = 2, xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
+  const picture = ({ id = 2, xfrm = '<a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1371600"/>', xfrmAttrs = '', blipFillAttrs = '', blipAttrs = 'r:embed="rId2"', blipKids = '', fill = '<a:stretch><a:fillRect/></a:stretch>', spPrExtra = '', descr = 'A picture', prst = 'rect', extra = '' } = {}) =>
     `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
-    + `<p:blipFill><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
+    + `<p:blipFill${blipFillAttrs}><a:blip ${blipAttrs}>${blipKids}</a:blip>${fill}</p:blipFill>`
     + `<p:spPr><a:xfrm${xfrmAttrs}>${xfrm}</a:xfrm><a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${extra}</p:pic>`;
   const pictureFixture = async (picXml, { media = { 'image1.png': PNG }, rel = [['rId2', 'image', '../media/image1.png']] } = {}) =>
     openFixture(`<p:sld ${NS}>${tree(picXml)}</p:sld>`, { media, slides: [{ xml: `<p:sld ${NS}>${tree(picXml)}</p:sld>`, extraRels: rel }] });
@@ -1701,6 +1701,29 @@ describe('picture appearance projection', () => {
     const twice = picture({ id: 2, blipAttrs: 'r:embed="rId3"' }) + picture({ id: 3, blipAttrs: 'r:embed="rId3"', xfrm: '<a:off x="0" y="0"/><a:ext cx="1828800" cy="1371600"/>' });
     const repeated = await pictureFixture(twice, { media: { 'image2.jpg': rotated }, rel: [['rId3', 'image', '../media/image2.jpg']] });
     expect(repeated.document.slides[0].objects.filter(object => object.type === 'image').map(object => object.extensions.pptxImage.orientation)).toEqual([6, 6]);
+  });
+
+  it('refuses bytes that only sniff: a signature with junk, and a JPEG with no frame header', async () => {
+    // Coordination fixture 11: the PNG signature then junk. sniffImage admits it on the signature,
+    // but there is no IHDR, so the bytes carry no size and the picture cannot be painted.
+    const signatureJunk = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const pngSession = await pictureFixture(picture(), { media: { 'image1.png': signatureJunk } });
+    expect(imageObject(pngSession)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+    // The JPEG equivalent: SOI and an APP0 segment, then EOI with no SOF anywhere.
+    const noFrame = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xd9]);
+    const jpegSession = await pictureFixture(picture(), { media: { 'image1.jpg': noFrame }, rel: [['rId2', 'image', '../media/image1.jpg']] });
+    expect(imageObject(jpegSession)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+  });
+
+  it('refuses rotWithShape="0" on a rotated picture and admits it on an upright one', async () => {
+    // rotWithShape="0" means PowerPoint keeps the picture upright inside a rotated frame; the painter
+    // rotates it with the frame, so the proof only admits it when there is no rotation to disagree on.
+    const rotated = await pictureFixture(picture({ xfrmAttrs: ' rot="1620000"', blipFillAttrs: ' rotWithShape="0"' }));
+    expect(imageObject(rotated)?.extensions?.stagecraftNativeAppearance ?? null).toBeNull();
+    const upright = await pictureFixture(picture({ blipFillAttrs: ' rotWithShape="0"' }));
+    expect(imageObject(upright)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
+    const rotatedDefault = await pictureFixture(picture({ xfrmAttrs: ' rot="1620000"' }));
+    expect(imageObject(rotatedDefault)?.extensions?.stagecraftNativeAppearance ?? null).toBeTruthy();
   });
 
   it('refuses a picture that inherits its frame from a placeholder', async () => {
