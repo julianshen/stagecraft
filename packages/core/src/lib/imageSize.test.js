@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dataImageSize, imageBytesSize, uprightImageSize } from './imageSize.js';
+import { dataImageSize, imageBytesSize } from './imageSize.js';
 import { exifJpeg, jpegBytes as jpeg, pngBytes as png } from '../../../../tests/helpers/imageBytes.js';
 
 const url = (mime, bytes) => `data:${mime};base64,${btoa(String.fromCharCode(...bytes))}`;
@@ -161,15 +161,3 @@ describe('imageBytesSize', () => {
   });
 });
 
-describe('uprightImageSize', () => {
-  it('swaps dimensions for EXIF orientations 5–8 and preserves all other sizes', () => {
-    for (const orientation of [1, 2, 3, 4]) {
-      expect(uprightImageSize(exifJpeg(orientation, { w: 40, h: 30 }))).toEqual({ w: 40, h: 30 });
-    }
-    for (const orientation of [5, 6, 7, 8]) {
-      expect(uprightImageSize(exifJpeg(orientation, { w: 40, h: 30 }))).toEqual({ w: 30, h: 40 });
-    }
-    expect(uprightImageSize(png(90, 160))).toEqual({ w: 90, h: 160 });
-    expect(uprightImageSize(new Uint8Array([1, 2, 3]))).toBeNull();
-  });
-});

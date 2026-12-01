@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { jpegOrientation, clearOrientation, uprightSlides } from './imageOrientation.js';
+import { jpegOrientation, clearOrientation, uprightJpegBytes, uprightSlides } from './imageOrientation.js';
+import { imageBytesSize } from './imageSize.js';
 import { exifJpeg } from '../../../../tests/helpers/imageBytes.js';
 
 const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
@@ -78,6 +79,34 @@ describe('clearOrientation', () => {
     for (const url of [dataUrl(exifJpeg(1)), dataUrl([0x89, ...ascii('PNG')], 'image/png'), 'data:image/jpeg;base64,%%%']) {
       expect(clearOrientation(url)).toBe(url);
     }
+  });
+});
+
+describe('uprightJpegBytes', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('normalizes a rotated JPEG byte array and preserves already-upright bytes', async () => {
+    const source = exifJpeg(6, { w: 40, h: 30 });
+    const untouched = exifJpeg(1, { w: 40, h: 30 });
+    expect(await uprightJpegBytes(untouched)).toBe(untouched);
+
+    vi.stubGlobal('createImageBitmap', vi.fn(async (blob) => {
+      const [width, height] = blob.size === 321 ? [1, 2] : [30, 40];
+      return { width, height, close: vi.fn() };
+    }));
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag => {
+      if (tag !== 'canvas') return createElement(tag);
+      const canvas = {
+        width: 0, height: 0,
+        getContext: () => ({ drawImage: vi.fn(), transform: vi.fn() }),
+        toBlob: vi.fn((callback) => callback(new Blob([exifJpeg(1, { w: 30, h: 40 })], { type: 'image/jpeg' }))),
+      };
+      return canvas;
+    }));
+    const normalized = await uprightJpegBytes(source);
+    expect(jpegOrientation(normalized)).toBe(1);
+    expect(imageBytesSize(normalized)).toEqual({ w: 30, h: 40 });
   });
 });
 
