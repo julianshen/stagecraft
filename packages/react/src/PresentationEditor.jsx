@@ -33,6 +33,7 @@ export {
   createPresentationPluginRegistry,
 } from './presentationPlugins.jsx';
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
+import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
 const Context = createContext(null);
@@ -40,8 +41,6 @@ const editorPanelRefs = new WeakMap();
 const PT = 12700;
 /** EMU → points as an input string (two decimals); undefined → ''. */
 const emuToPt = emu => (emu === undefined ? '' : String(Math.round((emu / PT) * 100) / 100));
-const authored = object => object?.extensions?.stagecraftAuthored === true;
-const geometryEligible = object => !!object && ['text', 'shape', 'table', 'image', 'chart'].includes(object.type) && !!object.geometry && (authored(object) || object.extensions?.editableGeometry === true);
 const singleEditableTextRun = object => {
   const paragraphs = object?.text?.paragraphs;
   const paragraph = paragraphs?.length === 1 ? paragraphs[0] : null;
@@ -998,6 +997,7 @@ export function PresentationCanvas({
     lastOutcomeRef = useRef(null);
 
   const canMoveGeometry = ui.can('object-geometry');
+  const movableIds = useMemo(() => movableObjectIds(ui.activeSlide, canMoveGeometry), [ui.activeSlide, canMoveGeometry]);
   const ownerKey = useMemo(() => ({}), [ui.editor, ui.source]);
   const policyKey = useMemo(() => ({}), [ui.readOnly, ui.source, canMoveGeometry]);
 
@@ -1377,7 +1377,8 @@ export function PresentationCanvas({
     event.stopPropagation();
     event.currentTarget.closest('[aria-label="Slide canvas"]')?.focus();
     ui.selectObject(object.id);
-    if (event.button !== 0 || !ui.can('object-geometry') || !geometryEligible(object) || (resize && !pointerResizeEligible(object))) return;
+    // The set is the active slide's, and every rendered object comes from that slide.
+    if (event.button !== 0 || !movableIds.has(object.id) || (resize && !pointerResizeEligible(object))) return;
     const svg = event.currentTarget.ownerSVGElement,
       width = svg.getBoundingClientRect().width;
     if (!(width > 0)) return;
@@ -1458,7 +1459,7 @@ export function PresentationCanvas({
       ArrowUp: [0, -1],
       ArrowDown: [0, 1]
     }[event.key];
-    if (direction && selectedIsTopLevel && geometryEligible(ui.selectedObject) && ui.can('object-geometry')) {
+    if (direction && selectedIsTopLevel && movableIds.has(ui.selectedObject.id)) {
       event.preventDefault();
       const g = ui.selectedObject.geometry,
         step = PT * (event.shiftKey ? 10 : 1);
@@ -1582,10 +1583,7 @@ export function PresentationCanvas({
         selectionId={ui.selection.objectId}
         zoom={ui.zoom}
         readOnly={ui.readOnly}
-        canMove={node => {
-          const object = findObjectInSlide(ui.activeSlide, node.id);
-          return ui.can('object-geometry') && geometryEligible(object);
-        }}
+        canMove={node => movableIds.has(node.id)}
         canRotate={() => !isOdpDoc}
         isGestureActiveRef={konvaGestureActiveRef}
         fontEpochBump={fontState.epoch}

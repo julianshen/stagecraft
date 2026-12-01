@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
-import { expectedStageLayout, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, fakeDisplayRatio, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import '../PresentationEditor.css';
 import '../styles/main.css';
@@ -197,8 +197,7 @@ describe('Konva canvas rulers', () => {
   });
 
   it('keeps every rotated vertical label fully inside the rail at DPR 2', async () => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+    const displayRatio = fakeDisplayRatio(2);
     const scene = { ...makeScene(), width: 1920, height: 1080 };
     const view = await mount({ zoom: 200, width: 700, height: 2400, scene });
     try {
@@ -215,8 +214,7 @@ describe('Konva canvas rulers', () => {
       }
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
@@ -285,8 +283,7 @@ describe('Konva canvas rulers', () => {
   });
 
   it.each([1, 2])('uses a one-device-pixel tick at DPR %i', async dpr => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: dpr });
+    const displayRatio = fakeDisplayRatio(dpr);
     const view = await mount();
     try {
       const tick = view.container.querySelector('[data-ruler-x="100"]');
@@ -304,8 +301,34 @@ describe('Konva canvas rulers', () => {
       );
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
+    }
+  });
+
+  it('asks the browser for a dark colour scheme at the theme root, so every scroller and control follows', async () => {
+    const light = await mount();
+    try {
+      expect(getComputedStyle(light.container.querySelector('.stagecraft-editor')).colorScheme).toBe('light');
+      expect(getComputedStyle(light.viewport).colorScheme).toBe('light');
+    } finally {
+      light.unmount();
+    }
+
+    const dark = await mount({ theme: 'dark' });
+    try {
+      expect(getComputedStyle(dark.container.querySelector('.stagecraft-editor')).colorScheme).toBe('dark');
+      // Inherited, so the canvas scroller and any native control inside the editor follow without a
+      // rule of their own. The select stands in for the editor's own inputs and pickers.
+      expect(getComputedStyle(dark.viewport).colorScheme).toBe('dark');
+      const nativeControl = document.createElement('select');
+      dark.container.querySelector('.stagecraft-editor').append(nativeControl);
+      try {
+        expect(getComputedStyle(nativeControl).colorScheme).toBe('dark');
+      } finally {
+        nativeControl.remove();
+      }
+    } finally {
+      dark.unmount();
     }
   });
 
@@ -370,36 +393,23 @@ describe('Konva canvas rulers', () => {
   });
 
   it('updates tick pixel snapping when the display DPR changes', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    const previousMatchMedia = window.matchMedia;
-    let listener;
-    window.devicePixelRatio = 1;
-    window.matchMedia = vi.fn(query => ({
-      media: query,
-      matches: true,
-      addEventListener: (_type, callback) => { listener = callback; },
-      removeEventListener: (_type, callback) => { if (listener === callback) listener = null; },
-    }));
+    const displayRatio = fakeDisplayRatio(1);
     const view = await mount();
     try {
       expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
-      window.devicePixelRatio = 2;
-      act(() => listener());
+      act(() => displayRatio.set(2));
       await waitFor(() => {
         expect(view.container.querySelector('[data-konva-rulers]').style.getPropertyValue('--konva-ruler-pixel-scale')).toBe('0.5');
         expect(window.matchMedia).toHaveBeenLastCalledWith('(resolution: 2dppx)');
       });
     } finally {
       view.unmount();
-      window.matchMedia = previousMatchMedia;
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
-  it.each([1, 1.5, 2])('keeps tick offsets on the slide-relative device grid at DPR %s', async ratio => {
-    const descriptor = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: ratio });
+  it.each([1, 1.5, 2])('keeps tick positions on the device grid relative to the rail at DPR %s', async ratio => {
+    const displayRatio = fakeDisplayRatio(ratio);
     const view = await mount({ zoom: 133, showRulers: true });
     try {
       const canvasRect = view.stage.container().getBoundingClientRect();
@@ -412,35 +422,66 @@ describe('Konva canvas rulers', () => {
       }
     } finally {
       view.unmount();
-      if (descriptor) Object.defineProperty(window, 'devicePixelRatio', descriptor);
-      else delete window.devicePixelRatio;
+      displayRatio.restore();
     }
   });
 
-  it('keeps tick offsets from the slide origin on device pixels at fractional zoom and centred origin', async () => {
-    const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
-    const view = await mount({ zoom: 133, width: 1401, height: 1001 });
+  it('keeps a constant vertical label-to-tick gap regardless of the digit count', async () => {
+    const scene = { ...makeScene(), width: 1920, height: 1080 };
+    const view = await mount({ zoom: 100, width: 700, height: 600, scene });
     try {
-      const layout = expectedStageLayout(view.container, view.scene, 133, true);
-      const tick = [...view.container.querySelectorAll('[data-ruler-x]')].find(element => (
-        Number(element.dataset.rulerX) * layout.scale * 1.5 % 1 !== 0
-      ));
-      expect(tick).toBeTruthy();
-      const ratio = 1.5;
-      expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
-      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
-      const slideOrigin = track.getBoundingClientRect().left + layout.paperLeft - layout.contentLeft;
-      const measuredOffset = tick.getBoundingClientRect().left - slideOrigin;
-      const expectedOffset = Math.round(Number(tick.dataset.rulerX) * layout.scale * ratio) / ratio;
-      expect(measuredOffset).toBeCloseTo(expectedOffset, 1);
-      expect(Math.abs(measuredOffset * ratio - Math.round(measuredOffset * ratio))).toBeLessThan(0.02);
-      const lineTransform = new DOMMatrixReadOnly(getComputedStyle(tick, '::before').transform);
-      expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
+      const labels = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-y .is-major .stagecraft-konva-ruler-label')];
+      expect(new Set(labels.map(label => label.textContent.length)).size).toBeGreaterThan(1);
+      const gaps = labels.map(label => {
+        const tick = label.closest('.stagecraft-konva-ruler-tick');
+        const tickRect = tick.getBoundingClientRect();
+        const lineWidth = parseFloat(getComputedStyle(tick, '::before').width);
+        return +(tickRect.right - lineWidth - label.getBoundingClientRect().right).toFixed(3);
+      });
+      expect(new Set(gaps.map(gap => Math.round(gap * 100))).size, JSON.stringify(gaps)).toBe(1);
+      expect(Math.min(...gaps)).toBeGreaterThan(0);
     } finally {
       view.unmount();
-      if (previousRatio) Object.defineProperty(window, 'devicePixelRatio', previousRatio);
-      else delete window.devicePixelRatio;
+    }
+  });
+
+  it.each([{ zoom: 25 }, { zoom: 133 }])(
+    'keeps every tick on the device grid relative to the rail at $zoom% zoom with a centred, fractional origin',
+    async ({ zoom }) => {
+      const displayRatio = fakeDisplayRatio(1.5);
+    const view = await mount({ zoom, width: 1401, height: 1001 });
+    try {
+      const ratio = 1.5;
+      const layout = expectedStageLayout(view.container, view.scene, zoom, true);
+      // The paper is centred, so its origin is not on the device grid: snapping the offset alone
+      // would leave every tick off the rail's grid by the origin's remainder.
+      expect(layout.paperLeft % (1 / ratio)).not.toBe(0);
+      const track = view.container.querySelector('.stagecraft-konva-ruler-track-x');
+      const trackRect = track.getBoundingClientRect();
+      const ticks = [...view.container.querySelectorAll('[data-ruler-x]')];
+      expect(ticks.length).toBeGreaterThan(2);
+      for (const element of ticks) {
+        const position = (element.getBoundingClientRect().left - trackRect.left) * ratio;
+        expect(Math.abs(position - Math.round(position)), `tick ${element.dataset.rulerX}`).toBeLessThan(0.02);
+        const lineTransform = new DOMMatrixReadOnly(getComputedStyle(element, '::before').transform);
+        expect(lineTransform.a * ratio).toBeCloseTo(1, 5);
+      }
+      // Against the painted slide origin (the paper rect, positioned from the same value the ticks
+      // use) every snapped tick can only be half a device pixel off, because one rounding is applied
+      // to the whole position. Rounding the origin and the offset separately stacks two roundings.
+      // This is the rail-relative grid; the rail's own screen position is the host's business.
+      const paperRect = view.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
+      for (const element of ticks) {
+        const measuredOffset = element.getBoundingClientRect().left - paperRect.left;
+        const continuousOffset = Number(element.dataset.rulerX) * layout.scale;
+        expect(
+          Math.abs((measuredOffset - continuousOffset) * ratio),
+          `tick ${element.dataset.rulerX} residual`,
+        ).toBeLessThanOrEqual(0.5 + 0.01);
+      }
+    } finally {
+      view.unmount();
+      displayRatio.restore();
     }
   });
 });

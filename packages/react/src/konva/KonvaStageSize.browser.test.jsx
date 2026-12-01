@@ -203,6 +203,28 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
+  it('sizes the stage to the whole viewport when rulers are off', async () => {
+    const view = await mountShell({ zoom: 100, width: 480, height: 320, showRulers: false });
+    try {
+      await waitFor(() => {
+        expect(view.stage.width()).toBe(view.viewport.clientWidth);
+        expect(view.stage.height()).toBe(view.viewport.clientHeight);
+      });
+      // Rulers reserve a 32px gutter on both axes of the same host; off, the stage gets all of it.
+      const stageViewportRect = stageViewport(view.container).getBoundingClientRect();
+      const viewportRect = view.viewport.getBoundingClientRect();
+      expect(stageViewportRect.left).toBe(viewportRect.left);
+      expect(stageViewportRect.top).toBe(viewportRect.top);
+      const paperRect = view.container.querySelector('.stagecraft-konva-paper-rect').getBoundingClientRect();
+      expect(paperRect.left).toBe(viewportRect.left);
+      expect(paperRect.top).toBe(viewportRect.top);
+      expect(view.container.querySelector('[data-konva-ruler]')).toBeNull();
+      expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('centres a slide smaller than its viewport at fit zoom', async () => {
     const view = await mountShell({ zoom: 25, width: 640, height: 420 });
     try {

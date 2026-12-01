@@ -9,7 +9,7 @@ import { PresentationEditor, PresentationToolbar, usePresentationEditor } from '
 import { buildCanonicalScene, canonicalInlineTextMetrics, layoutCanonicalTextBody, resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
-import { expectedStageLayout, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas, waitForStableCount } from '../../test/browserTestUtils.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import '../PresentationEditor.css';
 
@@ -1542,12 +1542,41 @@ describe('Konva inline text editing', () => {
     }
   });
 
+  it('re-measures the one-device-pixel inline baseline inset when the display DPR changes', async () => {
+    const ratio = fakeDisplayRatio(1);
+    const scene = buildCanonicalScene(makeEditor({}).getSnapshot().document, 'slide-1').scene;
+    const node = scene.nodes[0];
+    const inlineEdit = { objectId: node.id, runId: node.textIds[0].runIds[0], draft: node.paint.text.body.paragraphs[0].runs[0].text };
+    const shell = props => <div style={{ width: 1000, height: 760 }}><KonvaSurfaceShell
+      scene={scene} revision={0} ownerKey="dpr-inset" policyKey="dpr-inset" selectionId={null}
+      zoom={100} onUseSvg={() => {}} onSelect={() => {}} {...props}
+    /></div>;
+    const view = render(shell({ inlineEdit }));
+    try {
+      const editor = await screen.findByRole('textbox', { name: 'Edit text' });
+      let atOneDevicePixel;
+      await waitFor(() => {
+        atOneDevicePixel = parseFloat(getComputedStyle(editor).paddingTop);
+        expect(atOneDevicePixel).toBeGreaterThan(0);
+      });
+      // The inset is 1/dpr, so moving the window to a DPR 2 display must re-measure it 0.5 px smaller.
+      act(() => ratio.set(2));
+      await waitFor(() => expect(parseFloat(getComputedStyle(editor).paddingTop)).toBeCloseTo(atOneDevicePixel - 0.5, 3));
+    } finally {
+      view.unmount();
+      ratio.restore();
+    }
+  });
+
   it('does not render the Konva stage when typing into a 256-object slide', async () => {
     const view = await mount({ objectCount: 256 });
     try {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select object text-1' }), { key: 'Enter' });
       const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-      await new Promise(resolve => setTimeout(resolve, 80));
+      // Wait for the render count itself to stop moving rather than for a guessed 80 ms: opening the
+      // editor re-renders the shell, and any commit still in flight must land before the probe is
+      // zeroed or it would be attributed to typing.
+      await waitForStableCount(() => stageRenderProbe.renders);
       stageRenderProbe.renders = 0;
       fireEvent.change(editor, { target: { value: 'a longer draft that exercises many keystrokes' } });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

@@ -66,6 +66,7 @@ export default defineConfig({
         'packages/core/src/lib/deckUtils.js',
         'packages/react/src/lib/generalSettings.js',
         'packages/react/src/lib/useDevicePixelRatio.js',
+        'packages/react/src/lib/objectPolicy.js',
         'apps/playground/src/lib/exportSettings.js',
         'packages/react/src/lib/storedSettings.js',
         'apps/playground/src/lib/aiDeck.js',
