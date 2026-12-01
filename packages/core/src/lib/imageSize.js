@@ -1,4 +1,3 @@
-import { jpegOrientation } from './imageOrientation.js';
 
 // An embedded image's natural pixel size, read from its data-URL header — no
 // decode, no DOM, so the PPTX export can size a `cover`/`contain` picture the
@@ -157,13 +156,6 @@ function sizeOf(b) {
 export function imageBytesSize(bytes) {
   if (!(bytes instanceof Uint8Array)) return null;
   return validSize(sizeOf(bytes));
-}
-
-/** `{ w, h }` in pixels after applying JPEG EXIF orientation, else null. */
-export function uprightImageSize(bytes) {
-  const size = imageBytesSize(bytes);
-  if (!size) return null;
-  return jpegOrientation(bytes) >= 5 ? { w: size.h, h: size.w } : size;
 }
 
 /** `{ w, h }` in pixels for a data-URL image (formats above), else null. */

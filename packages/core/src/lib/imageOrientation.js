@@ -160,6 +160,21 @@ async function upright(src, browserTurns) {
   }
 }
 
+/**
+ * Re-encode a rotated JPEG byte array with its displayed orientation baked
+ * into the pixels. PowerPoint ignores EXIF orientation on embedded pictures.
+ * Non-JPEG and already-upright inputs are returned by identity.
+ */
+export async function uprightJpegBytes(bytes) {
+  if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected JPEG bytes');
+  const info = scanJpeg(bytes);
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || info.orientation === 1) return bytes;
+  const src = `data:image/jpeg;base64,${encode(bytes)}`;
+  const result = jpegBytes(await upright(src, honoursOrientation));
+  if (!result || scanJpeg(result.bytes).orientation !== 1) throw new Error('Could not normalize JPEG orientation');
+  return result.bytes;
+}
+
 /** The slides with every rotated JPEG picture upright (copies); the same array when there are none. */
 export async function uprightSlides(slides) {
   const isImage = (el) => el?.type === 'image' && typeof el.src === 'string';

@@ -34,7 +34,7 @@ export {
 } from './presentationPlugins.jsx';
 import { findObjectInSlide, isParagraphFormatValue } from '@stagecraft/core/document';
 import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy.js';
-import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
 import { uprightImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
 import './PresentationEditor.css';
@@ -44,17 +44,17 @@ const PT = 12700;
 const IMAGE_FRAME_MAX_WIDTH_PT = 240;
 const IMAGE_FRAME_MAX_HEIGHT_PT = 180;
 function imageFrameSize(bytes) {
-  const dimensions = uprightImageSize(bytes);
+  const dimensions = imageBytesSize(bytes);
   if (!dimensions) return { width: IMAGE_FRAME_MAX_WIDTH_PT * PT, height: IMAGE_FRAME_MAX_HEIGHT_PT * PT };
   const ratio = dimensions.w / dimensions.h;
   if (ratio >= IMAGE_FRAME_MAX_WIDTH_PT / IMAGE_FRAME_MAX_HEIGHT_PT) {
     return {
       width: IMAGE_FRAME_MAX_WIDTH_PT * PT,
-      height: Math.max(1, Math.round((IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT)),
+      height: Math.max(PT, Math.round((IMAGE_FRAME_MAX_WIDTH_PT / ratio) * PT)),
     };
   }
   return {
-    width: Math.max(1, Math.round(IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT)),
+    width: Math.max(PT, Math.round(IMAGE_FRAME_MAX_HEIGHT_PT * ratio * PT)),
     height: IMAGE_FRAME_MAX_HEIGHT_PT * PT,
   };
 }
@@ -347,18 +347,20 @@ export function PresentationEditorProvider({
     if (ok) selectObjectAfterInsert(id);
     return ok;
   }
-  function addImage(bytes, contentType, alt, slideId = activeSlide?.id) {
+  async function addImage(bytes, contentType, alt, slideId = activeSlide?.id, shouldContinue = () => true) {
     if (!slideId || typeof source?.registerImage !== 'function' || !can('object-image')) return false;
     let registration = null;
     let commandSucceeded = false;
     try {
-      registration = source.registerImage({ bytes, contentType });
+      const storedBytes = contentType === 'image/jpeg' && jpegOrientation(bytes) !== 1 ? await uprightJpegBytes(bytes) : bytes;
+      if (!shouldContinue()) return false;
+      registration = source.registerImage({ bytes: storedBytes, contentType });
       const { assetId } = registration;
       const id = uuid();
       const object = {
         id,
         type: 'image',
-        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(bytes) },
+        geometry: { x: 72 * PT, y: 72 * PT, ...imageFrameSize(storedBytes) },
         extensions: { stagecraftAuthored: true },
         image: { assetId, ...(alt ? { alt: String(alt).slice(0, 512) } : {}) }
       };
@@ -652,7 +654,7 @@ export function PresentationToolbar({
       if (!contentType) throw new Error('Only PNG and JPEG images are supported.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (imageLifecycleRef.current !== token) return;
-      ui.addImage(bytes, contentType, file.name, token.slideId);
+      ui.addImage(bytes, contentType, file.name, token.slideId, () => imageLifecycleRef.current === token);
     } catch (reason) {
       if (imageLifecycleRef.current !== token) return;
       ui.reportError(reason);
@@ -705,7 +707,7 @@ export function PresentationToolbar({
   </header>;
 }
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-function ImagePreview({ assetId, alt, source }) {
+function ImagePreview({ assetId, alt, source, isAuthored }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     if (!assetId || typeof source?.getImage !== 'function' || typeof URL?.createObjectURL !== 'function') {
@@ -731,7 +733,7 @@ function ImagePreview({ assetId, alt, source }) {
   if (!url) {
     return <span className="stagecraft-presentation-placeholder">Image: {alt || assetId}</span>;
   }
-  return <img className="stagecraft-presentation-image" src={url} alt={alt || ''} />;
+  return <img className={`stagecraft-presentation-image${isAuthored ? ' is-authored' : ''}`} src={url} alt={alt || ''} />;
 }
 
 function formatNumberBullet(index, format) {
@@ -938,7 +940,7 @@ function Artwork({
                 : object.type === 'table' && object.table
                   ? <table className="stagecraft-presentation-table"><tbody>{object.table.rows.map(row => <tr key={row.id}>{row.cells.map(cell => <td key={cell.id}>{(cell.text?.paragraphs ?? []).map(p => <p key={p.id}>{p.runs.map(run => <span key={run.id} style={runStyle(run, scale)}>{run.text}</span>)}</p>)}</td>)}</tr>)}</tbody></table>
                   : object.type === 'image' && object.image
-                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} />
+                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} />
                     : object.type === 'chart' && object.chart
                       ? <PresentationChart chart={object.chart} />
                       : <span className="stagecraft-presentation-placeholder">Unsupported preview: {object.type}</span>}
