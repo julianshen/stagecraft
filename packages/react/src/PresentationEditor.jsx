@@ -194,10 +194,12 @@ export function PresentationEditorProvider({
   function can(capability) {
     return canIn({ source, locked, canonical, commandIds }, capability);
   }
-  imageInsertContextRef.current = { editor, source, locked, canonical, commandIds };
-  function canContinueImageInsert(expectedEditor, expectedSource, slideId) {
+  useLayoutEffect(() => {
+    imageInsertContextRef.current = { editor, source, locked, canonical, commandIds };
+  });
+  function canContinueImageInsert(expectedEditor, expectedSource, slideId, token) {
     const live = imageInsertContextRef.current;
-    return !!slideId && live?.editor === expectedEditor && live.source === expectedSource &&
+    return !!token && lifecycle.current === token && !!slideId && live?.editor === expectedEditor && live.source === expectedSource &&
       canIn(live, 'object-image') &&
       typeof live.source?.registerImage === 'function' &&
       live.editor.getSnapshot().document?.slides?.some(slide => slide.id === slideId);
@@ -367,12 +369,13 @@ export function PresentationEditorProvider({
     return ok;
   }
   async function addImage(bytes, contentType, alt, slideId = activeSlide?.id, shouldContinue = () => true) {
-    if (!canContinueImageInsert(editor, source, slideId)) return false;
+    const token = lifecycle.current;
+    if (!canContinueImageInsert(editor, source, slideId, token)) return false;
     let registration = null;
     let commandSucceeded = false;
     try {
       const storedBytes = contentType === 'image/jpeg' && jpegOrientation(bytes) !== 1 ? await uprightJpegBytes(bytes) : bytes;
-      if (!shouldContinue() || !canContinueImageInsert(editor, source, slideId)) return false;
+      if (!shouldContinue() || !canContinueImageInsert(editor, source, slideId, token)) return false;
       const liveSnapshot = imageInsertContextRef.current.editor.getSnapshot();
       registration = source.registerImage({ bytes: storedBytes, contentType });
       const { assetId } = registration;
