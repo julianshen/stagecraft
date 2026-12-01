@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
-import { menuRowClass } from '../../ui/menu-parts.jsx';
+import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -176,6 +176,25 @@ export function Menu({ items, style, onClose }) {
     return () => { if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true }); };
   }, []);
 
+  // Keep the menu inside the viewport: the caller positions it at the pointer, which near an edge would
+  // otherwise push the last rows (or the whole box) off-screen. The shift is state, not an imperative
+  // style write, so a later render cannot re-apply the caller's coordinates over it; it lands before
+  // paint, so there is no jump.
+  const [shift, setShift] = useState(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const box = node.getBoundingClientRect();
+    const margin = 8;
+    const deltaLeft = Math.min(0, window.innerWidth - margin - box.right);
+    const deltaTop = Math.min(0, window.innerHeight - margin - box.bottom);
+    if (deltaLeft === 0 && deltaTop === 0) return;
+    setShift({
+      left: (parseFloat(node.style.left) || node.offsetLeft || 0) + deltaLeft,
+      top: (parseFloat(node.style.top) || node.offsetTop || 0) + deltaTop,
+    });
+  }, []);
+
   const step = (from, delta) => {
     if (actionable.length === 0) return;
     const at = actionable.indexOf(from);
@@ -198,10 +217,10 @@ export function Menu({ items, style, onClose }) {
   return (
     <div
       ref={ref}
-      className="ctx rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none"
+      className="ctx absolute z-50 min-w-[220px] max-w-[280px] rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none"
       role="menu"
       tabIndex={-1}
-      style={style}
+      style={{ ...style, ...(shift ?? {}) }}
       onClick={e => e.stopPropagation()}
       onKeyDown={onKeyDown}
     >
@@ -212,7 +231,7 @@ export function Menu({ items, style, onClose }) {
           key={i}
           role="menuitem"
           tabIndex={-1}
-          className={`ctx-item ${menuRowClass(i === active)}`}
+          className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowClass()}`}
           onMouseEnter={() => setActive(i)}
           onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}
         >

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { menuRowClass } from '../../ui/menu-parts.jsx';
+import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
 
 // ⌘K command palette: a filterable list of the editor commands that apply
 // right now (from lib/commands.js). ↑/↓ move the highlight, Enter or a click
@@ -51,7 +51,7 @@ export function CommandPalette({ getCommands, onClose }) {
               id={`${paletteId}-${c.id}`}
               role="option"
               aria-selected={i === current}
-              className={`ctx-item ${menuRowClass(i === current)}`}
+              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowClass()}`}
               onMouseEnter={() => setActive(i)}
               onClick={() => run(c)}
             >

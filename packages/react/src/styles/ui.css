@@ -317,8 +317,14 @@
 .stagecraft-editor .max-w-64, .stagecraft-presentation .max-w-64 {
     max-width: calc(var(--spacing) * 64);
   }
+.stagecraft-editor .max-w-\[280px\], .stagecraft-presentation .max-w-\[280px\] {
+    max-width: 280px;
+  }
 .stagecraft-editor .min-w-0, .stagecraft-presentation .min-w-0 {
     min-width: 0px;
+  }
+.stagecraft-editor .min-w-\[220px\], .stagecraft-presentation .min-w-\[220px\] {
+    min-width: 220px;
   }
 .stagecraft-editor .flex-1, .stagecraft-presentation .flex-1 {
     flex: 1;

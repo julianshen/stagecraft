@@ -10,12 +10,20 @@ import { cn } from './utils.js';
  * one: hover/focus = `bg-accent` + full-contrast text, selected = `bg-accent-wash` + accent text, and the
  * brand accent fill is reserved for primary actions.
  */
+// Row states, kept deliberately separate so the accent cannot leak into ordinary navigation:
+//   hover / keyboard focus → neutral surface (bg-accent = --bg-3) with full-contrast text;
+//   highlighted (the row a menu has moved its focus to) → the same neutral surface;
+//   checked / selected (a theme, a tool, a layout) → the accent wash with accent text.
+const menuRowBase = 'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-[12.5px] text-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+
 export const menuRowClass = (selected = false) => cn(
-  'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-[12.5px] text-foreground outline-none',
-  'transition-colors hover:bg-accent focus-visible:bg-accent data-[highlighted]:bg-accent',
-  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+  menuRowBase,
+  'hover:bg-accent focus-visible:bg-accent data-[highlighted]:bg-accent',
   selected && 'bg-accent-wash text-primary hover:bg-accent-wash',
 );
+
+/** A menu's current keyboard row: neutral, never the accent. */
+export const menuRowHighlightedClass = cn(menuRowBase, 'bg-accent');
 
 export const menuRowDescriptionClass = 'text-[11px] leading-4 text-muted-foreground';
 
