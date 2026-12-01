@@ -64,7 +64,7 @@ async function decode(bytes, contentType, source, crop = descriptor().crop, orie
     async () => ({ bytes: bytes.slice(), contentType, width: source.width, height: source.height }),
     { sessionKey: 'probe' },
   );
-  return { cache, status, bitmap: handles.get('asset:1'), diagnostics };
+  return { cache, status, bitmap: handles.get('pic-1'), diagnostics };
 }
 
 // One named tolerance per case class, as the contract asks: PNG band interiors are exact (the bands
@@ -205,7 +205,7 @@ describe.each([1, 2])('canonical image paint at DPR %i', dpr => {
         { sessionKey: 'dimensionless' },
       );
       expect({ status, diagnostics }).toEqual({ status: 'ready', diagnostics: [] });
-      const bitmap = handles.get('asset:1');
+      const bitmap = handles.get('pic-1');
       expect([bitmap.width, bitmap.height]).toEqual([160, 90]);
       const view = await surface({ dpr });
       expect(paintCanonicalImage(view.context, descriptor(), bitmap)).toBe(true);

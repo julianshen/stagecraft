@@ -179,7 +179,7 @@ describe('canonical image cache', () => {
     const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
     try {
       const first = await cache.ensure([descriptor({ assetId: 'a' })], ten, { sessionKey: 's' });
-      const handedOut = first.handles.get('a');
+      const handedOut = first.handles.get('pic-1');
       await cache.ensure([descriptor({ assetId: 'b' })], ten, { sessionKey: 's' });
       await cache.ensure([descriptor({ assetId: 'c' })], ten, { sessionKey: 's' }); // evicts a
       expect(handedOut.close).not.toHaveBeenCalled();
@@ -241,6 +241,124 @@ describe('canonical image cache', () => {
 
   it('refuses to decode without a browser bitmap constructor', async () => {
     await expect(decodeImageBitmap(new Uint8Array([1]), 'image/png', {})).rejects.toThrow(/decode unavailable/);
+  });
+
+  it('keeps two crops of one asset apart (Codex P1)', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const square = { width: 400, height: 400 };
+    const shared = async () => ({ bytes: new Uint8Array(400).fill(7), contentType: 'image/png', width: square.width, height: square.height });
+    const frame = { x: 0, y: 0, width: 400, height: 400 };
+    try {
+      const result = await cache.ensure([
+        descriptor({ id: 'left-10', assetId: 'same', frame, crop: { left: 0.1, top: 0, right: 0, bottom: 0 } }),
+        descriptor({ id: 'left-20', assetId: 'same', frame, crop: { left: 0.2, top: 0, right: 0, bottom: 0 } }),
+      ], shared, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      const rects = decode.mock.calls.filter(([, , options]) => options?.rect).map(([, , options]) => options.rect);
+      expect(rects).toEqual([
+        { sx: 40, sy: 0, sw: 360, sh: 400 },
+        { sx: 80, sy: 0, sw: 320, sh: 400 },
+      ]);
+      // One handle per picture, and they are not the same bitmap.
+      expect([...result.handles.keys()].sort()).toEqual(['left-10', 'left-20']);
+      expect(result.handles.get('left-10')).not.toBe(result.handles.get('left-20'));
+      expect(cache.getStats().entries).toBe(2);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('decodes same-crop twins once and never retires the live bitmap (Codex P1)', async () => {
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+      const image = bitmap(10, 10);
+      created.push(image);
+      return { bitmap: image, width: 10, height: 10 };
+    };
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    try {
+      const result = await cache.ensure([
+        descriptor({ id: 'twin-a', assetId: 'same', frame }),
+        descriptor({ id: 'twin-b', assetId: 'same', frame }),
+      ], ten, { sessionKey: 's' });
+      expect(result.status).toBe('ready');
+      expect(created).toHaveLength(1);
+      expect(result.handles.get('twin-a')).toBe(result.handles.get('twin-b'));
+      expect(cache.getStats().retired).toBe(0);
+      // A later ensure must not close the bitmap that is still the live entry.
+      await cache.ensure([], ten, { sessionKey: 's' });
+      expect(created[0].close).not.toHaveBeenCalled();
+      expect(cache.get('s', 'same')).toBe(created[0]);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('cannot be undone by a decode that resolves after dispose (Codex P2)', async () => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const created = [];
+    const decode = async (bytes, contentType, options) => {
+      if (options?.rect === undefined && bytes.length < 200) return decoded(2, 1);
+      await gate;
+      const image = bitmap(10, 10);
+      created.push(image);
+      return { bitmap: image, width: 10, height: 10 };
+    };
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      const pending = cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 10, height: 10 } })], ten, { sessionKey: 's' });
+      await new Promise(resolve => setTimeout(resolve, 0)); // let the decode start
+      cache.dispose();
+      release();
+      const result = await pending;
+      expect(result.status).not.toBe('ready');
+      expect(cache.getStats().entries).toBe(0);
+      expect(cache.get('s', 'asset:1')).toBeNull();
+      expect(created).toHaveLength(1);
+      expect(created[0].close).toHaveBeenCalled();
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('reuses a larger decode for a smaller target of the same region', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    const ten = async () => ({ bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 });
+    try {
+      await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 2, height: 2 } })], ten, { sessionKey: 's' }); // target 10x10 (source cap)
+      const decodes = decode.mock.calls.length;
+      const smaller = await cache.ensure([descriptor({ frame: { x: 0, y: 0, width: 1, height: 1 } })], ten, { sessionKey: 's' }); // target 8x8
+      expect(smaller.status).toBe('ready');
+      expect(decode.mock.calls.length).toBe(decodes); // the 10x10 decode serves the 8x8 need
+      expect(smaller.handles.get('pic-1').width).toBe(10);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('stops after a disposal that lands during the resolver', async () => {
+    const decode = decodeHook();
+    const cache = createCanonicalImageCache({ decode });
+    try {
+      const slowResolver = async () => {
+        cache.dispose();
+        return { bytes: new Uint8Array([1, 2]), contentType: 'image/png', width: 10, height: 10 };
+      };
+      const result = await cache.ensure([descriptor()], slowResolver, { sessionKey: 's' });
+      expect(result.status).toBe('refused');
+      expect(result.diagnostics).toEqual([{ code: 'image-cache-disposed' }]);
+      expect(result.handles.size).toBe(0);
+      expect(cache.getStats().entries).toBe(0);
+    } finally {
+      cache.dispose();
+    }
   });
 
   it('closes retired bitmaps on demand and reports the queue', async () => {

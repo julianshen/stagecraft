@@ -95,7 +95,12 @@ export async function decodeImageBitmap(bytes, contentType, options = {}) {
   return { bitmap, width: bitmap.width, height: bitmap.height };
 }
 
-const identity = (sessionKey, assetId) => `${sessionKey}|${assetId}`;
+const assetPrefix = (sessionKey, assetId) => `${sessionKey}|${assetId}|`;
+// A decode is identified by the session, the asset, the exact source region and the target size: two
+// pictures may share one asset with different a:srcRect crops, and those are different decodes.
+const regionKey = (sessionKey, assetId, rect, target) =>
+  `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|${target.width}x${target.height}`;
+const regionPrefix = (sessionKey, assetId, rect) => `${assetPrefix(sessionKey, assetId)}${rect.sx},${rect.sy},${rect.sw},${rect.sh}|`;
 
 /**
  * The decoded-image store.
@@ -131,6 +136,8 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     return entry;
   };
 
+  const touch = (key, entry) => { entries.delete(key); entries.set(key, entry); };
+
   const evictWhileOverLimit = protectedKeys => {
     while (totalBytes > limitBytes) {
       const victim = [...entries.keys()].find(key => !protectedKeys.has(key));
@@ -138,6 +145,19 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       retire(remove(victim).bitmap);
     }
     return true;
+  };
+
+  /** An entry for the same asset and region whose bitmap is at least the size now needed. */
+  const reusableFor = (sessionKey, assetId, rect, target) => {
+    const prefix = regionPrefix(sessionKey, assetId, rect);
+    for (const [key, entry] of entries) {
+      if (!key.startsWith(prefix)) continue;
+      if (entry.width >= target.width && entry.height >= target.height) {
+        touch(key, entry);
+        return { key, entry };
+      }
+    }
+    return null;
   };
 
   async function orientationSupported() {
@@ -154,22 +174,21 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     return orientationSupport;
   }
 
-  async function decodeOne(descriptor, input, sessionKey) {
-    const { rect, target } = imageDecodeRegion({ source: { width: input.width, height: input.height }, crop: descriptor.crop, frame: descriptor.frame });
-    const key = identity(sessionKey, descriptor.assetId);
-    const inFlightKey = `${key}|${target.width}x${target.height}`;
-    // One decode per session, asset and size, even when two ensures ask at once.
-    if (!inFlight.has(inFlightKey)) {
-      inFlight.set(inFlightKey, decode(input.bytes, input.contentType, { rect, target }).then(decoded => ({
+  async function decodeOne(descriptor, input, sessionKey, region) {
+    const key = regionKey(sessionKey, descriptor.assetId, region.rect, region.target);
+    // One decode per session, asset, region and target, even when several pictures ask at once.
+    if (!inFlight.has(key)) {
+      inFlight.set(key, decode(input.bytes, input.contentType, region).then(decoded => ({
         key,
         entry: { bitmap: decoded.bitmap, width: decoded.width, height: decoded.height, bytes: decodedImageBytes(decoded.width, decoded.height), sessionKey, assetId: descriptor.assetId },
-      })).finally(() => inFlight.delete(inFlightKey)));
+      })).finally(() => inFlight.delete(key)));
     }
-    return inFlight.get(inFlightKey);
+    return inFlight.get(key);
   }
 
-  /** An entry is reusable only when it is at least as large as the frame now needs (B2). */
-  const reusable = (entry, target) => entry.width >= target.width && entry.height >= target.height;
+  // A disposal while work was in flight cannot be undone: nothing is retained and the caller stays on
+  // the SVG surface.
+  const disposedRefusal = (diagnostics = []) => ({ status: 'refused', handles: new Map(), diagnostics: [...diagnostics, { code: 'image-cache-disposed' }] });
 
   async function ensure(descriptors, resolve, { sessionKey = '' } = {}) {
     if (disposed) throw new Error('CANONICAL_IMAGE_CACHE_DISPOSED');
@@ -182,6 +201,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     for (const descriptor of descriptors ?? []) {
       if (!descriptor?.assetId) continue;
       const input = await resolve(descriptor.assetId);
+      if (disposed) return disposedRefusal();
       if (!input?.bytes) { diagnostics.push({ code: 'image-asset-missing', objectId: descriptor.id }); continue; }
       // The source size decides the crop rectangle and the downsample target. A resolver that does not
       // know it is fine: read it from the bytes, and refuse only when they are unreadable.
@@ -192,27 +212,25 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
         input.height = measured.h;
       }
       if ((descriptor.orientation ?? 1) !== 1 && !(await orientationSupported())) {
+        if (disposed) return disposedRefusal();
         diagnostics.push({ code: 'image-orientation-unsupported', objectId: descriptor.id });
         continue;
       }
-      const key = identity(sessionKey, descriptor.assetId);
-      const target = imageDecodeRegion({ source: { width: input.width ?? 1, height: input.height ?? 1 }, crop: descriptor.crop, frame: descriptor.frame }).target;
-      const existing = entries.get(key);
-      if (existing && reusable(existing, target)) {
-        entries.delete(key); entries.set(key, existing); // touch
-        handles.set(descriptor.assetId, existing.bitmap);
-        protectedKeys.add(key);
+      // The crop is part of the decode identity: two pictures may share one asset with different
+      // a:srcRect crops, and those must not alias each other.
+      const region = imageDecodeRegion({ source: { width: input.width, height: input.height }, crop: descriptor.crop, frame: descriptor.frame });
+      const reusableEntry = reusableFor(sessionKey, descriptor.assetId, region.rect, region.target);
+      if (reusableEntry) {
+        handles.set(descriptor.id ?? descriptor.assetId, reusableEntry.entry.bitmap);
+        protectedKeys.add(reusableEntry.key);
         continue;
       }
-      wanted.push({ descriptor, input, key, target });
+      wanted.push({ descriptor, input, region });
     }
 
     // B3: the slide has to fit after downsampling. Decode sizes are known before decoding.
     let newBytes = 0;
-    for (const item of wanted) {
-      const { target } = imageDecodeRegion({ source: { width: item.input.width ?? 1, height: item.input.height ?? 1 }, crop: item.descriptor.crop, frame: item.descriptor.frame });
-      newBytes += decodedImageBytes(target.width, target.height);
-    }
+    for (const item of wanted) newBytes += decodedImageBytes(item.region.target.width, item.region.target.height);
     if (newBytes > limitBytes) {
       for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
       return { status: 'refused', handles, diagnostics };
@@ -223,15 +241,28 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     for (let at = 0; at < wanted.length; at += concurrency) {
       const batch = wanted.slice(at, at + concurrency);
       const settled = await Promise.all(batch.map(async item => {
-        try { return await decodeOne(item.descriptor, item.input, sessionKey); }
+        try { return await decodeOne(item.descriptor, item.input, sessionKey, item.region); }
         catch { diagnostics.push({ code: 'image-decode-failed', objectId: item.descriptor.id }); return null; }
       }));
+      if (disposed) {
+        // A disposal while the decode ran cannot be undone: close what was produced and keep nothing.
+        for (const result of settled) if (result) retire(result.entry.bitmap);
+        flushRetired();
+        return disposedRefusal(diagnostics);
+      }
       for (const result of settled) if (result) decoded.push(result);
     }
 
+    // Store each decode once (same-crop twins share one result) and never retire a live bitmap.
+    const stored = new Set();
     for (const { key, entry } of decoded) {
-      const replaced = remove(key);
-      if (replaced) retire(replaced.bitmap);
+      if (stored.has(key)) { protectedKeys.add(key); continue; }
+      stored.add(key);
+      const existing = entries.get(key);
+      if (existing) {
+        if (existing.bitmap !== entry.bitmap) retire(remove(key).bitmap);
+        else { touch(key, entry); protectedKeys.add(key); continue; }
+      }
       entries.set(key, entry);
       totalBytes += entry.bytes;
       protectedKeys.add(key);
@@ -245,13 +276,25 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       for (const item of wanted) diagnostics.push({ code: 'image-memory-cap', objectId: item.descriptor.id });
       return { status: 'refused', handles, diagnostics };
     }
-    for (const { key, entry } of decoded) handles.set(entry.assetId, entry.bitmap);
+    // One handle per picture, even when two pictures shared a decode.
+    for (const item of wanted) {
+      const key = regionKey(sessionKey, item.descriptor.assetId, item.region.rect, item.region.target);
+      const entry = entries.get(key);
+      if (entry) handles.set(item.descriptor.id ?? item.descriptor.assetId, entry.bitmap);
+    }
     return { status: diagnostics.length ? 'refused' : 'ready', handles, diagnostics };
   }
 
   return {
     ensure,
-    get(sessionKey, assetId) { return entries.get(identity(sessionKey, assetId))?.bitmap ?? null; },
+    get(sessionKey, assetId) {
+      const prefix = assetPrefix(sessionKey, assetId);
+      let found = null;
+      for (const [key, entry] of entries) if (key.startsWith(prefix)) found = { key, entry };
+      if (!found) return null;
+      touch(found.key, found.entry);
+      return found.entry.bitmap;
+    },
     getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, retired: retired.length, disposed }; },
     /** Close bitmaps retired by eviction or replacement once no paint can hold them. */
     flushRetired,

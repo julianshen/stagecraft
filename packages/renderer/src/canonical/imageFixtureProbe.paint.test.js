@@ -87,7 +87,7 @@ async function paint(spec, mediaBytes, { dpr = 1, background = '#00ff00' } = {})
     context.fillStyle = background; context.fillRect(0, 0, 520, 420);
     context.save();
     context.translate(descriptor.frame.x, descriptor.frame.y);
-    expect(paintCanonicalImage(context, descriptor, handles.get(descriptor.assetId))).toBe(true);
+    expect(paintCanonicalImage(context, descriptor, handles.get(descriptor.id))).toBe(true);
     context.restore();
     // Samples are frame-relative.
     const at = (x, y) => {
@@ -152,7 +152,7 @@ describe.each([1, 2])('fixture probe at DPR %i', dpr => {
         // This Chromium applies EXIF inside createImageBitmap even with imageOrientation:'none', so the
         // engine probe reports unsupported and the picture stays on the SVG surface (contract §1).
         expect(result.status, `orientation ${orientation}`).toBe('refused');
-        expect(result.handles.get(descriptor.assetId)).toBeUndefined();
+        expect(result.handles.get(descriptor.id)).toBeUndefined();
         expect(result.diagnostics[0]).toMatchObject({ code: 'image-orientation-unsupported' });
       } finally {
         cache.dispose();
