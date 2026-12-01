@@ -1,5 +1,6 @@
 import { Component, memo, useEffect, useLayoutEffect, useRef } from 'react';
 import Konva from 'konva/lib/Core.js';
+import { useDevicePixelRatio } from '../lib/useDevicePixelRatio.js';
 import { Stage, Layer, Rect, Shape, Transformer } from 'react-konva/es/ReactKonvaCore';
 import 'konva/lib/DragAndDrop.js';
 import 'konva/lib/shapes/Rect.js';
@@ -264,6 +265,7 @@ export default function KonvaStage({
   const stageRef = useRef(null);
   const bgRectRef = useRef(null);
   const transformerRef = useRef(null);
+  const ratio = useDevicePixelRatio();
   const shapeRefs = useRef(new Map());
   const latest = useRef(null);
   // Movability is the only per-node render input that comes from callbacks whose identity changes every
@@ -520,19 +522,11 @@ export default function KonvaStage({
           clearStaticCache();
         }
       };
-      const onDprChange = () => {
-        clearStaticCache();
-      };
-      const dprMql = typeof window.matchMedia === 'function'
-        ? window.matchMedia(`(resolution: ${snapshotRatio}dppx)`)
-        : null;
-      dprMql?.addEventListener?.('change', onDprChange);
       for (const target of vis.scrollTargets) {
         target.addEventListener('scroll', onViewportChange, { passive: true });
       }
       window.addEventListener('resize', onViewportChange, { passive: true });
       cleanupListeners = () => {
-        dprMql?.removeEventListener?.('change', onDprChange);
         for (const target of vis.scrollTargets) {
           target.removeEventListener('scroll', onViewportChange);
         }
@@ -570,7 +564,9 @@ export default function KonvaStage({
     }
   }
 
-  useEffect(() => clearStaticCache, [scene, fontEpochBump, scale, stageWidth, stageHeight]);
+  // A display-density change invalidates a captured snapshot the same way a scale or size change
+  // does, so the shared hook's value belongs in the cleanup deps.
+  useEffect(() => clearStaticCache, [scene, fontEpochBump, ratio, scale, stageWidth, stageHeight]);
 
   useLayoutEffect(() => {
     const viewport = scrollContainerRef?.current;

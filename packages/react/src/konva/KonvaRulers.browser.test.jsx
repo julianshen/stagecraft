@@ -388,19 +388,21 @@ describe('Konva canvas rulers', () => {
   it('updates tick pixel snapping when the display DPR changes', async () => {
     const previousRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
     const previousMatchMedia = window.matchMedia;
-    let listener;
+    // More than one component subscribes through the shared hook now, so the fake has to keep
+    // every listener and fire them all: the old single-listener fake only reached the last one.
+    const listeners = new Set();
     window.devicePixelRatio = 1;
     window.matchMedia = vi.fn(query => ({
       media: query,
       matches: true,
-      addEventListener: (_type, callback) => { listener = callback; },
-      removeEventListener: (_type, callback) => { if (listener === callback) listener = null; },
+      addEventListener: (_type, callback) => { listeners.add(callback); },
+      removeEventListener: (_type, callback) => { listeners.delete(callback); },
     }));
     const view = await mount();
     try {
       expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
       window.devicePixelRatio = 2;
-      act(() => listener());
+      act(() => { for (const listener of [...listeners]) listener(); });
       await waitFor(() => {
         expect(view.container.querySelector('[data-konva-rulers]').style.getPropertyValue('--konva-ruler-pixel-scale')).toBe('0.5');
         expect(window.matchMedia).toHaveBeenLastCalledWith('(resolution: 2dppx)');

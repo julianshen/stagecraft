@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canonicalInlineTextFontFamily, canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
+import { useDevicePixelRatio } from './lib/useDevicePixelRatio.js';
 
 /** Shared local-draft textarea used by the SVG and Konva surfaces. */
 export default function InlineRunEditor({
   draft, commitOnEnter = false, onChange, onCommit, onCancel,
   className = 'stagecraft-presentation-inline-editor', style, ariaLabel = 'Edit run text', selectOnMount = false, draftLayout,
 }) {
+  const dpr = useDevicePixelRatio();
   const ref = useRef(null);
   const composingRef = useRef(false);
   const skipNextBlurRef = useRef(false);
@@ -78,10 +80,9 @@ export default function InlineRunEditor({
     }
     const lineHeight = draftMetrics.lineHeightPx * draftLayout.scale;
     const lineBaseline = (lineHeight - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2 + font.fontBoundingBoxAscent;
-    const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
     const next = draftMetrics.baselinePx * draftLayout.scale - draftLayoutTop * draftLayout.scale - lineBaseline + 1 / dpr;
     setBaselineOffset(current => current !== null && Math.abs(current - next) < 0.01 ? current : next);
-  }, [draftLayout?.scale, draftMetrics, draftLayoutTop, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
+  }, [draftLayout?.scale, draftMetrics, draftLayoutTop, dpr, style?.fontFamily, style?.fontSize, style?.fontWeight, style?.fontStyle]);
   const editorStyle = {
     ...style,
     ...(draftFontFamily ? { fontFamily: draftFontFamily } : {}),

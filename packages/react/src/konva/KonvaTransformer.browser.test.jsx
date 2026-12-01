@@ -2558,28 +2558,35 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const { default: Konva } = await import('konva/lib/Core.js');
     const previousRatio = Konva.pixelRatio;
     const previousMatchMedia = window.matchMedia;
-    let dprListener = null;
+    const previousDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    const listeners = new Set();
     window.matchMedia = vi.fn(query => ({
       matches: true,
       media: query,
-      addEventListener: (_event, fn) => { dprListener = fn; },
-      removeEventListener: (_event, fn) => { if (dprListener === fn) dprListener = null; },
+      addEventListener: (_event, fn) => { listeners.add(fn); },
+      removeEventListener: (_event, fn) => { listeners.delete(fn); },
     }));
-    Konva.pixelRatio = 1.5;
+    // The display density is what the shared hook observes (Konva's layer ratio mirrors it in a
+    // real browser), so pin both and move them together to model a window moved to another display.
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
+    Konva.pixelRatio = 1;
     try {
       const harness = await mountInvalidationHarness();
       const pos = await harness.startDrag();
-      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1.5dppx)');
+      expect(window.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
       expect(harness.gestureActive.current).toBe(true);
-      expect(dprListener).toBeTypeOf('function');
-      act(() => { dprListener(); });
-      expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0);
+      expect(listeners.size).toBeGreaterThan(0);
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.5 });
+      act(() => { for (const listener of [...listeners]) listener(); });
+      await waitFor(() => expect(harness.stage.find('.__konva-static-cache')).toHaveLength(0));
       expect(harness.r1Node.visible()).toBe(true);
       expect(harness.gestureActive.current).toBe(true);
       harness.endDrag(pos);
     } finally {
       window.matchMedia = previousMatchMedia;
       Konva.pixelRatio = previousRatio;
+      if (previousDpr) Object.defineProperty(window, 'devicePixelRatio', previousDpr);
+      else delete window.devicePixelRatio;
     }
   });
 });
