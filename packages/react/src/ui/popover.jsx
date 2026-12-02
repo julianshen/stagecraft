@@ -36,13 +36,14 @@ export const PopoverTrigger = React.forwardRef(function PopoverTrigger({ childre
   const child = React.Children.only(children);
   return React.cloneElement(child, {
     ...props,
+    // Callers' ARIA wins: several triggers are `aria-haspopup="menu"`, and "true" is a lie for them.
+    'aria-haspopup': child.props['aria-haspopup'] ?? props['aria-haspopup'] ?? 'true',
     ref: node => {
       context.triggerRef.current = node;
       if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
       const childRef = child.ref;
       if (typeof childRef === 'function') childRef(node); else if (childRef) childRef.current = node;
     },
-    'aria-haspopup': 'true',
     'aria-expanded': context?.open ?? undefined,
     onClick: event => {
       child.props.onClick?.(event);

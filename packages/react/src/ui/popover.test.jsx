@@ -44,3 +44,20 @@ it('closes on Escape and on a press outside', () => {
   act(() => { fireEvent.mouseDown(document.body); });
   expect(screen.queryByText('Cover')).toBeNull();
 });
+
+it('keeps the ARIA the caller puts on the trigger', () => {
+  const Harness = () => {
+    const [open, setOpen] = useState(false);
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger><button type="button" aria-haspopup="menu" aria-controls="panel">Layout</button></PopoverTrigger>
+        <PopoverContent><span>Cover</span></PopoverContent>
+      </Popover>
+    );
+  };
+  render(<Harness />);
+  const trigger = screen.getByRole('button', { name: 'Layout' });
+  // Seven callers pass "menu"; the primitive used to overwrite it with "true" after their props.
+  expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+  expect(trigger.getAttribute('aria-controls')).toBe('panel');
+});
