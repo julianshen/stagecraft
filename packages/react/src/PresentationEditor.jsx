@@ -770,7 +770,7 @@ function ImagePreview({ assetId, alt, source, isAuthored, appearance }) {
   const bottom = isNativeFit ? crop.bottom / 100000 : 0;
   const width = 100 / Math.max(0.00001, 1 - left - right);
   const height = 100 / Math.max(0.00001, 1 - top - bottom);
-  const proofCrop = isNativeFit ? <span className="stagecraft-presentation-image-crop" aria-hidden="true">
+  const proofCrop = isNativeFit ? <span className="stagecraft-presentation-image-crop">
     <span className="stagecraft-presentation-image-crop-content" style={{
       transform: `${appearance.flipH ? 'scaleX(-1)' : ''}${appearance.flipH && appearance.flipV ? ' ' : ''}${appearance.flipV ? 'scaleY(-1)' : ''}` || undefined,
     }}><img className="stagecraft-presentation-image is-native-proofed" src={url} alt={alt || ''} style={{

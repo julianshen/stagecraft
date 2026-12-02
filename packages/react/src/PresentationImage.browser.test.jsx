@@ -240,3 +240,38 @@ it('renders the proved PPTX crop and horizontal flip in Standard view', async ()
     view.unmount();
   }
 });
+
+it('keeps alt text accessible for cropped and uncropped proved pictures in Standard view', async () => {
+  const bytes = await fourColorPng();
+  const assetId = 'proved-alt';
+  const makePicture = (id, crop) => {
+    const picture = {
+      id,
+      type: 'image',
+      source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [id === 'cropped-alt' ? 0 : 1] },
+      geometry: { x: id === 'cropped-alt' ? 127000 : 1524000, y: 127000, width: 1270000, height: 1270000, rotation: 0 },
+      image: { assetId, alt: id === 'cropped-alt' ? 'Cropped imported picture' : 'Uncropped imported picture' },
+      extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, ...(crop ? { crop } : {}), orientation: 1 } },
+    };
+    picture.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(picture);
+    return picture;
+  };
+  const pictures = [
+    makePicture('cropped-alt', { left: 10000, top: 0, right: 10000, bottom: 0 }),
+    makePicture('uncropped-alt', null),
+  ];
+  const editor = createEditor({ document: createDocument({
+    assets: [{ id: assetId, extensions: { contentType: 'image/png' } }],
+    slides: [{ id: 'accessible-images', objects: pictures }],
+  }), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+  const source = { capabilities: { readOnly: true, edits: [] }, getImage: id => id === assetId ? { bytes, contentType: 'image/png' } : null };
+  const view = render(<EditorProvider editor={editor}><PresentationEditor source={source} surface="svg" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+  try {
+    await waitFor(() => expect([...view.container.querySelectorAll('img.stagecraft-presentation-image')].filter(image => image.naturalWidth > 0)).toHaveLength(2));
+    expect(screen.getByRole('img', { name: 'Cropped imported picture' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Uncropped imported picture' })).toBeTruthy();
+  } finally {
+    act(() => editor.dispose());
+    view.unmount();
+  }
+});
