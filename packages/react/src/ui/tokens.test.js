@@ -96,7 +96,7 @@ describe('token layer', () => {
       '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
       '--sc-primary', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
       '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-foreground',
-      '--sc-border', '--sc-input', '--sc-ring', '--sc-success', '--sc-warning',
+      '--sc-border', '--sc-input', '--sc-ring', '--sc-scrim', '--sc-success', '--sc-warning',
       '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
       '--sc-font-sans', '--sc-font-mono',
       '--sc-shadow-1', '--sc-shadow-2', '--sc-shadow-3',
@@ -119,7 +119,8 @@ describe('token layer', () => {
 
     const colourish = rules.filter(rule => !isPresentationOnly(rule))
       .flatMap(rule => rule.decls)
-      .filter(decl => !/radius|font|shadow|control-h/.test(decl.prop));
+      // A scrim is a scrim in both themes, so it is the one alias allowed a literal value.
+      .filter(decl => !/radius|font|shadow|control-h|scrim/.test(decl.prop));
     expect(colourish.length).toBeGreaterThan(10);
     for (const decl of colourish) {
       expect(decl.value.trim(), `${decl.prop} must resolve to a var()`).toMatch(/^var\(--[a-z0-9-]+\)$/);

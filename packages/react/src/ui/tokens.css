@@ -42,6 +42,8 @@
   --sc-border: var(--line);
   --sc-input: var(--line-2);
   --sc-ring: var(--accent);
+  /* Dialog scrim: dark in both themes, because a foreground-tinted scrim reads as grey wash in dark. */
+  --sc-scrim: oklch(0 0 0 / 0.45);
   --sc-success: var(--success);
   --sc-warning: var(--warn);
 

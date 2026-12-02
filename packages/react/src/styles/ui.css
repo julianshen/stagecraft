@@ -46,6 +46,8 @@
   --sc-border: var(--line);
   --sc-input: var(--line-2);
   --sc-ring: var(--accent);
+  /* Dialog scrim: dark in both themes, because a foreground-tinted scrim reads as grey wash in dark. */
+  --sc-scrim: oklch(0 0 0 / 0.45);
   --sc-success: var(--success);
   --sc-warning: var(--warn);
 
@@ -1214,6 +1216,9 @@
   }
 .stagecraft-editor .w-80 {
     width: calc(var(--spacing) * 80);
+  }
+.stagecraft-editor .w-\[72px\] {
+    width: 72px;
   }
 .stagecraft-editor .transform\! {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, ) !important;

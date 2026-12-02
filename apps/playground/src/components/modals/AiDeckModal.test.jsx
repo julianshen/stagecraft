@@ -140,17 +140,21 @@ describe('AiDeckModal', () => {
     expect(buildDeck.mock.calls[1][1].done).toBe(done);
   });
 
-  it('does not discard a drafted outline on a stray backdrop click', async () => {
+  it('dismisses only from the topic step, and never discards a drafted outline', async () => {
     draftOutline.mockResolvedValue(outline);
     const onClose = vi.fn();
-    const { container } = render(<AiDeckModal onClose={onClose} onCreate={vi.fn()} />);
-    fireEvent.click(container.querySelector('.modal-backdrop'));
-    expect(onClose).toHaveBeenCalledTimes(1); // an empty topic step may close on backdrop
+    render(<AiDeckModal onClose={onClose} onCreate={vi.fn()} />);
+    // The topic step dismisses through the dialog's own channels (Escape here; Radix routes a backdrop
+    // pointerdown to the same onOpenChange, which jsdom cannot dispatch).
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     onClose.mockClear();
     typeTopic();
     fireEvent.click(screen.getByRole('button', { name: /Draft outline/ }));
     await screen.findByText('Numbers');
-    fireEvent.click(container.querySelector('.modal-backdrop'));
+    // Once an outline exists the dialog refuses both dismissal channels (the guard is on
+    // onEscapeKeyDown and onInteractOutside alike; Escape is the one jsdom can dispatch).
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
   });
 
