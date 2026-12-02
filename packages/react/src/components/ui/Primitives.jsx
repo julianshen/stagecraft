@@ -4,6 +4,7 @@ import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
+import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
 import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
@@ -234,8 +235,8 @@ export function Menu({ items, style, onClose, label }) {
       onKeyDown={onKeyDown}
     >
       {items.map((it, i) =>
-        it === '-' ? <div role="separator" className="ctx-sep my-1 h-px bg-border" key={i} /> :
-        it.header ? <div className="ctx-head px-2 pb-1 pt-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground" key={i}>{it.header}</div> :
+        it === '-' ? <MenuSeparator key={i} /> :
+        it.header ? <MenuSectionLabel className="pt-1.5" key={i}>{it.header}</MenuSectionLabel> :
         <div
           key={i}
           id={`${menuId}-${i}`}
