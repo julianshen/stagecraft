@@ -2,10 +2,7 @@
    Stagecraft — dense pro presentation tool
    ============================================================ */
 
-/* Both roots carry the tokens: a `.stagecraft-presentation` can be mounted on its own (the source
-   workspace, a presentation beside its editor), and the UI layer's `--sc-*` aliases resolve to these. */
-.stagecraft-editor,
-.stagecraft-presentation {
+.stagecraft-editor {
   /* fonts */
   --f-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --f-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
@@ -70,9 +67,7 @@
 }
 
 .stagecraft-editor[data-theme="dark"],
-[data-theme="dark"] .stagecraft-editor:not([data-theme]),
-.stagecraft-presentation[data-theme="dark"],
-[data-theme="dark"] .stagecraft-presentation:not([data-theme]) {
+[data-theme="dark"] .stagecraft-editor:not([data-theme]) {
   color-scheme: dark;
   --bg:        oklch(0.17 0.01 260);
   --bg-2:      oklch(0.2  0.01 260);
@@ -90,11 +85,10 @@
   --shadow-3: 0 24px 80px oklch(0 0 0 / 0.6), 0 2px 0 oklch(0 0 0 / 0.4);
 }
 
+
 /* density */
 .stagecraft-editor[data-density="compact"],
-[data-density="compact"] .stagecraft-editor:not([data-density]),
-.stagecraft-presentation[data-density="compact"],
-[data-density="compact"] .stagecraft-presentation:not([data-density]) {
+[data-density="compact"] .stagecraft-editor:not([data-density]) {
   --topbar-h: 36px;
   --toolbar-h: 32px;
   --statusbar-h: 24px;
@@ -106,9 +100,7 @@
   --pane-pad: 8px 10px;
 }
 .stagecraft-editor[data-density="cozy"],
-[data-density="cozy"] .stagecraft-editor:not([data-density]),
-.stagecraft-presentation[data-density="cozy"],
-[data-density="cozy"] .stagecraft-presentation:not([data-density]) {
+[data-density="cozy"] .stagecraft-editor:not([data-density]) {
   --topbar-h: 44px;
   --toolbar-h: 40px;
   --statusbar-h: 32px;
@@ -126,10 +118,7 @@
 
 .stagecraft-editor *,
 .stagecraft-editor *::before,
-.stagecraft-editor *::after,
-.stagecraft-presentation *,
-.stagecraft-presentation *::before,
-.stagecraft-presentation *::after { box-sizing: border-box; }
+.stagecraft-editor *::after { box-sizing: border-box; }
 .stagecraft-editor button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .stagecraft-editor input,
 .stagecraft-editor textarea { font: inherit; color: inherit; background: none; border: 0; }

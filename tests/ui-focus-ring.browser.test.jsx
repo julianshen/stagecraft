@@ -74,9 +74,13 @@ describe('a standalone presentation root resolves the token layer', () => {
   it('resolves the aliases instead of falling back to nothing', () => {
     const root = mountBare();
     const style = getComputedStyle(root);
-    for (const token of ['--bg', '--ink', '--accent', '--sc-background', '--sc-foreground', '--sc-primary']) {
+    // Only the UI layer's own names resolve here. The legacy palette (`--bg`, `--ink`, …) stays undefined on
+    // this root on purpose: its own layer reads those with its own fallbacks, and defining them would
+    // repaint the source workspace (PR-7 owns that design).
+    for (const token of ['--sc-background', '--sc-foreground', '--sc-primary', '--sc-border']) {
       expect(style.getPropertyValue(token).trim(), token).not.toBe('');
     }
+    expect(style.getPropertyValue('--bg').trim()).toBe('');
     // The utility actually paints: a background colour, not `rgba(0, 0, 0, 0)`.
     const input = root.querySelector('input');
     expect(getComputedStyle(input).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
