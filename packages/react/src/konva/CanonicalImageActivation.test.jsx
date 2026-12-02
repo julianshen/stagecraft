@@ -126,6 +126,61 @@ it('does not instantiate the canonical image cache while the canvas is on the SV
   editor.dispose();
 });
 
+it('reuses the decoded image cache when toggling back from SVG without mounting an SVG frame', async () => {
+  mountActivation();
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache(options);
+      vi.spyOn(cache, 'ensure');
+      vi.spyOn(cache, 'dispose');
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const createBitmap = vi.fn(async () => ({ width: 1, height: 1, closed: false, close() { this.closed = true; } }));
+  vi.stubGlobal('createImageBitmap', createBitmap);
+  const editor = editorWithPicture();
+  const source = sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }));
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  const tree = surface => <EditorProvider editor={editor}><PresentationEditorProvider source={source}><PresentationCanvas surface={surface} /></PresentationEditorProvider></EditorProvider>;
+  const view = render(tree('konva'));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  expect(caches).toHaveLength(1);
+  const ensureCalls = caches[0].ensure.mock.calls.length;
+
+  view.rerender(tree('svg'));
+  await screen.findByLabelText('Slide artwork');
+  expect(caches[0].dispose).not.toHaveBeenCalled();
+  const mountedSurfaces = [];
+  const root = view.container.querySelector('.stagecraft-presentation-canvas');
+  const observer = new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE && (node.matches?.('svg[aria-label="Slide artwork"]') || node.querySelector?.('svg[aria-label="Slide artwork"]'))) mountedSurfaces.push('svg');
+      if (node.nodeType === Node.ELEMENT_NODE && (node.matches?.('[data-testid="konva-image-surface"]') || node.querySelector?.('[data-testid="konva-image-surface"]'))) mountedSurfaces.push('konva');
+    }
+  });
+  observer.observe(root, { childList: true, subtree: true });
+
+  view.rerender(tree('konva'));
+  await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  for (const record of observer.takeRecords()) for (const node of record.addedNodes) {
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    if (node.matches?.('svg[aria-label="Slide artwork"]') || node.querySelector?.('svg[aria-label="Slide artwork"]')) mountedSurfaces.push('svg');
+    if (node.matches?.('[data-testid="konva-image-surface"]') || node.querySelector?.('[data-testid="konva-image-surface"]')) mountedSurfaces.push('konva');
+  }
+  observer.disconnect();
+  expect(mountedSurfaces).not.toContain('svg');
+  expect(caches).toHaveLength(1);
+  expect(caches[0].ensure).toHaveBeenCalledTimes(ensureCalls);
+  expect(createBitmap).toHaveBeenCalledTimes(2);
+  view.unmount();
+  expect(caches[0].dispose).toHaveBeenCalledTimes(1);
+  editor.dispose();
+});
+
 it('bumps the canvas image epoch when a same-slide resize publishes new decoded handles', async () => {
   mountActivation({ shell: ({ imageHandles, imageEpoch }) => <div data-testid="konva-image-surface" data-images={imageHandles.size} data-epoch={imageEpoch} /> });
   const pendingResize = deferred();

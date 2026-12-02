@@ -123,14 +123,23 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
 /** A decoded-image cache belongs to one canvas instance and one source session. */
 export function useCanonicalImageCache(editor, source, enabled = true) {
   const [owner, setOwner] = useState(null);
+  const ownerRef = useRef(null);
   useLayoutEffect(() => {
-    if (!enabled) {
-      setOwner(null);
-      return undefined;
-    }
+    return () => {
+      const current = ownerRef.current;
+      if (current) {
+        current.cache.dispose();
+        ownerRef.current = null;
+      }
+    };
+  }, [editor, source]);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const current = ownerRef.current;
+    if (current?.editor === editor && current?.source === source) return;
     const next = { editor, source, cache: createCanonicalImageCache() };
+    ownerRef.current = next;
     setOwner(next);
-    return () => next.cache.dispose();
   }, [editor, source, enabled]);
   return enabled && owner?.editor === editor && owner?.source === source ? owner.cache : null;
 }
