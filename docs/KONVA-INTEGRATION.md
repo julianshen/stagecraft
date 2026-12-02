@@ -59,14 +59,14 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` (`
 | Isolated-clone opt-in `@stagecraft/react/konva` consumer | Entry `163,889` B gzip (**0** `konva` npm); lazy `65,260` B (**63.73 KiB**) gzip | Lazy split `<= 100 KiB` | PASS |
 | Isolated-clone opt-in `@stagecraft/react/konva` runtime smoke | `konvaChunkRequests: 1`, `canvasMounted: true`, `pageErrors: 0` | Loads & mounts cleanly | PASS |
 
-### IMG-2 final-head bundle inventory (`bb82cfa370ec077714b4c8d3ec4b958d1bfeb2f4`)
+### IMG-2 final-head bundle inventory (`5d130c5e7fd5a987206a53fd911f4fbbabe2df2d`)
 
 Measured with `node spikes/canonical-konva-integration/bundle.mjs` on 2026-12-02 (Vite 8 / Oxc, gzip):
 
 | Check | Measured | Budget | Result |
 |---|---:|---:|---|
-| Canonical painter main-chunk growth | `47,374 B` (`429,508 B` with canonical vs `382,134 B` without) | `<= 87,040 B` (85 KiB) | PASS |
-| Opt-in consumer lazy Konva chunk | `78,119 B` | `<= 102,400 B` (100 KiB) | PASS |
+| Canonical painter main-chunk growth | `47,352 B` (`429,545 B` with canonical vs `382,193 B` without) | `<= 87,040 B` (85 KiB) | PASS |
+| Opt-in consumer lazy Konva chunk | `78,120 B` | `<= 102,400 B` (100 KiB) | PASS |
 | Standalone Konva shell | `91,374 B` | `<= 102,400 B` (100 KiB) | PASS |
 | Default-SVG consumer entry | `131,080 B`; zero Konva modules in graph | zero Konva modules | PASS |
 | Default-SVG runtime | 4 requests; zero Konva requests; `globalThis.Konva` undefined | zero Konva requests | PASS |
@@ -95,7 +95,7 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` vi
 
 ### Warm repaint attribution (IMG-2b)
 
-The final-head representative 16-object shape/text run at `bb82cfa370ec077714b4c8d3ec4b958d1bfeb2f4` measured warm repaint p95 `1.0 ms` at DPR 1 and `0.3 ms` at DPR 2, within the `<= 4 ms` budget. The 256-object / 64-image stress comparison **exceeds the `<= 4 ms` repaint budget: BUDGET MISS at both DPRs**. Across three final-head runs, the worst p95 was `7.0 / 8.7 ms` at DPR 1 / 2. Load averages (1/5/15 minutes) before → after were `3.99/4.26/6.19 → 4.11/4.24/6.04`, `4.59/4.33/6.02 → 6.28/4.93/6.12`, and `5.69/4.87/6.08 → 4.85/4.75/5.94`. The drag/resize frame p95 remained within the `<= 8 ms` budget; on the image workload, worst DPR-2 middle drag/resize p95 was `5.9 / 5.3 ms`. Pointerdown capture p95 was `14.8 ms` at DPR 2 (max `17.5 ms`); the selection render task p95 was `9.8 ms`. At DPR 2, stage backing plus gesture cache was `76.90 MiB` (`54.93 + 21.97 MiB`) and decoded images used `15.63 MiB` from `22.30 MiB` of source bytes. On first visit, 20 cold samples showed prepare p95 `48.9 ms`, decode p95 `186.8–195.6 ms`, and first paint `8.6–9.3 ms` at DPR 2. This stress miss is shipped by user decision 2026-12-02 and is not an IMG-2 gate; FU-LARGE-SLIDE-REPAINT tracks it.
+The final-head representative 16-object shape/text run at `5d130c5e7fd5a987206a53fd911f4fbbabe2df2d` measured warm repaint p95 `0.9 ms` at DPR 1 and `0.3 ms` at DPR 2, within the `<= 4 ms` budget. The 256-object / 64-image stress comparison **exceeds the `<= 4 ms` repaint budget: BUDGET MISS at both DPRs**. Across three final-head runs, the worst p95 was `7.0 / 9.0 ms` at DPR 1 / 2. Load averages (1/5/15 minutes) before → after were `4.52/5.46/5.71 → 4.72/5.27/5.62`, `4.45/5.19/5.59 → 4.49/5.05/5.50`, and `4.31/4.98/5.47 → 4.41/4.89/5.40`. The drag/resize frame p95 remained within the `<= 8 ms` budget; on the image workload, worst DPR-2 middle drag/resize p95 was `6.3 / 5.1 ms`. Pointerdown capture p95 was `14.3 ms` at DPR 2 (max `16.9 ms`); the selection render task p95 was `8.9 ms`. At DPR 2, stage backing plus gesture cache was `76.90 MiB` (`54.93 + 21.97 MiB`) and decoded images used `15.63 MiB` from `22.22 MiB` of source bytes. On first visit, 20 cold samples showed prepare p95 `47.8 ms`, decode p95 `184.0 ms`, and first paint `8.0–9.1 ms` at DPR 2. This stress miss is shipped by user decision 2026-12-02 and is not an IMG-2 gate; FU-LARGE-SLIDE-REPAINT tracks it.
 
 ## 6. KONVA-3 Native PPTX Admission Status (`4ac21ec`)
 
