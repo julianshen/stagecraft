@@ -211,6 +211,35 @@ describe('App — slide-show shortcut', () => {
   });
 });
 
+describe('App — modals after a presentation (the real shell)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // R1 at product level: the shell swaps its root for the presenter, so a host captured once by a
+  // `[]`-deps effect points at a detached node afterwards. This renders the real <App/> and opens a real
+  // dialog through the top bar's Export button.
+  it('portals Export into a live host inside the current editor root', async () => {
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Export/ }));
+    await flush();
+    const dialog = screen.getByText(/Export ·/);
+    const host = dialog.closest('[role="dialog"]').closest('[data-stagecraft-portal-host]');
+    expect(host).toBeTruthy();
+    expect(host.isConnected).toBe(true);
+    // …and it belongs to the root that is on screen now, not the one the presentation replaced.
+    expect(host.closest('.stagecraft-editor')).toBe(document.querySelector('.stagecraft-editor'));
+  });
+});
+
 describe('App — present shortcut vs text fields', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
