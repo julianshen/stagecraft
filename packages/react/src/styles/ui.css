@@ -41,6 +41,7 @@
   --sc-secondary-foreground: var(--ink-2);
   --sc-accent: var(--bg-3);
   --sc-accent-wash: var(--accent-wash);
+  --sc-accent-wash: var(--accent-wash);
   --sc-accent-foreground: var(--ink);
   --sc-destructive: var(--danger);
   --sc-destructive-foreground: var(--accent-ink);
@@ -89,10 +90,12 @@
   --sc-muted: var(--bg-2, oklch(0.965 0.005 85));
   --sc-muted-foreground: var(--ink-2, oklch(0.4 0.008 85));
   --sc-primary: var(--accent, oklch(0.62 0.17 265));
+  --sc-primary-strong: var(--accent-strong, oklch(0.55 0.17 265));
   --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
   --sc-secondary: var(--bg-3, oklch(0.945 0.006 85));
   --sc-secondary-foreground: var(--ink-2, oklch(0.4 0.008 85));
   --sc-accent: var(--bg-3, oklch(0.945 0.006 85));
+  --sc-accent-wash: var(--accent-wash, oklch(0.62 0.17 265 / 0.08));
   --sc-accent-foreground: var(--ink, oklch(0.22 0.01 85));
   --sc-destructive: var(--danger, oklch(0.6 0.2 25));
   --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
