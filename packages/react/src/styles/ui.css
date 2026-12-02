@@ -346,9 +346,6 @@
 .stagecraft-editor .w-px, .stagecraft-presentation .w-px {
     width: 1px;
   }
-.stagecraft-editor .max-w-64, .stagecraft-presentation .max-w-64 {
-    max-width: calc(var(--spacing) * 64);
-  }
 .stagecraft-editor .max-w-\[280px\], .stagecraft-presentation .max-w-\[280px\] {
     max-width: 280px;
   }

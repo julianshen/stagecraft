@@ -3,13 +3,13 @@ import { render, screen } from '@testing-library/react';
 
 import { Badge } from './badge.jsx';
 import { Input } from './input.jsx';
-import { Label } from './label.jsx';
 import { ScrollArea, scrollbarClasses } from './scroll-area.jsx';
 import { Separator } from './separator.jsx';
 
 describe('form and layout primitives', () => {
   it('Input carries its value and label association', () => {
-    render(<><Label htmlFor="deck-name">Deck name</Label><Input id="deck-name" defaultValue="Meet Stagecraft" /></>);
+    // A native label: the association is what the primitive was for.
+    render(<><label htmlFor="deck-name">Deck name</label><Input id="deck-name" defaultValue="Meet Stagecraft" /></>);
     const input = screen.getByLabelText('Deck name');
     expect(input.value).toBe('Meet Stagecraft');
     expect(input.className).toContain('h-[var(--sc-control-h)]');
