@@ -27,6 +27,15 @@ it('admits a proved picture and keeps it admitted through a frame edit',()=>{
  const stale=structuredClone(d);stale.slides[0].objects[0].image.assetId='asset:rId3';
  expect(buildCanonicalScene(stale,'s')).toMatchObject({status:'unsupported',reason:'unresolved-appearance',diagnostics:[{code:'native-appearance-stale',objectId:'picture'}]});
 });
+it('admits a valid legacy v1 picture proof at scene level',()=>{
+ const object=provedPicture('picture','asset:rId2');
+ const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`:JSON.stringify(value);
+ const current=JSON.parse(object.extensions.stagecraftNativeAppearance.input);
+ object.extensions.stagecraftNativeAppearance.input=stable({
+  type:current.type,source:current.source,geometry:object.geometry,image:current.image,imageAppearance:current.imageAppearance,
+ });
+ expect(buildCanonicalScene(deck([object]),'s')).toMatchObject({status:'ready',scene:{nodes:[{id:'picture',type:'image'}]}});
+});
 it('does not mistake supported native metrics for a full appearance model',()=>{
  const r=buildCanonicalScene(deck([box({source:{format:'pptx'},extensions:{pptxTextMetrics:{supported:true},editableGeometry:true}})]),'s');
  expect(r.reason).toBe('unresolved-appearance');expect(r.diagnostics).toContainEqual({code:'native-appearance-proof-missing',objectId:'box'});

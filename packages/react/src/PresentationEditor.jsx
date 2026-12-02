@@ -1099,7 +1099,7 @@ export function PresentationCanvas({
     if (!wantsKonva || !ui.canonical || isOdpDoc || !ui.activeSlide) return null;
     return buildCanonicalScene(ui.snapshot.document, ui.activeSlide.id);
   }, [wantsKonva, ui.canonical, isOdpDoc, ui.snapshot.document, ui.activeSlide]);
-  const imageCache = useCanonicalImageCache(ui.editor, ui.source);
+  const imageCache = useCanonicalImageCache(ui.editor, ui.source, wantsKonva);
   const imageStateForScene = useCanonicalImageReadiness(sceneResult, imageCache, ui.source);
 
   const lastEmbeddingTransformRef = useRef(null);

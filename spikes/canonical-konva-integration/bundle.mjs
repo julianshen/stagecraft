@@ -75,7 +75,7 @@ const consumerStub = await build({
       },
       load(id) {
         if (id === '\0stub-canonical') {
-          return 'export const buildCanonicalScene = () => null; export const waitForCanonicalFonts = async () => ({}); export const createCanonicalPaintEnvironment = () => ({}); export const paintCanonicalNode = () => {};';
+          return 'export const buildCanonicalScene = () => null; export const canonicalTextBodyFontFamilies = () => []; export const canonicalInlineTextFontFamily = () => "sans-serif"; export const canonicalInlineTextMetrics = () => null; export const layoutCanonicalTextBody = () => null; export const resolveCanonicalTextFamily = () => "sans-serif"; export const waitForCanonicalFonts = async () => ({}); export const createCanonicalPaintEnvironment = () => ({}); export const paintCanonicalImage = () => {}; export const paintCanonicalNode = () => {};';
         }
       },
     },
@@ -239,7 +239,7 @@ const editor = createEditor({
 createRoot(document.getElementById('root')).render(
   <EditorProvider editor={editor}>
     <PresentationEditorProvider>
-      <KonvaPresentationCanvas onSurfaceChange={() => {}} />
+      <KonvaPresentationCanvas onSurfaceChange={() => {}} style={{ height: 720 }} />
     </PresentationEditorProvider>
   </EditorProvider>
 );
@@ -276,7 +276,7 @@ createRoot(document.getElementById('root')).render(
     page.on('pageerror', err => pageErrors.push(String(err)));
     page.on('request', req => requestedUrls.push(req.url()));
     await page.goto(optInPreview.resolvedUrls.local[0]);
-    await page.waitForSelector('.stagecraft-konva-paper canvas');
+    await page.waitForSelector('.stagecraft-konva-stage-viewport canvas');
     const konvaChunkRequests = requestedUrls.filter(u => /KonvaSurfaceShell/i.test(u));
     if (konvaChunkRequests.length === 0 || pageErrors.length > 0) {
       throw new Error(`Opt-in runtime smoke failed: chunkReqs=${JSON.stringify(konvaChunkRequests)}, pageErrors=${JSON.stringify(pageErrors)}`);

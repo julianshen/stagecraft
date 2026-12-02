@@ -108,8 +108,26 @@ it('maps image-cache refusals to a sanitized images-unavailable surface', async 
   editor.dispose();
 });
 
-it('keeps the canvas mounted while a resized image is re-decoded', async () => {
+it('does not instantiate the canonical image cache while the canvas is on the SVG surface', async () => {
   mountActivation();
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      caches.push(options);
+      return actual.createCanonicalImageCache(options);
+    } };
+  });
+  const editor = editorWithPicture();
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }))}><PresentationCanvas surface="svg" /></PresentationEditorProvider></EditorProvider>);
+  expect(caches).toHaveLength(0);
+  editor.dispose();
+});
+
+it('bumps the canvas image epoch when a same-slide resize publishes new decoded handles', async () => {
+  mountActivation({ shell: ({ imageHandles, imageEpoch }) => <div data-testid="konva-image-surface" data-images={imageHandles.size} data-epoch={imageEpoch} /> });
   const pendingResize = deferred();
   let calls = 0;
   const createBitmap = vi.fn((blob, sx, sy, sw, sh, options) => {
@@ -124,6 +142,7 @@ it('keeps the canvas mounted while a resized image is re-decoded', async () => {
   render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(() => ({ bytes: PNG, width: 2000, height: 1000, contentType: 'image/png' }))}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
   await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
   const initialSurface = screen.getByTestId('konva-image-surface');
+  const initialEpoch = Number(initialSurface.getAttribute('data-epoch'));
   const snapshot = editor.getSnapshot();
   expect(snapshot.document.slides[0].objects[0].extensions.editableGeometry).toBe(true);
   act(() => editor.dispatch('presentation.setGeometry', {
@@ -135,6 +154,7 @@ it('keeps the canvas mounted while a resized image is re-decoded', async () => {
   expect(screen.queryByLabelText('Slide artwork')).toBeNull();
   await act(async () => { pendingResize.resolve({ width: 2000, height: 800, close: vi.fn() }); await Promise.resolve(); });
   await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-images', '2'));
+  await waitFor(() => expect(Number(screen.getByTestId('konva-image-surface').getAttribute('data-epoch'))).toBeGreaterThan(initialEpoch));
   editor.dispose();
 });
 

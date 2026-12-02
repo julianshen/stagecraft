@@ -151,7 +151,11 @@ export function buildCanonicalScene(document,slideId,{fontAvailability}={}) {
   if(!validGeometry(object.geometry))return unsupported('invalid-geometry','object-geometry',object.id);
   if(object.type==='image'){
    let input=null;try{input=nativeImageAppearanceInput(object);}catch{}
-   const check=proofCheck(object,input,()=>isNativeImageAppearanceValid(object));
+   // The core validator also recognizes the v1 image-input envelope, which included geometry.
+   // Keep its stale-vs-invalid diagnostic when that legacy proof no longer validates.
+   const check=proofCheck(object,null,()=>isNativeImageAppearanceValid(object));
+   if(!check.valid&&check.code==='native-appearance-proof-invalid'&&typeof object.extensions?.stagecraftNativeAppearance?.input==='string'
+     &&object.extensions.stagecraftNativeAppearance.input!==input)check.code='native-appearance-stale';
    if(!check.valid)return proofResult('unresolved-appearance',check.code,object.id);
    const image=imageNodeDescriptor(object);
    if(!image)return proofResult('unresolved-appearance','native-appearance-proof-invalid',object.id);

@@ -10,7 +10,7 @@ const nextImageState = (current, { scene, signature, cache, status, handles = EM
   handles,
   diagnostics,
   epoch: current.epoch + (status === 'ready' && (
-    current.status !== 'ready' || current.cache !== cache || current.signature !== signature
+    current.status !== 'ready' || current.cache !== cache || current.signature !== signature || current.handles !== handles
   ) ? 1 : 0),
 });
 
@@ -84,6 +84,8 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
       }));
       return undefined;
     }
+    // Keep the prior bitmap alive at the edited frame while the larger decode is pending; a failed
+    // ensure changes the surface decision to images-unavailable and the SVG replaces this canvas.
     setImageState(current => current.cache === cache && current.scene?.slideId === scene.slideId
       && current.status === 'ready'
       ? { ...current, scene, signature }
@@ -119,12 +121,16 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
 }
 
 /** A decoded-image cache belongs to one canvas instance and one source session. */
-export function useCanonicalImageCache(editor, source) {
+export function useCanonicalImageCache(editor, source, enabled = true) {
   const [owner, setOwner] = useState(null);
   useLayoutEffect(() => {
+    if (!enabled) {
+      setOwner(null);
+      return undefined;
+    }
     const next = { editor, source, cache: createCanonicalImageCache() };
     setOwner(next);
     return () => next.cache.dispose();
-  }, [editor, source]);
-  return owner?.editor === editor && owner?.source === source ? owner.cache : null;
+  }, [editor, source, enabled]);
+  return enabled && owner?.editor === editor && owner?.source === source ? owner.cache : null;
 }
