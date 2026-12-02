@@ -5,9 +5,10 @@
 // The output is committed: library consumers import `@stagecraft/react/styles.css` and need no
 // Tailwind, no PostCSS and no build step of their own. `check-ui-css.mjs` fails CI when it is stale.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { scopePlugin } from './ui-css-scope.mjs';
 

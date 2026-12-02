@@ -148,7 +148,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   });
 
   it('defines and applies density-aware control tokens in main.css', () => {
-    const rootBlock = mainBlocks.find(b => b.selector === '.stagecraft-editor');
+    // The token block now serves both roots (a standalone `.stagecraft-presentation` needs them too), so the
+    // selector is a list rather than the single `.stagecraft-editor`.
+    const rootBlock = mainBlocks.find(b => b.selector.includes('.stagecraft-editor') && b.selector.includes('.stagecraft-presentation') && b.body.includes('--ctrl-h'));
     for (const token of ['--ctrl-h: 26px', '--ctrl-h-sm: 24px', '--ctrl-h-lg: 32px', '--pane-pad: 10px 12px']) {
       expect(rootBlock.body).toContain(token);
     }

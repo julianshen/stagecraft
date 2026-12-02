@@ -129,3 +129,29 @@ describe('token-only rule', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('the generated sheet does not leak into legacy surfaces', () => {
+  const sheet = readFileSync(path.join(__dirname, '../styles/ui.css'), 'utf8');
+
+  it('scans only the listed sources, not the whole repo', () => {
+    // `source(none)` is what keeps packages/source, the vendored officeview code and the tests out of the
+    // sheet. Those leaked in through automatic detection; their classes would also let an unrelated
+    // untracked file change the output.
+    for (const leaked of ['.col-1', '.left-20']) {
+      expect(sheet).not.toContain(`${leaked} `);
+      expect(sheet).not.toContain(`${leaked},`);
+      expect(sheet).not.toContain(`${leaked}{`);
+    }
+  });
+
+  it('does not emit `.outline`, which the legacy shell already uses as its own modifier', () => {
+    // button.jsx has an `outline` *variant*, so the scanner saw the word and emitted the utility — which
+    // shadowed `.btn.outline` on the Settings page. `@source not inline("outline")` keeps it out.
+    expect(sheet).not.toMatch(/\.outline[,{ ]/);
+  });
+
+  it('pins the legacy Konva control radius instead of inheriting the UI token', () => {
+    const legacy = readFileSync(path.join(__dirname, '../styles/main.css'), 'utf8');
+    expect(legacy).toContain('border-radius: var(--radius-md, 0)');
+  });
+});

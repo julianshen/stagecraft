@@ -57,11 +57,15 @@
 }
 
 .stagecraft-editor[data-density="compact"],
-[data-density="compact"] .stagecraft-editor:not([data-density]) {
+[data-density="compact"] .stagecraft-editor:not([data-density]),
+.stagecraft-presentation[data-density="compact"],
+[data-density="compact"] .stagecraft-presentation:not([data-density]) {
   --sc-control-h: 22px;
 }
 
 .stagecraft-editor[data-density="cozy"],
-[data-density="cozy"] .stagecraft-editor:not([data-density]) {
+[data-density="cozy"] .stagecraft-editor:not([data-density]),
+.stagecraft-presentation[data-density="cozy"],
+[data-density="cozy"] .stagecraft-presentation:not([data-density]) {
   --sc-control-h: 30px;
 }

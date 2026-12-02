@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Editor from './components/editor/Editor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { useDeckHistory } from './hooks/useDeckHistory.js';
 import { accentTokens } from './lib/accentTokens.js';
+import { EditorScopeProvider } from './ui/scope.jsx';
 
 /**
  * Styled, self-contained Stagecraft slide editor wrapper.
@@ -32,6 +33,10 @@ export function StagecraftEditor({
   style,
 }) {
   const rootRef = useRef(null);
+  // The root element is only known after mount; portalled UI (tooltips) reads it from context so it can
+  // carry *this* editor's theme, density and accent instead of the first editor's on the page.
+  const [scopeNode, setScopeNode] = useState(null);
+  useEffect(() => { setScopeNode(rootRef.current); }, []);
   const isControlled = deck !== undefined;
   const history = useDeckHistory(() =>
     isControlled ? null : JSON.parse(JSON.stringify(defaultDeck ?? SAMPLE_DECK))
@@ -41,6 +46,7 @@ export function StagecraftEditor({
   const handleDeckChange = isControlled ? (onDeckChange ?? (() => {})) : history.commit;
 
   return (
+    <EditorScopeProvider node={scopeNode}>
     <div
       ref={rootRef}
       tabIndex={-1}
@@ -75,6 +81,7 @@ export function StagecraftEditor({
         slots={slots}
       />
     </div>
+    </EditorScopeProvider>
   );
 }
 

@@ -10,8 +10,35 @@ export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'
 
 const AT_RULES_WITHOUT_SELECTORS = new Set(['keyframes', '-webkit-keyframes', 'font-face', 'property', 'counter-style', 'page']);
 
-/** Split a selector list on top-level commas (no :is()/:where() nesting in Tailwind output). */
-const splitSelectors = selector => selector.split(',').map(part => part.trim()).filter(Boolean);
+/**
+ * Split a selector list on **top-level** commas only. A naive `split(',')` breaks three shapes Tailwind
+ * really emits: an escaped comma inside an arbitrary value (`transition-[color,box-shadow]`), a comma
+ * inside `:is(...)`/`:where(...)`/`:not(...)`, and one inside an attribute string. Quote, bracket, paren
+ * and escape awareness is enough for selectors; no new dependency.
+ */
+export const splitSelectors = selector => {
+  const parts = [];
+  let current = '';
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < selector.length; i += 1) {
+    const char = selector[i];
+    if (quote) {
+      current += char;
+      if (char === '\\' && i + 1 < selector.length) { current += selector[i + 1]; i += 1; }
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '\\' && i + 1 < selector.length) { current += char + selector[i + 1]; i += 1; continue; }
+    if (char === '"' || char === "'") { quote = char; current += char; continue; }
+    if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth = Math.max(0, depth - 1);
+    if (char === ',' && depth === 0) { parts.push(current.trim()); current = ''; continue; }
+    current += char;
+  }
+  parts.push(current.trim());
+  return parts.filter(Boolean);
+};
 
 /**
  * Prefix one selector with every scope, deduped. `:root`/`:host` become the scopes themselves: the

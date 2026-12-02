@@ -60,7 +60,10 @@ describe('host page isolation', () => {
     expect(styleOf(button).height).toBe('26px');
     // The radius alias is live: the host's hostile `--radius: 0px` flows through our token, which is
     // exactly the intended behaviour (a consumer can retheme us by setting the Stagecraft tokens).
-    expect(styleOf(button).borderTopLeftRadius).toBe(styleOf(button).getPropertyValue('--radius').trim() === '' ? '0px' : '0px');
+    // Concrete value: this host overrides `--radius` to 0px, and the button obeys it — a button that
+    // ignored the token would be 4px here. (The assertion this replaced resolved to '0px' on both
+    // branches, so it could never fail.)
+    expect(styleOf(button).borderTopLeftRadius).toBe('0px');
   });
 
   it('renders a scrollable viewport inside the editor root, where layout exists', () => {

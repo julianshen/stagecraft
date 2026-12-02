@@ -10,13 +10,25 @@
  * `.stagecraft-editor, .stagecraft-presentation`. Tailwind v4 has no utility prefix, so scoping is
  * what keeps these class names off the host page.
  */
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+/* `source(none)`: without it Tailwind still auto-detects every file in the repo, so the generated sheet
+ * carried classes from packages/source, the vendored officeview code and the tests — and an unrelated
+ * untracked file could change the output. Only the paths listed below are scanned. */
+@import "tailwindcss/theme.css" layer(theme) source(none);
+@import "tailwindcss/utilities.css" layer(utilities) source("../src");
 
 @source "../src/ui";
 @source "../src/components";
 /* Test files describe classes in prose; scanning them would emit utilities nobody uses. */
 @source not "../src/**/*.test.{js,jsx}";
+@source not "../src/**/*.test.jsx";
+/* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
+ * would shadow the legacy shell's own `.outline` modifier. */
+@source not inline("outline");
+
+/* Safelist: the classes the cascade/isolation contracts prove (tests/ui-cascade.browser.test.jsx and
+ * tests/ui-isolation.browser.test.jsx render them on fixtures). They cannot come from the scan — test files
+ * are deliberately not scanned, because their prose would emit utilities nobody uses. */
+@source inline("bg-primary text-primary-foreground border border-border border-b border-primary inline-flex items-center h-[var(--sc-control-h)]");
 
 @theme inline {
   /* surfaces */

@@ -5,7 +5,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from './utils.js';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center gap-1 rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground',
+  'inline-flex items-center justify-center gap-1 rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground',
   {
     variants: {
       size: {

@@ -33,3 +33,19 @@ describe('Toggle', () => {
     expect(screen.getByRole('radio', { name: 'Right' }).getAttribute('aria-checked')).toBe('true');
   });
 });
+
+describe('ToggleGroup', () => {
+  it('passes its size to the items, and an item prop still wins', () => {
+    const { container } = render(
+      <ToggleGroup type="single" size="sm">
+        <ToggleGroupItem value="a">A</ToggleGroupItem>
+        <ToggleGroupItem value="b" size="icon">B</ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    const [first, second] = container.querySelectorAll('button');
+    // sm sizes on the control height and pads horizontally; icon is a square.
+    expect(first.className).toContain('h-[var(--sc-control-h)]');
+    expect(first.className).toContain('px-2');
+    expect(second.className).toContain('size-[var(--sc-control-h)]');
+  });
+});

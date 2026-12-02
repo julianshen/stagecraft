@@ -44,8 +44,14 @@ describe.each(['light', 'dark'])('token mapping in the %s theme', theme => {
     expect(utility.color).toBe(tokenInk.color);
 
     const root = styleOf(container.querySelector('.stagecraft-editor'));
+    // The primary surface must resolve to the accent, not merely to itself (the assertion this replaced
+    // compared one element with itself and could never fail).
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = root.getPropertyValue('--accent').trim();
+    document.body.append(probe);
     expect(styleOf(container.querySelector('[data-testid="primary"]')).backgroundColor)
-      .toBe(styleOf(container.querySelector('[data-testid="primary"]')).backgroundColor);
+      .toBe(getComputedStyle(probe).backgroundColor);
+    probe.remove();
     // The aliases resolve to the same computed values as the tokens they point at.
     expect(root.getPropertyValue('--sc-background').trim()).toBe(root.getPropertyValue('--bg').trim());
     expect(root.getPropertyValue('--sc-foreground').trim()).toBe(root.getPropertyValue('--ink').trim());
