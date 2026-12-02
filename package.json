@@ -17,7 +17,8 @@
     "test:consumer": "node scripts/check-consumer.mjs",
     "test:types": "tsc -p tests/types/tsconfig.json",
     "build:ui-css": "node scripts/build-ui-css.mjs",
-    "check:ui-css": "node scripts/check-ui-css.mjs"
+    "check:ui-css": "node scripts/check-ui-css.mjs",
+    "test:e2e": "node tests/e2e/ai-dialog-dismiss.e2e.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
