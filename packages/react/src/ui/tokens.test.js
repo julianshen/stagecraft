@@ -216,6 +216,8 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {
     const legacy = readFileSync(path.join(__dirname, '../styles/main.css'), 'utf8');
     expect(legacy).toContain('border-radius: var(--radius-md, 0)');
+  });
+});
 
 // A filled control carries a white label on the accent, so that pairing — not the accent itself — has to
 // clear 4.5:1. The accent (L 0.62) stays the ring/underline/icon colour and is not held to this bar; every
