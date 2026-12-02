@@ -35,42 +35,5 @@
  * are deliberately not scanned, because their prose would emit utilities nobody uses. */
 @source inline("bg-primary text-primary-foreground border border-border border-b border-primary inline-flex items-center h-[var(--sc-control-h)]");
 
-@theme inline {
-  /* surfaces */
-  --color-background: var(--sc-background);
-  --color-foreground: var(--sc-foreground);
-  --color-card: var(--sc-card);
-  --color-card-foreground: var(--sc-card-foreground);
-  --color-popover: var(--sc-popover);
-  --color-popover-foreground: var(--sc-popover-foreground);
-  --color-muted: var(--sc-muted);
-  --color-muted-foreground: var(--sc-muted-foreground);
+@import "./theme-inline.css";
 
-  /* actions — note shadcn's `accent` is a hover surface, our brand accent is `primary` */
-  --color-primary: var(--sc-primary);
-  --color-primary-foreground: var(--sc-primary-foreground);
-  --color-secondary: var(--sc-secondary);
-  --color-secondary-foreground: var(--sc-secondary-foreground);
-  --color-accent: var(--sc-accent);
-  --color-accent-foreground: var(--sc-accent-foreground);
-  --color-destructive: var(--sc-destructive);
-  --color-destructive-foreground: var(--sc-destructive-foreground);
-
-  /* lines and state */
-  --color-border: var(--sc-border);
-  --color-input: var(--sc-input);
-  --color-ring: var(--sc-ring);
-  --color-success: var(--sc-success);
-  --color-warning: var(--sc-warning);
-
-  /* radii, type, elevation */
-  --radius-sm: var(--sc-radius-sm);
-  --radius-md: var(--sc-radius);
-  --radius-lg: var(--sc-radius-lg);
-  --radius-xl: var(--sc-radius-xl);
-  --font-sans: var(--sc-font-sans);
-  --font-mono: var(--sc-font-mono);
-  --shadow-xs: var(--sc-shadow-1);
-  --shadow-md: var(--sc-shadow-2);
-  --shadow-lg: var(--sc-shadow-3);
-}

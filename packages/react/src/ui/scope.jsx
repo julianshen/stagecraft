@@ -1,17 +1,17 @@
 import React, { createContext, useContext } from 'react';
 
 /**
- * The owning editor's root element, for UI that renders outside it.
+ * The owning editor's root **and** a portal host inside it.
  *
- * Portalled surfaces (dialogs, tooltips) land in `document.body`, so they cannot walk up the DOM to find
- * the editor they belong to — and a global `document.querySelector('.stagecraft-editor')` picks the first
- * editor on the page, which is the wrong one as soon as two are mounted (a source editor beside a deck, a
- * presentation beside its editor). Each root therefore publishes itself here, and the portal reads it.
+ * Portalled surfaces (dialogs, tooltips, popovers) must carry the owning editor's tokens, and two approaches
+ * fail: copying the root's classes/attributes/inline properties snapshots a stale scope (a detached node after
+ * a view toggle, a theme change while a dialog is open), and a global `querySelector` picks the first editor on
+ * the page. Rendering into a host *inside* the root inherits everything by construction, live.
  */
 const EditorScopeContext = createContext(null);
 
-export const EditorScopeProvider = ({ node, children }) => (
-  <EditorScopeContext.Provider value={node}>{children}</EditorScopeContext.Provider>
+export const EditorScopeProvider = ({ node, host, children }) => (
+  <EditorScopeContext.Provider value={{ node, host }}>{children}</EditorScopeContext.Provider>
 );
 
 export const useEditorScope = () => useContext(EditorScopeContext);

@@ -146,6 +146,7 @@
 .stagecraft-editor, .stagecraft-presentation {
     --spacing: 0.25rem;
     --font-weight-medium: 500;
+    --radius-sm: var(--sc-radius-sm);
     --radius-md: var(--sc-radius);
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -771,6 +772,15 @@
 
 /* ---- shell pass: scoped to .stagecraft-editor only (the app chrome, never the source workspace) ---- */
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+.stagecraft-editor {
+    --spacing: 0.25rem;
+    --font-weight-medium: 500;
+    --radius-sm: var(--sc-radius-sm);
+    --radius-md: var(--sc-radius);
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    --color-background: var(--sc-background);
+  }
 .stagecraft-editor .invisible {
     visibility: hidden;
   }
@@ -814,18 +824,21 @@
 .stagecraft-editor .transform\! {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, ) !important;
   }
-.stagecraft-editor .rounded-md {
-    border-radius: var(--radius-md);
+.stagecraft-editor .rounded-lg {
+    border-radius: var(--sc-radius-lg);
   }
-.stagecraft-editor .rounded-sm {
-    border-radius: var(--radius-sm);
+.stagecraft-editor .bg-muted {
+    background-color: var(--sc-muted);
+  }
+.stagecraft-editor .font-mono {
+    font-family: var(--sc-font-mono);
   }
 .stagecraft-editor .antialiased {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-.stagecraft-editor .shadow-md {
-    --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+.stagecraft-editor .shadow-lg {
+    --tw-shadow: var(--sc-shadow-3);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 .stagecraft-editor .ring {

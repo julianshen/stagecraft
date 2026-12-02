@@ -12,6 +12,7 @@
  * utility is generated only when the theme is present. Without it this pass emitted arbitrary-value classes
  * alone, and the top bar lost its padding and its gaps. */
 @import "tailwindcss/theme.css" layer(theme);
+@import "./theme-inline.css";
 @import "tailwindcss/utilities.css" layer(utilities) source("../../..");
 
 /* `outline` is a cva *variant name*, not a class — see ui.css. */

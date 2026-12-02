@@ -49,13 +49,6 @@ const dedupeAgainst = (sources) => {
         if (seen.has(key)) rule.remove();
       });
       // An at-rule whose rules all went away is noise.
-      // Pass A owns the custom-property layer (it carries the `@theme inline` aliases). Pass B re-emits the
-      // theme's *defaults* — `--radius-md: 0.375rem` and friends — which would shadow those aliases on the
-      // editor root, so its token-only rules go too.
-      root.walkRules(rule => {
-        const declarations = rule.nodes?.filter(node => node.type === 'decl') ?? [];
-        if (declarations.length && declarations.every(node => node.prop.startsWith('--'))) rule.remove();
-      });
       root.walkAtRules(atRule => { if (atRule.nodes && atRule.nodes.length === 0) atRule.remove(); });
     },
     remember(root) { root.walkRules(rule => seen.add(ruleKey(rule))); },

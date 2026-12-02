@@ -5,6 +5,7 @@ import TopBar from './components/TopBar.jsx';
 
 import HomeView     from './components/views/HomeView.jsx';
 import { StagecraftEditor } from '@stagecraft/react';
+import { EditorScopeProvider } from '@stagecraft/react/ui/scope.jsx';
 import DefaultAIDrawer from './components/editor/drawers/DefaultAIDrawer.jsx';
 import SorterView   from './components/views/SorterView.jsx';
 import SettingsView from './components/views/SettingsView.jsx';
@@ -233,6 +234,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo, modal]);
 
+  // The app shell is an editor root too, so its dialogs and tooltips must carry *its* theme, density and
+  // accent (they are set inline here, not only on the document element).
+  const shellRef = useRef(null);
+  const shellHostRef = useRef(null);
+  const [shellNode, setShellNode] = useState(null);
+  const [shellHost, setShellHost] = useState(null);
+  useEffect(() => { setShellNode(shellRef.current); setShellHost(shellHostRef.current); }, []);
   const editorScope = {
     className: 'app stagecraft-editor',
     'data-theme': tw.theme,
@@ -240,11 +248,12 @@ export default function App() {
     style: accentTokens(tw.accent, tw.theme),
   };
   if (presenting) {
-    return <div {...editorScope}><PresenterView deck={deck} onExit={() => setPresenting(false)}/></div>;
+    return <EditorScopeProvider node={shellNode} host={shellHost}><div {...editorScope} ref={shellRef}><PresenterView deck={deck} onExit={() => setPresenting(false)}/></div></EditorScopeProvider>;
   }
 
   return (
-    <div {...editorScope} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
+    <EditorScopeProvider node={shellNode} host={shellHost}>
+    <div {...editorScope} ref={shellRef} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
       <TopBar
         view={view}
         setView={setView}
@@ -319,6 +328,8 @@ export default function App() {
       {/* ---- tweaks panel (activated via postMessage) ---- */}
       <TweaksPanel state={tw} setState={setTw}/>
       <Toaster toasts={toasts} onDismiss={dismiss}/>
+      <div ref={shellHostRef} data-stagecraft-portal-host="" />
     </div>
+    </EditorScopeProvider>
   );
 }
