@@ -644,7 +644,7 @@ export function DeckList({
 }) {
   return (
     <nav aria-label="Presentations" className={`stagecraft-presentation-decks flex flex-col ${className}`} style={style}>
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1 min-h-0">
         <div className="flex flex-col gap-1 p-2.5">
           {items.length ? items.map(item => (
             <Button
@@ -1123,7 +1123,7 @@ export function SlideList({
         <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index <= 0} onClick={() => ui.moveSlide(index - 1)}>Move slide up</Button>
         <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index < 0 || index >= slides.length - 1} onClick={() => ui.moveSlide(index + 1)}>Move slide down</Button>
       </div>
-      <ScrollArea className="flex-1" viewportClassName="[&>div]:!block">
+      <ScrollArea className="flex-1 min-h-0" viewportClassName="[&>div]:!block">
         <div className="flex flex-col gap-2 p-2.5">
           {slides.map((slide, i) => {
             const active = slide.id === ui.selection.slideId;
@@ -2719,7 +2719,7 @@ export function AttributePanel({
   let runCounter = 0;
 
   return <aside ref={panelRef} aria-label="Attribute panel" className={`stagecraft-presentation-attributes flex flex-col ${className}`} style={style}>
-    <ScrollArea className="flex-1" viewportClassName="[&>div]:!block">
+    <ScrollArea className="flex-1 min-h-0" viewportClassName="[&>div]:!block">
     <div className="flex flex-col gap-3 p-3 min-w-0">
     {!object ? <p className="text-[12px] text-muted-foreground">Select an object to inspect its properties.</p> : <>
       <div className="flex items-center justify-between gap-2">

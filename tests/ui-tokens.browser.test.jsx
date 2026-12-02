@@ -10,6 +10,7 @@ import uiCss from '../packages/react/src/styles/ui.css?raw';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 import presentationSlidesCss from '../packages/react/src/styles/presentation-slides.css?raw';
 import sourceWorkspaceCss from '../apps/playground/src/components/views/SourceWorkspace.css?raw';
+import hostCss from '../apps/playground/src/host.css?raw';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { accentTokens } from '../packages/react/src/lib/accentTokens.js';
@@ -19,7 +20,7 @@ import { Button } from '../packages/react/src/ui/button.jsx';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss, presentationScopeCss, presentationSlidesCss, sourceWorkspaceCss]) {
+  for (const text of [hostCss, mainCss, uiCss, presentationScopeCss, presentationSlidesCss, sourceWorkspaceCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -222,6 +223,24 @@ describe('theme switching', () => {
       expect(styleOf(primaryBtn).borderTopWidth).toBe('0px');
     } finally {
       ed.dispose();
+    }
+  });
+
+  it('fills the viewport without whole-page scroll when a deck is loaded and an object is selected', async () => {
+    const { container, unmount } = render(<SourceWorkspace />);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'New PPTX' }));
+      await waitFor(() => {
+        expect(container.querySelector('section.stagecraft-presentation[aria-label="Presentation editor"]')).toBeTruthy();
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Text box' }));
+      await waitFor(() => {
+        expect(screen.getByText('Object properties')).toBeInTheDocument();
+      });
+      expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+    } finally {
+      unmount();
     }
   });
 });
