@@ -26,6 +26,7 @@
   --color-accent-wash: var(--sc-accent-wash);
   --color-accent-foreground: var(--sc-accent-foreground);
   --color-destructive: var(--sc-destructive);
+  --color-destructive-text: var(--sc-destructive-text);
   --color-destructive-foreground: var(--sc-destructive-foreground);
 
   /* lines and state */

@@ -38,7 +38,10 @@
   --sc-accent: var(--bg-3, oklch(0.945 0.006 85));
   --sc-accent-wash: var(--accent-wash, oklch(0.62 0.17 265 / 0.08));
   --sc-accent-foreground: var(--ink, oklch(0.22 0.01 85));
+  /* Fills use --danger (L 0.60). Text needs 4.5:1, and L 0.60 measures 4.17:1 on the light background, so
+     destructive *text* reads the darker variant. */
   --sc-destructive: var(--danger, oklch(0.6 0.2 25));
+  --sc-destructive-text: var(--danger-text, oklch(0.55 0.2 25));
   --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
 
   /* lines and state */

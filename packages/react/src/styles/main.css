@@ -1748,7 +1748,7 @@
 .stagecraft-editor .ai-deck-outline .b { color: var(--ink-3); flex: 1; }
 .stagecraft-editor .ai-deck-outline .iconbtn { margin-left: auto; }
 .stagecraft-editor .ai-deck-status { flex: 1; font-size: 12px; font-family: var(--f-mono); color: var(--ink-3); }
-.stagecraft-editor .ai-deck-status[role='alert'] { color: var(--danger); }
+.stagecraft-editor .ai-deck-status[role='alert'] { color: var(--danger-text, oklch(0.55 0.2 25)); }
 
 /* Konva opt-in canvas view */
 .stagecraft-konva-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1785,3 +1785,9 @@
   color: var(--ink-3, #475569);
 }
 .stagecraft-konva-fallback-bar p { margin: 0; }
+
+/* The hover lift is motion; a reader who asked for less gets the shadow and the border, not the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .stagecraft-editor .new-card:hover,
+  .stagecraft-editor .sorter-card:hover { transform: none; }
+}

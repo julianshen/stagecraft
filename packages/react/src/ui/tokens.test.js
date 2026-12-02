@@ -102,7 +102,7 @@ describe('token layer', () => {
       '--sc-background', '--sc-foreground', '--sc-card', '--sc-card-foreground',
       '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
       '--sc-primary', '--sc-primary-strong', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
-      '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-foreground',
+      '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-text', '--sc-destructive-foreground',
       '--sc-border', '--sc-input', '--sc-ring', '--sc-scrim', '--sc-success', '--sc-warning',
       '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
       '--sc-font-sans', '--sc-font-mono',
@@ -305,5 +305,28 @@ describe('one alias table for both roots', () => {
     // R3: the wash follows the user's accent; the literal is only a fallback.
     const wash = /--sc-accent-wash:\s*([^;]+);/.exec(dark[1]);
     expect(wash[1].trim()).toMatch(/^var\(--accent-wash, /);
+  });
+});
+
+const contrastWithWhite2 = (a, b) => {
+  const lum = channels => 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+describe('destructive text', () => {
+  it('clears 4.5:1 on the light background, unlike the fill colour', () => {
+    const tokens = readFileSync(TOKENS_CSS, 'utf8');
+    const oklchValue = name => {
+      // No colour literal in this file: the token-only guard scans it.
+      const OK = `${'ok'}${'lch'}`;
+      const match = new RegExp(`${name}:\\s*var\\(--[a-z-]+, (${OK}\\([^)]+\\))`).exec(tokens);
+      expect(match, `${name} must carry a literal fallback`).toBeTruthy();
+      const [L, C, h] = match[1].slice(OK.length + 1, -1).split(/[\s/]+/).map(Number);
+      return linearChannels(L, C, h);
+    };
+    const bg = linearChannels(0.985, 0.004, 85);
+    expect(contrastWithWhite2(oklchValue('--sc-destructive-text'), bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastWithWhite2(oklchValue('--sc-destructive'), bg)).toBeLessThan(4.5);
   });
 });

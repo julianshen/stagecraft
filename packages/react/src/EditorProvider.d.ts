@@ -10,7 +10,7 @@ export function useEditorSnapshot<Document = unknown>(): EditorSnapshot<Document
 export interface EditorSurfaceProps {
   theme?: 'light' | 'dark';
   accent?: string;
-  density?: 'comfortable' | 'compact';
+  density?: 'cozy' | 'compact' | 'default';
   layoutVariant?: string;
   onPresent?: () => void;
   onOpenExport?: () => void;
