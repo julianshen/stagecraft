@@ -116,7 +116,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   data-section-id={sec.id}
                   onClick={() => toggleSection(sec.id)}
                   aria-expanded={!isCollapsed}
-                  className="flex flex-1 cursor-pointer items-center justify-between px-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="flex flex-1 cursor-pointer items-center justify-between px-1 text-left focus-ring-inset"
                 >
                   <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />

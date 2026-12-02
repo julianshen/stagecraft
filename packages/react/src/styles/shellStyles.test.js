@@ -78,8 +78,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // Menu rows (context menu, popovers, palette) moved to the shared row vocabulary, which carries the
     // ring itself — asserted here so the contract cannot silently lose it.
     const menuParts = readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8');
-    expect(menuParts).toContain('focus-visible:outline-2');
-    expect(menuParts).toContain('focus-visible:outline-ring');
+    // V1: the ring is one shared utility now; the menu rows carry it.
+    expect(menuParts).toContain('focus-ring');
+    expect(menuParts).toContain('focus-ring');
     const requiredSelectors = [
       '.inspector-tabs button',
       '.seg button',

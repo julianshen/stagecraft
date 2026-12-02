@@ -128,9 +128,9 @@ export default function ExportModal({ onClose, deck }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <FieldRow label="RANGE">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input type="number" min={1} max={total || 1} value={from} placeholder="1" aria-label="Range from" onChange={(e) => setFrom(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"/>
+                  <input type="number" min={1} max={total || 1} value={from} placeholder="1" aria-label="Range from" onChange={(e) => setFrom(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-ring-inset"/>
                   <span style={{ color: 'var(--ink-3)' }}>–</span>
-                  <input type="number" min={1} max={total || 1} value={to} placeholder={String(total)} aria-label="Range to" onChange={(e) => setTo(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"/>
+                  <input type="number" min={1} max={total || 1} value={to} placeholder={String(total)} aria-label="Range to" onChange={(e) => setTo(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-ring-inset"/>
                   <span className="whitespace-nowrap text-[11px] text-muted-foreground">of {total}</span>
                 </div>
               </FieldRow>

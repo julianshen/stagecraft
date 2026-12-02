@@ -70,7 +70,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
           <button
             key={id}
             className={cn(
-              'tab -mb-px flex h-[calc(var(--topbar-h)-1px)] items-center gap-1.5 border-b border-transparent px-3 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'tab -mb-px flex h-[calc(var(--topbar-h)-1px)] items-center gap-1.5 border-b border-transparent px-3 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-ring',
               view === id && 'active border-primary font-medium text-foreground',
             )}
             aria-current={view === id ? 'page' : undefined}

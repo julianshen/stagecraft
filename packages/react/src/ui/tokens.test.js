@@ -41,6 +41,8 @@ const splitTopLevel = selector => {
 root.walkRules(rule => {
   const parent = rule.parent;
   if (parent?.type === 'atrule' && /keyframes|font-face|property|counter-style|page/.test(parent.name)) return;
+  // A nested rule (`&:focus-visible`, from an `@utility`) is scoped by its parent, not by itself.
+  if (parent?.type === 'rule') return;
   rules.push(rule);
 });
 

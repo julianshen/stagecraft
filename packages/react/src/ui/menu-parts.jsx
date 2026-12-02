@@ -15,7 +15,7 @@ import { Kbd } from './kbd.jsx';
 //   hover / keyboard focus → neutral surface (bg-accent = --bg-3) with full-contrast text;
 //   highlighted (the row a menu has moved its focus to) → the same neutral surface;
 //   checked / selected (a theme, a tool, a layout) → the accent wash with accent text.
-const menuRowBase = 'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-[12.5px] text-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const menuRowBase = 'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-[12.5px] text-foreground outline-none transition-colors focus-ring-inset';
 
 export const menuRowClass = (selected = false) => cn(
   menuRowBase,

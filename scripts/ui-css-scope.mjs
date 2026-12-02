@@ -78,6 +78,9 @@ export const scopePlugin = (scopes = SCOPE_SELECTORS) => ({
     root.walkRules(rule => {
       const parent = rule.parent;
       if (parent?.type === 'atrule' && AT_RULES_WITHOUT_SELECTORS.has(parent.name.replace(/^-\w+-/, ''))) return;
+      // A nested rule (`&:focus-visible`, from an `@utility`) inherits the scope from its parent: prefixing it
+      // again produces `.scope .x { .scope &:focus-visible }`, which is not valid nesting.
+      if (parent?.type === 'rule') return;
       // At-rule preludes (@media, @supports) are not selectors; walkRules only yields style rules.
       rule.selector = scopeSelector(rule.selector, scopes);
     });

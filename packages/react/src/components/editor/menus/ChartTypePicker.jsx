@@ -30,7 +30,7 @@ export default function ChartTypePicker({ onPick }) {
           {PICKER_TYPES.map(chart => (
             <button
               key={chart.id}
-              className="ctp-cell flex flex-col items-center gap-1 rounded-md border border-border px-2 py-3 text-[12px] text-foreground outline-none transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ctp-cell flex flex-col items-center gap-1 rounded-md border border-border px-2 py-3 text-[12px] text-foreground outline-none transition-colors hover:bg-accent focus-ring"
               onClick={() => { onPick && onPick(chart.id); setOpen(false); }}
             >
               <svg viewBox="0 0 24 24" width="32" height="32">{chart.draw}</svg>

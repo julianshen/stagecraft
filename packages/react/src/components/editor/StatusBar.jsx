@@ -28,7 +28,7 @@ export default function StatusBar({ zoom, setZoom, selected }) {
       <div className="zoom flex items-center justify-end gap-1">
         <button
           type="button"
-          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-ring-inset"
           aria-label="Zoom out"
           title="Zoom out"
           onClick={() => setZoom(z => Math.max(20, z - 8))}
@@ -38,7 +38,7 @@ export default function StatusBar({ zoom, setZoom, selected }) {
         <span className="val w-9 text-center text-foreground">{zoom}%</span>
         <button
           type="button"
-          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-ring-inset"
           aria-label="Zoom in"
           title="Zoom in"
           onClick={() => setZoom(z => Math.min(200, z + 8))}
@@ -47,7 +47,7 @@ export default function StatusBar({ zoom, setZoom, selected }) {
         </button>
         <button
           type="button"
-          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-ring-inset"
           aria-label="Fit slide"
           title="Fit slide"
           onClick={() => setZoom(62)}

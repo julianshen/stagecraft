@@ -762,6 +762,24 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+.stagecraft-editor .focus-ring, .stagecraft-presentation .focus-ring {
+    outline: none;
+    &:focus-visible {
+      outline-style: solid;
+      outline-width: 2px;
+      outline-offset: 2px;
+      outline-color: var(--sc-ring);
+    }
+  }
+.stagecraft-editor .focus-ring-inset, .stagecraft-presentation .focus-ring-inset {
+    outline: none;
+    &:focus-visible {
+      outline-style: solid;
+      outline-width: 2px;
+      outline-offset: -2px;
+      outline-color: var(--sc-ring);
+    }
+  }
 .stagecraft-editor .outline-hidden, .stagecraft-presentation .outline-hidden {
     --tw-outline-style: none;
     outline-style: none;
@@ -851,18 +869,8 @@
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
   }
-.stagecraft-editor .focus-visible\:-outline-offset-2:focus-visible, .stagecraft-presentation .focus-visible\:-outline-offset-2:focus-visible {
-    outline-offset: calc(2px * -1);
-  }
-.stagecraft-editor .focus-visible\:outline-offset-2:focus-visible, .stagecraft-presentation .focus-visible\:outline-offset-2:focus-visible {
-    outline-offset: 2px;
-  }
 .stagecraft-editor .focus-visible\:outline-ring:focus-visible, .stagecraft-presentation .focus-visible\:outline-ring:focus-visible {
     outline-color: var(--sc-ring);
-  }
-.stagecraft-editor .focus-visible\:outline-solid:focus-visible, .stagecraft-presentation .focus-visible\:outline-solid:focus-visible {
-    --tw-outline-style: solid;
-    outline-style: solid;
   }
 .stagecraft-editor .disabled\:pointer-events-none:disabled, .stagecraft-presentation .disabled\:pointer-events-none:disabled {
     pointer-events: none;
@@ -1264,6 +1272,5 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
-      --tw-outline-style: solid;
     }
   }
