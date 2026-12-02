@@ -56,6 +56,7 @@ export default function App() {
   }, [view]);
 
   const [modal, setModal] = useState(null);     // 'templates' | 'export' | null
+  const focusEditorAfterTemplateRef = useRef(false);
   const [presenting, setPresenting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -94,6 +95,18 @@ export default function App() {
   // Clear search when leaving home view.
   useEffect(() => { if (view !== 'home') setSearchQuery(''); }, [view]);
 
+  useEffect(() => {
+    if (view !== 'editor' || !focusEditorAfterTemplateRef.current) return;
+    focusEditorAfterTemplateRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      const editorRoot = document.querySelector('.stagecraft-editor');
+      const target = editorRoot?.querySelector('.leftpane .thumb[data-sid]')
+        ?? editorRoot?.querySelector('.stagecraft-presentation-canvas');
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
+
   // Refresh the library whenever Home is shown (badges/edited times stay current).
   useEffect(() => {
     if (view !== 'home') return;
@@ -131,7 +144,9 @@ export default function App() {
       const meta = await createDeck(template?.name, templateDeck(template));
       if (!meta?.id) return;          // no deck created — leave the picker open
       setModal(null);
-      await handleOpenDeck(meta.id);
+      focusEditorAfterTemplateRef.current = true;
+      const opened = await handleOpenDeck(meta.id);
+      if (!opened) focusEditorAfterTemplateRef.current = false;
     } catch { /* server error — leave the picker open */ }
   };
   // Start with AI: save the generated deck to the library and open it. A failure

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { IconButton, ScaledSlide } from '../ui/Primitives.jsx';
 import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
@@ -54,11 +54,14 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
       onFocus={() => onFocusThumb(slide.id)}
       onClick={() => onPick(slide.id)}
       onKeyDown={event => {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
         const visible = Array.from(event.currentTarget.parentElement.querySelectorAll('button.thumb[data-sid]'));
         const current = visible.indexOf(event.currentTarget);
-        visible[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus({ preventScroll: true });
+        const target = event.key === 'Home' ? visible[0]
+          : event.key === 'End' ? visible[visible.length - 1]
+            : visible[current + (event.key === 'ArrowDown' ? 1 : -1)];
+        target?.focus({ preventScroll: true });
       }}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, slide.id) : undefined}
       {...dragHandlers}
@@ -77,6 +80,13 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
 export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
   const [collapsed, setCollapsed] = useState(new Set());
   const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
+  const idxById = new Map(flat.map((slide, index) => [slide.id, index]));
+  const rovingTarget = idxById.has(rovingId)
+    ? rovingId
+    : idxById.has(curId) ? curId : flat[0]?.id;
+  useEffect(() => {
+    if (rovingId !== rovingTarget) setRovingId(rovingTarget);
+  }, [rovingId, rovingTarget]);
   function toggleSection(id) {
     setCollapsed(prev => {
       const next = new Set(prev);
@@ -91,7 +101,6 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
   const { dragProps } = useReorderDrag(onReorder);
   // Hoisted out of the thumb loop: per-slide lookups would be O(n²)/O(n·m)
   // per render, and ThumbsPane itself re-renders on every deck edit.
-  const idxById = new Map(flat.map((f, i) => [f.id, i]));
   const commentCounts = new Map();
   for (const c of comments) commentCounts.set(c.slide, (commentCounts.get(c.slide) || 0) + 1);
   return (
@@ -158,7 +167,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   deck={deckCtx.deck}
                   renderSlide={renderSlide}
                   onPick={onPick}
-                  tabIndex={sid === rovingId ? 0 : -1}
+                  tabIndex={sid === rovingTarget ? 0 : -1}
                   onFocusThumb={setRovingId}
                   onContextMenu={onThumbContextMenu}
                   // Load-bearing: Thumb never reads secSlides, but the memo

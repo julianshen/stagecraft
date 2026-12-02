@@ -173,4 +173,28 @@ describe('table size picker keyboard grid', () => {
     expect(onPick).not.toHaveBeenCalled();
     expect(trigger).toHaveFocus();
   });
+
+  it('uses Home and End to focus the first and last table size cells', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    const trigger = container.querySelector('button[title="Add table"]');
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    await waitFor(() => expect(first).toHaveFocus());
+    await user.keyboard('{End}');
+    const lastInRow = screen.getByRole('gridcell', { name: '8 columns by 1 row' });
+    expect(lastInRow).toHaveFocus();
+    expect(lastInRow).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('8 × 1 table');
+    await user.keyboard('{Home}');
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');
+    await user.keyboard('{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(1, 1);
+  });
 });

@@ -41,7 +41,7 @@ export default function TableSizePicker({ onPick }) {
         className="w-[186px]"
         onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}
         onKeyDown={event => {
-          if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(event.key)) return;
+          if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
           event.preventDefault();
           if (event.key === 'Enter' || event.key === ' ') {
             commit(hover.r, hover.c);
@@ -50,9 +50,12 @@ export default function TableSizePicker({ onPick }) {
           const cell = event.target.closest('[role="gridcell"]');
           const row = Number(cell?.dataset.row ?? 0);
           const col = Number(cell?.dataset.column ?? 0);
-          const nextRow = event.key === 'ArrowDown' ? Math.min(TSP_MAX_R - 1, row + 1)
+          const nextRow = event.key === 'Home' || event.key === 'End' ? row
+            : event.key === 'ArrowDown' ? Math.min(TSP_MAX_R - 1, row + 1)
             : event.key === 'ArrowUp' ? Math.max(0, row - 1) : row;
-          const nextCol = event.key === 'ArrowRight' ? Math.min(TSP_MAX_C - 1, col + 1)
+          const nextCol = event.key === 'Home' ? 0
+            : event.key === 'End' ? TSP_MAX_C - 1
+              : event.key === 'ArrowRight' ? Math.min(TSP_MAX_C - 1, col + 1)
             : event.key === 'ArrowLeft' ? Math.max(0, col - 1) : col;
           setHover({ r: nextRow + 1, c: nextCol + 1 });
           event.currentTarget.querySelector(`[data-row="${nextRow}"][data-column="${nextCol}"]`)?.focus({ preventScroll: true });

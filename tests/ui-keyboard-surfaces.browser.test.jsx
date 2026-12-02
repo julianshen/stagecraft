@@ -117,5 +117,55 @@ describe('keyboard reachability on the Files and template surfaces', () => {
     await user.keyboard('{Enter}');
     expect(onPick).toHaveBeenCalledWith('slide-2');
   });
+
+  it('keeps a Tab stop on a surviving thumbnail after deleting the current slide', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [flat, setFlat] = React.useState([
+        { id: 'slide-1', elements: [] },
+        { id: 'slide-2', elements: [] },
+      ]);
+      const [curId, setCurId] = React.useState('slide-2');
+      const sections = [{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }];
+      return <>
+        <ThumbsPane flat={flat} sections={sections} curId={curId} onPick={setCurId} renderSlide={slide => <div>{slide.id}</div>} />
+        <button type="button" onClick={() => { setFlat(slides => slides.filter(slide => slide.id !== curId)); setCurId('slide-1'); }}>
+          Delete current slide
+        </button>
+      </>;
+    }
+
+    render(<div className="stagecraft-editor" data-theme="light"><Harness /></div>);
+    screen.getByRole('button', { name: 'Slide 2' }).focus();
+    await user.click(screen.getByRole('button', { name: 'Delete current slide' }));
+    expect(screen.queryByRole('button', { name: 'Slide 2' })).toBeNull();
+
+    screen.getByRole('button', { name: 'Rename: Section 1' }).focus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Slide 1' })).toHaveFocus();
+  });
+
+  it('uses Home and End to reach the first and last rail thumbnails', async () => {
+    const user = userEvent.setup();
+    const flat = [
+      { id: 'slide-1', elements: [] },
+      { id: 'slide-2', elements: [] },
+      { id: 'slide-3', elements: [] },
+    ];
+    render(<div className="stagecraft-editor" data-theme="light"><ThumbsPane
+      flat={flat}
+      sections={[{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }]}
+      curId="slide-1"
+      onPick={() => {}}
+      renderSlide={slide => <div>{slide.id}</div>}
+    /></div>);
+
+    const first = screen.getByRole('button', { name: 'Slide 1' });
+    first.focus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('button', { name: 'Slide 3' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(first).toHaveFocus();
+  });
 });
 
