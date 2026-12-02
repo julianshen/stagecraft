@@ -270,6 +270,8 @@ export default function SlideEditor(props) {
   };
   const onThumbContextMenu = useCallback((e, slideId) => thumbMenuRef.current(e, slideId), []);
 
+  // A menu needs a name: the role alone announces "menu" with no idea what of.
+  const MENU_LABELS = { element: 'Element actions', slide: 'Slide actions', canvas: 'Canvas actions', layout: 'Change layout', theme: 'Apply theme' };
   const menuFor = (kind) => {
     if (kind === 'element') return menuItems(ELEMENT_MENU, cmdCtx);
     if (kind === 'slide') return menuItems([{ header: 'Slide' }, ...SLIDE_MENU], cmdCtx);
@@ -378,6 +380,7 @@ export default function SlideEditor(props) {
           )}
           {ctxMenu && (
             <Menu
+              label={MENU_LABELS[ctxMenu.kind]}
               style={{ left: ctxMenu.x, top: ctxMenu.y, ...(ctxMenu.fixed && { position: 'fixed' }) }}
               onClose={()=>setCtxMenu(null)}
               items={menuFor(ctxMenu.kind)}
@@ -385,6 +388,7 @@ export default function SlideEditor(props) {
           )}
           {subMenu && (
             <Menu
+              label={MENU_LABELS[subMenu.kind]}
               style={{ left: subMenu.x, top: subMenu.y }}
               onClose={()=>setSubMenu(null)}
               items={subMenuItems(subMenu.kind, callbacks)}

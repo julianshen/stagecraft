@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
@@ -161,11 +161,17 @@ export function ScaledSlide({ children, fit = 'contain', className = '', style }
 
 // ---------------- Context menu ----------------
 // A positioned menu (the caller owns the click point), with the semantics a hand-rolled list usually
-// lacks: role=menu/menuitem, arrow + Home/End + Enter navigation, Escape, focus moved in on open and
-// returned on close. Rows use the shared menu vocabulary so the context menu hovers like every other
-// menu (it used to be the only one with a solid accent fill).
-export function Menu({ items, style, onClose }) {
+// lacks: role=menu/menuitem, an accessible name, arrow + Home/End + Enter navigation, Escape, focus moved
+// in on open and returned on close. Rows use the shared menu vocabulary so the context menu hovers like
+// every other menu (it used to be the only one with a solid accent fill).
+//
+// The active row is exposed with aria-activedescendant rather than by moving DOM focus: the container is
+// what gets focus (and what owns the key handling), so a screen reader hears "Slide actions, menu" and then
+// each row as it moves. That is why the rows stay tabIndex={-1} — with roving focus they would each need a
+// key handler of their own for no extra information.
+export function Menu({ items, style, onClose, label }) {
   const ref = useRef(null);
+  const menuId = useId();
   const returnTo = useRef(null);
   const [active, setActive] = useState(() => items.findIndex(it => it && it !== '-' && !it.header));
   const actionable = items.map((it, i) => (it && it !== '-' && !it.header ? i : -1)).filter(i => i >= 0);
@@ -219,6 +225,8 @@ export function Menu({ items, style, onClose }) {
       ref={ref}
       className="ctx absolute z-50 min-w-[220px] max-w-[280px] rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none"
       role="menu"
+      aria-label={label}
+      aria-activedescendant={active >= 0 ? `${menuId}-${active}` : undefined}
       tabIndex={-1}
       style={{ ...style, ...(shift ?? {}) }}
       onClick={e => e.stopPropagation()}
@@ -229,8 +237,10 @@ export function Menu({ items, style, onClose }) {
         it.header ? <div className="ctx-head px-2 pb-1 pt-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground" key={i}>{it.header}</div> :
         <div
           key={i}
+          id={`${menuId}-${i}`}
           role="menuitem"
           tabIndex={-1}
+          data-highlighted={i === active ? '' : undefined}
           className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowClass()}`}
           onMouseEnter={() => setActive(i)}
           onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}

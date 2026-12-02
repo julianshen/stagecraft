@@ -5,7 +5,9 @@
 // point and asserts geometry, not classes: position, width, icon containment, viewport clamp, and that
 // the chrome around it has not moved.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+import { Menu } from '../packages/react/src/components/ui/Primitives.jsx';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -104,5 +106,78 @@ describe('context menu geometry', () => {
     expect(active.className).not.toContain('accent-wash');
     expect(active.className).not.toContain('text-primary');
     expect(menu.getAttribute('role')).toBe('menu');
+  });
+});
+
+// Codex's PR-3 review (P2): the menu was a div with role="menu" and role="menuitem" children that were all
+// tabIndex={-1}, focus parked on the container, and arrows moving only a highlight — so nothing was named
+// and nothing was announced as it moved. These cases pin the two missing halves: a name, and an active item
+// exposed to assistive technology.
+describe('context menu semantics', () => {
+  const announced = menu => {
+    const id = menu.getAttribute('aria-activedescendant');
+    expect(id).toBeTruthy();
+    const row = document.getElementById(id);
+    // The active id always names a real menuitem, never a header or a separator.
+    expect(row).toBeTruthy();
+    expect(row.getAttribute('role')).toBe('menuitem');
+    expect(menu.contains(row)).toBe(true);
+    return row;
+  };
+
+  it('names the menu and announces the active row through aria-activedescendant', () => {
+    const { area } = mount();
+    const { menu } = openAt(area, 40, 40);
+
+    const label = menu.getAttribute('aria-label');
+    expect(label).toBe('Canvas actions');
+    expect(screen.getByRole('menu', { name: 'Canvas actions' })).toBe(menu);
+
+    // Focus stays on the menu (the container owns the key handling), and the row is announced.
+    expect(document.activeElement).toBe(menu);
+    const first = announced(menu);
+    expect(first.hasAttribute('data-highlighted')).toBe(true);
+
+    // Arrows move the announced item, and exactly one row stays highlighted.
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    const second = announced(menu);
+    expect(second).not.toBe(first);
+    expect(first.hasAttribute('data-highlighted')).toBe(false);
+    expect(menu.querySelectorAll('[data-highlighted]')).toHaveLength(1);
+    expect(second.hasAttribute('data-highlighted')).toBe(true);
+
+    // Home / End land on the first and last actionable row.
+    fireEvent.keyDown(menu, { key: 'End' });
+    expect(announced(menu)).toBe([...menu.querySelectorAll('[role="menuitem"]')].at(-1));
+    fireEvent.keyDown(menu, { key: 'Home' });
+    expect(announced(menu)).toBe(menu.querySelector('[role="menuitem"]'));
+
+    // Wrapping backwards from the first row skips headers and separators.
+    fireEvent.keyDown(menu, { key: 'ArrowUp' });
+    expect(announced(menu)).toBe([...menu.querySelectorAll('[role="menuitem"]')].at(-1));
+  });
+
+  it('never activates a header or a separator', () => {
+    const items = [
+      { header: 'Edit' },
+      { label: 'Cut', onClick: () => {} },
+      '-',
+      { label: 'Copy', onClick: () => {} },
+      { label: 'Paste', onClick: () => {} },
+      '-',
+    ];
+    const { container } = render(<Menu items={items} style={{ left: 0, top: 0 }} onClose={() => {}} label="Selection actions" />);
+    const menu = container.querySelector('[role="menu"]');
+    expect(screen.getByRole('menu', { name: 'Selection actions' })).toBe(menu);
+    expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(2);
+    expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(3);
+
+    // Down through every row: the announced id is always one of the three menuitems.
+    const seen = new Set();
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.keyDown(menu, { key: 'ArrowDown' });
+      seen.add(announced(menu).textContent);
+    }
+    expect([...seen].sort()).toEqual(['Copy', 'Cut', 'Paste']);
   });
 });
