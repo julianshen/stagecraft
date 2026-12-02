@@ -1305,9 +1305,6 @@
     width: 5px;
     height: 5px;
   }
-.stagecraft-editor .h-3\.5 {
-    height: calc(var(--spacing) * 3.5);
-  }
 .stagecraft-editor .h-\[calc\(var\(--topbar-h\)-1px\)\] {
     height: calc(var(--topbar-h) - 1px);
   }
@@ -1358,9 +1355,6 @@
   }
 .stagecraft-editor .text-warning {
     color: var(--sc-warning);
-  }
-.stagecraft-editor .no-underline {
-    text-decoration-line: none;
   }
 .stagecraft-editor .opacity-45 {
     opacity: 45%;

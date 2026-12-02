@@ -1,6 +1,7 @@
 /* Slide rendering & Konva canvas internals (moved verbatim from PresentationEditor.css per C1).
    Paper, default object text, table borders, images, and Konva viewport rules stay paper-white
    and do not follow dark mode. */
+.stagecraft-presentation { --stagecraft-presentation-border:var(--line,#d6dce7); --stagecraft-presentation-accent:var(--accent,#2563eb); }
 .stagecraft-presentation-thumbnail svg { width:100%; display:block; background:white; }
 .stagecraft-presentation-canvas { display:flex; flex-direction:column; flex:1 1 0; min-width:0; padding:16px; overflow:auto; position:relative; background:var(--sc-background,var(--bg,#eef1f6)); }
 .stagecraft-presentation-canvas:focus-visible { outline:2px solid var(--sc-ring,var(--accent,#2563eb)); outline-offset:-2px; }
@@ -12,7 +13,7 @@
 .stagecraft-presentation-object p { margin:0; }
 .stagecraft-presentation-placeholder { font-size:12px; color:var(--ink-3,#64748b); background:var(--bg-2,#f1f5f9); }
 .stagecraft-presentation-table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
-.stagecraft-presentation-table td { border:1px solid var(--stagecraft-presentation-border,#94a3b8); padding:4px; vertical-align:top; }
+.stagecraft-presentation-table td { border:1px solid var(--stagecraft-presentation-border,#d6dce7); padding:4px; vertical-align:top; }
 .stagecraft-presentation-image { width:100%; height:100%; object-fit:contain; image-orientation:none; display:block; }
 .stagecraft-presentation-image.is-authored { object-fit:fill; }
 .stagecraft-presentation-image-crop { position:relative; display:block; width:100%; height:100%; overflow:hidden; }

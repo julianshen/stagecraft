@@ -14,8 +14,7 @@
   overflow: hidden;
 }
 
-.stagecraft-presentation[data-theme="dark"],
-[data-theme="dark"] .stagecraft-presentation:not([data-theme]) {
+.stagecraft-presentation[data-theme="dark"] {
   color-scheme: dark;
 }
 
@@ -71,17 +70,60 @@
   outline-offset: 2px;
 }
 
-/* Strip browser UA button defaults (no preflight) so ghost buttons and ribbon tabs stay
-   transparent and borderless in both light and dark themes; utility classes (0,2,0) win. */
-.stagecraft-presentation button {
+/* Strip browser UA button defaults only on the restyled chrome buttons and ghost Buttons,
+   never on unconverted raw buttons (K1). */
+.stagecraft-presentation [role="tab"],
+.stagecraft-presentation-thumbnail,
+.stagecraft-presentation-toolbar button.text-foreground,
+.stagecraft-presentation-slide-actions button.text-foreground,
+.stagecraft-presentation-decks button.text-foreground,
+.stagecraft-presentation-attributes button.text-foreground {
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
 }
 
+/* Token-styled raw buttons in unconverted chrome/fallback regions (RunFormatControls Reset,
+   canvas fallback notices) without altering .stagecraft-konva-controls height (K1). */
+.stagecraft-presentation-attributes button:not([class]),
+.stagecraft-presentation-canvas > button:not([class]),
+.stagecraft-presentation-canvas > div > button:not([class]) {
+  height: var(--sc-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-card);
+  color: var(--sc-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.stagecraft-presentation-attributes button:not([class]):disabled,
+.stagecraft-presentation-canvas > button:not([class]):disabled,
+.stagecraft-presentation-canvas > div > button:not([class]):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .stagecraft-presentation input {
   box-sizing: border-box;
+}
+
+/* Token-styled raw text/number inputs in unconverted attribute subcomponents (K2). */
+.stagecraft-presentation-attributes input:not([type="color"]):not([type="checkbox"]):not([type="radio"]) {
+  display: block;
+  width: 100%;
+  height: var(--sc-control-h);
+  padding: 0 8px;
+  border: 1px solid var(--sc-input);
+  border-radius: var(--sc-radius);
+  background: var(--sc-background);
+  color: var(--sc-foreground);
+  font: inherit;
+  font-size: 12.5px;
 }
 
 /* Token-styled native form controls in chrome panels where no Radix primitive exists (C4).
@@ -210,6 +252,6 @@
 @media (max-width: 800px) {
   .stagecraft-presentation-workspace { flex-wrap: wrap; align-content: flex-start; }
   .stagecraft-presentation-slides { flex-basis: 120px; }
-  .stagecraft-presentation-canvas { min-height: 260px; }
+  .stagecraft-presentation-canvas { min-height: 320px; }
   .stagecraft-presentation-attributes { flex-basis: 100%; max-height: none; border-left: 0; border-top: 1px solid var(--sc-border); }
 }

@@ -344,5 +344,7 @@ describe('source workspace chrome (UI-SHADCN PR-7)', () => {
       const literals = [...source.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)].map(m => m[0]);
       expect(literals, `${rel} must not contain colour literals`).toEqual([]);
     }
+    const bench = readFileSync(path.join(ROOT, 'spikes/canonical-konva-integration/konva-shell-bench.jsx'), 'utf8');
+    expect(bench).not.toContain('PresentationEditor.css');
   });
 });

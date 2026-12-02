@@ -83,16 +83,50 @@ describe('theme switching', () => {
     expect(styleOf(dark).backgroundColor).not.toBe(lightColour);
   });
 
-  it('keeps slide paper white inside .stagecraft-presentation[data-theme="dark"] (C1)', () => {
+  it('keeps slide paper white and table borders light inside .stagecraft-presentation[data-theme="dark"] (C1, K3, K9)', () => {
     const { container } = render(
       <div className="stagecraft-presentation bg-background text-foreground" data-theme="dark">
-        <div className="stagecraft-presentation-paper" data-testid="paper">slide</div>
+        <div className="stagecraft-presentation-paper" data-testid="paper">
+          <table className="stagecraft-presentation-table"><tbody><tr><td data-testid="cell">A</td></tr></tbody></table>
+        </div>
       </div>,
     );
     const root = styleOf(container.querySelector('.stagecraft-presentation'));
     const paper = styleOf(container.querySelector('[data-testid="paper"]'));
-    expect(root.backgroundColor).not.toBe('rgb(255, 255, 255)');
+    const cell = styleOf(container.querySelector('[data-testid="cell"]'));
+    expect(root.getPropertyValue('--sc-background').trim()).toBe('oklch(0.17 0.01 260)');
     expect(paper.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(cell.borderTopColor).toBe('rgb(214, 220, 231)');
+  });
+
+  it('keeps color-scheme: light when dark is only on an ancestor without data-theme on root (K5)', () => {
+    const { container } = render(
+      <div data-theme="dark">
+        <div className="stagecraft-presentation" data-testid="pres" />
+      </div>,
+    );
+    expect(styleOf(container.querySelector('[data-testid="pres"]')).colorScheme).toBe('light');
+  });
+
+  it('preserves visible border/background on unconverted buttons and styles raw attribute inputs (K1, K2)', () => {
+    const { container } = render(
+      <div className="stagecraft-presentation">
+        <div className="stagecraft-presentation-canvas">
+          <button type="button" data-testid="canvas-btn">Use a white background</button>
+        </div>
+        <aside className="stagecraft-presentation-attributes">
+          <input type="text" data-testid="raw-input" defaultValue="Arial" />
+          <button type="button" data-testid="raw-reset">Reset</button>
+        </aside>
+      </div>,
+    );
+    const canvasBtn = styleOf(container.querySelector('[data-testid="canvas-btn"]'));
+    const rawReset = styleOf(container.querySelector('[data-testid="raw-reset"]'));
+    const rawInput = styleOf(container.querySelector('[data-testid="raw-input"]'));
+    expect(canvasBtn.borderTopWidth).not.toBe('0px');
+    expect(rawReset.borderTopWidth).not.toBe('0px');
+    expect(rawInput.height).toBe('26px');
+    expect(rawInput.borderTopWidth).toBe('1px');
   });
 
   it('sets color-scheme: dark on .stagecraft-presentation[data-theme="dark"] (P2)', () => {

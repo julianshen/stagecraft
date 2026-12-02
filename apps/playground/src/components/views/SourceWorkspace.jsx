@@ -8,6 +8,7 @@ import { Badge } from '@stagecraft/react/ui/badge.jsx';
 import { Button } from '@stagecraft/react/ui/button.jsx';
 import { Separator } from '@stagecraft/react/ui/separator.jsx';
 import { createPresentation, openPresentation } from '@stagecraft/source';
+import { TWEAK_DEFAULTS } from '../TweaksPanel.jsx';
 import './SourceWorkspace.css';
 
 export function downloadSource(result, { fileName, format }) {
@@ -62,12 +63,13 @@ function resizeFitMessage(outcome) {
   return `Resize skipped: ${message}`;
 }
 
-const TWEAK_DEFAULTS = { theme: 'light', accent: 'indigo', density: 'default' };
 function readPersistedTweaks() {
   try {
     const saved = JSON.parse(localStorage.getItem('stagecraft.tw'));
     if (saved && typeof saved === 'object') return { ...TWEAK_DEFAULTS, ...saved };
-  } catch { /* ignore */ }
+  } catch {
+    return TWEAK_DEFAULTS;
+  }
   return TWEAK_DEFAULTS;
 }
 
@@ -84,14 +86,6 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
   const generation = useRef(0);
   const mounted = useRef(false);
   const fileInputRef = useRef(null);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', tw.theme);
-    document.documentElement.setAttribute('data-density', tw.density);
-    for (const [property, value] of Object.entries(accentTokens(tw.accent, tw.theme))) {
-      document.documentElement.style.setProperty(property, value);
-    }
-  }, [tw]);
 
   useEffect(() => {
     mounted.current = true;
@@ -163,7 +157,7 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
         <p>Create a deck or open a local PPTX/ODP file.</p>
       </div>
       <div className="source-actions">
-        <Button variant="ghost" size="sm" className="no-underline" asChild><a href="/">Back to playground</a></Button>
+        <Button variant="ghost" size="sm" asChild><a href="/">Back to playground</a></Button>
         <Separator orientation="vertical" className="h-4" />
         <Button variant="outline" size="sm" onClick={() => newFile('pptx')}>New PPTX</Button>
         <Button variant="outline" size="sm" onClick={() => newFile('odp')}>New ODP</Button>
@@ -173,7 +167,8 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
           aria-label="Open PPTX or ODP"
           type="file"
           accept=".pptx,.odp"
-          className="sr-only"
+          hidden
+          aria-hidden="true"
           onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; void openFile(file);
           }}
@@ -186,7 +181,7 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
       <div className="source-file-name">
         <Badge variant="secondary" className="font-mono">{resource.fileName}</Badge>
         <span>Local file · Export creates a copy</span>
-        <Separator orientation="vertical" className="h-3.5" />
+        <Separator orientation="vertical" className="source-separator" />
         <label className="source-surface-toggle">
           <input type="checkbox" aria-label="Canvas view" checked={canvasSurface} onChange={e => setCanvasSurface(e.target.checked)} />
           Canvas view

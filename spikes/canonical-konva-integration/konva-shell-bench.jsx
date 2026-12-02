@@ -2,7 +2,8 @@ import React from 'react';
 import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from '../../packages/react/src/konva/KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from '../../packages/react/src/konva/stageViewportLayout.js';
-import '../../packages/react/src/PresentationEditor.css';
+import '../../packages/react/src/styles/presentation-scope.css';
+import '../../packages/react/src/styles/presentation-slides.css';
 
 const controlsStyle = document.createElement('style');
 controlsStyle.textContent = '.stagecraft-bench-host .stagecraft-konva-controls { display:none !important; }';
