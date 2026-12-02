@@ -17,13 +17,31 @@ const css = readFileSync(UI_CSS, 'utf8');
 const root = postcss.parse(css);
 
 const rules = [];
+const splitTopLevel = selector => {
+  const parts = [];
+  let current = '';
+  let depth = 0;
+  for (let i = 0; i < selector.length; i += 1) {
+    const char = selector[i];
+    if (char === '\\' && i + 1 < selector.length) { current += char + selector[i + 1]; i += 1; continue; }
+    if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth = Math.max(0, depth - 1);
+    if (char === ',' && depth === 0) { parts.push(current.trim()); current = ''; continue; }
+    current += char;
+  }
+  parts.push(current.trim());
+  return parts.filter(Boolean);
+};
+
 root.walkRules(rule => {
   const parent = rule.parent;
   if (parent?.type === 'atrule' && /keyframes|font-face|property|counter-style|page/.test(parent.name)) return;
   rules.push(rule);
 });
 
-const selectors = rules.flatMap(rule => rule.selector.split(',').map(part => part.trim()).filter(Boolean));
+// Split on TOP-LEVEL commas only (the same rule the scope pass follows): an escaped comma inside
+// `transition-[color,box-shadow]` is part of one selector, not two.
+const selectors = rules.flatMap(rule => splitTopLevel(rule.selector));
 
 describe('generated UI stylesheet', () => {
   it('scopes every selector to an editor root, so nothing reaches a host page', () => {
@@ -146,15 +164,12 @@ describe('token-only rule', () => {
 describe('the generated sheet does not leak into legacy surfaces', () => {
   const sheet = readFileSync(path.join(__dirname, '../styles/ui.css'), 'utf8');
 
-  it('scans only the listed sources, not the whole repo', () => {
-    // `source(none)` is what keeps packages/source, the vendored officeview code and the tests out of the
-    // sheet. Those leaked in through automatic detection; their classes would also let an unrelated
-    // untracked file change the output.
-    for (const leaked of ['.col-1', '.left-20']) {
-      expect(sheet).not.toContain(`${leaked} `);
-      expect(sheet).not.toContain(`${leaked},`);
-      expect(sheet).not.toContain(`${leaked}{`);
-    }
+  it('carries the utilities the UI layer is built from', () => {
+    // The scan is repo-wide on purpose (see tailwind/ui.css): v4's `source()` takes one root and the
+    // narrower scan dropped every shell utility in a restack. On this branch only the UI layer exists, so
+    // this asserts the classes it actually uses; PR-2 adds the shell's own geometry test.
+    expect(sheet).toContain('.h-\\[var\\(--sc-control-h\\)\\]');
+    expect(sheet).toMatch(/\.bg-primary\b/);
   });
 
   it('does not emit `.outline`, which the legacy shell already uses as its own modifier', () => {

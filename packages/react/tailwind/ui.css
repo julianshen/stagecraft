@@ -9,18 +9,20 @@
  * The generated file is post-processed by scripts/ui-css-scope.mjs, which wraps every selector in
  * `.stagecraft-editor, .stagecraft-presentation`. Tailwind v4 has no utility prefix, so scoping is
  * what keeps these class names off the host page.
+ *
+ * SCANNING IS DELIBERATELY REPO-WIDE. This sheet styles two roots: the UI layer (`packages/react/src`)
+ * and the app shell (`apps/playground/src` — top bar, sorter, modals, views). v4's `source()` takes
+ * exactly one root, and `@source`/`@source not` do not compose with it (measured), so narrowing the scan
+ * to the UI layer alone silently dropped every shell utility: the top bar lost its height (52 → 35 px),
+ * the logo its inset and divider, the saved dot its colour. That regression shipped in a restack and no
+ * test saw it — `tests/ui-shell-geometry.browser.test.jsx` now does. Determinism comes from the committed
+ * artefact plus `npm run check:ui-css`, which fails whenever sources and CSS disagree.
  */
 /* `source(none)`: without it Tailwind still auto-detects every file in the repo, so the generated sheet
  * carried classes from packages/source, the vendored officeview code and the tests — and an unrelated
  * untracked file could change the output. Only the paths listed below are scanned. */
-@import "tailwindcss/theme.css" layer(theme) source(none);
-@import "tailwindcss/utilities.css" layer(utilities) source("../src");
-
-@source "../src/ui";
-@source "../src/components";
-/* Test files describe classes in prose; scanning them would emit utilities nobody uses. */
-@source not "../src/**/*.test.{js,jsx}";
-@source not "../src/**/*.test.jsx";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 /* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
  * would shadow the legacy shell's own `.outline` modifier. */
 @source not inline("outline");
