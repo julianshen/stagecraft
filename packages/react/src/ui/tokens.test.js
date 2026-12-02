@@ -292,6 +292,14 @@ describe('one alias table for both roots', () => {
     expect(dark, 'a dark presentation block exists').toBeTruthy();
     const names = [...dark[1].matchAll(/(--sc-[a-z0-9-]+):/g)].map(match => match[1]);
     expect(names.length).toBeGreaterThan(4);
-    for (const name of names) expect(name).toMatch(/^--sc-(background|card|popover|muted|secondary|accent|border|input|foreground)/);
+    for (const name of names) expect(name).toMatch(/^--sc-(background|card|popover|muted|secondary|accent|border|input|foreground|shadow)/);
+    // R2: text and elevation are part of the dark story — the block once lacked both, so `text-foreground`
+    // painted near-black on a dark surface.
+    for (const required of ['--sc-foreground', '--sc-shadow-2', '--sc-shadow-3']) {
+      expect(names, `${required} must be overridden in dark`).toContain(required);
+    }
+    // R3: the wash follows the user's accent; the literal is only a fallback.
+    const wash = /--sc-accent-wash:\s*([^;]+);/.exec(dark[1]);
+    expect(wash[1].trim()).toMatch(/^var\(--accent-wash, /);
   });
 });

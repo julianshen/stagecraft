@@ -58,7 +58,7 @@
   --sc-radius-sm: var(--radius-s, 4px);
   --sc-radius: var(--radius, 6px);
   --sc-radius-lg: var(--radius-l, 10px);
-  --sc-radius-xl: calc(var(--radius-l) + 2px);
+  --sc-radius-xl: calc(var(--radius-l, 10px) + 2px);
 
   /* type */
   --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
@@ -80,6 +80,7 @@
  * carries the light palette as fallbacks, so this is the whole dark story for that root. */
 .stagecraft-presentation[data-theme="dark"] {
   --sc-background: oklch(0.17 0.01 260);
+  --sc-foreground: oklch(0.96 0.008 260);
   --sc-card: oklch(0.22 0.012 260);
   --sc-card-foreground: oklch(0.96 0.008 260);
   --sc-popover: oklch(0.22 0.012 260);
@@ -90,9 +91,13 @@
   --sc-secondary-foreground: oklch(0.82 0.01 260);
   --sc-accent: oklch(0.235 0.012 260);
   --sc-accent-foreground: oklch(0.96 0.008 260);
-  --sc-accent-wash: oklch(0.62 0.17 265 / 0.18);
+  /* The user's accent wins; the literal is only the fallback when no palette is set. */
+  --sc-accent-wash: var(--accent-wash, oklch(0.62 0.17 265 / 0.18));
   --sc-border: oklch(0.3 0.015 260);
   --sc-input: oklch(0.38 0.018 260);
+  --sc-shadow-1: 0 1px 0 oklch(0 0 0 / 0.4);
+  --sc-shadow-2: 0 8px 24px oklch(0 0 0 / 0.4), 0 1px 0 oklch(0 0 0 / 0.4);
+  --sc-shadow-3: 0 24px 80px oklch(0 0 0 / 0.6), 0 2px 0 oklch(0 0 0 / 0.4);
 }
 
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
