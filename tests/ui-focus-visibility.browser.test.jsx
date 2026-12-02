@@ -17,6 +17,8 @@ import { menuRowClass } from '../packages/react/src/ui/menu-parts.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
+import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -112,5 +114,46 @@ describe('real call sites', () => {
     navItem.focus();
     expect(ringOf(navItem).style).toBe('solid');
     expect(ringOf(navItem).width).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// M3: an outset ring on a control that touches a clipping ancestor is cut off. The top bar clips its overflow,
+// and its tabs are full height — so the ring has to be inset, and this checks the box, not the class.
+describe('rings against clipping edges', () => {
+  it('keeps the top-bar tab ring inside the clipping ancestor', async () => {
+    const { container } = render(
+      <div className="app stagecraft-editor" data-theme="light" style={{ overflow: 'hidden', height: 200, display: 'flex', flexDirection: 'column' }}>
+        <TopBar view="editor" setView={() => {}} deckTitle="Meet Stagecraft" setModal={() => {}} onPresent={() => {}} />
+      </div>,
+    );
+    const tab = container.querySelector('.tab');
+    expect(tab).toBeTruthy();
+    tab.focus();
+    const ring = ringOf(tab);
+    expect(ring.style).toBe('solid');
+    expect(ring.width).toBeGreaterThanOrEqual(2);
+
+    // The ring is drawn inside the element's box, so the clipping ancestor cannot cut it: with an outset ring
+    // the tab's box would start `offset` px above the bar's top edge.
+    const offset = parseFloat(getComputedStyle(tab).outlineOffset);
+    expect(offset).toBeLessThanOrEqual(0);
+    const box = tab.getBoundingClientRect();
+    const bar = tab.closest('.topbar').getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(bar.top - 0.5);
+    expect(box.bottom).toBeLessThanOrEqual(bar.bottom + 0.5);
+  });
+
+  it('draws one ring on the palette search row and none on its input', () => {
+    mount(
+      <div className="stagecraft-editor" data-theme="light">
+        <CommandPalette getCommands={() => [{ id: 'a', label: 'Add slide', run: () => {} }]} onClose={() => {}} />
+      </div>,
+    );
+    const input = screen.getByRole('combobox');
+    input.focus();
+    const row = input.closest('.palette-search');
+    expect(getComputedStyle(row).outlineStyle).toBe('solid');
+    expect(getComputedStyle(input).outlineStyle).toBe('none');
+    expect(getComputedStyle(input).borderTopWidth).toBe('0px');
   });
 });
