@@ -101,6 +101,7 @@ const assetKey = (sessionKey, assetId) => JSON.stringify([sessionKey, assetId]);
  */
 export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES, decode = decodeImageBitmap, concurrency = 4 } = {}) {
   const entries = new Map(); // decodeKey -> { bitmap, width, height, bytes, group }
+  const keysByBitmap = new WeakMap(); // bitmap -> decodeKey, for canvas display leases
   const groups = new Map(); // groupKey -> Set<decodeKey>, so a region's entries are found without scans
   const inFlight = new Map(); // decodeKey -> Promise<{ key, entry }>
   const sourceSizes = new Map(); // assetKey -> { width, height }
@@ -142,6 +143,26 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
   };
 
   const touch = (key, entry) => { entries.delete(key); entries.set(key, entry); };
+
+  // A canvas keeps a lease on the handles it currently publishes. Ensures may replace or evict
+  // cache entries while a larger decode is pending, but a published bitmap stays live until the
+  // canvas switches handles or releases its lease on unmount.
+  /** Pin every cached bitmap in a handle map until the idempotent release callback is called. */
+  const retain = handles => {
+    const keys = new Set();
+    for (const bitmap of handles?.values?.() ?? []) {
+      const key = bitmap && keysByBitmap.get(bitmap);
+      if (!key || entries.get(key)?.bitmap !== bitmap) return null;
+      keys.add(key);
+    }
+    for (const key of keys) pin(key);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      for (const key of keys) unpin(key);
+    };
+  };
 
   const evictWhileOverLimit = () => {
     while (totalBytes > limitBytes) {
@@ -346,6 +367,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
         return;
       }
       entries.set(key, entry);
+      keysByBitmap.set(entry.bitmap, key);
       stored.add(key);
       index(key, entry.group);
       totalBytes += entry.bytes;
@@ -410,6 +432,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
   return {
     ensure,
     peek,
+    retain,
     getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, disposed }; },
     dispose() {
       disposed = true;

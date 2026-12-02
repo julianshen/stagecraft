@@ -27,6 +27,7 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
   const warmCacheRef = useRef(cache);
   const warmedSlidesRef = useRef(new Map());
   const failedEnsureRef = useRef(null);
+  const displayedLeaseRef = useRef(null);
   const currentStateMatches = imageState.cache === cache && imageState.signature === signature;
   const alreadyReady = currentStateMatches && imageState.status === 'ready';
   const cached = sceneImages.length && !alreadyReady
@@ -116,6 +117,23 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
       });
     return () => { cancelled = true; };
   }, [scene, signature, cache, source, sceneImages]);
+
+  // Keep every handle published to the canvas pinned in the cache. A superseded decode may finish
+  // after its effect is cancelled; the cache can retire entries then, but it must not close the
+  // bitmap the canvas is still painting while the replacement is pending.
+  useLayoutEffect(() => {
+    const current = displayedLeaseRef.current;
+    const handles = stateForScene.status === 'ready' ? stateForScene.handles : EMPTY_HANDLES;
+    if (current?.cache === cache && current?.handles === handles) return;
+    const release = cache && handles.size ? cache.retain(handles) : null;
+    displayedLeaseRef.current = release ? { cache, handles, release } : null;
+    current?.release();
+  }, [cache, stateForScene.status, stateForScene.handles]);
+
+  useLayoutEffect(() => () => {
+    displayedLeaseRef.current?.release();
+    displayedLeaseRef.current = null;
+  }, []);
 
   return stateForScene;
 }
