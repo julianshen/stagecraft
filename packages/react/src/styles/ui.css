@@ -836,6 +836,20 @@
 .stagecraft-editor .placeholder\:text-muted-foreground::placeholder, .stagecraft-presentation .placeholder\:text-muted-foreground::placeholder {
     color: var(--sc-muted-foreground);
   }
+.stagecraft-editor .focus-within\:outline-2:focus-within, .stagecraft-presentation .focus-within\:outline-2:focus-within {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+  }
+.stagecraft-editor .focus-within\:-outline-offset-2:focus-within, .stagecraft-presentation .focus-within\:-outline-offset-2:focus-within {
+    outline-offset: calc(2px * -1);
+  }
+.stagecraft-editor .focus-within\:outline-ring:focus-within, .stagecraft-presentation .focus-within\:outline-ring:focus-within {
+    outline-color: var(--sc-ring);
+  }
+.stagecraft-editor .focus-within\:outline-solid:focus-within, .stagecraft-presentation .focus-within\:outline-solid:focus-within {
+    --tw-outline-style: solid;
+    outline-style: solid;
+  }
 @media (hover: hover) {
     .stagecraft-editor .hover\:border-input:hover, .stagecraft-presentation .hover\:border-input:hover {
       border-color: var(--sc-input);
@@ -1062,6 +1076,11 @@
   syntax: "*";
   inherits: false;
 }
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
 @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
     .stagecraft-editor *, .stagecraft-presentation *, .stagecraft-editor ::before, .stagecraft-presentation ::before, .stagecraft-editor ::after, .stagecraft-presentation ::after, .stagecraft-editor ::backdrop, .stagecraft-presentation ::backdrop {
       --tw-translate-x: 0;
@@ -1103,6 +1122,7 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
+      --tw-outline-style: solid;
     }
   }
 

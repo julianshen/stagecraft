@@ -528,6 +528,8 @@
   outline-offset: 1px;
 }
 .stagecraft-editor .input-group :is(input, textarea):focus-visible { outline: none; }
+/* Same for the palette's search row: the row shows the ring, the input inside it must not draw a second one. */
+.stagecraft-editor .palette-search input:focus-visible { outline: none; }
 .stagecraft-editor .input-group .ico { color: var(--ink-4); font-size: 11px; font-family: var(--f-mono); }
 .stagecraft-editor .input-group input {
   flex: 1;
