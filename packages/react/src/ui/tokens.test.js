@@ -79,7 +79,7 @@ describe('generated UI stylesheet', () => {
     ];
     const missing = required.filter(name => !css.includes(name));
     expect(missing).toEqual([]);
-    // Arbitrary values are escaped in the output: `h-[var(…)]` → `.h-\[var\(…\)\]`.
+    // Arbitrary values are escaped in the output: `h-[var(--x)]` becomes a selector with backslashes.
     const escaped = name => name.replace(/[.[\]()%+,/]/g, character => `\\${character}`);
     expect(css).toContain(escaped('h-[var(--sc-control-h)]'));
     expect(css).toContain(escaped('size-[var(--sc-control-h)]'));

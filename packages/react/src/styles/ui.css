@@ -281,8 +281,8 @@
 .stagecraft-editor .h-\[var\(--sc-control-h\)\], .stagecraft-presentation .h-\[var\(--sc-control-h\)\] {
     height: var(--sc-control-h);
   }
-.stagecraft-editor .h-\[var\(…\)\], .stagecraft-presentation .h-\[var\(…\)\] {
-    height: var(…);
+.stagecraft-editor .h-\[var\(--x\)\], .stagecraft-presentation .h-\[var\(--x\)\] {
+    height: var(--x);
   }
 .stagecraft-editor .h-full, .stagecraft-presentation .h-full {
     height: 100%;
