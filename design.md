@@ -203,8 +203,10 @@ Available icons: `chevron-down`, `chevron-right`, `chevron-left`, `chevron-up`, 
 ## UI layer (shadcn/ui) — token aliases
 
 The chrome is built on shadcn/ui primitives (Tailwind v4 + Radix, vendored in `packages/react/src/ui`)
-whose CSS variables alias the tokens above. **No colour value exists in the UI layer**: both themes come
-from these aliases, so `[data-theme="dark"]` and `[data-density]` keep working unchanged.
+whose CSS variables alias the tokens above. The aliases read `var(--token, <palette>)`: **inert wherever the
+base tokens exist** (so both themes and `[data-density]` keep working unchanged) and the whole palette on a
+bare `.stagecraft-presentation`, which has no editor ancestor to inherit from. The palette appears exactly
+once, in that fallback, and the dark presentation block overrides only the colours that change.
 
 | shadcn variable | Token | Role |
 |---|---|---|
