@@ -6,7 +6,7 @@
 // These cases mount two editors with distinct themes and accents and read each portal back.
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -87,5 +87,43 @@ describe('portalled UI belongs to its own editor', () => {
     expect(getComputedStyle(darkScope).getPropertyValue('--sc-primary').trim()).toBe(darkAccent);
     expect(getComputedStyle(darkScope).getPropertyValue('--accent-2').trim())
       .toBe(accentTokens('emerald', 'dark')['--accent-2']);
+  });
+});
+
+// R1: after a presentation the shell must still own a *live* portal host. The presenting branch renders a
+// different root, and a one-shot effect left the host pointing at a detached node — every dialog opened after
+// Present→exit portalled into nothing while Radix still blocked the page.
+describe('portal host survives a presentation round trip', () => {
+  it('re-attaches the host when the shell root is swapped', async () => {
+    const Shell = () => {
+      const [presenting, setPresenting] = useState(false);
+      const [host, setHost] = useState(null);
+      return (
+        <EditorScopeProvider host={host}>
+          <div className="stagecraft-editor" data-theme="light">
+            {presenting && <span>presenting</span>}
+            <Dialog open>
+              <DialogContent>
+                <DialogTitle>Export</DialogTitle>
+                {/* Inside the dialog: a modal marks the rest of the page `aria-hidden`, so a sibling button
+                    is not reachable while it is open. */}
+                <button type="button" onClick={() => setPresenting(value => !value)}>Present</button>
+              </DialogContent>
+            </Dialog>
+            <div ref={setHost} data-stagecraft-portal-host="" />
+          </div>
+        </EditorScopeProvider>
+      );
+    };
+
+    render(<Shell />);
+    await waitFor(() => expect(document.querySelector('[role="dialog"]').closest('[data-stagecraft-portal-host]')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Present' }));
+    await waitFor(() => expect(screen.getByText('presenting')).toBeTruthy());
+    expect(screen.getByText('presenting')).toBeTruthy();
+    // The host element was re-created with the swapped root; the dialog must be inside the live one.
+    await waitFor(() => expect(document.querySelector('[role="dialog"]').closest('[data-stagecraft-portal-host]')).toBeTruthy());
+    expect(document.body.contains(document.querySelector('[role="dialog"]'))).toBe(true);
   });
 });

@@ -33,12 +33,9 @@ export function StagecraftEditor({
   style,
 }) {
   const rootRef = useRef(null);
-  // The root element is only known after mount; portalled UI (dialogs, tooltips) reads it from context so
-  // it can carry *this* editor's theme, density and accent instead of the first editor's on the page.
-  const [scopeNode, setScopeNode] = useState(null);
-  const hostRef = useRef(null);
+  // A callback ref: portalled UI renders into a host inside *this* root, so it inherits the theme, density
+  // and accent instead of copying them (and never points at a node that has been swapped out).
   const [scopeHost, setScopeHost] = useState(null);
-  useEffect(() => { setScopeNode(rootRef.current); setScopeHost(hostRef.current); }, []);
   const isControlled = deck !== undefined;
   const history = useDeckHistory(() =>
     isControlled ? null : JSON.parse(JSON.stringify(defaultDeck ?? SAMPLE_DECK))
@@ -48,7 +45,7 @@ export function StagecraftEditor({
   const handleDeckChange = isControlled ? (onDeckChange ?? (() => {})) : history.commit;
 
   return (
-    <EditorScopeProvider node={scopeNode} host={scopeHost}>
+    <EditorScopeProvider host={scopeHost}>
     <div
       ref={rootRef}
       tabIndex={-1}
@@ -82,7 +79,7 @@ export function StagecraftEditor({
         renderAIDrawer={renderAIDrawer}
         slots={slots}
       />
-      <div ref={hostRef} data-stagecraft-portal-host="" />
+      <div ref={setScopeHost} data-stagecraft-portal-host="" />
     </div>
     </EditorScopeProvider>
   );

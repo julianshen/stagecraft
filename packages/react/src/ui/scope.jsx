@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 
 /**
  * The owning editor's root **and** a portal host inside it.
@@ -10,8 +10,10 @@ import React, { createContext, useContext } from 'react';
  */
 const EditorScopeContext = createContext(null);
 
-export const EditorScopeProvider = ({ node, host, children }) => (
-  <EditorScopeContext.Provider value={{ node, host }}>{children}</EditorScopeContext.Provider>
-);
+export const EditorScopeProvider = ({ host, children }) => {
+  // A fresh object each render would re-render every portalled consumer.
+  const value = useMemo(() => ({ host }), [host]);
+  return <EditorScopeContext.Provider value={value}>{children}</EditorScopeContext.Provider>;
+};
 
 export const useEditorScope = () => useContext(EditorScopeContext);

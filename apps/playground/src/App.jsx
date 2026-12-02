@@ -236,11 +236,10 @@ export default function App() {
 
   // The app shell is an editor root too, so its dialogs and tooltips must carry *its* theme, density and
   // accent (they are set inline here, not only on the document element).
-  const shellRef = useRef(null);
-  const shellHostRef = useRef(null);
-  const [shellNode, setShellNode] = useState(null);
+  // Callback refs, not `useRef` + a `[]`-deps effect: the presenting branch renders a *different* root, so a
+  // one-shot effect left the portal host pointing at a detached node — every shell dialog opened after
+  // Present→exit portalled into nothing while Radix still blocked the page.
   const [shellHost, setShellHost] = useState(null);
-  useEffect(() => { setShellNode(shellRef.current); setShellHost(shellHostRef.current); }, []);
   const editorScope = {
     className: 'app stagecraft-editor',
     'data-theme': tw.theme,
@@ -248,12 +247,19 @@ export default function App() {
     style: accentTokens(tw.accent, tw.theme),
   };
   if (presenting) {
-    return <EditorScopeProvider node={shellNode} host={shellHost}><div {...editorScope} ref={shellRef}><PresenterView deck={deck} onExit={() => setPresenting(false)}/></div></EditorScopeProvider>;
+    return (
+      <EditorScopeProvider host={shellHost}>
+        <div {...editorScope}>
+          <PresenterView deck={deck} onExit={() => setPresenting(false)} />
+          <div ref={setShellHost} data-stagecraft-portal-host="" />
+        </div>
+      </EditorScopeProvider>
+    );
   }
 
   return (
-    <EditorScopeProvider node={shellNode} host={shellHost}>
-    <div {...editorScope} ref={shellRef} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
+    <EditorScopeProvider host={shellHost}>
+    <div {...editorScope} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
       <TopBar
         view={view}
         setView={setView}
@@ -328,7 +334,7 @@ export default function App() {
       {/* ---- tweaks panel (activated via postMessage) ---- */}
       <TweaksPanel state={tw} setState={setTw}/>
       <Toaster toasts={toasts} onDismiss={dismiss}/>
-      <div ref={shellHostRef} data-stagecraft-portal-host="" />
+      <div ref={setShellHost} data-stagecraft-portal-host="" />
     </div>
     </EditorScopeProvider>
   );
