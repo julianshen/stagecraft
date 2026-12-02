@@ -20,7 +20,8 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Primary' });
     expect(button.className).toContain('h-[var(--sc-control-h)]');
     expect(button.className).toContain('bg-primary');
-    expect(button.className).toContain('text-primary-foreground');
+    expect(button.className).toContain('bg-primary-strong');
+    expect(button.className).toContain('text-white');
   });
 
   it('does not fire when disabled', async () => {

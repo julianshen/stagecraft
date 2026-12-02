@@ -108,7 +108,7 @@ export default function Toolbar({
           <Button variant="ghost" icon="comment-dot" onClick={callbacks.onComment}>
             Comments
             {comments.length > 0 && (
-              <span className="ml-1.5 rounded-lg bg-warning px-[5px] font-mono text-[10.5px] font-semibold text-primary-foreground">{comments.length}</span>
+              <span className="ml-1.5 rounded-lg bg-warning px-[5px] font-mono text-[10.5px] font-semibold text-white">{comments.length}</span>
             )}
           </Button>
         )}

@@ -33,6 +33,9 @@
 
   /* actions */
   --sc-primary: var(--accent);
+  /* Filled controls (white label on the fill) use the strong variant; --sc-primary stays the ring,
+     underline, icon and selected-outline colour. */
+  --sc-primary-strong: var(--accent-strong);
   --sc-primary-foreground: var(--accent-ink);
   --sc-secondary: var(--bg-3);
   --sc-secondary-foreground: var(--ink-2);
@@ -142,6 +145,7 @@
 
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 .stagecraft-editor, .stagecraft-presentation {
+    --color-white: #fff;
     --spacing: 0.25rem;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -583,6 +587,9 @@
 .stagecraft-editor .bg-primary, .stagecraft-presentation .bg-primary {
     background-color: var(--sc-primary);
   }
+.stagecraft-editor .bg-primary-strong, .stagecraft-presentation .bg-primary-strong {
+    background-color: var(--sc-primary-strong);
+  }
 .stagecraft-editor .bg-scrim, .stagecraft-presentation .bg-scrim {
     background-color: var(--sc-scrim);
   }
@@ -760,6 +767,9 @@
 .stagecraft-editor .text-secondary-foreground, .stagecraft-presentation .text-secondary-foreground {
     color: var(--sc-secondary-foreground);
   }
+.stagecraft-editor .text-white, .stagecraft-presentation .text-white {
+    color: var(--color-white);
+  }
 .stagecraft-editor .lowercase, .stagecraft-presentation .lowercase {
     text-transform: lowercase;
   }
@@ -902,11 +912,11 @@
 .stagecraft-editor .data-\[highlighted\]\:bg-accent[data-highlighted], .stagecraft-presentation .data-\[highlighted\]\:bg-accent[data-highlighted] {
     background-color: var(--sc-accent);
   }
-.stagecraft-editor .data-\[state\=on\]\:bg-primary[data-state="on"], .stagecraft-presentation .data-\[state\=on\]\:bg-primary[data-state="on"] {
-    background-color: var(--sc-primary);
+.stagecraft-editor .data-\[state\=on\]\:bg-primary-strong[data-state="on"], .stagecraft-presentation .data-\[state\=on\]\:bg-primary-strong[data-state="on"] {
+    background-color: var(--sc-primary-strong);
   }
-.stagecraft-editor .data-\[state\=on\]\:text-primary-foreground[data-state="on"], .stagecraft-presentation .data-\[state\=on\]\:text-primary-foreground[data-state="on"] {
-    color: var(--sc-primary-foreground);
+.stagecraft-editor .data-\[state\=on\]\:text-white[data-state="on"], .stagecraft-presentation .data-\[state\=on\]\:text-white[data-state="on"] {
+    color: var(--color-white);
   }
 .stagecraft-editor .\[\&_svg\]\:pointer-events-none svg, .stagecraft-presentation .\[\&_svg\]\:pointer-events-none svg {
     pointer-events: none;
@@ -1138,6 +1148,7 @@
 /* ---- shell pass: scoped to .stagecraft-editor only (the app chrome, never the source workspace) ---- */
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 .stagecraft-editor {
+    --color-white: #fff;
     --spacing: 0.25rem;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;

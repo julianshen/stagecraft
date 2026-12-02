@@ -13,7 +13,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:opacity-90',
+        default: 'bg-primary-strong text-white hover:opacity-90',
         inverse: 'bg-foreground text-background hover:opacity-90',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-muted',
         ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',

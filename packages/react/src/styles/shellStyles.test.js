@@ -118,10 +118,12 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(primaryPreview.body).not.toMatch(/rgba\(255,\s*255,\s*255/i);
     expect(primaryMeta.body).not.toMatch(/oklch\(0\.7\s+0\s+0\)/i);
 
-    // The accent fill moved to the shadcn Button (bg-primary / text-primary-foreground), whose tokens
+    // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
+    // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
+    // the ring/underline colour.
     // alias --accent / --accent-ink — so the contrast contract is asserted where it now lives.
     const buttonSource = readFileSync('packages/react/src/ui/button.jsx', 'utf8');
-    expect(buttonSource).toContain('bg-primary text-primary-foreground');
+    expect(buttonSource).toContain('bg-primary-strong text-white');
     const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
     expect(tokens).toContain('--sc-primary-foreground: var(--accent-ink)');
 

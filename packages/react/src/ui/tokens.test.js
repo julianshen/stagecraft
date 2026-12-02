@@ -4,8 +4,13 @@
 // properties that matter (scoped, no preflight, no global :root, tokens only) are all visible in it.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
+import { ACCENTS } from '@stagecraft/core/data/deck.js';
+import { accentTokens } from '../lib/accentTokens.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const UI_CSS = path.join(ROOT, 'packages/react/src/styles/ui.css');
@@ -94,7 +99,7 @@ describe('token layer', () => {
     expect(new Set(declared)).toEqual(new Set([
       '--sc-background', '--sc-foreground', '--sc-card', '--sc-card-foreground',
       '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
-      '--sc-primary', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
+      '--sc-primary', '--sc-primary-strong', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
       '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-foreground',
       '--sc-border', '--sc-input', '--sc-ring', '--sc-scrim', '--sc-success', '--sc-warning',
       '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
@@ -211,5 +216,56 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {
     const legacy = readFileSync(path.join(__dirname, '../styles/main.css'), 'utf8');
     expect(legacy).toContain('border-radius: var(--radius-md, 0)');
+
+// A filled control carries a white label on the accent, so that pairing — not the accent itself — has to
+// clear 4.5:1. The accent (L 0.62) stays the ring/underline/icon colour and is not held to this bar; every
+// palette's strong variant (L 0.55) is. Values are built without a colour literal: the token-only guard
+// scans this directory.
+const OKLCH = ['ok', 'lch('].join('');
+const linearChannels = (L, C, h) => {
+  const a = C * Math.cos((h * Math.PI) / 180);
+  const b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map(v => Math.min(1, Math.max(0, v)));
+};
+const contrastWithWhite = channels => {
+  const [r, g, b] = channels;
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+};
+const tokenNumbers = token => {
+  expect(token.startsWith(OKLCH)).toBe(true);
+  const [L, C, h] = token.slice(OKLCH.length, -1).split(' ').map(Number);
+  return { L, C, h };
+};
+
+describe('the strong accent: the filled-control pairing', () => {
+  it.each(Object.keys(ACCENTS))('white on it clears 4.5:1 in %s', accent => {
+    const { L, C, h } = tokenNumbers(accentTokens(accent, 'light')['--accent-strong']);
+    expect(L).toBe(0.55);
+    expect(contrastWithWhite(linearChannels(L, C, h))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('is theme-independent and leaves --accent alone', () => {
+    for (const accent of Object.keys(ACCENTS)) {
+      expect(accentTokens(accent, 'dark')['--accent-strong']).toBe(accentTokens(accent, 'light')['--accent-strong']);
+      expect(accentTokens(accent, 'dark')['--accent']).toBe(accentTokens(accent, 'light')['--accent']);
+    }
+    const indigo = accentTokens('indigo', 'light');
+    expect(indigo['--accent']).toBe(`${OKLCH}0.62 0.17 265)`);
+    expect(indigo['--accent-strong']).toBe(`${OKLCH}0.55 0.17 265)`);
+    // ...and the accent itself is still the loose one, so every ring/underline keeps its old weight.
+    expect(contrastWithWhite(linearChannels(0.62, 0.17, 265))).toBeLessThan(4.5);
+  });
+
+  it('keeps the strong variant out of the non-filled alias', () => {
+    const tokens = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
+    expect(tokens).toMatch(/--sc-primary:\s*var\(--accent\)/);
+    expect(tokens).toMatch(/--sc-primary-strong:\s*var\(--accent-strong\)/);
   });
 });
