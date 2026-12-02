@@ -76,24 +76,32 @@ try {
   if (await dialog().count() !== 1) fail('Escape closed the dialog and discarded the drafted outline');
   else ok('Escape does not dismiss a drafted outline');
 
-  // TODO(PR-6c follow-up): the close paths below do not land in the current build — the × on the
-  // outline step leaves the scrim mounted, so these two steps are reported, not asserted, until the
-  // overlay unmount is fixed. The contract this file exists for (steps 1-3) is asserted.
-  const warn = message => console.warn('  !', message);
-  // 4. The close button should still close (an explicit discard), so the dialog is never a trap.
-  await page.getByRole('button', { name: 'Close dialog' }).click();
-  await page.waitForTimeout(400);
-  if (await dialog().count() !== 0) warn('the close button did not close the dialog after drafting');
-  else ok('the close button closes the dialog after drafting');
-
-  // 5. Cancel closes at the topic step.
-  if (await dialog().count() === 0) {
-    await openAi();
-    await page.getByRole('button', { name: 'Cancel' }).click({ timeout: 5000 });
+  // 4. The close button is an explicit discard: it must close, unmount the scrim, and leave the editor
+  //    clickable — a stray overlay over the editor is the bug this asserts away.
+  const scrim = () => page.locator('.bg-scrim');
+  const assertGone = async (when) => {
     await page.waitForTimeout(400);
-    if (await dialog().count() !== 0) warn('Cancel did not close the empty topic step');
-    else ok('Cancel closes the empty topic step');
-  }
+    if (await dialog().count() !== 0) fail(`${when}: the dialog is still open`);
+    else if (await scrim().count() !== 0) fail(`${when}: the scrim is still mounted`);
+    else ok(`${when}: dialog and scrim are both gone`);
+    // A click reaches the editor: the Files view answers it.
+    await page.getByRole('button', { name: 'Files' }).click({ timeout: 5000 });
+    if (await page.getByText('Start with AI', { exact: false }).count() === 0) fail(`${when}: a click no longer reaches the editor`);
+    else ok(`${when}: a click reaches the editor`);
+  };
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await assertGone('close button after drafting');
+
+  // 5. Cancel closes the topic step, same contract.
+  await openAi();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await assertGone('Cancel on the topic step');
+
+  // 6. Escape closes an empty topic step, same contract.
+  await openAi();
+  await page.keyboard.press('Escape');
+  await assertGone('Escape on the topic step');
+
 } finally {
   await browser.close();
 }
