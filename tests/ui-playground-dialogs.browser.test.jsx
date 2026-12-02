@@ -1,6 +1,6 @@
 // Portalled dialogs in the playground (UI-SHADCN PR-6): the modal must float above the editor, be centred,
 // stay inside the viewport, and trap focus. Split out of the rail/status file when the two branches merged.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
@@ -84,5 +84,21 @@ describe('dialog footer geometry', () => {
     // dialog's 560px design width, so the width is measured rather than assumed).
     expect(Math.round(box.width)).toBe(Math.round(dialog.getBoundingClientRect().width) - 2);
     utils.unmount();
+  });
+});
+
+// V6: opening a dialog must not warn about refs the primitives cannot take. Radix's portal renders its child
+// through `Slot`, which passes a ref — a plain function component there produced
+// "Function components cannot be given refs" on every open.
+describe('refs', () => {
+  it('opening a dialog logs no ref warning', () => {
+    const errors = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args) => errors.push(args.join(' ')));
+    try {
+      render(<ExportModal deck={SAMPLE_DECK} onClose={() => {}} />);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(errors.filter(message => message.includes('cannot be given refs'))).toEqual([]);
   });
 });

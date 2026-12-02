@@ -18,7 +18,9 @@ import { useEditorScope } from './scope.jsx';
  */
 const SCOPE_SELECTOR = '.stagecraft-editor, .stagecraft-presentation';
 
-export function ScopedPortal({ children }) {
+// `forwardRef` because Radix's portal renders its child through `Slot`, which passes a ref: a plain function
+// component made React warn "Function components cannot be given refs" on every dialog open.
+export const ScopedPortal = React.forwardRef(function ScopedPortal({ children }, ref) {
   const scope = useEditorScope();
   if (scope?.host) return createPortal(children, scope.host);
 
@@ -26,6 +28,7 @@ export function ScopedPortal({ children }) {
   const className = root?.classList.contains('stagecraft-presentation') ? 'stagecraft-presentation' : 'stagecraft-editor';
   return (
     <div
+      ref={ref}
       className={className}
       data-theme={root?.getAttribute('data-theme') ?? undefined}
       data-density={root?.getAttribute('data-density') ?? undefined}
@@ -33,4 +36,4 @@ export function ScopedPortal({ children }) {
       {children}
     </div>
   );
-}
+});
