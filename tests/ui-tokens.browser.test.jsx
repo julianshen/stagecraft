@@ -7,10 +7,15 @@ import { render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
+import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 import presentationSlidesCss from '../packages/react/src/styles/presentation-slides.css?raw';
+import { createEditor } from '@stagecraft/core/editor';
+import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
+import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss, presentationSlidesCss]) {
+  for (const text of [mainCss, uiCss, presentationScopeCss, presentationSlidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -88,5 +93,35 @@ describe('theme switching', () => {
     const paper = styleOf(container.querySelector('[data-testid="paper"]'));
     expect(root.backgroundColor).not.toBe('rgb(255, 255, 255)');
     expect(paper.backgroundColor).toBe('rgb(255, 255, 255)');
+  });
+
+  it('sets color-scheme: dark on .stagecraft-presentation[data-theme="dark"] (P2)', () => {
+    const { container } = render(
+      <div className="stagecraft-presentation" data-theme="dark" />,
+    );
+    expect(styleOf(container.querySelector('.stagecraft-presentation')).colorScheme).toBe('dark');
+  });
+
+  it('lays out slide-list action buttons without overlapping boxes (P1)', () => {
+    const ed = createEditor({ document: createDocument(), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    try {
+      const { container } = render(
+        <EditorProvider editor={ed}>
+          <PresentationEditor />
+        </EditorProvider>,
+      );
+      const buttons = [...container.querySelectorAll('.stagecraft-presentation-slide-actions button')];
+      expect(buttons.length).toBe(4);
+      const rects = buttons.map(b => b.getBoundingClientRect());
+      for (let i = 0; i < rects.length; i += 1) {
+        for (let j = i + 1; j < rects.length; j += 1) {
+          const a = rects[i], b = rects[j];
+          const intersects = !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+          expect(intersects, `button ${i} and ${j} must not overlap`).toBe(false);
+        }
+      }
+    } finally {
+      ed.dispose();
+    }
   });
 });

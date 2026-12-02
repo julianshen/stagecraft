@@ -2,6 +2,7 @@
    All colours, radii, shadows, and typography resolve from --sc-* aliases (tokens.css). */
 
 .stagecraft-presentation {
+  color-scheme: light;
   color: var(--sc-foreground);
   background: var(--sc-background);
   font-family: var(--sc-font-sans);
@@ -11,6 +12,11 @@
   border-radius: var(--sc-radius-lg);
   box-shadow: var(--sc-shadow-1);
   overflow: hidden;
+}
+
+.stagecraft-presentation[data-theme="dark"],
+[data-theme="dark"] .stagecraft-presentation:not([data-theme]) {
+  color-scheme: dark;
 }
 
 .stagecraft-presentation[data-density="compact"],
@@ -203,6 +209,7 @@
 
 @media (max-width: 800px) {
   .stagecraft-presentation-workspace { flex-wrap: wrap; align-content: flex-start; }
-  .stagecraft-presentation-slides { flex-basis: 140px; }
+  .stagecraft-presentation-slides { flex-basis: 120px; }
+  .stagecraft-presentation-canvas { min-height: 260px; }
   .stagecraft-presentation-attributes { flex-basis: 100%; max-height: none; border-left: 0; border-top: 1px solid var(--sc-border); }
 }

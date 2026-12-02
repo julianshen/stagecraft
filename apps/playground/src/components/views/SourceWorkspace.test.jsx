@@ -171,3 +171,13 @@ it('applies persisted stagecraft.tw theme and density read-only to the workspace
     localStorage.removeItem('stagecraft.tw');
   }
 });
+
+it('renders a Button trigger for the visually-hidden file input (P2)', () => {
+  render(<SourceWorkspace />);
+  const btn = screen.getByRole('button', { name: /Open PPTX or ODP/i });
+  const input = screen.getByLabelText('Open PPTX or ODP');
+  const clickSpy = vi.spyOn(input, 'click').mockImplementation(() => {});
+  fireEvent.click(btn);
+  expect(clickSpy).toHaveBeenCalledOnce();
+  clickSpy.mockRestore();
+});

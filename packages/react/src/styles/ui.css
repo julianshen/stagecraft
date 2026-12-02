@@ -626,6 +626,9 @@
 .stagecraft-editor .p-1\.5, .stagecraft-presentation .p-1\.5 {
     padding: calc(var(--spacing) * 1.5);
   }
+.stagecraft-editor .p-2, .stagecraft-presentation .p-2 {
+    padding: calc(var(--spacing) * 2);
+  }
 .stagecraft-editor .p-2\.5, .stagecraft-presentation .p-2\.5 {
     padding: calc(var(--spacing) * 2.5);
   }

@@ -38,6 +38,7 @@ import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy
 import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
+import './styles/ui.css';
 import './styles/presentation-scope.css';
 import './styles/presentation-slides.css';
 import { Badge } from './ui/badge.jsx';
@@ -1116,11 +1117,11 @@ export function SlideList({
     index = slides.findIndex(s => s.id === ui.selection.slideId);
   return (
     <nav aria-label="Slides" className={`stagecraft-presentation-slides flex flex-col ${className}`} style={style}>
-      <div className="stagecraft-presentation-slide-actions grid grid-cols-2 gap-1.5 border-b border-border p-2.5">
-        <Button variant="outline" size="sm" disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Add slide</Button>
-        <Button variant="outline" size="sm" disabled={!ui.can('slide-structure') || !ui.activeSlide || (!!ui.source && slides.length <= 1)} onClick={ui.removeSlide}>Remove slide</Button>
-        <Button variant="ghost" size="sm" disabled={!ui.can('slide-structure') || index <= 0} onClick={() => ui.moveSlide(index - 1)}>Move slide up</Button>
-        <Button variant="ghost" size="sm" disabled={!ui.can('slide-structure') || index < 0 || index >= slides.length - 1} onClick={() => ui.moveSlide(index + 1)}>Move slide down</Button>
+      <div className="stagecraft-presentation-slide-actions flex flex-wrap gap-1 border-b border-border p-2">
+        <Button variant="outline" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Add slide</Button>
+        <Button variant="outline" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || !ui.activeSlide || (!!ui.source && slides.length <= 1)} onClick={ui.removeSlide}>Remove slide</Button>
+        <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index <= 0} onClick={() => ui.moveSlide(index - 1)}>Move slide up</Button>
+        <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index < 0 || index >= slides.length - 1} onClick={() => ui.moveSlide(index + 1)}>Move slide down</Button>
       </div>
       <ScrollArea className="flex-1" viewportClassName="[&>div]:!block">
         <div className="flex flex-col gap-2 p-2.5">

@@ -83,6 +83,7 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
   const pending = useRef(null);
   const generation = useRef(0);
   const mounted = useRef(false);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', tw.theme);
@@ -166,12 +167,17 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
         <Separator orientation="vertical" className="h-4" />
         <Button variant="outline" size="sm" onClick={() => newFile('pptx')}>New PPTX</Button>
         <Button variant="outline" size="sm" onClick={() => newFile('odp')}>New ODP</Button>
-        <label className="source-open">
-          <span>Open PPTX or ODP</span>
-          <input aria-label="Open PPTX or ODP" type="file" accept=".pptx,.odp" onChange={event => {
+        <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>Open PPTX or ODP…</Button>
+        <input
+          ref={fileInputRef}
+          aria-label="Open PPTX or ODP"
+          type="file"
+          accept=".pptx,.odp"
+          className="sr-only"
+          onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; void openFile(file);
-          }} />
-        </label>
+          }}
+        />
       </div>
     </header>
     {loading && <p role="status">Opening presentation…</p>}
