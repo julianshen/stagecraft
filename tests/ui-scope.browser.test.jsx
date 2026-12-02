@@ -6,7 +6,7 @@
 // These cases mount two editors with distinct themes and accents and read each portal back.
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -27,16 +27,19 @@ afterEach(cleanup);
 // the accent as inline custom properties, publishing itself to the portal context.
 function Editor({ theme, accent, title }) {
   const ref = useRef(null);
+  const hostRef = useRef(null);
   const [node, setNode] = useState(null);
-  useEffect(() => { setNode(ref.current); }, []);
+  const [host, setHost] = useState(null);
+  useEffect(() => { setNode(ref.current); setHost(hostRef.current); }, []);
   return (
-    <EditorScopeProvider node={node}>
+    <EditorScopeProvider node={node} host={host}>
       <div ref={ref} className="stagecraft-editor" data-theme={theme} data-density="default" style={accentTokens(accent, theme)}>
         <Dialog open>
           <DialogContent>
             <DialogTitle>{title}</DialogTitle>
           </DialogContent>
         </Dialog>
+        <div ref={hostRef} data-host-theme={theme} />
       </div>
     </EditorScopeProvider>
   );
@@ -49,7 +52,7 @@ const scopeOf = dialog => {
 };
 
 describe('portalled UI belongs to its own editor', () => {
-  it('carries each editor’s theme, density and accent into its own dialog', () => {
+  it('carries each editor’s theme, density and accent into its own dialog', async () => {
     const { container } = render(
       <>
         <Editor theme="light" accent="indigo" title="Light dialog" />
@@ -69,6 +72,9 @@ describe('portalled UI belongs to its own editor', () => {
 
     // The first editor on the page is the light one — the old global lookup would have given the dark
     // dialog the light editor's theme and accent.
+    // Each portal renders into the host of its own root, so the theme is inherited live.
+    expect(light.closest('[data-host-theme]')?.getAttribute('data-host-theme')).toBe('light');
+    await waitFor(() => expect(dark.closest('[data-host-theme]')?.getAttribute('data-host-theme')).toBe('dark'));
     expect(lightScope.getAttribute('data-theme')).toBe('light');
     expect(darkScope.getAttribute('data-theme')).toBe('dark');
     expect(darkScope.getAttribute('data-density')).toBe('default');
