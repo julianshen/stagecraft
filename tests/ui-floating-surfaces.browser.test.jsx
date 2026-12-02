@@ -5,11 +5,13 @@
 // Geometry only — a class name is not evidence that a panel is where it belongs.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Popover, PopoverContent, PopoverTrigger } from '../packages/react/src/ui/popover.jsx';
+import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -55,5 +57,38 @@ describe('toolbar popover anchoring', () => {
     expect(panelBox.left).toBeGreaterThanOrEqual(0);
     expect(panelBox.right).toBeLessThanOrEqual(window.innerWidth + 1);
     expect(panelBox.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+  });
+
+  it('closes on an outside press (a real pointer sequence)', async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Layout' }));
+    expect(screen.getByTestId('panel')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByTestId('panel')).toBeNull();
+  });
+});
+
+// The table size picker is the one toolbar picker whose panel had no shot and no geometry case (B1).
+describe('table size picker', () => {
+  it('opens its grid under its own trigger, inside the viewport', async () => {
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <div style={{ position: 'fixed', left: 140, top: 96, display: 'flex' }}>
+          <TableSizePicker onPick={() => {}} />
+        </div>
+      </div>,
+    );
+    const trigger = container.querySelector('button[title="Add table"]');
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+    const label = await screen.findByText('Pick size');
+    const panel = label.closest('div').parentElement;
+    const triggerBox = trigger.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
+    expect(panelBox.top).toBeGreaterThanOrEqual(triggerBox.bottom - 1);
+    expect(panelBox.left).toBeGreaterThanOrEqual(0);
+    expect(panelBox.right).toBeLessThanOrEqual(window.innerWidth + 1);
+    expect(panelBox.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+    expect(panel.querySelectorAll('[role="presentation"]').length).toBe(64);
   });
 });
