@@ -8,7 +8,8 @@
 
 export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'];
 
-const AT_RULES_WITHOUT_SELECTORS = new Set(['keyframes', '-webkit-keyframes', 'font-face', 'property', 'counter-style', 'page']);
+// The vendor prefix is stripped before the lookup, so only the unprefixed names belong here.
+const AT_RULES_WITHOUT_SELECTORS = new Set(['keyframes', 'font-face', 'property', 'counter-style', 'page']);
 
 /**
  * Split a selector list on **top-level** commas only. A naive `split(',')` breaks three shapes Tailwind
@@ -46,10 +47,10 @@ export const splitSelectors = selector => {
  */
 export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
   const parts = splitSelectors(selector);
-  if (parts.length === 0) return selector;
   const out = [];
   for (const part of parts) {
-    if (part === ':root' || part === ':host' || part === ':root, :host') {
+    // `splitSelectors` has already separated a `:root, :host` list into its parts.
+    if (part === ':root' || part === ':host') {
       for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
       continue;
     }
