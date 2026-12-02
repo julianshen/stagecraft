@@ -74,7 +74,7 @@ The design doc estimated Konva at 50–70 kB gzip. It measures 96 kB even with c
 | Bundle: main chunk growth (painters) | ≤ 85 kB gzip | 112 kB | upstream: XML parsing out of `geometry.ts`/`style.ts`/`text.ts`, then K1 |
 | Bundle: editor chunk (Konva) | ≤ 100 kB gzip, lazy | 96 kB (core imports) | K5 (import from `ReactKonvaCore` + `konva/lib/Core` only) |
 
-Benchmark coverage note: the real-shell run used 20 cold samples, 10 warmups and 80 warm/gesture samples per workload. It covered 16- and 256-object scenes at DPR 1/2; the transformer grid covered 167% at both DPRs and 400% at DPR 2. There is no 200% case and no 400%-at-DPR-1 case in this run. Full JSON is retained in the coordination reports.
+Benchmark coverage note: the real-shell run used 20 cold samples, 10 warmups and 80 warm/gesture samples per workload. It covered 16- and 256-object scenes at DPR 1/2; the transformer grid covered 167% at both DPRs and 400% at DPR 2. There is no 200% case and no 400%-at-DPR-1 case in this run.
 
 ## Consequences
 
