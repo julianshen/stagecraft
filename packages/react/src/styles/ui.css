@@ -1118,9 +1118,6 @@
 .stagecraft-editor .bg-muted-foreground {
     background-color: var(--sc-muted-foreground);
   }
-.stagecraft-editor .bg-scrim {
-    background-color: var(--sc-scrim);
-  }
 .stagecraft-editor .px-2\.5 {
     padding-inline: calc(var(--spacing) * 2.5);
   }

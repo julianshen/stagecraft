@@ -47,6 +47,10 @@ export const PopoverTrigger = React.forwardRef(function PopoverTrigger({ childre
     'aria-expanded': context?.open ?? undefined,
     onClick: event => {
       child.props.onClick?.(event);
+      // Anchor from the event, not from a forwarded ref: the trigger child is often a component
+      // (`Button`), so a ref may be a component instance or nothing at all — and then the panel had no
+      // rectangle to sit under and the outside-press check could not recognise its own trigger.
+      if (context && event.currentTarget?.getBoundingClientRect) context.triggerRef.current = event.currentTarget;
       if (!event.defaultPrevented) context?.setOpen(!context.open);
     },
   });
