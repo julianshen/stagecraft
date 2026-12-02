@@ -8,6 +8,10 @@
  * No `@theme` block here: pass A emits the custom properties, and this file only adds the classes that
  * pass A did not already produce.
  */
+/* The theme import is load-bearing: fractional spacing (`px-2.5`, `gap-2.5`) and every other theme-driven
+ * utility is generated only when the theme is present. Without it this pass emitted arbitrary-value classes
+ * alone, and the top bar lost its padding and its gaps. */
+@import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("../../..");
 
 /* `outline` is a cva *variant name*, not a class — see ui.css. */
