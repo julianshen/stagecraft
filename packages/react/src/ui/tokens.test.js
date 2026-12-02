@@ -128,18 +128,12 @@ describe('token layer', () => {
       .filter(decl => !/radius|font|shadow|control-h|scrim/.test(decl.prop));
     expect(colourish.length).toBeGreaterThan(10);
     for (const decl of colourish) {
-      expect(decl.value.trim(), `${decl.prop} must resolve to a var()`).toMatch(/^var\(--[a-z0-9-]+\)$/);
+      // A3: the shared block carries the palette as a fallback, which is inert where the base tokens exist
+      // (the editor) and is the whole point on a bare `.stagecraft-presentation`.
+      expect(decl.value.trim(), `${decl.prop} must resolve to a var()`)
+        .toMatch(/^var\(--[a-z0-9-]+(, .+)?\)$/);
     }
 
-    // The one exception, stated: the presentation root has no editor ancestor carrying the palette, and
-    // defining the legacy names there would repaint it (PR-1 review, CR1-5). Its aliases carry the palette as
-    // a fallback instead.
-    const presentationDecls = rules.filter(isPresentationOnly).flatMap(rule => rule.decls);
-    expect(presentationDecls.length).toBeGreaterThan(10);
-    for (const decl of presentationDecls) {
-      expect(decl.value.trim(), `${decl.prop} in the presentation fallback block`)
-        .toMatch(/^(var\(--[a-z0-9-]+, .+\)|calc\(var\(--[a-z0-9-]+, .+\) \+ \d+px\)|\d+px)$/);
-    }
   });
 
   it('takes the dense control height from the shell token, so density has one source', () => {
@@ -248,26 +242,56 @@ const tokenNumbers = token => {
 
 describe('the strong accent: the filled-control pairing', () => {
   it.each(Object.keys(ACCENTS))('white on it clears 4.5:1 in %s', accent => {
-    const { L, C, h } = tokenNumbers(accentTokens(accent, 'light')['--accent-strong']);
+    const { L, C, h } = tokenNumbers(accentTokens(accent, 'light')['--accent-2']);
     expect(L).toBe(0.55);
     expect(contrastWithWhite(linearChannels(L, C, h))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('is theme-independent and leaves --accent alone', () => {
     for (const accent of Object.keys(ACCENTS)) {
-      expect(accentTokens(accent, 'dark')['--accent-strong']).toBe(accentTokens(accent, 'light')['--accent-strong']);
+      expect(accentTokens(accent, 'dark')['--accent-2']).toBe(accentTokens(accent, 'light')['--accent-2']);
       expect(accentTokens(accent, 'dark')['--accent']).toBe(accentTokens(accent, 'light')['--accent']);
     }
     const indigo = accentTokens('indigo', 'light');
     expect(indigo['--accent']).toBe(`${OKLCH}0.62 0.17 265)`);
-    expect(indigo['--accent-strong']).toBe(`${OKLCH}0.55 0.17 265)`);
+    expect(indigo['--accent-2']).toBe(`${OKLCH}0.55 0.17 265)`);
     // ...and the accent itself is still the loose one, so every ring/underline keeps its old weight.
     expect(contrastWithWhite(linearChannels(0.62, 0.17, 265))).toBeLessThan(4.5);
   });
 
   it('keeps the strong variant out of the non-filled alias', () => {
     const tokens = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
-    expect(tokens).toMatch(/--sc-primary:\s*var\(--accent\)/);
-    expect(tokens).toMatch(/--sc-primary-strong:\s*var\(--accent-strong\)/);
+    expect(tokens).toMatch(/--sc-primary:\s*var\(--accent[,)]/);
+    expect(tokens).toMatch(/--sc-primary-strong:\s*var\(--accent-2[,)]/);
+  });
+});
+
+describe('one alias table for both roots', () => {
+  const tokens = readFileSync(TOKENS_CSS, 'utf8');
+  it('declares every --sc alias once, on a selector that names both roots', () => {
+    const rules = [];
+    postcss.parse(tokens).walkRules(rule => {
+      const decls = rule.nodes.filter(node => node.type === 'decl' && node.prop.startsWith('--sc-'));
+      if (decls.length) rules.push({ selector: rule.selector.replace(/\s+/g, ' '), decls });
+    });
+
+    const shared = rules.find(rule => rule.selector.includes('.stagecraft-editor') && rule.selector.includes('.stagecraft-presentation'));
+    expect(shared, 'the shared block must cover both roots').toBeTruthy();
+
+    const declared = shared.decls.map(decl => decl.prop);
+    expect(new Set(declared).size, 'no alias declared twice').toBe(declared.length);
+
+    // Everything a component can ask for is in that one block: the dark block and the editor may add values,
+    // never a new name.
+    const elsewhere = rules.filter(rule => rule !== shared).flatMap(rule => rule.decls.map(decl => decl.prop));
+    for (const name of new Set(elsewhere)) expect(declared, `${name} is declared outside the shared block`).toContain(name);
+  });
+
+  it('overrides only colours in the dark presentation block, and only ones it already owns', () => {
+    const dark = /\.stagecraft-presentation\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(tokens);
+    expect(dark, 'a dark presentation block exists').toBeTruthy();
+    const names = [...dark[1].matchAll(/(--sc-[a-z0-9-]+):/g)].map(match => match[1]);
+    expect(names.length).toBeGreaterThan(4);
+    for (const name of names) expect(name).toMatch(/^--sc-(background|card|popover|muted|secondary|accent|border|input|foreground)/);
   });
 });

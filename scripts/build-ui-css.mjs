@@ -14,7 +14,7 @@ import { scopePlugin } from './ui-css-scope.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const INPUT = path.join(ROOT, 'packages/react/tailwind/ui.css');      // pass A: UI layer, both roots
-const SHELL_INPUT = path.join(ROOT, 'packages/react/tailwind/shell.css'); // pass B: repo scan, editor only
+const SHELL_INPUT = path.join(ROOT, 'packages/react/tailwind/shell.css'); // pass B: the app shell, editor only
 const ROOTS = ['.stagecraft-editor', '.stagecraft-presentation'];
 const EDITOR_ONLY = ['.stagecraft-editor'];
 const TOKENS = path.join(ROOT, 'packages/react/src/ui/tokens.css');
@@ -39,8 +39,10 @@ const ruleKey = rule => `${rule.selector.replace(/\s+/g, ' ')}|${rule.nodes.map(
  * Drop the rules pass B repeats from pass A, so the bigger sheet costs nothing twice. Compared before
  * scoping: pass A's copy is the wider one (both roots), so it must win.
  */
-const dedupeAgainst = (sources) => {
+const dedupeAgainst = () => {
   const seen = new Set();
+  const atRules = new Set();
+  const atKey = atRule => `${atRule.name}|${atRule.params}|${atRule.nodes ? atRule.nodes.map(node => node.toString()).join(';') : atRule.toString()}`;
   return {
     postcssPlugin: 'stagecraft-ui-dedupe',
     Once(root) {
@@ -48,10 +50,20 @@ const dedupeAgainst = (sources) => {
         const key = ruleKey(rule);
         if (seen.has(key)) rule.remove();
       });
+      // `@property` declarations are emitted by both passes; the later copy is not just redundant, it is a
+      // second registration of the same custom property, which some engines treat as an error.
+      root.walkAtRules(atRule => {
+        if (atRules.has(atKey(atRule))) atRule.remove();
+      });
       // An at-rule whose rules all went away is noise.
       root.walkAtRules(atRule => { if (atRule.nodes && atRule.nodes.length === 0) atRule.remove(); });
     },
-    remember(root) { root.walkRules(rule => seen.add(ruleKey(rule))); },
+    remember(roots) {
+      for (const root of roots) {
+        root.walkRules(rule => seen.add(ruleKey(rule)));
+        root.walkAtRules(atRule => atRules.add(atKey(atRule)));
+      }
+    },
   };
 };
 
@@ -61,12 +73,14 @@ export async function buildUiCss() {
     const layerCss = tailwind(work, INPUT, 'pass-a');
     const shellCss = tailwind(work, SHELL_INPUT, 'pass-b');
 
+    // Parse each pass once: the same tree feeds the dedupe index and the scoped output.
+    const aRoot = postcss.parse(layerCss);
+    const bRoot = postcss.parse(shellCss);
     const dedupe = dedupeAgainst();
-    const layerRoot = (await postcss([]).process(layerCss, { from: undefined })).root;
-    dedupe.remember(layerRoot);
+    dedupe.remember([aRoot]);
 
-    const a = await postcss([scopePlugin(ROOTS)]).process(layerCss, { from: undefined });
-    const b = await postcss([dedupe, scopePlugin(EDITOR_ONLY)]).process(shellCss, { from: undefined });
+    const a = await postcss([scopePlugin(ROOTS)]).process(aRoot, { from: undefined });
+    const b = await postcss([dedupe, scopePlugin(EDITOR_ONLY)]).process(bRoot, { from: undefined });
 
     return HEADER + readFileSync(TOKENS, 'utf8').trimEnd() + '\n\n' + a.css
       + '\n\n/* ---- shell pass: scoped to .stagecraft-editor only (the app chrome, never the source workspace) ---- */\n'

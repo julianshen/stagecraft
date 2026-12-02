@@ -20,67 +20,6 @@
 .stagecraft-editor,
 .stagecraft-presentation {
   /* surfaces */
-  --sc-background: var(--bg);
-  --sc-foreground: var(--ink);
-  --sc-card: var(--panel);
-  --sc-card-foreground: var(--ink);
-  --sc-popover: var(--panel);
-  --sc-popover-foreground: var(--ink);
-  --sc-muted: var(--bg-2);
-  /* Measured (Appendix A of the PR): --ink-3 is 3.87:1 on --bg-2 in light, below the 4.5:1 text
-     threshold; --ink-2 is 8.32:1. Meta text on our surfaces therefore uses --ink-2. */
-  --sc-muted-foreground: var(--ink-2);
-
-  /* actions */
-  --sc-primary: var(--accent);
-  /* Filled controls (white label on the fill) use the strong variant; --sc-primary stays the ring,
-     underline, icon and selected-outline colour. */
-  --sc-primary-strong: var(--accent-strong);
-  --sc-primary-foreground: var(--accent-ink);
-  --sc-secondary: var(--bg-3);
-  --sc-secondary-foreground: var(--ink-2);
-  --sc-accent: var(--bg-3);
-  --sc-accent-wash: var(--accent-wash);
-  --sc-accent-wash: var(--accent-wash);
-  --sc-accent-foreground: var(--ink);
-  --sc-destructive: var(--danger);
-  --sc-destructive-foreground: var(--accent-ink);
-
-  /* lines and state */
-  --sc-border: var(--line);
-  --sc-input: var(--line-2);
-  --sc-ring: var(--accent);
-  /* Dialog scrim: dark in both themes, because a foreground-tinted scrim reads as grey wash in dark. */
-  --sc-scrim: oklch(0 0 0 / 0.45);
-  --sc-success: var(--success);
-  --sc-warning: var(--warn);
-
-  /* radii */
-  --sc-radius-sm: var(--radius-s);
-  --sc-radius: var(--radius);
-  --sc-radius-lg: var(--radius-l);
-  --sc-radius-xl: calc(var(--radius-l) + 2px);
-
-  /* type */
-  --sc-font-sans: var(--f-sans);
-  --sc-font-mono: var(--f-mono);
-
-  /* elevation */
-  --sc-shadow-1: var(--shadow-1);
-  --sc-shadow-2: var(--shadow-2);
-  --sc-shadow-3: var(--shadow-3);
-
-  /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
-     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
-     imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
-     token layer in main.css, via styles.css). */
-  --sc-control-h: var(--ctrl-h, 26px);
-}
-/* A `.stagecraft-presentation` can be mounted with no editor ancestor (the source workspace, a presentation
- * beside its editor). Its own layer reads `--bg` / `--ink` / … with its own fallbacks, and defining those
- * names here would repaint that root — so the UI layer carries the palette as an **alias fallback** instead.
- * Tokens only: no box-sizing, background, layout or density, so this root's design stays PR-7's business. */
-.stagecraft-presentation {
   --sc-background: var(--bg, oklch(0.985 0.004 85));
   --sc-foreground: var(--ink, oklch(0.22 0.01 85));
   --sc-card: var(--panel, oklch(1 0 0));
@@ -88,9 +27,15 @@
   --sc-popover: var(--panel, oklch(1 0 0));
   --sc-popover-foreground: var(--ink, oklch(0.22 0.01 85));
   --sc-muted: var(--bg-2, oklch(0.965 0.005 85));
+  /* Measured (Appendix A of the PR): --ink-3 is 3.87:1 on --bg-2 in light, below the 4.5:1 text
+     threshold; --ink-2 is 8.32:1. Meta text on our surfaces therefore uses --ink-2. */
   --sc-muted-foreground: var(--ink-2, oklch(0.4 0.008 85));
+
+  /* actions */
   --sc-primary: var(--accent, oklch(0.62 0.17 265));
-  --sc-primary-strong: var(--accent-strong, oklch(0.55 0.17 265));
+  /* Filled controls (white label on the fill) use the strong variant; --sc-primary stays the ring,
+     underline, icon and selected-outline colour. */
+  --sc-primary-strong: var(--accent-2, oklch(0.55 0.17 265));
   --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
   --sc-secondary: var(--bg-3, oklch(0.945 0.006 85));
   --sc-secondary-foreground: var(--ink-2, oklch(0.4 0.008 85));
@@ -99,51 +44,55 @@
   --sc-accent-foreground: var(--ink, oklch(0.22 0.01 85));
   --sc-destructive: var(--danger, oklch(0.6 0.2 25));
   --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
+
+  /* lines and state */
   --sc-border: var(--line, oklch(0.9 0.006 85));
   --sc-input: var(--line-2, oklch(0.82 0.008 85));
   --sc-ring: var(--accent, oklch(0.62 0.17 265));
+  /* Dialog scrim: dark in both themes, because a foreground-tinted scrim reads as grey wash in dark. */
+  --sc-scrim: oklch(0 0 0 / 0.45);
   --sc-success: var(--success, oklch(0.62 0.13 155));
   --sc-warning: var(--warn, oklch(0.7 0.15 70));
+
+  /* radii */
   --sc-radius-sm: var(--radius-s, 4px);
   --sc-radius: var(--radius, 6px);
   --sc-radius-lg: var(--radius-l, 10px);
+  --sc-radius-xl: calc(var(--radius-l) + 2px);
+
+  /* type */
   --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
   --sc-font-mono: var(--f-mono, 'JetBrains Mono', ui-monospace, Menlo, monospace);
+
+  /* elevation */
   --sc-shadow-1: var(--shadow-1, 0 1px 0 oklch(0 0 0 / 0.04));
   --sc-shadow-2: var(--shadow-2, 0 8px 24px oklch(0 0 0 / 0.08), 0 1px 0 oklch(0 0 0 / 0.04));
   --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.18), 0 2px 0 oklch(0 0 0 / 0.04));
-  --sc-radius-xl: calc(var(--radius-l, 10px) + 2px);
+
+  /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
+     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
+     imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
+     token layer in main.css, via styles.css). */
+  --sc-control-h: var(--ctrl-h, 26px);
 }
+
+/* A bare `.stagecraft-presentation` in dark: only the colours that actually change. The shared block above
+ * carries the light palette as fallbacks, so this is the whole dark story for that root. */
 .stagecraft-presentation[data-theme="dark"] {
-  --sc-background: var(--bg, oklch(0.17 0.01 260));
-  --sc-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-card: var(--panel, oklch(0.22 0.012 260));
-  --sc-card-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-popover: var(--panel, oklch(0.22 0.012 260));
-  --sc-popover-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-muted: var(--bg-2, oklch(0.2 0.01 260));
-  --sc-muted-foreground: var(--ink-2, oklch(0.82 0.01 260));
-  --sc-primary: var(--accent, oklch(0.62 0.17 265));
-  --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-secondary: var(--bg-3, oklch(0.235 0.012 260));
-  --sc-secondary-foreground: var(--ink-2, oklch(0.82 0.01 260));
-  --sc-accent: var(--bg-3, oklch(0.235 0.012 260));
-  --sc-accent-foreground: var(--ink, oklch(0.96 0.008 260));
-  --sc-destructive: var(--danger, oklch(0.6 0.2 25));
-  --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
-  --sc-border: var(--line, oklch(0.3 0.015 260));
-  --sc-input: var(--line-2, oklch(0.38 0.018 260));
-  --sc-ring: var(--accent, oklch(0.62 0.17 265));
-  --sc-success: var(--success, oklch(0.62 0.13 155));
-  --sc-warning: var(--warn, oklch(0.7 0.15 70));
-  --sc-radius-sm: var(--radius-s, 4px);
-  --sc-radius: var(--radius, 6px);
-  --sc-radius-lg: var(--radius-l, 10px);
-  --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
-  --sc-font-mono: var(--f-mono, 'JetBrains Mono', ui-monospace, Menlo, monospace);
-  --sc-shadow-1: var(--shadow-1, 0 1px 0 oklch(0 0 0 / 0.4));
-  --sc-shadow-2: var(--shadow-2, 0 8px 24px oklch(0 0 0 / 0.4), 0 1px 0 oklch(0 0 0 / 0.4));
-  --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.6), 0 2px 0 oklch(0 0 0 / 0.4));
+  --sc-background: oklch(0.17 0.01 260);
+  --sc-card: oklch(0.22 0.012 260);
+  --sc-card-foreground: oklch(0.96 0.008 260);
+  --sc-popover: oklch(0.22 0.012 260);
+  --sc-popover-foreground: oklch(0.96 0.008 260);
+  --sc-muted: oklch(0.2 0.01 260);
+  --sc-muted-foreground: oklch(0.82 0.01 260);
+  --sc-secondary: oklch(0.235 0.012 260);
+  --sc-secondary-foreground: oklch(0.82 0.01 260);
+  --sc-accent: oklch(0.235 0.012 260);
+  --sc-accent-foreground: oklch(0.96 0.008 260);
+  --sc-accent-wash: oklch(0.62 0.17 265 / 0.18);
+  --sc-border: oklch(0.3 0.015 260);
+  --sc-input: oklch(0.38 0.018 260);
 }
 
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
@@ -1151,14 +1100,11 @@
 /* ---- shell pass: scoped to .stagecraft-editor only (the app chrome, never the source workspace) ---- */
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 .stagecraft-editor {
-    --color-white: #fff;
     --spacing: 0.25rem;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
-    --radius-md: var(--sc-radius);
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    --color-background: var(--sc-background);
   }
 .stagecraft-editor .invisible {
     visibility: hidden;
@@ -1169,21 +1115,6 @@
 .stagecraft-editor .right-\[3px\] {
     right: 3px;
   }
-.stagecraft-editor .left-10 {
-    left: calc(var(--spacing) * 10);
-  }
-.stagecraft-editor .left-20 {
-    left: calc(var(--spacing) * 20);
-  }
-.stagecraft-editor .col-1 {
-    grid-column: 1;
-  }
-.stagecraft-editor .col-2 {
-    grid-column: 2;
-  }
-.stagecraft-editor .row-1 {
-    grid-row: 1;
-  }
 .stagecraft-editor .mx-0\.5 {
     margin-inline: calc(var(--spacing) * 0.5);
   }
@@ -1192,24 +1123,6 @@
   }
 .stagecraft-editor .ml-2 {
     margin-left: calc(var(--spacing) * 2);
-  }
-.stagecraft-editor .contents {
-    display: contents;
-  }
-.stagecraft-editor .list-item {
-    display: list-item;
-  }
-.stagecraft-editor .table-column {
-    display: table-column;
-  }
-.stagecraft-editor .table-column-group {
-    display: table-column-group;
-  }
-.stagecraft-editor .table-row {
-    display: table-row;
-  }
-.stagecraft-editor .table-row-group {
-    display: table-row-group;
   }
 .stagecraft-editor .size-1\.5 {
     width: calc(var(--spacing) * 1.5);
@@ -1233,9 +1146,6 @@
   }
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
-  }
-.stagecraft-editor .transform\! {
-    transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, ) !important;
   }
 .stagecraft-editor .flex-row {
     flex-direction: row;
@@ -1279,10 +1189,6 @@
 .stagecraft-editor .text-warning {
     color: var(--sc-warning);
   }
-.stagecraft-editor .antialiased {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
 .stagecraft-editor .opacity-45 {
     opacity: 45%;
   }
@@ -1297,10 +1203,6 @@
 .stagecraft-editor .ring-border {
     --tw-ring-color: var(--sc-border);
   }
-.stagecraft-editor .invert {
-    --tw-invert: invert(100%);
-    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
 .stagecraft-editor .focus-within\:ring-2:focus-within {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -1312,178 +1214,44 @@
     --tw-outline-style: none;
     outline-style: none;
   }
-@property --tw-translate-x {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0;
-}
-@property --tw-translate-y {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0;
-}
-@property --tw-translate-z {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0;
-}
-@property --tw-rotate-x {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-rotate-y {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-rotate-z {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-skew-x {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-skew-y {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-border-style {
-  syntax: "*";
-  inherits: false;
-  initial-value: solid;
-}
-@property --tw-leading {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-font-weight {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-tracking {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-shadow {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0 0 #0000;
-}
-@property --tw-shadow-color {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-shadow-alpha {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
-@property --tw-inset-shadow {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0 0 #0000;
-}
-@property --tw-inset-shadow-color {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-inset-shadow-alpha {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
-@property --tw-ring-color {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-ring-shadow {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0 0 #0000;
-}
-@property --tw-inset-ring-color {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-inset-ring-shadow {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0 0 #0000;
-}
-@property --tw-ring-inset {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-ring-offset-width {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --tw-ring-offset-color {
-  syntax: "*";
-  inherits: false;
-  initial-value: #fff;
-}
-@property --tw-ring-offset-shadow {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0 0 #0000;
-}
-@property --tw-blur {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-brightness {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-contrast {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-grayscale {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-hue-rotate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-invert {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-opacity {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-saturate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-sepia {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-drop-shadow {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-drop-shadow-color {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-drop-shadow-alpha {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
-@property --tw-drop-shadow-size {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-outline-style {
-  syntax: "*";
-  inherits: false;
-  initial-value: solid;
-}
+@supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
+    .stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after, .stagecraft-editor ::backdrop {
+      --tw-rotate-x: initial;
+      --tw-rotate-y: initial;
+      --tw-rotate-z: initial;
+      --tw-skew-x: initial;
+      --tw-skew-y: initial;
+      --tw-border-style: solid;
+      --tw-leading: initial;
+      --tw-font-weight: initial;
+      --tw-tracking: initial;
+      --tw-shadow: 0 0 #0000;
+      --tw-shadow-color: initial;
+      --tw-shadow-alpha: 100%;
+      --tw-inset-shadow: 0 0 #0000;
+      --tw-inset-shadow-color: initial;
+      --tw-inset-shadow-alpha: 100%;
+      --tw-ring-color: initial;
+      --tw-ring-shadow: 0 0 #0000;
+      --tw-inset-ring-color: initial;
+      --tw-inset-ring-shadow: 0 0 #0000;
+      --tw-ring-inset: initial;
+      --tw-ring-offset-width: 0px;
+      --tw-ring-offset-color: #fff;
+      --tw-ring-offset-shadow: 0 0 #0000;
+      --tw-blur: initial;
+      --tw-brightness: initial;
+      --tw-contrast: initial;
+      --tw-grayscale: initial;
+      --tw-hue-rotate: initial;
+      --tw-invert: initial;
+      --tw-opacity: initial;
+      --tw-saturate: initial;
+      --tw-sepia: initial;
+      --tw-drop-shadow: initial;
+      --tw-drop-shadow-color: initial;
+      --tw-drop-shadow-alpha: 100%;
+      --tw-drop-shadow-size: initial;
+      --tw-outline-style: solid;
+    }
+  }

@@ -125,7 +125,8 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const buttonSource = readFileSync('packages/react/src/ui/button.jsx', 'utf8');
     expect(buttonSource).toContain('bg-primary-strong text-white');
     const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
-    expect(tokens).toContain('--sc-primary-foreground: var(--accent-ink)');
+    // A3: the alias carries the palette as a fallback; the token is what matters.
+    expect(tokens).toMatch(/--sc-primary-foreground: var\(--accent-ink[,)]/);
 
     const darkSwatchRule = mainBlocks.find(
       b => b.selector.includes('[data-theme="dark"]') && (b.selector.includes('.theme-sw') || b.selector.includes('.swatch')),
