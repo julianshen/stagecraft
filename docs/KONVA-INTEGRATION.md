@@ -59,6 +59,19 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` (`
 | Isolated-clone opt-in `@stagecraft/react/konva` consumer | Entry `163,889` B gzip (**0** `konva` npm); lazy `65,260` B (**63.73 KiB**) gzip | Lazy split `<= 100 KiB` | PASS |
 | Isolated-clone opt-in `@stagecraft/react/konva` runtime smoke | `konvaChunkRequests: 1`, `canvasMounted: true`, `pageErrors: 0` | Loads & mounts cleanly | PASS |
 
+### IMG-2 final-head bundle inventory (`bb82cfa370ec077714b4c8d3ec4b958d1bfeb2f4`)
+
+Measured with `node spikes/canonical-konva-integration/bundle.mjs` on 2026-12-02 (Vite 8 / Oxc, gzip):
+
+| Check | Measured | Budget | Result |
+|---|---:|---:|---|
+| Canonical painter main-chunk growth | `47,374 B` (`429,508 B` with canonical vs `382,134 B` without) | `<= 87,040 B` (85 KiB) | PASS |
+| Opt-in consumer lazy Konva chunk | `78,119 B` | `<= 102,400 B` (100 KiB) | PASS |
+| Standalone Konva shell | `91,374 B` | `<= 102,400 B` (100 KiB) | PASS |
+| Default-SVG consumer entry | `131,080 B`; zero Konva modules in graph | zero Konva modules | PASS |
+| Default-SVG runtime | 4 requests; zero Konva requests; `globalThis.Konva` undefined | zero Konva requests | PASS |
+| Opt-in consumer runtime | one Konva chunk request; canvas mounted; zero page errors | lazy load and mount | PASS |
+
 ## 5. Production Performance (`b7bcf2f`)
 
 Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` via `node spikes/canonical-konva-integration/run-bench.mjs` on a production `vite build` (`minify: 'oxc'`) in `HeadlessChrome/141.0.7390.37` on macOS `darwin arm64` (`Apple M4 Pro`, 14 cores, `Node v26.13.1`) at `1600x900` CSS (`20` cold samples, `10` warmups, `80` warm repaints, `80` drag frames with real `requestAnimationFrame` + `batchDraw`):
@@ -82,7 +95,7 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` vi
 
 ### Warm repaint attribution (IMG-2b)
 
-The ADR's `<= 4 ms` warm-repaint budget applies to the representative 16-object shape/text workload: p95 was `2.3 ms` at DPR 1 and `1.4 ms` at DPR 2, within budget. The 256-object stress comparison **exceeds the `<= 4 ms` repaint budget: BUDGET MISS at both DPRs**. At product head `1d785d43adff4e6b141ff4637c3f404a3822edb5`, p95 was `7.5 / 7.9 ms` at DPR 1 / 2 for 256 shape/text objects without images, and `7.1 / 8.8 ms` for 192 shape/text objects plus 64 images. Load averages (1/5/15 minutes) before → after were `3.94/4.39/5.39 → 3.70/4.33/5.36` for the no-image run and `3.18/4.16/5.27 → 3.24/4.15/5.26` for the image run. This stress miss is shipped by user decision 2026-12-02 and is not an IMG-2 gate; FU-LARGE-SLIDE-REPAINT tracks it.
+The final-head representative 16-object shape/text run at `bb82cfa370ec077714b4c8d3ec4b958d1bfeb2f4` measured warm repaint p95 `1.0 ms` at DPR 1 and `0.3 ms` at DPR 2, within the `<= 4 ms` budget. The 256-object / 64-image stress comparison **exceeds the `<= 4 ms` repaint budget: BUDGET MISS at both DPRs**. Across three final-head runs, the worst p95 was `7.0 / 8.7 ms` at DPR 1 / 2. Load averages (1/5/15 minutes) before → after were `3.99/4.26/6.19 → 4.11/4.24/6.04`, `4.59/4.33/6.02 → 6.28/4.93/6.12`, and `5.69/4.87/6.08 → 4.85/4.75/5.94`. The drag/resize frame p95 remained within the `<= 8 ms` budget; on the image workload, worst DPR-2 middle drag/resize p95 was `5.9 / 5.3 ms`. Pointerdown capture p95 was `14.8 ms` at DPR 2 (max `17.5 ms`); the selection render task p95 was `9.8 ms`. At DPR 2, stage backing plus gesture cache was `76.90 MiB` (`54.93 + 21.97 MiB`) and decoded images used `15.63 MiB` from `22.30 MiB` of source bytes. On first visit, 20 cold samples showed prepare p95 `48.9 ms`, decode p95 `186.8–195.6 ms`, and first paint `8.6–9.3 ms` at DPR 2. This stress miss is shipped by user decision 2026-12-02 and is not an IMG-2 gate; FU-LARGE-SLIDE-REPAINT tracks it.
 
 ## 6. KONVA-3 Native PPTX Admission Status (`4ac21ec`)
 
