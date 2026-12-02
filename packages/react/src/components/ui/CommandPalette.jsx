@@ -44,7 +44,9 @@ export function CommandPalette({ getCommands, onClose }) {
         role="dialog"
         aria-label="Command palette"
         className="w-[560px] gap-0 p-0"
-        style={{ top: '12vh', transform: 'translateX(-50%)' }}
+        /* Tailwind v4 centres with the `translate` property, which composes with `transform` — an inline
+           transform would double the offset. Override neither twice: inline `translate` wins. */
+        style={{ top: '12vh', translate: '-50% 0' }}
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground">

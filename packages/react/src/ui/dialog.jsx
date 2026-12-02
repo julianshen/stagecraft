@@ -44,7 +44,8 @@ export const DialogContent = React.forwardRef(function DialogContent({ className
 });
 
 export function DialogHeader({ className, children }) {
-  return <div className={cn('modal-head flex flex-col gap-1 border-b border-border px-4 py-3 pr-10', className)}>{children}</div>;
+  return <div className={cn(/* The legacy frame's padding, now owned by the primitive: 20px sides, 14px top/bottom. */
+    'modal-head flex flex-col gap-1 border-b border-border px-5 py-3.5 pr-10', className)}>{children}</div>;
 }
 
 export function DialogTitle({ className, ...props }) {
@@ -56,7 +57,7 @@ export function DialogDescription({ className, ...props }) {
 }
 
 export function DialogBody({ className, children }) {
-  return <div className={cn('modal-body flex-1 overflow-y-auto px-4 py-3', className)}>{children}</div>;
+  return <div className={cn('modal-body flex-1 overflow-y-auto p-5', className)}>{children}</div>;
 }
 
 export function DialogFooter({ className, children }) {

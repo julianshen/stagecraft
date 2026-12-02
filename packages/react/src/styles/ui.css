@@ -605,6 +605,9 @@
 .stagecraft-editor .p-1\.5, .stagecraft-presentation .p-1\.5 {
     padding: calc(var(--spacing) * 1.5);
   }
+.stagecraft-editor .p-5, .stagecraft-presentation .p-5 {
+    padding: calc(var(--spacing) * 5);
+  }
 .stagecraft-editor .p-px, .stagecraft-presentation .p-px {
     padding: 1px;
   }
@@ -623,6 +626,9 @@
 .stagecraft-editor .px-4, .stagecraft-presentation .px-4 {
     padding-inline: calc(var(--spacing) * 4);
   }
+.stagecraft-editor .px-5, .stagecraft-presentation .px-5 {
+    padding-inline: calc(var(--spacing) * 5);
+  }
 .stagecraft-editor .px-\[5px\], .stagecraft-presentation .px-\[5px\] {
     padding-inline: 5px;
   }
@@ -631,6 +637,9 @@
   }
 .stagecraft-editor .py-3, .stagecraft-presentation .py-3 {
     padding-block: calc(var(--spacing) * 3);
+  }
+.stagecraft-editor .py-3\.5, .stagecraft-presentation .py-3\.5 {
+    padding-block: calc(var(--spacing) * 3.5);
   }
 .stagecraft-editor .py-px, .stagecraft-presentation .py-px {
     padding-block: 1px;
