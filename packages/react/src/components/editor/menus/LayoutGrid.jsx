@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { cn } from '../../../ui/utils.js';
 
 // Deep-frozen (array + each option) like the other shared constant tables
 // (SHAPES, CHART_SERIES_HEX, …) so a consumer can't mutate the shared vocabulary.
@@ -39,7 +40,7 @@ export function LayoutGrid({ current, onPick, menu = false }) {
           role={menu ? 'menuitemradio' : undefined}
           aria-checked={menu ? current === o.id : undefined}
           tabIndex={menu ? -1 : undefined}
-          className={`layout-opt${current === o.id ? ' on' : ''}`}
+          className={cn(`layout-opt${current === o.id ? ' on' : ''}`, 'focus-ring-inset')}
           aria-label={`${o.label} layout`}
           onClick={() => onPick?.(o.id)}
         >

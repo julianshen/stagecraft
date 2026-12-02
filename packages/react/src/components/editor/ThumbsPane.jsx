@@ -174,6 +174,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           );
         })}
         <button
+          className="focus-ring-inset"
           style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12, width: '100%' }}
           onClick={() => onAddSection?.()}
         >

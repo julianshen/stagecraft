@@ -189,7 +189,7 @@ function AISettings() {
       <Section label="Provider" desc="Where Co-pilot requests are sent. Bring your own key — requests go directly to the provider.">
         <div className="provider-grid">
           {PROVIDERS.map(p => (
-            <button key={p.id} className={`provider-card ${provider === p.id ? 'active' : ''}`} onClick={() => pickProvider(p.id)}>
+            <button key={p.id} className={`provider-card focus-ring-inset ${provider === p.id ? 'active' : ''}`} onClick={() => pickProvider(p.id)}>
               <div className="provider-mark">{p.mark}</div>
               <div className="provider-meta">
                 <div className="provider-name">{p.name}</div>
@@ -254,7 +254,7 @@ function AISettings() {
       <Section label="Default model" desc="Used unless a task below overrides it.">
         <div className="model-list">
           {models.map(m => (
-            <button key={m.id} className={`model-row ${model === m.id ? 'active' : ''}`} onClick={() => save({ model: m.id })}>
+            <button key={m.id} className={`model-row focus-ring-inset ${model === m.id ? 'active' : ''}`} onClick={() => save({ model: m.id })}>
               <div className="model-radio"/>
               <div className="model-name">{m.name}</div>
               <span className="model-tier">{m.tier}</span>
@@ -505,7 +505,7 @@ export default function SettingsView({ tw, setTw }) {
       <aside className="settings-nav">
         <div className="settings-nav-title">Settings</div>
         {SETTINGS_NAV.map(n => (
-          <button key={n.id} className={`settings-nav-item ${section === n.id ? 'active' : ''}`} onClick={() => setSection(n.id)}>
+          <button key={n.id} className={`settings-nav-item focus-ring-inset ${section === n.id ? 'active' : ''}`} onClick={() => setSection(n.id)}>
             <Icon name={n.icon} size={14}/> <span>{n.label}</span>
           </button>
         ))}

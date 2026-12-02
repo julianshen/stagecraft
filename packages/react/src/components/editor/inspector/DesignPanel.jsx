@@ -47,7 +47,7 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
             <button
               key={o.id}
               type="button"
-              className={`swatch size-6 rounded-md ${theme === o.id ? 'active' : ''}`}
+              className={`swatch size-6 rounded-md focus-ring-inset ${theme === o.id ? 'active' : ''}`}
               title={o.label}
               aria-label={`${o.id} theme`}
               style={{ background: accentColor(o), padding: 0, appearance: 'none', WebkitAppearance: 'none' }}

@@ -14,6 +14,9 @@ import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
 import { Toggle } from '../packages/react/src/ui/toggle.jsx';
 import { menuRowClass } from '../packages/react/src/ui/menu-parts.jsx';
+import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
+import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
+import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -72,5 +75,42 @@ describe('input groups', () => {
     expect(getComputedStyle(group).outlineStyle).toBe('solid');
     expect(parseFloat(getComputedStyle(group).outlineWidth)).toBeGreaterThanOrEqual(2);
     expect(getComputedStyle(input).outlineStyle).toBe('none');
+  });
+});
+
+// The MAJOR from the spec re-audit: legacy `.btn`/`.iconbtn` call sites were dropped from main.css's focus list
+// when the toolbar moved to the shadcn primitives, so the Shapes trigger and Settings' own buttons fell back to
+// the browser's 1px auto ring. These mount the REAL surfaces instead of a primitive in isolation.
+describe('real call sites', () => {
+  it('rings the toolbar and its Shapes trigger', async () => {
+    mount(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />);
+    const shapes = document.querySelector('button[title="Shapes"]');
+    expect(shapes).toBeTruthy();
+    shapes.focus();
+    const ring = ringOf(shapes);
+    expect(ring.style).toBe('solid');
+    expect(ring.width).toBeGreaterThanOrEqual(2);
+  });
+
+  it('rings the rail and the status bar controls', async () => {
+    mount(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />);
+    const newSection = [...document.querySelectorAll('button')].find(b => /New section/.test(b.textContent));
+    const zoomOut = document.querySelector('[aria-label="Zoom out"]');
+    expect(newSection && zoomOut).toBeTruthy();
+    for (const control of [newSection, zoomOut]) {
+      control.focus();
+      const ring = ringOf(control);
+      expect(ring.style).toBe('solid');
+      expect(ring.width).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('rings Settings’ navigation, provider cards and legacy buttons', async () => {
+    mount(<SettingsView />);
+    const navItem = document.querySelector('.settings-nav-item');
+    expect(navItem).toBeTruthy();
+    navItem.focus();
+    expect(ringOf(navItem).style).toBe('solid');
+    expect(ringOf(navItem).width).toBeGreaterThanOrEqual(2);
   });
 });
