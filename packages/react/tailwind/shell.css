@@ -1,0 +1,14 @@
+/* Pass B of the shipped UI stylesheet (UI-SHADCN PR-1) — see `ui.css` for the two-pass design.
+ *
+ * Scans the whole repo because the app shell lives outside the package (`apps/playground/src`: top bar,
+ * sorter, modals, views), and every one of its classes would otherwise be missing from the sheet. The
+ * result is scoped to `.stagecraft-editor` only: the presentation root gets the UI layer's utilities
+ * (pass A) and nothing of the shell, so the `?mode=source` workspace keeps its look until PR-7.
+ *
+ * No `@theme` block here: pass A emits the custom properties, and this file only adds the classes that
+ * pass A did not already produce.
+ */
+@import "tailwindcss/utilities.css" layer(utilities) source("../../..");
+
+/* `outline` is a cva *variant name*, not a class — see ui.css. */
+@source not inline("outline");

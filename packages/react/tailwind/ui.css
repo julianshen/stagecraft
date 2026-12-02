@@ -10,19 +10,22 @@
  * `.stagecraft-editor, .stagecraft-presentation`. Tailwind v4 has no utility prefix, so scoping is
  * what keeps these class names off the host page.
  *
- * SCANNING IS DELIBERATELY REPO-WIDE. This sheet styles two roots: the UI layer (`packages/react/src`)
- * and the app shell (`apps/playground/src` — top bar, sorter, modals, views). v4's `source()` takes
- * exactly one root, and `@source`/`@source not` do not compose with it (measured), so narrowing the scan
- * to the UI layer alone silently dropped every shell utility: the top bar lost its height (52 → 35 px),
- * the logo its inset and divider, the saved dot its colour. That regression shipped in a restack and no
- * test saw it — `tests/ui-shell-geometry.browser.test.jsx` now does. Determinism comes from the committed
- * artefact plus `npm run check:ui-css`, which fails whenever sources and CSS disagree.
+ * TWO PASSES, ONE SHEET. This sheet styles two roots and they must not be styled alike:
+ *
+ *   pass A (this file)  scans `packages/react/src` only, and is scoped to BOTH roots.
+ *   pass B (shell.css)  scans the repo, and is scoped to `.stagecraft-editor` ONLY.
+ *
+ * The app shell (`apps/playground/src` — top bar, sorter, modals, views) needs its utilities or it
+ * collapses (the top bar lost 17px of height when the scan was narrowed). The `?mode=source` workspace
+ * renders a bare `.stagecraft-presentation` and is PR-7's to design, so it gets the UI layer's utilities
+ * and nothing from the shell. `scripts/build-ui-css.mjs` concatenates the two passes and drops the rules
+ * pass B repeats from pass A (pass A wins).
  */
 /* `source(none)`: without it Tailwind still auto-detects every file in the repo, so the generated sheet
  * carried classes from packages/source, the vendored officeview code and the tests — and an unrelated
  * untracked file could change the output. Only the paths listed below are scanned. */
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss/utilities.css" layer(utilities) source("../src");
 /* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
  * would shadow the legacy shell's own `.outline` modifier. */
 @source not inline("outline");

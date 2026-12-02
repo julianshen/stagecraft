@@ -164,6 +164,23 @@ describe('token-only rule', () => {
 describe('the generated sheet does not leak into legacy surfaces', () => {
   const sheet = readFileSync(path.join(__dirname, '../styles/ui.css'), 'utf8');
 
+  it('keeps the shell pass off the presentation root', () => {
+    // Two passes: the UI layer serves both roots, the app shell only the editor. Without this the
+    // `?mode=source` workspace (a bare `.stagecraft-presentation`) inherits the chrome's look, which is
+    // PR-7's to design.
+    const marker = css.indexOf('/* ---- shell pass');
+    expect(marker).toBeGreaterThan(0);
+    const layer = css.slice(0, marker);
+    const shell = css.slice(marker);
+
+    expect(layer).toContain('.stagecraft-presentation');
+    expect(shell).not.toContain('.stagecraft-presentation');
+
+    // …and the shell pass is not empty: it carries the chrome's classes.
+    const shellSelectors = [...shell.matchAll(/^\.stagecraft-editor [^{,\n]+/gm)].map(match => match[0]);
+    expect(shellSelectors.length).toBeGreaterThan(10);
+  });
+
   it('carries the utilities the UI layer is built from', () => {
     // The scan is repo-wide on purpose (see tailwind/ui.css): v4's `source()` takes one root and the
     // narrower scan dropped every shell utility in a restack. On this branch only the UI layer exists, so
