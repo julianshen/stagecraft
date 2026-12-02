@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { EditorProvider } from '@stagecraft/react/editor';
+import { accentTokens } from '@stagecraft/react/lib/accentTokens.js';
 import { PresentationEditor } from '@stagecraft/react/presentation';
+import { Badge } from '@stagecraft/react/ui/badge.jsx';
+import { Button } from '@stagecraft/react/ui/button.jsx';
+import { Separator } from '@stagecraft/react/ui/separator.jsx';
 import { createPresentation, openPresentation } from '@stagecraft/source';
 import './SourceWorkspace.css';
 
@@ -58,8 +62,18 @@ function resizeFitMessage(outcome) {
   return `Resize skipped: ${message}`;
 }
 
+const TWEAK_DEFAULTS = { theme: 'light', accent: 'indigo', density: 'default' };
+function readPersistedTweaks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('stagecraft.tw'));
+    if (saved && typeof saved === 'object') return { ...TWEAK_DEFAULTS, ...saved };
+  } catch { /* ignore */ }
+  return TWEAK_DEFAULTS;
+}
+
 /** Local-only reference host. These retained source sessions are never sent to a backend. */
 export default function SourceWorkspace({ openSource = openPresentation, createSource = createPresentation, save = downloadSource }) {
+  const [tw] = useState(readPersistedTweaks);
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -69,6 +83,14 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
   const pending = useRef(null);
   const generation = useRef(0);
   const mounted = useRef(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', tw.theme);
+    document.documentElement.setAttribute('data-density', tw.density);
+    for (const [property, value] of Object.entries(accentTokens(tw.accent, tw.theme))) {
+      document.documentElement.style.setProperty(property, value);
+    }
+  }, [tw]);
 
   useEffect(() => {
     mounted.current = true;
@@ -133,32 +155,40 @@ export default function SourceWorkspace({ openSource = openPresentation, createS
     });
   }
 
-  return <main className="stagecraft-source-workspace">
+  return <main className="stagecraft-source-workspace stagecraft-presentation" data-theme={tw.theme} data-density={tw.density} style={accentTokens(tw.accent, tw.theme)}>
     <header>
-      <div><h1>Presentation editor</h1><p>Create a deck or open a local PPTX/ODP file.</p></div>
-      <a href="/">Back to playground</a>
-      <button onClick={() => newFile('pptx')}>New PPTX</button>
-      <button onClick={() => newFile('odp')}>New ODP</button>
-      <label className="source-open">Open PPTX or ODP
-        <input aria-label="Open PPTX or ODP" type="file" accept=".pptx,.odp" onChange={event => {
-          const file = event.target.files?.[0]; event.target.value = ''; void openFile(file);
-        }} />
-      </label>
+      <div>
+        <h1>Presentation editor</h1>
+        <p>Create a deck or open a local PPTX/ODP file.</p>
+      </div>
+      <div className="source-actions">
+        <Button variant="ghost" size="sm" className="no-underline" asChild><a href="/">Back to playground</a></Button>
+        <Separator orientation="vertical" className="h-4" />
+        <Button variant="outline" size="sm" onClick={() => newFile('pptx')}>New PPTX</Button>
+        <Button variant="outline" size="sm" onClick={() => newFile('odp')}>New ODP</Button>
+        <label className="source-open">
+          <span>Open PPTX or ODP</span>
+          <input aria-label="Open PPTX or ODP" type="file" accept=".pptx,.odp" onChange={event => {
+            const file = event.target.files?.[0]; event.target.value = ''; void openFile(file);
+          }} />
+        </label>
+      </div>
     </header>
     {loading && <p role="status">Opening presentation…</p>}
     {error && <p role="alert">{error}</p>}
     {resource ? <section aria-label={resource.fileName}>
-      <p className="source-file-name">
-        {resource.fileName} · Local file · Export creates a copy
-        {' · '}
+      <div className="source-file-name">
+        <Badge variant="secondary" className="font-mono">{resource.fileName}</Badge>
+        <span>Local file · Export creates a copy</span>
+        <Separator orientation="vertical" className="h-3.5" />
         <label className="source-surface-toggle">
           <input type="checkbox" aria-label="Canvas view" checked={canvasSurface} onChange={e => setCanvasSurface(e.target.checked)} />
           Canvas view
         </label>
-      </p>
+      </div>
       {exportStatus && <p role="status" aria-label="Export result">{exportStatus}</p>}
       <EditorProvider key={resource.id} editor={resource.editor}>
-        <PresentationEditor source={resource.source} surface={canvasSurface ? 'konva' : 'svg'} onExport={async (result, { revision, shrinkFit, resizeFit }) => {
+        <PresentationEditor source={resource.source} theme={tw.theme} density={tw.density} surface={canvasSurface ? 'konva' : 'svg'} onExport={async (result, { revision, shrinkFit, resizeFit }) => {
           const request = generation.current;
           await save(result, { fileName: resource.fileName, format: resource.format, revision, ...(shrinkFit ? { shrinkFit } : {}), ...(resizeFit ? { resizeFit } : {}) });
           if (mounted.current && !pending.current && active.current === resource && generation.current === request) setExportStatus([unchangedNativeMessage(shrinkFit, resizeFit), shrinkFitMessage(shrinkFit), resizeFitMessage(resizeFit)].filter(Boolean).join(' '));

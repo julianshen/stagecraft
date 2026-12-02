@@ -11,7 +11,8 @@ import { canvasFont } from '@stagecraft/renderer/canvas/paint.js';
 import { INLINE_TEXT_CONFLICT_MESSAGE, INLINE_TEXT_ACKNOWLEDGE_MESSAGE, INLINE_TEXT_CONFIRM_MESSAGE } from '../inlineEditState.js';
 import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, stageOriginMatchesPaper, waitForKonvaCanvas, waitForStableCount } from '../../test/browserTestUtils.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
-import '../PresentationEditor.css';
+import '../styles/presentation-scope.css';
+import '../styles/presentation-slides.css';
 
 const stageRenderProbe = vi.hoisted(() => ({ renders: 0 }));
 vi.mock('./KonvaStage.jsx', async importOriginal => {

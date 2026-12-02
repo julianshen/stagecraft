@@ -7,9 +7,10 @@ import { render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
+import presentationSlidesCss from '../packages/react/src/styles/presentation-slides.css?raw';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss]) {
+  for (const text of [mainCss, uiCss, presentationSlidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -75,5 +76,17 @@ describe('theme switching', () => {
     const lightColour = styleOf(light).backgroundColor;
     const dark = editor('dark').querySelector('[data-testid="utility"]');
     expect(styleOf(dark).backgroundColor).not.toBe(lightColour);
+  });
+
+  it('keeps slide paper white inside .stagecraft-presentation[data-theme="dark"] (C1)', () => {
+    const { container } = render(
+      <div className="stagecraft-presentation bg-background text-foreground" data-theme="dark">
+        <div className="stagecraft-presentation-paper" data-testid="paper">slide</div>
+      </div>,
+    );
+    const root = styleOf(container.querySelector('.stagecraft-presentation'));
+    const paper = styleOf(container.querySelector('[data-testid="paper"]'));
+    expect(root.backgroundColor).not.toBe('rgb(255, 255, 255)');
+    expect(paper.backgroundColor).toBe('rgb(255, 255, 255)');
   });
 });

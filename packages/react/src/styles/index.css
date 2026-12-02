@@ -7,3 +7,5 @@
  */
 @import './ui.css';
 @import './main.css';
+@import './presentation-scope.css';
+@import './presentation-slides.css';

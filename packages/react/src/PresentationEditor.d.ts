@@ -123,6 +123,8 @@ export interface PresentationEditorProps extends RegionProps, Omit<PresentationE
   /** Show Konva canvas rulers. When omitted, the General setting is used. */
   showRulers?: boolean;
   onSurfaceChange?: (outcome: PresentationSurfaceOutcome) => void;
+  theme?: 'light' | 'dark';
+  density?: 'default' | 'compact' | 'cozy';
 }
 
 export interface DeckListProps extends RegionProps {

@@ -2,7 +2,7 @@
 //
 // These are cheap text assertions on purpose: the shipped artefact is a committed CSS file, and the
 // properties that matter (scoped, no preflight, no global :root, tokens only) are all visible in it.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -328,5 +328,21 @@ describe('destructive text', () => {
     const bg = linearChannels(0.985, 0.004, 85);
     expect(contrastWithWhite2(oklchValue('--sc-destructive-text'), bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastWithWhite2(oklchValue('--sc-destructive'), bg)).toBeLessThan(4.5);
+  });
+});
+
+describe('source workspace chrome (UI-SHADCN PR-7)', () => {
+  it('deletes PresentationEditor.css and keeps presentation-scope.css and SourceWorkspace.css token-only', () => {
+    expect(existsSync(path.join(ROOT, 'packages/react/src/PresentationEditor.css'))).toBe(false);
+    for (const rel of [
+      'packages/react/src/styles/presentation-scope.css',
+      'apps/playground/src/components/views/SourceWorkspace.css',
+    ]) {
+      const full = path.join(ROOT, rel);
+      expect(existsSync(full), `${rel} must exist`).toBe(true);
+      const source = readFileSync(full, 'utf8');
+      const literals = [...source.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)].map(m => m[0]);
+      expect(literals, `${rel} must not contain colour literals`).toEqual([]);
+    }
   });
 });
