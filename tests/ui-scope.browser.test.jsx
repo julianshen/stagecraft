@@ -90,40 +90,70 @@ describe('portalled UI belongs to its own editor', () => {
   });
 });
 
-// R1: after a presentation the shell must still own a *live* portal host. The presenting branch renders a
-// different root, and a one-shot effect left the host pointing at a detached node — every dialog opened after
-// Present→exit portalled into nothing while Radix still blocked the page.
+// R1: after a presentation the shell must still own a *live* portal host.
+//
+// The harness is deliberately shaped like App: **two mutually exclusive roots**, each with its own host, so
+// switching to presenting unmounts the editor root and mounts a different one. A single root that merely
+// renders an extra span would be satisfied by the old one-shot `[]`-deps capture — which is exactly why the
+// first version of this test could not fail.
 describe('portal host survives a presentation round trip', () => {
-  it('re-attaches the host when the shell root is swapped', async () => {
-    const Shell = () => {
-      const [presenting, setPresenting] = useState(false);
-      const [host, setHost] = useState(null);
-      return (
-        <EditorScopeProvider host={host}>
-          <div className="stagecraft-editor" data-theme="light">
-            {presenting && <span>presenting</span>}
-            <Dialog open>
-              <DialogContent>
-                <DialogTitle>Export</DialogTitle>
-                {/* Inside the dialog: a modal marks the rest of the page `aria-hidden`, so a sibling button
-                    is not reachable while it is open. */}
-                <button type="button" onClick={() => setPresenting(value => !value)}>Present</button>
-              </DialogContent>
-            </Dialog>
-            <div ref={setHost} data-stagecraft-portal-host="" />
-          </div>
-        </EditorScopeProvider>
-      );
-    };
+  const Shell = () => {
+    const [presenting, setPresenting] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [editorHost, setEditorHost] = useState(null);
+    const [presenterHost, setPresenterHost] = useState(null);
+    const scope = { className: 'app stagecraft-editor', 'data-theme': 'light' };
 
+    return (
+      <EditorScopeProvider host={presenting ? presenterHost : editorHost}>
+        {presenting ? (
+          <div {...scope} data-root="presenter">
+            <span>presenting</span>
+            <button type="button" onClick={() => setPresenting(false)}>Exit</button>
+            <div ref={setPresenterHost} data-stagecraft-portal-host="" />
+          </div>
+        ) : (
+          <div {...scope} data-root="editor">
+            <button type="button" onClick={() => setPresenting(true)}>Present</button>
+            <button type="button" onClick={() => setOpen(true)}>Open export</button>
+            {open && (
+              <Dialog open>
+                <DialogContent>
+                  <DialogTitle>Export</DialogTitle>
+                </DialogContent>
+              </Dialog>
+            )}
+            <div ref={setEditorHost} data-stagecraft-portal-host="" />
+          </div>
+        )}
+      </EditorScopeProvider>
+    );
+  };
+
+  const dialogHost = () => {
+    const dialog = document.querySelector('[role="dialog"]');
+    if (!dialog) return null;
+    const host = dialog.closest('[data-stagecraft-portal-host]');
+    return host && host.isConnected && document.body.contains(host) ? host : null;
+  };
+
+  it('opens a dialog inside the live host after Present→exit', async () => {
     render(<Shell />);
-    await waitFor(() => expect(document.querySelector('[role="dialog"]').closest('[data-stagecraft-portal-host]')).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: 'Present' }));
     await waitFor(() => expect(screen.getByText('presenting')).toBeTruthy());
-    expect(screen.getByText('presenting')).toBeTruthy();
-    // The host element was re-created with the swapped root; the dialog must be inside the live one.
-    await waitFor(() => expect(document.querySelector('[role="dialog"]').closest('[data-stagecraft-portal-host]')).toBeTruthy());
-    expect(document.body.contains(document.querySelector('[role="dialog"]'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+
+    // Back in the editor root — the one whose host was published *before* the presentation.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open export' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Open export' }));
+
+    await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
+    const host = dialogHost();
+    // The dialog must be inside a host that is attached *and* belongs to the editor root that is on screen —
+    // the detached-node bug rendered it into the first root's host, which no longer exists.
+    expect(host).toBeTruthy();
+    expect(host.closest('[data-root]').getAttribute('data-root')).toBe('editor');
+    expect(document.querySelector('[role="dialog"]').getBoundingClientRect().width).toBeGreaterThan(0);
   });
 });

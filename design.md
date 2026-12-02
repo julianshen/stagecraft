@@ -71,7 +71,6 @@ Default accent is **Indigo**. Configurable to any of:
 Accent tokens derived:
 ```css
 --accent:      oklch(0.62 {chroma} {hue})
---accent-2:    oklch(0.55 {chroma} {hue})          /* pressed / hover */
 --accent-2:    oklch(0.55 {chroma} {hue})          /* pressed/hover, and the filled-control fill */
 --accent-wash: oklch(0.62 {chroma} {hue} / 0.08)   /* light: 0.08 / dark: 0.18 */
 --accent-ink:  oklch(0.96 0.02 {hue})               /* text on dark accent */
