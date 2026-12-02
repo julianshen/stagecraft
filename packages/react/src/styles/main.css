@@ -150,7 +150,6 @@
 /* table size picker */
 
 /* layout + theme menus */
-.stagecraft-editor .select.open { background: var(--bg-3); }
 .stagecraft-editor .layout-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -214,7 +213,6 @@
   margin-left: 6px;
 }
 
-.stagecraft-editor .tb-select-label { color: var(--ink-4); }
 .stagecraft-editor .tb-select-value { color: var(--ink); font-weight: 550; }
 
 /* The toolbar's layout/theme pickers and the inspector fields still use this control; PR-4 replaces
@@ -636,11 +634,6 @@
   flex-direction: column;
   box-shadow: var(--shadow-2);
   z-index: 20;
-  /* One inset for the drawer's three bands (header, thread, composer) so they line up. */
-  --drawer-pad: 12px;
-}
-.stagecraft-editor .ai-drawer :is(.ai-drawer-head, .ai-drawer-body, .ai-drawer-foot, .ai-drawer-composer) {
-  padding-inline: var(--drawer-pad);
 }
 
 /* ============================================================
@@ -945,7 +938,6 @@
   overflow: hidden;
   position: relative;
   cursor: pointer;
-  transition: border-color .12s, transform .12s;
 }
 .stagecraft-editor .sorter-card { transition: border-color .12s, transform .12s, box-shadow .12s; }
 .stagecraft-editor .sorter-card:hover { border-color: var(--line-2); transform: translateY(-2px); box-shadow: var(--shadow-2); }
