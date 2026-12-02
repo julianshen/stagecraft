@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
@@ -12,13 +12,38 @@ import { ScopedPortal } from './portal.jsx';
  * Escape and focus return that the hand-rolled `.modal` overlays never had. Radix earns its bundle
  * weight here — a modal without a trap is a keyboard trap of the wrong kind.
  */
-export const Dialog = DialogPrimitive.Root;
+const DialogOpenerContext = React.createContext(null);
+export function Dialog({ open, onOpenChange, ...props }) {
+  const openerRef = useRef(typeof document === 'undefined' ? null : document.activeElement);
+  const wasOpen = useRef(Boolean(open));
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    openerRef.current = document.activeElement;
+  }
+  wasOpen.current = Boolean(open);
+  const handleOpenChange = (nextOpen) => {
+    if (nextOpen && typeof document !== 'undefined') openerRef.current = document.activeElement;
+    onOpenChange?.(nextOpen);
+  };
+  return (
+    <DialogOpenerContext.Provider value={openerRef}>
+      <DialogPrimitive.Root {...props} open={open} onOpenChange={handleOpenChange} />
+    </DialogOpenerContext.Provider>
+  );
+}
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 export const DialogContent = React.forwardRef(function DialogContent({
-  className, children, size = 'md', placement = 'center', showClose = true, closeDisabled = false, ...props
+  className, children, size = 'md', placement = 'center', showClose = true, closeDisabled = false,
+  onCloseAutoFocus: onCallerCloseAutoFocus, ...props
 }, ref) {
+  const openerRef = useContext(DialogOpenerContext);
+  const onCloseAutoFocus = (event) => {
+    onCallerCloseAutoFocus?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    openerRef?.current?.focus?.({ preventScroll: true });
+  };
   return (
     <DialogPrimitive.Portal>
       <ScopedPortal>
@@ -34,6 +59,7 @@ export const DialogContent = React.forwardRef(function DialogContent({
           size === 'sm' && 'w-[420px]', size === 'md' && 'w-[560px]', size === 'lg' && 'w-[720px]',
           className,
         )}
+        onCloseAutoFocus={onCloseAutoFocus}
         {...props}
       >
         {children}

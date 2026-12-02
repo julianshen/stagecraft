@@ -42,12 +42,24 @@ function thumbPropsEqual(prev, next) {
 // One thumbnail card. Memoized so a per-keystroke deck edit (Data tab,
 // Co-pilot) re-renders only the edited slide's thumb instead of all N —
 // each thumb is a full <Slide> render behind a ResizeObserver.
-const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, onPick, onContextMenu, dragHandlers }) {
+const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
   return (
-    <div
+    <button
+      type="button"
       data-sid={slide.id}
       className={`thumb ${isActive ? 'active' : ''}`}
+      aria-label={`Slide ${idx + 1}`}
+      aria-current={isActive ? 'true' : undefined}
+      tabIndex={tabIndex}
+      onFocus={() => onFocusThumb(slide.id)}
       onClick={() => onPick(slide.id)}
+      onKeyDown={event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const visible = Array.from(event.currentTarget.parentElement.querySelectorAll('button.thumb[data-sid]'));
+        const current = visible.indexOf(event.currentTarget);
+        visible[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus({ preventScroll: true });
+      }}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, slide.id) : undefined}
       {...dragHandlers}
     >
@@ -58,12 +70,13 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
         </ScaledSlide>
         {nComments > 0 && <div className="thumb-comments">{nComments}</div>}
       </div>
-    </div>
+    </button>
   );
 }, thumbPropsEqual);
 
 export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
   const [collapsed, setCollapsed] = useState(new Set());
+  const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
   function toggleSection(id) {
     setCollapsed(prev => {
       const next = new Set(prev);
@@ -82,7 +95,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
   const commentCounts = new Map();
   for (const c of comments) commentCounts.set(c.slide, (commentCounts.get(c.slide) || 0) + 1);
   return (
-    <aside className="leftpane">
+    <aside className="leftpane" aria-label="Slide navigation">
       <div className="pane-header">
         <span>Slides · {flat.length}</span>
         <div className="actions">
@@ -145,6 +158,8 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   deck={deckCtx.deck}
                   renderSlide={renderSlide}
                   onPick={onPick}
+                  tabIndex={sid === rovingId ? 0 : -1}
+                  onFocusThumb={setRovingId}
                   onContextMenu={onThumbContextMenu}
                   // Load-bearing: Thumb never reads secSlides, but the memo
                   // comparator does — its identity changes when this section is

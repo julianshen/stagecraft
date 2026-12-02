@@ -98,7 +98,7 @@ export default function TemplatePicker({ onClose, onPick }) {
           </div>
           <div className="tmpl-grid">
             {shown.map(t => (
-              <div key={t.id} className="deck-card" onClick={() => onPick && onPick(t)}>
+              <button key={t.id} type="button" className="deck-card template-card" onClick={() => onPick && onPick(t)} aria-label={`Use ${t.name} template`}>
                 <div className="cover">
                   <TemplatePreview vibe={t.vibe}/>
                 </div>
@@ -113,7 +113,7 @@ export default function TemplatePicker({ onClose, onPick }) {
                     <span>Dark + Light</span>
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
           {shown.length === 0 && (

@@ -298,9 +298,16 @@
   margin-bottom: 4px;
   position: relative;
   cursor: pointer;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
 }
 .stagecraft-editor .thumb:hover { background: var(--bg-3); }
 .stagecraft-editor .thumb { margin-bottom: 6px; }
+.stagecraft-editor .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stagecraft-editor .thumb.active { background: var(--accent-wash); }
 .stagecraft-editor .thumb.active .thumb-num { color: var(--accent); font-weight: 600; }
 .stagecraft-editor .thumb-num {
@@ -766,9 +773,14 @@
   justify-content: space-between;
   position: relative;
   overflow: hidden;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 .stagecraft-editor .new-card { transition: border-color .12s, transform .12s, box-shadow .12s; }
 .stagecraft-editor .new-card:hover { border-color: var(--line-2); transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.stagecraft-editor .new-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stagecraft-editor .new-card .preview {
   flex: 1;
   border-radius: var(--radius);
@@ -823,8 +835,34 @@
   overflow: hidden;
   transition: border-color .12s;
   cursor: pointer;
+  position: relative;
 }
 .stagecraft-editor .deck-card:hover { border-color: var(--line-2); }
+.stagecraft-editor .deck-card-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.stagecraft-editor .deck-card-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.stagecraft-editor .template-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.stagecraft-editor .deck-card > .cover,
+.stagecraft-editor .deck-card > .info { pointer-events: none; }
+.stagecraft-editor .deck-card > .info input { pointer-events: auto; }
+.stagecraft-editor .deck-card-actions {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  pointer-events: auto;
+}
+.stagecraft-editor .deck-card-actions > .deck-menu { top: 100%; }
+.stagecraft-editor button.deck-card { display: block; width: 100%; padding: 0; color: inherit; font: inherit; text-align: left; }
 .stagecraft-editor .deck-card .cover {
   aspect-ratio: 16/9;
   background: var(--bg-2);
@@ -901,7 +939,18 @@
   /* clip the header to the table's rounded top corners */
   border-radius: var(--radius-l) var(--radius-l) 0 0;
 }
-.stagecraft-editor .deck-table .row:hover:not(.header) { background: var(--bg-2); cursor: pointer; }
+.stagecraft-editor .deck-table .row:hover:not(.header) { background: var(--bg-2); }
+.stagecraft-editor .deck-row-open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.stagecraft-editor .deck-row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stagecraft-editor .deck-table .row .name-cell {
   display: flex; align-items: center; gap: 10px;
 }

@@ -145,6 +145,7 @@ describe('table size picker keyboard grid', () => {
 
     const grid = await screen.findByRole('grid', { name: 'Insert table size' });
     expect(trigger).toHaveAttribute('aria-controls', grid.id);
+    expect(trigger).toHaveAttribute('aria-haspopup', 'grid');
     const firstCell = screen.getByRole('gridcell', { name: '1 column by 1 row' });
     await waitFor(() => expect(firstCell).toHaveFocus());
     expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');

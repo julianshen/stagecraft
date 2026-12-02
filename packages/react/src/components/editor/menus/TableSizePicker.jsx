@@ -33,7 +33,7 @@ export default function TableSizePicker({ onPick }) {
       else { setDragging(false); setHover({ r: 0, c: 0 }); }
     }}>
       <PopoverTrigger>
-        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table" aria-haspopup="menu">
+        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table">
           <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
         </Button>
       </PopoverTrigger>

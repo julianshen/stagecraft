@@ -82,15 +82,15 @@ describe('table size picker', () => {
     const trigger = container.querySelector('button[title="Add table"]');
     expect(trigger).toBeTruthy();
     fireEvent.click(trigger);
-    const label = await screen.findByText('Pick size');
-    const panel = label.closest('div').parentElement;
+    expect(await screen.findByRole('status')).toHaveTextContent('1 × 1 table');
+    const panel = screen.getByRole('grid', { name: 'Insert table size' });
     const triggerBox = trigger.getBoundingClientRect();
     const panelBox = panel.getBoundingClientRect();
     expect(panelBox.top).toBeGreaterThanOrEqual(triggerBox.bottom - 1);
     expect(panelBox.left).toBeGreaterThanOrEqual(0);
     expect(panelBox.right).toBeLessThanOrEqual(window.innerWidth + 1);
     expect(panelBox.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
-    expect(panel.querySelectorAll('[role="presentation"]').length).toBe(64);
+    expect(panel.querySelectorAll('[role="gridcell"]').length).toBe(64);
   });
 });
 
