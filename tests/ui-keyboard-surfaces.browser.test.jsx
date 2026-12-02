@@ -167,5 +167,35 @@ describe('keyboard reachability on the Files and template surfaces', () => {
     await user.keyboard('{Home}');
     expect(first).toHaveFocus();
   });
+
+  it('moves the single rail tab stop across sections and Home/End span the deck', async () => {
+    const user = userEvent.setup();
+    const flat = [
+      { id: 'slide-1', elements: [] },
+      { id: 'slide-2', elements: [] },
+      { id: 'slide-3', elements: [] },
+      { id: 'slide-4', elements: [] },
+    ];
+    render(<div className="stagecraft-editor" data-theme="light"><ThumbsPane
+      flat={flat}
+      sections={[
+        { id: 'section-1', name: 'Section 1', slides: ['slide-1', 'slide-2'] },
+        { id: 'section-2', name: 'Section 2', slides: ['slide-3', 'slide-4'] },
+      ]}
+      curId="slide-2"
+      onPick={() => {}}
+      renderSlide={slide => <div>{slide.id}</div>}
+    /></div>);
+
+    const lastInFirstSection = screen.getByRole('button', { name: 'Slide 2' });
+    lastInFirstSection.focus();
+    await user.keyboard('{ArrowDown}');
+    const firstInSecondSection = screen.getByRole('button', { name: 'Slide 3' });
+    expect(firstInSecondSection).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('button', { name: 'Slide 4' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('button', { name: 'Slide 1' })).toHaveFocus();
+  });
 });
 

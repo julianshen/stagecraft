@@ -56,7 +56,8 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
       onKeyDown={event => {
         if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
-        const visible = Array.from(event.currentTarget.parentElement.querySelectorAll('button.thumb[data-sid]'));
+        const rail = event.currentTarget.closest('[aria-label="Slide navigation"]');
+        const visible = Array.from(rail?.querySelectorAll('button.thumb[data-sid]') ?? []);
         const current = visible.indexOf(event.currentTarget);
         const target = event.key === 'Home' ? visible[0]
           : event.key === 'End' ? visible[visible.length - 1]

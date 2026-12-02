@@ -96,8 +96,10 @@ export default function App() {
   useEffect(() => { if (view !== 'home') setSearchQuery(''); }, [view]);
 
   useEffect(() => {
-    if (view !== 'editor' || !focusEditorAfterTemplateRef.current) return;
+    if (!focusEditorAfterTemplateRef.current) return;
+    const shouldFocusEditor = view === 'editor';
     focusEditorAfterTemplateRef.current = false;
+    if (!shouldFocusEditor) return;
     const frame = requestAnimationFrame(() => {
       const editorRoot = document.querySelector('.stagecraft-editor');
       const target = editorRoot?.querySelector('.leftpane .thumb[data-sid]')
