@@ -4,6 +4,7 @@ import { Button } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { Input } from '@stagecraft/react/ui/input.jsx';
+import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 
 function savedAgo(ts, now = Date.now()) {
   if (!ts) return '';
@@ -92,7 +93,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               onChange={(e) => onSearchChange?.(e.target.value)}
               className="h-full border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
             />
-            <span className="kbd mr-1.5">{searchKeys}</span>
+            <Kbd className="mr-1.5">{searchKeys}</Kbd>
           </div>
         ) : view === 'settings' ? (
           <span className="text-[12.5px] font-medium text-secondary-foreground">Settings</span>

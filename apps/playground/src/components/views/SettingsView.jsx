@@ -7,6 +7,7 @@ import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClie
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
+import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 
 // ---- provider + model catalog ----
 const PROVIDERS = [
@@ -487,7 +488,7 @@ function ShortcutSettings() {
         <Section key={grp.g} label={grp.g}>
           <div className="shortcut-grid">
             {grp.rows.map(([n, k]) => (
-              <div key={n} className="shortcut-row"><span>{n}</span><span className="kbd">{k}</span></div>
+              <div key={n} className="shortcut-row"><span>{n}</span><Kbd>{k}</Kbd></div>
             ))}
           </div>
         </Section>

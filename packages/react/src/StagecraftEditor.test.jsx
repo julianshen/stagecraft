@@ -141,10 +141,15 @@ describe('StagecraftEditor', () => {
     expect(onChange1).toHaveBeenCalledTimes(1);
     expect(onChange2).not.toHaveBeenCalled();
 
-    // Command palette shortcut inside editor 2 only opens palette in editor 2.
+    // Command palette shortcut inside editor 2 opens *one* palette, and it belongs to editor 2: the modal
+    // portals to the body, so the ownership shows up as the scope wrapper it carries, not as containment.
     fireEvent.keyDown(ed2, { key: 'k', ctrlKey: true });
-    expect(within(ed1).queryByRole('dialog', { name: 'Command palette' })).toBeNull();
-    expect(within(ed2).queryByRole('dialog', { name: 'Command palette' })).not.toBeNull();
+    const palettes = within(document.body).queryAllByRole('dialog', { name: 'Command palette' });
+    expect(palettes).toHaveLength(1);
+    const scope = palettes[0].closest('.stagecraft-editor, .stagecraft-presentation');
+    expect(scope).toBeTruthy();
+    expect(scope.getAttribute('data-theme')).toBe(ed2.getAttribute('data-theme'));
+    expect(scope.style.getPropertyValue('--accent')).toBe(ed2.style.getPropertyValue('--accent'));
   });
   it('handles app shortcuts on non-text controls while preserving text undo', () => {
     const onUndo = vi.fn();

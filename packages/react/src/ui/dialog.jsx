@@ -14,11 +14,11 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-export const DialogContent = React.forwardRef(function DialogContent({ className, children, size = 'md', ...props }, ref) {
+export const DialogContent = React.forwardRef(function DialogContent({ className, children, size = 'md', showClose = true, closeDisabled = false, ...props }, ref) {
   return (
     <DialogPrimitive.Portal>
       <ScopedPortal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-foreground/40" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim" />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
@@ -30,12 +30,13 @@ export const DialogContent = React.forwardRef(function DialogContent({ className
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
+        {showClose && <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="absolute right-3 top-3 grid size-6 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          disabled={closeDisabled}
+          className="absolute right-3 top-3 grid size-6 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45"
         >
           <X size={14} />
-        </DialogPrimitive.Close>
+        </DialogPrimitive.Close>}
         </DialogPrimitive.Content>
       </ScopedPortal>
     </DialogPrimitive.Portal>

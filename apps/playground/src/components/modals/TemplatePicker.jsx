@@ -4,6 +4,7 @@ import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.j
 import { TEMPLATES } from '@stagecraft/core/data/deck.js';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
+import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 
 function TemplatePreview({ vibe }) {
   const styles = {
@@ -85,9 +86,8 @@ export default function TemplatePicker({ onClose, onPick }) {
             <div className="input-group" style={{ width: 240 }}>
               <span className="ico"><Icon name="search" size={12}/></span>
               <input ref={searchRef} placeholder="Search templates" aria-label="Search templates" value={query} onChange={e => setQuery(e.target.value)}/>
-              <span className="kbd">{searchKeys}</span>
+              <Kbd>{searchKeys}</Kbd>
             </div>
-            <IconButton name="x" onClick={onClose}/>
           </div>
         </DialogHeader>
         <DialogBody>

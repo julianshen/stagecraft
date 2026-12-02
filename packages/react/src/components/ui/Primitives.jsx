@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
+import { Kbd } from '../../ui/kbd.jsx';
 import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
@@ -41,7 +42,7 @@ export function Button({ children, variant = 'ghost', size, icon, kbd, style, cl
       {icon && <Icon name={icon} size={14} />}
       {children}
       {soon && <SoonTag/>}
-      {kbd && <span className="kbd">{kbd}</span>}
+      {kbd && <Kbd className="ml-1">{kbd}</Kbd>}
     </UiButton>
   );
 }
@@ -247,7 +248,7 @@ export function Menu({ items, style, onClose, label }) {
         >
           {it.icon && <span className="ico shrink-0 text-muted-foreground"><Icon name={it.icon} size={13} /></span>}
           <span className="lbl flex-1">{it.label}</span>
-          {it.kbd && <span className="kbd ml-3">{it.kbd}</span>}
+          {it.kbd && <Kbd className="ml-3">{it.kbd}</Kbd>}
         </div>,
       )}
     </div>

@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
+import { Kbd } from '../../ui/kbd.jsx';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog.jsx';
 
 // ⌘K command palette: a filterable list of the editor commands that apply
 // right now (from lib/commands.js). ↑/↓ move the highlight, Enter or a click
@@ -16,7 +18,13 @@ export function CommandPalette({ getCommands, onClose }) {
   const commands = useMemo(() => getCommands(query), [getCommands, query]);
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  // The Dialog primitive returns focus to its trigger; the palette is opened from a shortcut, so it has no
+  // trigger and remembers the element that had focus instead.
+  useEffect(() => {
+    const previous = document.activeElement;
+    inputRef.current?.focus();
+    return () => { if (previous && previous.isConnected) previous.focus?.({ preventScroll: true }); };
+  }, []);
 
   const run = (cmd) => { onClose(); cmd.run(); };
   const onKeyDown = (e) => {
@@ -26,9 +34,19 @@ export function CommandPalette({ getCommands, onClose }) {
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
   };
 
+  // An overlay, not a block in the flow: PR-3 deleted `.palette*` and PR-6b deleted `.modal*`, so this
+  // markup had been rendering under the status bar with no scrim. The Dialog primitive owns the portal,
+  // the scrim and the focus trap; the panel sits near the top, the way a command palette should.
   return (
-    <div className="modal-backdrop palette-backdrop bg-foreground/40 backdrop-blur-[2px]" onClick={onClose}>
-      <div className="modal small palette w-[560px] rounded-lg border border-border bg-popover p-0 shadow-lg" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
+    <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
+      <DialogContent
+        showClose={false}
+        role="dialog"
+        aria-label="Command palette"
+        className="w-[560px] gap-0 p-0"
+        style={{ top: '12vh', transform: 'translateX(-50%)' }}
+      >
+        <DialogTitle className="sr-only">Command palette</DialogTitle>
         <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground">
           <Icon name="search" size={13} />
           <input
@@ -57,11 +75,11 @@ export function CommandPalette({ getCommands, onClose }) {
             >
               <span className="ico">{c.icon && <Icon name={c.icon} size={13} />}</span>
               <span className="lbl">{c.label}</span>
-              {c.kbd && <span className="kbd">{c.kbd}</span>}
+              {c.kbd && <Kbd>{c.kbd}</Kbd>}
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

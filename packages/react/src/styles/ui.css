@@ -153,6 +153,17 @@
 .stagecraft-editor .visible, .stagecraft-presentation .visible {
     visibility: visible;
   }
+.stagecraft-editor .sr-only, .stagecraft-presentation .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
 .stagecraft-editor .absolute, .stagecraft-presentation .absolute {
     position: absolute;
   }
@@ -221,6 +232,9 @@
   }
 .stagecraft-editor .-mb-px, .stagecraft-presentation .-mb-px {
     margin-bottom: -1px;
+  }
+.stagecraft-editor .ml-1, .stagecraft-presentation .ml-1 {
+    margin-left: var(--spacing);
   }
 .stagecraft-editor .ml-1\.5, .stagecraft-presentation .ml-1\.5 {
     margin-left: calc(var(--spacing) * 1.5);
@@ -457,6 +471,9 @@
 .stagecraft-editor .justify-end, .stagecraft-presentation .justify-end {
     justify-content: flex-end;
   }
+.stagecraft-editor .gap-0, .stagecraft-presentation .gap-0 {
+    gap: 0px;
+  }
 .stagecraft-editor .gap-0\.5, .stagecraft-presentation .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -555,12 +572,6 @@
 .stagecraft-editor .bg-foreground, .stagecraft-presentation .bg-foreground {
     background-color: var(--sc-foreground);
   }
-.stagecraft-editor .bg-foreground\/40, .stagecraft-presentation .bg-foreground\/40 {
-    background-color: var(--sc-foreground);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--sc-foreground) 40%, transparent);
-    }
-  }
 .stagecraft-editor .bg-muted, .stagecraft-presentation .bg-muted {
     background-color: var(--sc-muted);
   }
@@ -569,6 +580,9 @@
   }
 .stagecraft-editor .bg-primary, .stagecraft-presentation .bg-primary {
     background-color: var(--sc-primary);
+  }
+.stagecraft-editor .bg-scrim, .stagecraft-presentation .bg-scrim {
+    background-color: var(--sc-scrim);
   }
 .stagecraft-editor .bg-secondary, .stagecraft-presentation .bg-secondary {
     background-color: var(--sc-secondary);
@@ -788,11 +802,6 @@
   }
 .stagecraft-editor .filter, .stagecraft-presentation .filter {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
-.stagecraft-editor .backdrop-blur-\[2px\], .stagecraft-presentation .backdrop-blur-\[2px\] {
-    --tw-backdrop-blur: blur(2px);
-    -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
-    backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
   }
 .stagecraft-editor .transition, .stagecraft-presentation .transition {
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
@@ -1064,42 +1073,6 @@
   syntax: "*";
   inherits: false;
 }
-@property --tw-backdrop-blur {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-brightness {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-contrast {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-grayscale {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-hue-rotate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-invert {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-opacity {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-saturate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-sepia {
-  syntax: "*";
-  inherits: false;
-}
 @property --tw-outline-style {
   syntax: "*";
   inherits: false;
@@ -1146,15 +1119,6 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
-      --tw-backdrop-blur: initial;
-      --tw-backdrop-brightness: initial;
-      --tw-backdrop-contrast: initial;
-      --tw-backdrop-grayscale: initial;
-      --tw-backdrop-hue-rotate: initial;
-      --tw-backdrop-invert: initial;
-      --tw-backdrop-opacity: initial;
-      --tw-backdrop-saturate: initial;
-      --tw-backdrop-sepia: initial;
       --tw-outline-style: solid;
     }
   }
@@ -1487,42 +1451,6 @@
   initial-value: 100%;
 }
 @property --tw-drop-shadow-size {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-blur {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-brightness {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-contrast {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-grayscale {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-hue-rotate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-invert {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-opacity {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-saturate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-sepia {
   syntax: "*";
   inherits: false;
 }
