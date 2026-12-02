@@ -9,6 +9,10 @@ import { cn } from './utils.js';
  * Escape and focus return that the hand-rolled `.modal` overlays never had. Radix earns its bundle
  * weight here — a modal without a trap is a keyboard trap of the wrong kind.
  */
+const scopeNode = () => (typeof document === 'undefined' ? null : document.querySelector('.stagecraft-editor'));
+const scopeTheme = () => scopeNode()?.getAttribute('data-theme') ?? undefined;
+const scopeDensity = () => scopeNode()?.getAttribute('data-density') ?? undefined;
+
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
@@ -16,7 +20,11 @@ export const DialogClose = DialogPrimitive.Close;
 export const DialogContent = React.forwardRef(function DialogContent({ className, children, size = 'md', ...props }, ref) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="modal-backdrop fixed inset-0 z-40 bg-foreground/40 backdrop-blur-[2px]" />
+      {/* The UI layer's utilities are scoped to the editor roots, and a portal renders outside them.
+          The wrapper re-establishes the scope (and the theme attributes) so the dialog is styled — and
+          the tokens resolve — exactly as it would be inside the editor. */}
+      <div className="stagecraft-editor" data-theme={scopeTheme()} data-density={scopeDensity()}>
+        <DialogPrimitive.Overlay className="modal-backdrop fixed inset-0 z-40 bg-foreground/40 backdrop-blur-[2px]" />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
@@ -34,7 +42,8 @@ export const DialogContent = React.forwardRef(function DialogContent({ className
         >
           <X size={14} />
         </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+        </DialogPrimitive.Content>
+      </div>
     </DialogPrimitive.Portal>
   );
 });

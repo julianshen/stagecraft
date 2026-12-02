@@ -14,12 +14,12 @@ export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onR
       </div>
       <Separator orientation="vertical" className="mx-0.5 h-4"/>
       <div className="group flex items-center gap-0.5">
-        <div role="group" aria-label="Sorter view" className="seg inline-flex h-[var(--sc-control-h)] items-center gap-0.5 rounded-md bg-muted p-0.5">
+        <div role="group" aria-label="Sorter view" className="mode-switch inline-flex h-[var(--sc-control-h)] items-center gap-0.5 rounded-md bg-muted p-0.5">
           {[['grid', 'Grid'], ['outline', 'Outline']].map(([id, label]) => (
             <button
               key={id}
               className={cn(
-                'seg-opt flex h-full items-center gap-1.5 rounded-sm px-2.5 text-[12px] outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12px] leading-none outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 mode === id ? 'active bg-popover font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
               )}
               aria-pressed={mode === id}

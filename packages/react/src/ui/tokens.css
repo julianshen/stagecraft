@@ -6,6 +6,13 @@
 /* */
 /* `--sc-accent` is shadcn's hover surface, not our brand accent: our accent is `--sc-primary`. */
 
+/* A centred dialog must not overflow a narrow viewport; 92vw keeps it inside at any width and is a
+   hand-written rule because Tailwind's scanner did not emit the arbitrary percentage form. */
+.stagecraft-editor [role="dialog"],
+.stagecraft-presentation [role="dialog"] {
+  max-width: 92vw;
+}
+
 .stagecraft-editor,
 .stagecraft-presentation {
   /* surfaces */
