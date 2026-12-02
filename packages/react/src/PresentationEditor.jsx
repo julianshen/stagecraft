@@ -1,7 +1,8 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
 import { buildCanonicalScene, canonicalTextBodyFontFamilies, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
-import { createCanonicalImageCache, IMAGE_DIAGNOSTIC_CODES } from '@stagecraft/renderer/canvas/imageCache.js';
+import { createCanonicalImageCache } from '@stagecraft/renderer/canvas/imageCache.js';
+import { useCanonicalImageReadiness } from './useCanonicalImageReadiness.js';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -128,7 +129,6 @@ export function PresentationEditorProvider({
   });
   const selectedRef = useRef(selected);
   const imageInsertContextRef = useRef(null);
-  const imageCacheOwnerRef = useRef(null);
   const [imageCacheOwner, setImageCacheOwner] = useState(null);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
@@ -159,12 +159,8 @@ export function PresentationEditorProvider({
   }, [source, editor]);
   useLayoutEffect(() => {
     const cacheOwner = { editor, source, cache: createCanonicalImageCache() };
-    imageCacheOwnerRef.current = cacheOwner;
     setImageCacheOwner(cacheOwner);
-    return () => {
-      if (imageCacheOwnerRef.current === cacheOwner) imageCacheOwnerRef.current = null;
-      cacheOwner.cache.dispose();
-    };
+    return () => cacheOwner.cache.dispose();
   }, [editor, source]);
   const doc = snapshot.document;
   const canonical = doc?.schemaVersion === 1 && doc?.units === 'emu' && Array.isArray(doc.slides) && Number.isFinite(doc.size?.width) && doc.size.width > 0 && Number.isFinite(doc.size?.height) && doc.size.height > 0;
@@ -1095,89 +1091,7 @@ export function PresentationCanvas({
     if (!wantsKonva || !ui.canonical || isOdpDoc || !ui.activeSlide) return null;
     return buildCanonicalScene(ui.snapshot.document, ui.activeSlide.id);
   }, [wantsKonva, ui.canonical, isOdpDoc, ui.snapshot.document, ui.activeSlide]);
-  const sceneImages = sceneResult?.status === 'ready'
-    ? sceneResult.scene.nodes.filter(node => node.type === 'image').map(node => node.paint.image)
-    : [];
-  const imageSignature = sceneImages.length
-    ? JSON.stringify([sceneResult.scene.slideId, sceneImages.map(image => [image.id, image.assetId, image.crop, image.orientation])])
-    : null;
-  const [imageState, setImageState] = useState({ scene: null, signature: null, cache: null, status: 'ready', handles: new Map(), diagnostics: [], epoch: 0 });
-  const warmedImageScenesRef = useRef([]);
-  // Cached handles are a synchronous hit-only lookup so a revisited slide never commits the SVG
-  // fallback when its entries are still live. The probe is non-touching during render.
-  const warmedScenes = warmedImageScenesRef.current;
-  const hasWarmMarker = warmedScenes.some(item => item.cache === ui.imageCache && item.slideId === sceneResult?.scene?.slideId && item.signature === imageSignature);
-  const cacheProbe = sceneImages.length
-    ? ui.imageCache?.peek(sceneImages, { sessionKey: 'presentation', touch: false })
-    : null;
-  const cacheHitWasConfirmed = hasWarmMarker && cacheProbe?.status === 'ready';
-  const sameImageState = imageState.cache === ui.imageCache && (imageState.scene === sceneResult?.scene || imageState.signature === imageSignature);
-  const imageStateForScene = sceneImages.length === 0
-    ? { status: 'ready', handles: new Map(), diagnostics: [] }
-    : cacheProbe?.status === 'ready' && (cacheHitWasConfirmed || (sameImageState && imageState.status === 'ready'))
-      ? { status: 'ready', handles: cacheProbe.handles, diagnostics: [], epoch: imageState.epoch }
-      : sameImageState && imageState.status === 'failed'
-        ? imageState
-        : { status: 'loading', handles: new Map(), diagnostics: [] };
-  useLayoutEffect(() => {
-    const imageScene = sceneResult?.scene;
-    if (!sceneImages.length || !imageScene || !ui.imageCache) return;
-    const cachedProbe = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation', touch: false });
-    if (!cachedProbe || cachedProbe.status !== 'ready') {
-      for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
-        if (warmedScenes[index].cache === ui.imageCache && warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
-      }
-      return;
-    }
-    // Promote the still-live entries only after commit, never while rendering.
-    const cached = ui.imageCache.peek(sceneImages, { sessionKey: 'presentation' });
-    for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
-      if (warmedScenes[index].cache !== ui.imageCache || warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
-    }
-    warmedScenes.push({ cache: ui.imageCache, slideId: imageScene.slideId, signature: imageSignature });
-    setImageState(current => current.scene === imageScene && current.cache === ui.imageCache && current.status === 'ready'
-      ? current
-      : { scene: imageScene, signature: imageSignature, cache: ui.imageCache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
-  }, [sceneResult?.scene, ui.imageCache, imageState.status, imageState.epoch]);
-  useEffect(() => {
-    const imageScene = sceneResult?.scene;
-    if (!sceneImages.length || !imageScene) return undefined;
-    const cache = ui.imageCache;
-    const cached = cache?.peek(sceneImages, { sessionKey: 'presentation', touch: false });
-    if (cached?.status === 'ready') {
-      // Promote in the effect. Returning here is safe only because peek proved every descriptor
-      // still has a live decoded handle; a stale warm marker alone is never enough.
-      cache.peek(sceneImages, { sessionKey: 'presentation' });
-      setImageState(current => current.cache === cache && current.signature === imageSignature && current.status === 'ready'
-        ? current
-        : { scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: cached.handles, diagnostics: [], epoch: current.epoch + 1 });
-      return undefined;
-    }
-    for (let index = warmedScenes.length - 1; index >= 0; index -= 1) {
-      if (warmedScenes[index].cache === cache && warmedScenes[index].slideId === imageScene.slideId) warmedScenes.splice(index, 1);
-    }
-    let cancelled = false;
-    if (!cache || typeof ui.source?.getImage !== 'function') {
-      setImageState({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }] });
-      return undefined;
-    }
-    setImageState(current => current.signature === imageSignature && current.cache === cache && current.status === 'ready'
-      ? current
-      : { scene: imageScene, signature: imageSignature, cache, status: 'loading', handles: new Map(), diagnostics: [], epoch: current.epoch });
-    cache.ensure(sceneImages, assetId => ui.source.getImage(assetId), { sessionKey: 'presentation' })
-      .then(result => {
-        if (cancelled) return;
-        if (result.status !== 'ready' || result.diagnostics.length) {
-          setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: result.diagnostics, epoch: current.epoch }));
-          return;
-        }
-        setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'ready', handles: result.handles, diagnostics: [], epoch: current.epoch + 1 }));
-      })
-      .catch(() => {
-        if (!cancelled) setImageState(current => ({ scene: imageScene, signature: imageSignature, cache, status: 'failed', handles: new Map(), diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed }], epoch: current.epoch }));
-      });
-    return () => { cancelled = true; };
-  }, [sceneResult?.scene, ui.imageCache, ui.source, ui.zoom, fontState.epoch]);
+  const imageStateForScene = useCanonicalImageReadiness(sceneResult, ui.imageCache, ui.source);
 
   const lastEmbeddingTransformRef = useRef(null);
   const checkEmbeddingTransform = rootEl => {
@@ -1640,7 +1554,7 @@ export function PresentationCanvas({
   }, [konvaActive, svgOverride]);
   const showFallbackNotice = surface === 'konva' && !svgOverride && decision.status === 'fallback' && decision.reason;
   const fallbackDiagnostic = showFallbackNotice
-    ? surfaceDiagnosticForReason(decision.reason, decision.reason === 'load-failed' ? imageStateForScene.diagnostics : sceneResult?.diagnostics)
+    ? surfaceDiagnosticForReason(decision.reason, decision.reason === 'images-unavailable' ? imageStateForScene.diagnostics : sceneResult?.diagnostics)
     : null;
   const canSetWhiteBg = decision.reason === 'inherited-appearance'
     && sceneResult?.diagnostics?.every(d => d.code === 'inherited-background')
@@ -1725,7 +1639,7 @@ export function PresentationCanvas({
       <KonvaShell
         scene={sceneResult.scene}
         imageHandles={imageStateForScene.handles}
-        imageEpoch={imageStateForScene.epoch ?? 0}
+        imageEpoch={imageStateForScene.epoch}
         showRulers={showRulers}
         revision={ui.snapshot.revision}
         ownerKey={ownerKey}

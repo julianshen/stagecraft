@@ -7,6 +7,7 @@ import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import { resolveCanonicalTextFamily } from '@stagecraft/renderer/canonical';
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { readGeneralSettings } from '../lib/generalSettings.js';
+import { EMPTY_HANDLES } from '../imageHandles.js';
 
 class KonvaErrorBoundary extends Component {
   constructor(props) {
@@ -31,7 +32,7 @@ class KonvaErrorBoundary extends Component {
 
 export default function KonvaSurfaceShell({
   scene,
-  imageHandles = new Map(),
+  imageHandles = EMPTY_HANDLES,
   imageEpoch = 0,
   showRulers: showRulersOverride,
   revision,

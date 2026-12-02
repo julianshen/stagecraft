@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Profiler } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
-import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
+import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 
 afterEach(() => {
   cleanup();
@@ -14,16 +14,9 @@ afterEach(() => {
 });
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWMkAAAAASUVORK5CYII='), c => c.charCodeAt(0));
-function picture(id, assetId) {
-  const object = {
-    id, type: 'image', source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
-    geometry: { x: 95250, y: 95250, width: 1905000, height: 952500, rotation: 0 },
-    image: { assetId, alt: 'Fixture image' },
-    extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
-  };
-  object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
-  return object;
-}
+const picture = (id, assetId) => provedPicture(id, assetId, {
+  extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
+});
 function editorWithPicture({ secondSlidePicture = false } = {}) {
   const doc = createDocument({
     id: 'image-activation', extensions: { sourceFormat: 'pptx' },
@@ -39,13 +32,17 @@ function sourceFor(getImage) {
   return { capabilities: { readOnly: false, edits: [] }, getImage };
 }
 
-it('keeps the first visit on SVG until every image is decoded, then ignores pending fonts for text-free scenes', async () => {
+function mountActivation({ shell = ({ imageHandles }) => <div data-testid="konva-image-surface" data-images={imageHandles.size} />, fonts = { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } } = {}) {
   vi.resetModules();
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ scene, imageHandles }) => (
-    <div data-testid="konva-image-surface" data-images={imageHandles.size} data-scene={scene.nodes.map(node => node.type).join(',')} />
-  ) }));
+  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: shell }));
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', check: () => false, load: vi.fn(() => new Promise(() => {})), ready: new Promise(() => {}) } });
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+}
+
+it('keeps the first visit on SVG until every image is decoded, then ignores pending fonts for text-free scenes', async () => {
+  mountActivation({ shell: ({ scene, imageHandles }) => (
+    <div data-testid="konva-image-surface" data-images={imageHandles.size} data-scene={scene.nodes.map(node => node.type).join(',')} />
+  ), fonts: { status: 'loading', check: () => false, load: vi.fn(() => new Promise(() => {})), ready: new Promise(() => {}) } });
   const fontReadiness = vi.fn(() => new Promise(() => {}));
   vi.doMock('@stagecraft/renderer/canonical', async importOriginal => ({
     ...await importOriginal(),
@@ -93,29 +90,21 @@ it('keeps the first visit on SVG until every image is decoded, then ignores pend
   editor.dispose();
 });
 
-it('maps image-cache refusals to the sanitized load-failed surface', async () => {
-  vi.resetModules();
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: () => <div data-testid="konva-image-surface" /> }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+it('maps image-cache refusals to a sanitized images-unavailable surface', async () => {
+  mountActivation({ shell: () => <div data-testid="konva-image-surface" /> });
   const editor = editorWithPicture();
   const { EditorProvider } = await import('../EditorProvider.jsx');
   const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
   render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(() => null)}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
   await waitFor(() => expect(screen.getByRole('status').getAttribute('data-diagnostic-code')).toBe('image-asset-missing'));
-  expect(screen.getByRole('status').textContent).toContain('canvas view could not start');
+  expect(screen.getByRole('status').textContent).toBe('Showing the standard view: one or more pictures could not be loaded for canvas view.');
   expect(screen.getByLabelText('Slide artwork')).toBeTruthy();
   expect(screen.queryByTestId('konva-image-surface')).toBeNull();
   editor.dispose();
 });
 
 it('revisits a decoded image slide on its first committed render without cache resolution or decoding', async () => {
-  vi.resetModules();
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => (
-    <div data-testid="konva-image-surface" data-images={imageHandles.size} />
-  ) }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  mountActivation();
   const decoded = [];
   const caches = [];
   vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
@@ -184,14 +173,11 @@ it('revisits a decoded image slide on its first committed render without cache r
 });
 
 it('re-decodes a revisited image slide after LRU eviction instead of using closed handles or sticking on SVG', async () => {
-  vi.resetModules();
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => {
+  mountActivation({ shell: ({ imageHandles }) => {
     const handles = [...imageHandles.values()];
     const closed = handles.some(bitmap => bitmap.closed);
     return <div data-testid="konva-image-surface" data-images={handles.length} data-closed={String(closed)} />;
-  } }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  } });
   vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
     const actual = await importOriginal();
     return { ...actual, createCanonicalImageCache: options => actual.createCanonicalImageCache({ ...options, limitBytes: 8 }) };
@@ -229,18 +215,15 @@ it('re-decodes a revisited image slide after LRU eviction instead of using close
 });
 
 it('ignores a gated old-source ensure after source replacement and never paints its bitmap', async () => {
-  vi.resetModules();
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
-  const pending = [];
-  vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise(resolve => pending.push(resolve))));
-  const caches = [];
   const renderedImageTags = [];
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: ({ imageHandles }) => {
+  mountActivation({ shell: ({ imageHandles }) => {
     const tag = imageHandles.get('picture-1')?.tag ?? 'none';
     renderedImageTags.push(tag);
     return <div data-testid="konva-image-surface" data-first-image={tag} />;
-  } }));
+  } });
+  const pending = [];
+  vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise(resolve => pending.push(resolve))));
+  const caches = [];
   vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
     const actual = await importOriginal();
     return { ...actual, createCanonicalImageCache: options => {
@@ -283,10 +266,7 @@ it('ignores a gated old-source ensure after source replacement and never paints 
 });
 
 it('disposes and retires a decode that completes after the provider unmounts', async () => {
-  vi.resetModules();
-  vi.doMock('./KonvaSurfaceShell.jsx', () => ({ default: () => <div data-testid="konva-image-surface" /> }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', check: () => true, load: async () => [], ready: Promise.resolve() } });
+  mountActivation({ shell: () => <div data-testid="konva-image-surface" /> });
   const resolveDecodes = [];
   vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise(resolve => { resolveDecodes.push(resolve); })));
   const caches = [];

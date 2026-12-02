@@ -18,6 +18,7 @@ export const SURFACE_REASON_MESSAGES = frozenMap({
   'unsupported-embedding': 'Showing the standard view: the editor is inside a scaled or rotated container.',
   'fonts-unavailable': 'Showing the standard view: the slide fonts did not load.',
   'fonts-timeout': 'Showing the standard view: the slide fonts did not load.',
+  'images-unavailable': 'Showing the standard view: one or more pictures could not be loaded for canvas view.',
   'canvas-unavailable': 'Showing the standard view: canvas view could not start.',
   'load-failed': 'Showing the standard view: canvas view could not start.',
   'render-failed': 'Showing the standard view: canvas view could not start.',
@@ -177,7 +178,7 @@ export function computeSurfaceDecision({
     return { active: 'svg', status: 'fallback', reason: 'render-failed' };
   }
   if (imageStatus === 'failed') {
-    return { active: 'svg', status: 'fallback', reason: 'load-failed' };
+    return { active: 'svg', status: 'fallback', reason: 'images-unavailable' };
   }
   if (imageStatus !== 'ready') {
     return { active: 'svg', status: 'fallback', reason: 'loading' };

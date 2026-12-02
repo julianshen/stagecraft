@@ -1,6 +1,7 @@
 // Builds minimal-but-valid .pptx packages in memory for the importer tests — the
 // OOXML parts PowerPoint itself writes, trimmed to what the importer reads.
 import JSZip from 'jszip';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 
 export const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
   + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
@@ -95,3 +96,26 @@ export const para = (text, { rPr = '', rKids = '', pPr = '' } = {}) =>
 export const shape = (id, prst, x, y, w, h, spPrExtra = '', extra = '') =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="S${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
     <p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${spPrExtra}</p:spPr>${extra}</p:sp>`;
+
+export function provedPicture(id, assetId, overrides = {}) {
+  const defaults = {
+    id,
+    type: 'image',
+    source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+    geometry: { x: 95250, y: 95250, width: 1905000, height: 952500, rotation: 0 },
+    image: { assetId, alt: 'Fixture image' },
+    extensions: {
+      pptxImage: {
+        format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false,
+        crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1,
+      },
+    },
+  };
+  const object = {
+    ...defaults,
+    ...overrides,
+    extensions: { ...defaults.extensions, ...overrides.extensions },
+  };
+  object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
+  return object;
+}

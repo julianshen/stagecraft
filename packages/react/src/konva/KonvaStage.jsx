@@ -7,6 +7,7 @@ import 'konva/lib/shapes/Rect.js';
 import 'konva/lib/shapes/Transformer.js';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image.js';
 import { createCanonicalPaintEnvironment, paintCanonicalImage, paintCanonicalNode } from '@stagecraft/renderer/canonical';
+import { EMPTY_HANDLES } from '../imageHandles.js';
 import { stageViewportLayout } from './stageViewportLayout.js';
 import {
   EMU_PER_PX,
@@ -243,7 +244,7 @@ const SceneContent = memo(function SceneContent({
 
 export default function KonvaStage({
   scene,
-  imageHandles = new Map(),
+  imageHandles = EMPTY_HANDLES,
   imageEpoch = 0,
   revision,
   ownerKey,

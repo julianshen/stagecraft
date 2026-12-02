@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, waitFor, act } from '@testing-library/react
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
-import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
+import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 import { createEditor } from '@stagecraft/core/editor';
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import Konva from 'konva/lib/Core.js';
@@ -62,13 +62,10 @@ afterEach(() => cleanup());
 
 describe('Konva viewport-sized stage', () => {
   it('paints a proved picture through the image dispatch and keeps the frame as its hit region', async () => {
-    const image = {
-      id: 'picture', type: 'image', source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+    const image = provedPicture('picture', 'asset:rId2', {
       geometry: { x: 20 * PX, y: 20 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },
-      image: { assetId: 'asset:rId2' },
       extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
-    };
-    image.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(image);
+    });
     const doc = createDocument({
       assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
       slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [image] }],
@@ -96,13 +93,9 @@ describe('Konva viewport-sized stage', () => {
   });
 
   it('keeps the gesture-start image handle for the entire drag when newer handles arrive', async () => {
-    const image = {
-      id: 'picture', type: 'image', source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+    const image = provedPicture('picture', 'asset:rId2', {
       geometry: { x: 40 * PX, y: 40 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },
-      image: { assetId: 'asset:rId2' },
-      extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } },
-    };
-    image.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(image);
+    });
     const doc = createDocument({
       assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
       slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [image] }],

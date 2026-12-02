@@ -164,6 +164,15 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     return null;
   };
 
+  const lookupLive = (descriptor, sessionKey, { touchEntry = true, size = null } = {}) => {
+    if (!descriptor?.assetId) return null;
+    const source = size ?? sourceSizes.get(assetKey(sessionKey, descriptor.assetId));
+    if (!source) return null;
+    const region = imageDecodeRegion({ source, crop: descriptor.crop, frame: descriptor.frame });
+    const group = groupKey(sessionKey, descriptor.assetId, region.rect);
+    return { source, region, group, reusable: reusableFor(group, region.target, { touchEntry }) };
+  };
+
   async function decodeOne(input, group, region, claim) {
     const key = decodeKey(group, region.target);
     // Claim the key before awaiting the decode: this call will hand it out, so a rollback in another
@@ -227,14 +236,9 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     const sessionKey = options.sessionKey ?? '';
     const handles = new Map();
     for (const descriptor of descriptors ?? []) {
-      if (!descriptor?.assetId) return null;
-      const size = sourceSizes.get(assetKey(sessionKey, descriptor.assetId));
-      if (!size) return null;
-      const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
-      const group = groupKey(sessionKey, descriptor.assetId, region.rect);
-      const reusable = reusableFor(group, region.target, { touchEntry: options.touch !== false });
-      if (!reusable) return null;
-      handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
+      const live = lookupLive(descriptor, sessionKey, { touchEntry: options.touch !== false });
+      if (!live?.reusable) return null;
+      handles.set(descriptor.id ?? descriptor.assetId, live.reusable.entry.bitmap);
     }
     return { status: 'ready', handles, diagnostics: [] };
   }
@@ -279,9 +283,8 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       }
       // The crop is part of the decode identity: two pictures may share one asset with different
       // a:srcRect crops, and those must not alias each other.
-      const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
-      const group = groupKey(sessionKey, descriptor.assetId, region.rect);
-      const reusable = reusableFor(group, region.target);
+      const live = lookupLive(descriptor, sessionKey, { size });
+      const { region, group, reusable } = live;
       if (reusable) {
         handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
         claim(reusable.key);
