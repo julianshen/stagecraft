@@ -490,25 +490,24 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     }
   });
 
-  it('selects, moves, resizes, rotates, and history-edits a proved flipped picture without gesture decodes', async () => {
-    const image = makeImportedImage();
-    const doc = createDocument({
-      assets: [{ id: 'asset:rId2', extensions: { contentType: 'image/png' } }],
-      slides: [{
-        id: 's1', background: { type: 'solid', color: '#ffffff' },
-        extensions: { stagecraftAuthored: true }, objects: [image],
-      }],
-    });
-    expect(isNativeImageAppearanceValid(image)).toBe(true);
-    expect(buildCanonicalScene(doc, 's1')).toMatchObject({ status: 'ready', scene: { nodes: [{ id: 'picture', type: 'image' }] } });
+  it('selects, moves, resizes, rotates, and history-edits an imported flipped picture without gesture decodes', async () => {
     const sourceCanvas = document.createElement('canvas');
     sourceCanvas.width = sourceCanvas.height = 2;
-    sourceCanvas.getContext('2d').fillStyle = '#e2492a';
-    sourceCanvas.getContext('2d').fillRect(0, 0, 2, 2);
+    const sourceContext = sourceCanvas.getContext('2d');
+    sourceContext.fillStyle = '#e2492a'; sourceContext.fillRect(0, 0, 2, 2);
     const pngBlob = await new Promise(resolve => sourceCanvas.toBlob(resolve, 'image/png'));
     const png = new Uint8Array(await pngBlob.arrayBuffer());
-    const getImage = vi.fn(assetId => assetId === 'asset:rId2' ? { bytes: png, contentType: 'image/png' } : null);
-    const source = { format: 'pptx', capabilities: { readOnly: false, edits: ['object-geometry'] }, getImage };
+    const source = await importedFlippedPictureSource(png);
+    const doc = source.document;
+    const slide = doc.slides[0];
+    const slideId = slide.id;
+    const image = slide.objects[0];
+    const pictureId = image.id;
+    const getImage = vi.spyOn(source, 'getImage');
+    expect(image.extensions.editableGeometry).toBe(true);
+    expect(image.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
+    expect(isNativeImageAppearanceValid(image)).toBe(true);
+    expect(buildCanonicalScene(doc, slideId)).toMatchObject({ status: 'ready', scene: { nodes: [{ id: pictureId, type: 'image' }] } });
     const baseEditor = createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
     const geometryCommands = [];
     const editor = {
@@ -528,11 +527,11 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     );
     try {
       const canvas = await waitForKonvaCanvas(container, sceneForEditor(editor));
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Select object picture' })).toBeInTheDocument());
-      selectObject(container, 'picture');
+      await waitFor(() => expect(screen.getByRole('button', { name: `Select object ${pictureId}` })).toBeInTheDocument());
+      selectObject(container, pictureId);
       const { default: Konva } = await import('konva/lib/Core.js');
       const stage = getStageForContainer(Konva, container);
-      const node = stage.findOne('.picture');
+      const node = stage.findOne(`.${pictureId}`);
       const transformer = stage.findOne('Transformer');
       await waitFor(() => expect(transformer.nodes()).toEqual([node]));
       await waitFor(() => expect(decodeSpy).toHaveBeenCalledTimes(1));
@@ -553,7 +552,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       expect(moved.geometry.y).toBeGreaterThan(initial.y);
       expect(isNativeImageAppearanceValid(moved)).toBe(true);
       expect(moved.extensions.pptxImage).toMatchObject({ flipH: true, flipV: true });
-      expect(buildCanonicalScene(editor.getSnapshot().document, 's1').status).toBe('ready');
+      expect(buildCanonicalScene(editor.getSnapshot().document, slideId).status).toBe('ready');
       expect(geometryCommands).toHaveLength(1);
 
       act(() => editor.undo());
@@ -613,6 +612,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     } finally {
       vi.unstubAllGlobals();
       act(() => editor.dispose());
+      source.dispose();
     }
   });
 

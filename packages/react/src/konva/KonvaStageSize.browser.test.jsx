@@ -92,6 +92,41 @@ describe('Konva viewport-sized stage', () => {
     }
   });
 
+  it('repaints the image pixels after a resized decode publishes a replacement handle', async () => {
+    const image = provedPicture('picture', 'asset:rId2', {
+      geometry: { x: 20 * PX, y: 20 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },
+    });
+    const doc = createDocument({
+      assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+      slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [image] }],
+    });
+    const scene = buildCanonicalScene(doc, 's1').scene;
+    const bitmap = color => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 4;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 4, 4);
+      return canvas;
+    };
+    const view = await mountKonvaShell({ scene });
+    try {
+      const node = view.stage.findOne('.picture');
+      const layer = node.getLayer();
+      const center = node.getAbsoluteTransform().point({ x: node.width() / 2, y: node.height() / 2 });
+      const pixel = () => {
+        const ratio = layer.getCanvas().getPixelRatio();
+        return Array.from(layer.getCanvas()._canvas.getContext('2d').getImageData(Math.floor(center.x * ratio), Math.floor(center.y * ratio), 1, 1).data);
+      };
+      await act(async () => view.rerenderShell({ imageHandles: new Map([['picture', bitmap('#e2492a')]]), imageEpoch: 1 }));
+      await waitFor(() => expect(pixel()).toEqual([226, 73, 42, 255]));
+      await act(async () => view.rerenderShell({ imageHandles: new Map([['picture', bitmap('#2678d8')]]), imageEpoch: 2 }));
+      await waitFor(() => expect(pixel()).toEqual([38, 120, 216, 255]));
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('keeps the gesture-start image handle for the entire drag when newer handles arrive', async () => {
     const image = provedPicture('picture', 'asset:rId2', {
       geometry: { x: 40 * PX, y: 40 * PX, width: 200 * PX, height: 100 * PX, rotation: 0 },

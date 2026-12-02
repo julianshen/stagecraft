@@ -6,6 +6,7 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
 import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 
 const PT = 12700;
@@ -370,6 +371,62 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const errorBounds = screen.getByRole('alert').getBoundingClientRect();
     expect(errorBounds.top).toBeGreaterThanOrEqual(canvasSection.top);
     expect(errorBounds.bottom).toBeLessThanOrEqual(canvasSection.bottom);
+  });
+
+  it('repaints replacement image pixels after a resize-triggered decode without a manual draw', async () => {
+    const image = provedPicture('picture', 'asset:rId2', {
+      geometry: { x: 90 * PT, y: 70 * PT, width: 200 * PT, height: 120 * PT, rotation: 0 },
+      extensions: { editableGeometry: true },
+    });
+    const deck = createDocument({
+      extensions: { sourceFormat: 'pptx' },
+      assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+      slides: [{ id: 's1', background: { type: 'solid', color: '#ffffff' }, extensions: { stagecraftAuthored: true }, objects: [image] }],
+    });
+    const editor = createEditor({ document: deck, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    let decodeCount = 0;
+    vi.stubGlobal('createImageBitmap', vi.fn(async (...args) => {
+      const options = args.at(-1) ?? {};
+      const bitmap = window.document.createElement('canvas');
+      bitmap.width = options.resizeWidth ?? 8;
+      bitmap.height = options.resizeHeight ?? 8;
+      const context = bitmap.getContext('2d');
+      context.fillStyle = decodeCount++ === 0 ? '#e2492a' : '#2678d8';
+      context.fillRect(0, 0, bitmap.width, bitmap.height);
+      return bitmap;
+    }));
+    const source = {
+      format: 'pptx',
+      capabilities: { readOnly: false, edits: ['object-geometry'] },
+      getImage: vi.fn(() => ({ bytes: new Uint8Array([1]), width: 4000, height: 2400, contentType: 'image/png' })),
+    };
+    const { container } = render(<EditorProvider editor={editor}><PresentationEditor source={source} surface="konva" /></EditorProvider>);
+    try {
+      const scene = buildCanonicalScene(editor.getSnapshot().document, 's1').scene;
+      const canvas = await waitForKonvaCanvas(container, scene);
+      const { default: Konva } = await import('konva/lib/Core.js');
+      const stage = getStageForContainer(Konva, container);
+      const node = stage.findOne('.picture');
+      const readCenter = () => {
+        const point = node.getAbsoluteTransform().point({ x: node.width() / 2, y: node.height() / 2 });
+        const layerCanvas = node.getLayer().getCanvas();
+        const ratio = layerCanvas.getPixelRatio();
+        return Array.from(layerCanvas._canvas.getContext('2d').getImageData(Math.floor(point.x * ratio), Math.floor(point.y * ratio), 1, 1).data);
+      };
+      await waitFor(() => expect(readCenter()).toEqual([226, 73, 42, 255]));
+      const initial = editor.getSnapshot();
+      act(() => expect(editor.dispatch('presentation.setGeometry', {
+        slideId: 's1', objectId: 'picture',
+        geometry: { ...initial.document.slides[0].objects[0].geometry, width: 300 * PT },
+      }, { expectedRevision: initial.revision }).changed).toBe(true));
+      await waitFor(() => expect(decodeCount).toBe(2));
+      await waitFor(() => expect(readCenter()).toEqual([38, 120, 216, 255]));
+      expect(editor.getSnapshot().revision).toBe(1);
+      expect(canvas).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+      act(() => editor.dispose());
+    }
   });
 
   it('cancels an in-progress Konva drag on Escape with 0 dispatches and inert dragend', async () => {

@@ -20,7 +20,7 @@ When `surface="konva"` is requested, `computeSurfaceDecision` evaluates eligibil
 - `unresolved-appearance` (native/unauthored slide or object appearance)
 - `unsupported-content` (tables, charts, groups, bullets, and unsupported styles)
 - `invalid-geometry`
-- `load-failed`, `render-failed`
+- `images-unavailable` (one or more image handles could not be decoded or retained), `load-failed`, `render-failed`
 - `loading`, `fonts-unavailable`, `fonts-timeout`, `canvas-unavailable`
 
 Users can toggle `Switch to standard view` / `Return to canvas view` per editor instance without persisting global preferences.
@@ -29,7 +29,7 @@ Users can toggle `Switch to standard view` / `Return to canvas view` per editor 
 
 The experimental canvas admits source-proved PPTX PNG and JPEG pictures whose frame, crop, flip flags, rotation, and image appearance are supported by the source proof. Intrinsic PNG transparency is preserved. The renderer consumes the proved descriptor and a decoded bitmap; it does not reinterpret Office XML or fetch an asset URL. The frame remains the selection and hit-test region. Flip gestures are not implemented in this tranche; imported flips are painted and retained through the existing document model.
 
-The editor provider owns one decoded-image cache for its editor/source pair. The cache resolves bytes only through that source's `getImage` method, downsamples and crops through `@stagecraft/renderer/canvas/imageCache`, and enforces a 256 MiB decoded-memory limit. On a first visit, the standard SVG surface stays visible until every picture is decoded; only then does the canvas replace it as one complete frame. A cache failure keeps the standard view and reports a generic load failure without exposing image bytes, names, or paths. A revisit can synchronously reuse a complete cached image set before paint, avoiding an SVG flash when those handles remain cached. Cache eviction or replacement requires a fresh readiness pass; the ready marker is discarded whenever a non-touching cache probe misses.
+Each mounted canvas owns one decoded-image cache scoped to its editor/source pair. The cache resolves bytes only through that source's `getImage` method, downsamples and crops through `@stagecraft/renderer/canvas/imageCache`, and enforces a 256 MiB decoded-memory limit. On a first visit, the standard SVG surface stays visible until every picture is decoded; only then does the canvas replace it as one complete frame. A cache failure keeps the standard view with the `images-unavailable` diagnostic and a generic message, without exposing image bytes, names, or paths. A revisit can synchronously reuse a complete cached image set before paint, avoiding an SVG flash when those handles remain cached. Cache eviction or replacement requires a fresh readiness pass; the ready marker is discarded whenever a non-touching cache probe misses.
 
 ### Picture transforms and history (IMG-2b)
 
