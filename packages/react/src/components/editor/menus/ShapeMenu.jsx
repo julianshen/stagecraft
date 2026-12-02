@@ -28,7 +28,9 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
     <Popover open={open} onOpenChange={setOpen} mode="menu" label="Shapes">
       <PopoverTrigger asChild>
         <button
-          className={`iconbtn shape-trigger${active ? ' active' : ''}`}
+          // The ring stands on its own: main.css still covers `.iconbtn` as a backstop, but PR-8 deletes that
+          // sheet and the utility has to survive it.
+          className={`iconbtn shape-trigger focus-ring-inset${active ? ' active' : ''}`}
           title="Shapes"
           aria-haspopup="menu"
           aria-expanded={open}
