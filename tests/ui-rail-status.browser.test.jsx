@@ -62,3 +62,28 @@ describe('status bar', () => {
     expect(Math.abs(bar.getBoundingClientRect().bottom - root.bottom)).toBeLessThanOrEqual(2);
   });
 });
+
+// Codex's PR-5 review (P2): the fixed-height bar lost the `flex-shrink: 0` the old `.statusbar` rule
+// carried, so in a short column flex squashed it. The canvas column is the bar's flex parent, so the
+// constraint is applied there — a short column, measured in pixels, not read off a class list.
+describe('status bar', () => {
+  it('keeps its height when the canvas column is short', () => {
+    const container = mount();
+    const area = container.querySelector('.canvas-area');
+    const bar = container.querySelector('.statusbar');
+    expect(area && bar).toBeTruthy();
+    const declared = parseFloat(getComputedStyle(bar).getPropertyValue('--statusbar-h')) || 28;
+
+    // Squeeze the column the bar lives in: the canvas above it can shrink to nothing, the bar cannot.
+    area.style.flex = 'none';
+    area.style.height = '20px';
+    const canvas = [...area.children].find(child => child !== bar);
+    if (canvas) { canvas.style.minHeight = '0'; canvas.style.flex = '1 1 0'; }
+
+    const box = bar.getBoundingClientRect();
+    // Not squashed: the column is shorter than the bar and the bar still gets its whole height.
+    expect(box.height).toBeGreaterThanOrEqual(declared - 1);
+    // The browser agrees with the stylesheet, too.
+    expect(getComputedStyle(bar).flexShrink).toBe('0');
+  });
+});

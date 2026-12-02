@@ -352,6 +352,9 @@
 .stagecraft-editor .flex-1, .stagecraft-presentation .flex-1 {
     flex: 1;
   }
+.stagecraft-editor .flex-shrink, .stagecraft-presentation .flex-shrink {
+    flex-shrink: 1;
+  }
 .stagecraft-editor .shrink, .stagecraft-presentation .shrink {
     flex-shrink: 1;
   }
