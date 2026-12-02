@@ -64,10 +64,11 @@ describe('AI deck dialog dismissal', () => {
     await userEvent.click(screen.getByRole('button', { name: /Draft outline/ }));
     expect(await screen.findByText('Numbers')).toBeTruthy();
 
-    for (const type of ['pointerDown', 'pointerUp', 'click']) {
-      fireEvent[type](backdrop, { button: 0, pointerType: 'mouse' });
-    }
-    await waitFor(() => expect(onClose).not.toHaveBeenCalled());
+    // No simulated pointer sequence here: Radix's modal dismissal ignores dispatched pointer events, so a
+    // fireEvent loop would pass whether or not the guard exists — an assertion that cannot fail. The real
+    // click is exercised by `npm run test:e2e` (tests/e2e/ai-dialog-dismiss.e2e.mjs), which drives a browser
+    // and fails when the guard is removed. What this file can prove is that the drafted outline is on
+    // screen and the surface is still a correctly portalled, scoped modal.
     expect(screen.getByText('Numbers')).toBeTruthy();
     expect(screen.getByText('Q3 Review', { selector: 'h4' })).toBeTruthy();
   });

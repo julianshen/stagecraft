@@ -106,13 +106,17 @@ export function AiDeckModal({ onClose, onCreate }) {
   // Only the topic step closes on a backdrop click — a stray click must not
   // discard a drafted outline or generated slides (Cancel / × still close).
   return (
-    <Dialog open onOpenChange={open => { if (!open && step === 'topic') onClose(); }}>
-      {/* A stray backdrop click or Escape must not discard a drafted outline or generated slides; only
-          the topic step closes that way (Cancel and the close button still work at every step). */}
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      {/* The *implicit* dismissal channels (backdrop click, Escape) must not discard a drafted outline or
+          generated slides — they are guarded on their own props below. The explicit ones (×, Cancel) route
+          through onOpenChange and must always work, or a stray overlay would trap the editor. */}
       <DialogContent
         size="md"
         aria-label="Start with AI"
         aria-describedby={undefined}
+        /* One contract while a request is in flight: Cancel is disabled, so the × is too — otherwise the
+           dialog closed but the request kept running and its result landed on a closed modal. */
+        closeDisabled={locked}
         onInteractOutside={event => { if (step !== 'topic') event.preventDefault(); }}
         onEscapeKeyDown={event => { if (step !== 'topic') event.preventDefault(); }}
       >
