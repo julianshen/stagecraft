@@ -748,6 +748,9 @@ describe('native appearance proof helpers', () => {
 });
 
 describe('native image appearance proofs', () => {
+  const stableJson = value => Array.isArray(value) ? `[${value.map(stableJson).join(',')}]`
+    : value && typeof value === 'object' ? `{${Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`
+      : JSON.stringify(value);
   const imageObject = () => ({
     id: 'pic-1',
     type: 'image',
@@ -774,6 +777,19 @@ describe('native image appearance proofs', () => {
   it('accepts a complete image proof', () => {
     const object = withProof();
     expect(isNativeImageAppearanceValid(object)).toBe(true);
+  });
+
+  it('accepts persisted v1 image proofs whose input included the unchanged geometry', () => {
+    const object = imageObject();
+    const legacyInput = JSON.parse(nativeImageAppearanceInput(object));
+    legacyInput.geometry = object.geometry;
+    const legacy = withProof(object);
+    legacy.extensions.stagecraftNativeAppearance.input = stableJson(legacyInput);
+    expect(isNativeImageAppearanceValid(legacy)).toBe(true);
+    const moved = structuredClone(legacy);
+    moved.geometry.x += 12700;
+    expect(isNativeImageAppearanceValid(moved)).toBe(false);
+    expect(isNativeImageAppearanceValid(withProof(object))).toBe(true);
   });
 
   it('binds the proof input to the asset and image appearance facts', () => {

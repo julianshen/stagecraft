@@ -5,6 +5,7 @@ import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
+import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
 import './PresentationEditor.css';
@@ -20,6 +21,18 @@ async function twoColorPng() {
   context.fillRect(0, 0, 1, 1);
   context.fillStyle = '#0000ff';
   context.fillRect(1, 0, 1, 1);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+async function fourColorPng() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4; canvas.height = 1;
+  const context = canvas.getContext('2d');
+  for (const [x, color] of ['#ff0000', '#00ff00', '#0000ff', '#ffff00'].entries()) {
+    context.fillStyle = color;
+    context.fillRect(x, 0, 1, 1);
+  }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   return new Uint8Array(await blob.arrayBuffer());
 }
@@ -182,6 +195,46 @@ it('renders imported EXIF-6 picture pixels in stored orientation like PowerPoint
     const pixel = (x, y) => [...context.getImageData(Math.round((rect.left + rect.width * x) * ratio), Math.round((rect.top + rect.height * y) * ratio), 1, 1).data].slice(0, 3);
     expect(pixel(0.25, 0.5)[0]).toBeGreaterThan(200);
     expect(pixel(0.75, 0.5)[2]).toBeGreaterThan(200);
+  } finally {
+    act(() => editor.dispose());
+    view.unmount();
+  }
+});
+
+it('renders the proved PPTX crop and horizontal flip in Standard view', async () => {
+  const bytes = await fourColorPng();
+  const assetId = 'proved-crop-flip';
+  const image = {
+    id: 'proved-image', type: 'image',
+    source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [0] },
+    geometry: { x: 127000, y: 127000, width: 2540000, height: 1270000, rotation: 0 },
+    image: { assetId, alt: 'Cropped and flipped picture' },
+    extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 25000, top: 0, right: 25000, bottom: 0 }, orientation: 1 } },
+  };
+  image.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(image);
+  const editor = createEditor({ document: createDocument({
+    assets: [{ id: assetId, extensions: { contentType: 'image/png' } }],
+    slides: [{ id: 'image-standard', objects: [image] }],
+  }), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+  const source = { capabilities: { readOnly: true, edits: [] }, getImage: id => id === assetId ? { bytes, contentType: 'image/png' } : null };
+  const view = render(<EditorProvider editor={editor}><PresentationEditor source={source} surface="svg" showToolbar={false} showSlideList={false} showAttributePanel={false} showNotesPanel={false} /></EditorProvider>);
+  try {
+    let wrapper, imageElement;
+    await waitFor(() => {
+      wrapper = view.container.querySelector('[data-object-id="proved-image"]');
+      imageElement = wrapper?.querySelector('img.stagecraft-presentation-image');
+      expect(imageElement?.naturalWidth).toBe(4);
+    });
+    expect(getComputedStyle(imageElement).imageOrientation).toBe('none');
+    const screenshot = await page.screenshot({ save: false });
+    const rendered = new Image(); rendered.src = `data:image/png;base64,${screenshot}`; await rendered.decode();
+    const canvas = document.createElement('canvas'); canvas.width = rendered.naturalWidth; canvas.height = rendered.naturalHeight;
+    const context = canvas.getContext('2d'); context.drawImage(rendered, 0, 0);
+    const rect = wrapper.getBoundingClientRect(), ratio = canvas.width / window.innerWidth;
+    const pixel = x => [...context.getImageData(Math.round((rect.left + rect.width * x) * ratio), Math.round((rect.top + rect.height * 0.5) * ratio), 1, 1).data].slice(0, 3);
+    const blue = pixel(0.25), green = pixel(0.75);
+    expect(blue[2]).toBeGreaterThan(180); expect(blue[0]).toBeLessThan(80);
+    expect(green[1]).toBeGreaterThan(180); expect(green[0]).toBeLessThan(80);
   } finally {
     act(() => editor.dispose());
     view.unmount();
