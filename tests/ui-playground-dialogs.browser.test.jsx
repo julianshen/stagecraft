@@ -45,3 +45,44 @@ describe('dialogs (portalled)', () => {
     opener.remove();
   });
 });
+
+// The dialog's footer is a fixed row: one horizontal inset, one gap, buttons on the control height. Measured
+// against the approved PR-6 screenshots (dialog 560 wide, footer 558x51, padding 12/16, gap 8, buttons 26
+// tall) — a restack once appeared to move it, and this pins the real geometry so that claim stays checkable.
+describe('dialog footer geometry', () => {
+  const openExport = () => {
+    const utils = render(<ExportModal deck={SAMPLE_DECK} onClose={() => {}} />);
+    const footer = document.querySelector('.modal-foot');
+    const dialog = document.querySelector('[role="dialog"]');
+    return { footer, dialog, utils };
+  };
+
+  it('keeps one inset, one gap, and buttons on the control height', () => {
+    const { footer, dialog, utils } = openExport();
+    expect(footer && dialog).toBeTruthy();
+
+    const foot = getComputedStyle(footer);
+    expect(foot.display).toBe('flex');
+    expect(foot.justifyContent).toBe('flex-end');
+    expect(foot.paddingTop).toBe('12px');
+    expect(foot.paddingBottom).toBe('12px');
+    expect(foot.paddingLeft).toBe('16px');
+    expect(foot.paddingRight).toBe('16px');
+    expect(foot.columnGap).toBe('8px');
+
+    // The buttons sit on their right edge, inside the inset, and on the density height.
+    const box = footer.getBoundingClientRect();
+    const buttons = [...footer.querySelectorAll('button')];
+    expect(buttons.length).toBe(2);
+    for (const button of buttons) {
+      const buttonBox = button.getBoundingClientRect();
+      expect(buttonBox.height).toBe(26);
+      expect(buttonBox.right).toBeLessThanOrEqual(box.right - 15);
+      expect(buttonBox.left).toBeGreaterThanOrEqual(box.left);
+    }
+    // …and the row spans the dialog inside its 1px borders (the harness viewport is narrower than the
+    // dialog's 560px design width, so the width is measured rather than assumed).
+    expect(Math.round(box.width)).toBe(Math.round(dialog.getBoundingClientRect().width) - 2);
+    utils.unmount();
+  });
+});
