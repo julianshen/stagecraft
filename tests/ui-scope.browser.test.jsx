@@ -10,7 +10,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
-import { ScopedPortal } from '../packages/react/src/ui/portal.jsx';
+import { Dialog, DialogContent, DialogTitle } from '../packages/react/src/ui/dialog.jsx';
 import { EditorScopeProvider } from '../packages/react/src/ui/scope.jsx';
 import { accentTokens } from '../packages/react/src/lib/accentTokens.js';
 
@@ -32,8 +32,11 @@ function Editor({ theme, accent, title }) {
   return (
     <EditorScopeProvider node={node}>
       <div ref={ref} className="stagecraft-editor" data-theme={theme} data-density="default" style={accentTokens(accent, theme)}>
-        {/* The primitive the dialog and the tooltip both render through. */}
-        <ScopedPortal><span>{title}</span></ScopedPortal>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogContent>
+        </Dialog>
       </div>
     </EditorScopeProvider>
   );
@@ -46,18 +49,17 @@ const scopeOf = dialog => {
 };
 
 describe('portalled UI belongs to its own editor', () => {
-  it('carries each editor’s theme, density and accent into its own tooltip', () => {
+  it('carries each editor’s theme, density and accent into its own dialog', () => {
     const { container } = render(
       <>
-        <Editor theme="light" accent="indigo" title="Light tooltip" />
-        <Editor theme="dark" accent="emerald" title="Dark tooltip" />
+        <Editor theme="light" accent="indigo" title="Light dialog" />
+        <Editor theme="dark" accent="emerald" title="Dark dialog" />
       </>,
     );
-    // Two real roots; the portalled wrappers carry the class too, so count only the direct children.
-    expect(container.querySelectorAll(':scope > .stagecraft-editor')).toHaveLength(2);
+    expect(container.querySelectorAll('.stagecraft-editor')).toHaveLength(2);
 
-    const light = screen.getByText('Light tooltip');
-    const dark = screen.getByText('Dark tooltip');
+    const light = screen.getByText('Light dialog').closest('[role="dialog"]');
+    const dark = screen.getByText('Dark dialog').closest('[role="dialog"]');
     const lightScope = scopeOf(light);
     const darkScope = scopeOf(dark);
 
