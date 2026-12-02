@@ -3,19 +3,22 @@
 // The mapping is only real if a utility that asks for `bg-background` paints the *same* colour as the
 // Stagecraft token it aliases, in both themes, at every density. Computed styles, not string matching.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 import presentationSlidesCss from '../packages/react/src/styles/presentation-slides.css?raw';
+import sourceWorkspaceCss from '../apps/playground/src/components/views/SourceWorkspace.css?raw';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
+import { accentTokens } from '../packages/react/src/lib/accentTokens.js';
 import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
+import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss, presentationScopeCss, presentationSlidesCss]) {
+  for (const text of [mainCss, uiCss, presentationScopeCss, presentationSlidesCss, sourceWorkspaceCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -156,6 +159,42 @@ describe('theme switching', () => {
       }
     } finally {
       ed.dispose();
+    }
+  });
+
+  it('propagates persisted stagecraft.tw theme, density, and accent into the loaded PresentationEditor without a toggle', async () => {
+    localStorage.setItem('stagecraft.tw', JSON.stringify({ theme: 'dark', accent: 'emerald', density: 'compact' }));
+    const { container, unmount } = render(<SourceWorkspace />);
+    try {
+      expect(screen.queryByRole('button', { name: /theme|dark|light/i })).toBeNull();
+      expect(screen.queryByRole('switch', { name: /theme|dark|light/i })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'New PPTX' }));
+      const nested = await waitFor(() => {
+        const el = container.querySelector('section.stagecraft-presentation[aria-label="Presentation editor"]');
+        if (!el) throw new Error('PresentationEditor not mounted');
+        return el;
+      });
+      const root = container.querySelector('.stagecraft-source-workspace');
+      expect(root).toHaveAttribute('data-theme', 'dark');
+      expect(root).toHaveAttribute('data-density', 'compact');
+      expect(nested).toHaveAttribute('data-theme', 'dark');
+      expect(nested).toHaveAttribute('data-density', 'compact');
+
+      const emerald = accentTokens('emerald', 'dark');
+      expect(styleOf(nested).getPropertyValue('--accent').trim()).toBe(emerald['--accent']);
+      const exportBtn = screen.getByRole('button', { name: 'Export' });
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = emerald['--accent-2'];
+      document.body.append(probe);
+      try {
+        expect(styleOf(exportBtn).backgroundColor).toBe(styleOf(probe).backgroundColor);
+      } finally {
+        probe.remove();
+      }
+    } finally {
+      unmount();
+      localStorage.removeItem('stagecraft.tw');
     }
   });
 });
