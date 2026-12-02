@@ -10,6 +10,7 @@ import TextMenu from '../packages/react/src/components/editor/menus/TextMenu.jsx
 import LayoutMenu from '../packages/react/src/components/editor/menus/LayoutMenu.jsx';
 import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.jsx';
 import ChartTypePicker from '../packages/react/src/components/editor/menus/ChartTypePicker.jsx';
+import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -51,6 +52,7 @@ const menuCases = [
     first: 'Cover layout',
     last: 'Blank layout',
     chosen: 'Agenda layout',
+    initiallyFocused: 'Blank layout',
     role: 'menuitemradio',
   },
   {
@@ -71,7 +73,7 @@ const menuCases = [
   },
 ];
 
-describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, first, last, chosen, role }) => {
+describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, first, last, chosen, role, initiallyFocused = first }) => {
   it('opens with focus, supports menu navigation/activation, and returns focus to its trigger', async () => {
     const user = userEvent.setup();
     const onPick = vi.fn();
@@ -85,8 +87,8 @@ describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, fir
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-controls', menu.id);
     expect(menu.id).not.toBe('');
-    const firstItem = screen.getByRole(role, { name: new RegExp(first) });
-    await waitFor(() => expect(firstItem).toHaveFocus());
+    const openItem = screen.getByRole(role, { name: new RegExp(initiallyFocused) });
+    await waitFor(() => expect(openItem).toHaveFocus());
 
     await user.keyboard('{End}');
     expect(screen.getByRole(role, { name: new RegExp(last) })).toHaveFocus();
@@ -113,6 +115,61 @@ describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, fir
     expect(screen.getByRole('menu', { name })).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu', { name })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('activates the focused choice with Space', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light">{renderMenu(onPick)}</div>);
+    const trigger = container.querySelector('button[aria-haspopup="menu"]');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu', { name });
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe('table size picker keyboard grid', () => {
+  it('extends a size with arrows, announces it, inserts on Enter, and restores trigger focus', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    const trigger = container.querySelector('button[title="Add table"]');
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    const grid = await screen.findByRole('grid', { name: 'Insert table size' });
+    expect(trigger).toHaveAttribute('aria-controls', grid.id);
+    const firstCell = screen.getByRole('gridcell', { name: '1 column by 1 row' });
+    await waitFor(() => expect(firstCell).toHaveFocus());
+    expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');
+
+    await user.keyboard('{ArrowRight}');
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('status')).toHaveTextContent('2 × 2 table');
+    await user.keyboard('{Enter}');
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes with Escape without inserting and restores trigger focus', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    const trigger = container.querySelector('button[title="Add table"]');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('grid', { name: 'Insert table size' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
     expect(trigger).toHaveFocus();
   });
 });

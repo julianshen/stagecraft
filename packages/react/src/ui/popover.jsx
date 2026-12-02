@@ -84,8 +84,8 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
     if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
   };
 
-  useEffect(() => {
-    if (!context?.open || !context.mode) return;
+  useLayoutEffect(() => {
+    if (!context?.open || !context.mode || !position) return;
     const content = localRef.current;
     const selected = context.mode === 'menu'
       ? content?.querySelector('[role="menuitemradio"][aria-checked="true"]')
@@ -94,8 +94,7 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
       ? content?.querySelector('[role="menuitem"], [role="menuitemradio"]')
       : content?.querySelector('[role="gridcell"]');
     (selected ?? first)?.focus({ preventScroll: true });
-    console.log('FOCUS-DBG', context.mode, first?.textContent, document.activeElement?.textContent);
-  }, [context?.mode, context?.open]);
+  }, [context?.mode, context?.open, position]);
 
   const onKeyDown = event => {
     props.onKeyDown?.(event);
