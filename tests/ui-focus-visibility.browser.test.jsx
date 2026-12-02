@@ -5,7 +5,7 @@
 // `outline-none` sets `--tw-outline-style: none`, so the ring resolved to nothing. A class-name assertion
 // would have passed the whole time; these cases read the computed outline after a real Tab.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -52,5 +52,25 @@ describe('a real Tab paints a real ring', () => {
     expect(ring.style, 'outline-style must be solid when focused by keyboard').toBe('solid');
     expect(ring.width, 'and at least 2px wide').toBeGreaterThanOrEqual(2);
     expect(ring.color).not.toBe('');
+  });
+});
+
+// V5: a control with an icon or a suffix draws ONE ring — on the group — not a box inside a box.
+describe('input groups', () => {
+  it('ring the group and not the input', async () => {
+    mount(
+      <div className="input-group">
+        <span className="ico">/</span>
+        <Input aria-label="Search templates" />
+        <span className="unit">px</span>
+      </div>,
+    );
+    await userEvent.tab();
+    const input = screen.getByLabelText('Search templates');
+    expect(document.activeElement).toBe(input);
+    const group = input.closest('.input-group');
+    expect(getComputedStyle(group).outlineStyle).toBe('solid');
+    expect(parseFloat(getComputedStyle(group).outlineWidth)).toBeGreaterThanOrEqual(2);
+    expect(getComputedStyle(input).outlineStyle).toBe('none');
   });
 });

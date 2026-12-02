@@ -507,7 +507,15 @@
   padding: 0 6px;
   gap: 4px;
 }
-.stagecraft-editor .input-group:focus-within { border-color: var(--accent); background: var(--panel); }
+.stagecraft-editor .input-group:focus-within {
+  border-color: var(--accent);
+  background: var(--panel);
+  /* V5: ONE ring, on the group. The inputs inside keep their own focus utility for standalone use, so
+     without this the icon/suffix groups drew two boxes — the group's border and the input's ring. */
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.stagecraft-editor .input-group :is(input, textarea):focus-visible { outline: none; }
 .stagecraft-editor .input-group .ico { color: var(--ink-4); font-size: 11px; font-family: var(--f-mono); }
 .stagecraft-editor .input-group input {
   flex: 1;
