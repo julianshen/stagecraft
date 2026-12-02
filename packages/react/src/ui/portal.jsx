@@ -9,6 +9,12 @@ import { useEditorScope } from './scope.jsx';
  *
  * Standalone primitives (a test rendering a dialog with no editor around it) fall back to `document.body` with
  * the scope class re-established, which is the one case that still needs the wrapper.
+ *
+ * The constraint this buys: a host inside the root means the panel is positioned against that root's
+ * containing block. An embedder that puts a `transform`, `filter` or `will-change` on an ancestor of the
+ * editor makes that ancestor the containing block for `fixed` children, so a dialog can be clipped or
+ * mis-placed. Documented rather than worked around — the alternative (a body-level host) loses the inherited
+ * tokens, which is the reason this exists. Follow-up: FU-UI-PORTAL-EMBED.
  */
 const SCOPE_SELECTOR = '.stagecraft-editor, .stagecraft-presentation';
 

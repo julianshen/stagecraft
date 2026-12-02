@@ -54,10 +54,10 @@ Antialiasing: `-webkit-font-smoothing: antialiased` always. Features: `cv11, ss0
 Default accent is **Indigo**. Configurable to any of:
 
 > **Two accent weights.** `--accent` (L 0.62) is a *line* colour: rings, underlines, icons, selected
-> outlines — it is deliberately loose. `--accent-strong` (L 0.55, same hue/chroma) is the **filled**-control
+> outlines — it is deliberately loose. `--accent-2` (L 0.55, same hue/chroma) is the **filled**-control
 > colour, because a white label on the accent has to clear 4.5:1: at L 0.62 white measures 3.4–4.0:1 on the
 > six palettes, at L 0.55 it measures 4.56–5.36:1 (worst case emerald 4.56). `--sc-primary` still aliases
-> `--accent`; `--sc-primary-strong` aliases `--accent-strong` and only the filled variants use it
+> `--accent`; `--sc-primary-strong` aliases `--accent-2` and only the filled variants use it
 > (`packages/react/src/ui/tokens.test.js` pins both the ratio and the separation).
 
 | Name | Hue | Chroma | CSS |
@@ -72,7 +72,7 @@ Accent tokens derived:
 ```css
 --accent:      oklch(0.62 {chroma} {hue})
 --accent-2:    oklch(0.55 {chroma} {hue})          /* pressed / hover */
---accent-strong: oklch(0.55 {chroma} {hue})        /* FILLED CONTROLS ONLY: a white label on the fill */
+--accent-2:    oklch(0.55 {chroma} {hue})          /* pressed/hover, and the filled-control fill */
 --accent-wash: oklch(0.62 {chroma} {hue} / 0.08)   /* light: 0.08 / dark: 0.18 */
 --accent-ink:  oklch(0.96 0.02 {hue})               /* text on dark accent */
 ```
@@ -132,7 +132,7 @@ Dark theme multiplies opacities ×5.
 | `outline` | none + border `line` | `ink-2` | Alternative secondary |
 | `primary` | `ink` | `bg` | Modal confirm |
 | `accent` | `--accent` | — | rings, underlines, icons, selected outlines |
-| `accent-strong` | `--accent-strong` | `#fff` | **filled** controls only — Present, Export PPTX, primary buttons, filled badges, on-toggle |
+| `accent-strong` | `--accent-2` | `#fff` | **filled** controls only — Present, Export PPTX, primary buttons, filled badges, on-toggle |
 
 Height: **26px** (lg: 32px). Padding: `0 8px`. Font: 12.5px / 500.
 

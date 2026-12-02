@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
+import { cn } from '../../../ui/utils.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
 
 // The last toolbar picker still hand-rolling its own dropdown, and the only one whose styles were deleted
@@ -28,7 +29,7 @@ export default function TableSizePicker({ onPick }) {
   return (
     <Popover open={open} onOpenChange={next => { setOpen(next); if (!next) { setDragging(false); setHover({ r: 0, c: 0 }); } }}>
       <PopoverTrigger>
-        <Button variant="ghost" className="icon-caret px-1.5" title="Add table" aria-haspopup="menu">
+        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table" aria-haspopup="menu">
           <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
         </Button>
       </PopoverTrigger>
@@ -47,7 +48,7 @@ export default function TableSizePicker({ onPick }) {
               <div
                 key={i}
                 role="presentation"
-                className={on ? `${CELL} border-primary bg-primary` : `${CELL} bg-muted hover:border-line-2`}
+                className={on ? `${CELL} border-primary bg-primary` : `${CELL} bg-muted hover:border-input`}
                 onMouseEnter={() => setHover({ r: ri + 1, c: ci + 1 })}
                 onClick={() => commit(ri + 1, ci + 1)}
               />

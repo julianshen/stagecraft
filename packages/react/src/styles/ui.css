@@ -816,6 +816,9 @@
     color: var(--sc-muted-foreground);
   }
 @media (hover: hover) {
+    .stagecraft-editor .hover\:border-input:hover, .stagecraft-presentation .hover\:border-input:hover {
+      border-color: var(--sc-input);
+    }
     .stagecraft-editor .hover\:bg-accent:hover, .stagecraft-presentation .hover\:bg-accent:hover {
       background-color: var(--sc-accent);
     }

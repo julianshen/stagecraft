@@ -36,7 +36,8 @@ it('closes on Escape and on a press outside', () => {
   render(<Harness />);
   const trigger = screen.getByRole('button', { name: 'Layout' });
 
-  // Radix's dismissable layer listens on the content for Escape and on pointerdown for outside presses.
+  // Escape is handled by the content's own handler; an outside *press* needs a real PointerEvent, which
+  // jsdom does not implement — that half lives in tests/ui-floating-surfaces.browser.test.jsx.
   fireEvent.click(trigger);
   fireEvent.keyDown(screen.getByText('Cover'), { key: 'Escape' });
   expect(screen.queryByText('Cover')).toBeNull();

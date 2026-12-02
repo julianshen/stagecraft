@@ -12,6 +12,7 @@ import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Popover, PopoverContent, PopoverTrigger } from '../packages/react/src/ui/popover.jsx';
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
+import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -90,5 +91,24 @@ describe('table size picker', () => {
     expect(panelBox.right).toBeLessThanOrEqual(window.innerWidth + 1);
     expect(panelBox.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
     expect(panel.querySelectorAll('[role="presentation"]').length).toBe(64);
+  });
+});
+
+// R7: the palette's placement test went with the `placement` variant move; the contract still matters.
+describe('command palette placement', () => {
+  it('is fixed near the top, and its scrim covers the viewport', () => {
+    render(
+      <div className="stagecraft-editor" data-theme="light">
+        <CommandPalette getCommands={() => [{ id: 'a', label: 'Add slide', run: () => {} }]} onClose={() => {}} />
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog');
+    const box = dialog.getBoundingClientRect();
+    expect(getComputedStyle(dialog).position).toBe('fixed');
+    expect(box.top).toBeLessThan(window.innerHeight / 2);
+    expect(Math.abs(box.left - (window.innerWidth - box.width) / 2)).toBeLessThanOrEqual(2);
+    const scrim = document.querySelector('.bg-scrim');
+    expect(scrim).toBeTruthy();
+    expect(getComputedStyle(scrim).position).toBe('fixed');
   });
 });
