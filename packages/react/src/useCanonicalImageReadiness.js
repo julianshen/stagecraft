@@ -24,10 +24,12 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
   const [imageState, setImageState] = useState(() => ({
     scene: null, signature: null, cache: null, status: 'ready', handles: EMPTY_HANDLES, diagnostics: [], epoch: 0,
   }));
+  const [leaseRetryToken, setLeaseRetryToken] = useState(0);
   const warmCacheRef = useRef(cache);
   const warmedSlidesRef = useRef(new Map());
   const failedEnsureRef = useRef(null);
   const displayedLeaseRef = useRef(null);
+  const leaseRetryRef = useRef(null);
   const currentStateMatches = imageState.cache === cache && imageState.signature === signature;
   const alreadyReady = currentStateMatches && imageState.status === 'ready';
   const cached = sceneImages.length && !alreadyReady
@@ -47,6 +49,18 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
   // The render peek is non-touching; promoting/ensuring here completes before the browser paints,
   // so Konva never receives a handle that another cache operation has already retired.
   useLayoutEffect(() => {
+    const retry = leaseRetryRef.current;
+    if (retry) {
+      const matches = retry.cache === cache && retry.source === source
+        && retry.signature === signature && retry.slideId === scene?.slideId;
+      leaseRetryRef.current = null;
+      if (matches && displayedLeaseRef.current?.cache === cache) {
+        // This effect runs after the loading fallback has committed, so the canvas no longer paints
+        // these handles. Release them before the retry lets the cache evict the old allocation.
+        displayedLeaseRef.current.release();
+        displayedLeaseRef.current = null;
+      }
+    }
     if (warmCacheRef.current !== cache) {
       warmCacheRef.current = cache;
       warmedSlidesRef.current.clear();
@@ -97,6 +111,19 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
       .then(result => {
         if (cancelled) return;
         if (result.status !== 'ready' || result.diagnostics.length) {
+          const displayLease = displayedLeaseRef.current;
+          if (result.diagnostics.some(item => item.code === IMAGE_DIAGNOSTIC_CODES.memoryCap)
+            && displayLease?.cache === cache && displayLease.handles.size > 0) {
+            // The replacement may fit once its currently displayed decode is no longer pinned. First
+            // commit the loading fallback; the effect above then releases that lease and retries once.
+            failedEnsureRef.current = null;
+            leaseRetryRef.current = { cache, source, signature, slideId: scene.slideId };
+            setImageState(current => nextImageState(current, {
+              scene, signature, cache, status: 'loading', handles: EMPTY_HANDLES,
+            }));
+            setLeaseRetryToken(token => token + 1);
+            return;
+          }
           failedEnsureRef.current = { cache, source, signature };
           setImageState(current => nextImageState(current, {
             scene, signature, cache, status: 'failed', diagnostics: result.diagnostics,
@@ -116,7 +143,7 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
         }
       });
     return () => { cancelled = true; };
-  }, [scene, signature, cache, source, sceneImages]);
+  }, [scene, signature, cache, source, sceneImages, leaseRetryToken]);
 
   // Keep every handle published to the canvas pinned in the cache. A superseded decode may finish
   // after its effect is cancelled; the cache can retire entries then, but it must not close the

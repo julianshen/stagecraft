@@ -29,6 +29,14 @@ function editorWithPicture({ secondSlidePicture = false, includeShape = false } 
   });
   return createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
 }
+function editorWithSinglePicture() {
+  const doc = createDocument({
+    id: 'image-lease-limit', extensions: { sourceFormat: 'pptx' },
+    assets: [{ id: 'asset:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
+    slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [picture('picture-1', 'asset:rId2')] }],
+  });
+  return createEditor({ document: doc, validateDocument, plugins: [documentPlugin, presentationPlugin] });
+}
 function sourceFor(getImage) {
   return { capabilities: { readOnly: false, edits: [] }, getImage };
 }
@@ -291,6 +299,96 @@ it('keeps displayed image handles alive while two rapid resize decodes race', as
 
     await act(async () => { gates[1].resolve(); await Promise.resolve(); });
     await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-picture-painted', 'true'));
+  } finally {
+    view.unmount();
+    editor.dispose();
+  }
+});
+
+it('releases a displayed-image lease and retries when the replacement fits the cap alone', async () => {
+  mountActivation({ shell: ({ imageHandles }) => <div data-testid="konva-image-surface" data-picture={imageHandles.get('picture-1')?.id ?? 'none'} /> });
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache({ ...options, limitBytes: 13 * 1024 * 1024 });
+      vi.spyOn(cache, 'ensure');
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const decoded = [];
+  vi.stubGlobal('createImageBitmap', vi.fn(async (blob, sx, sy, sw, sh, options) => {
+    const bitmap = { id: `bitmap-${decoded.length + 1}`, width: options.resizeWidth, height: options.resizeHeight, closed: false, close() { this.closed = true; this.width = 0; this.height = 0; } };
+    decoded.push(bitmap);
+    return bitmap;
+  }));
+  const editor = editorWithPicture();
+  const source = sourceFor(() => ({ bytes: PNG, width: 2000, height: 1000, contentType: 'image/png' }));
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
+  const setWidth = width => {
+    const snapshot = editor.getSnapshot();
+    act(() => editor.dispatch('presentation.setGeometry', {
+      slideId: 's1', objectId: 'picture-1',
+      geometry: { ...snapshot.document.slides[0].objects[0].geometry, width },
+    }, { expectedRevision: snapshot.revision }));
+  };
+  try {
+    await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toHaveAttribute('data-picture', 'bitmap-1'));
+    setWidth(2286000);
+    await waitFor(() => expect(
+      decoded.length >= 4 || screen.queryByRole('status')?.getAttribute('data-diagnostic-code') === 'image-memory-cap',
+    ).toBe(true));
+
+    expect(caches[0].ensure).toHaveBeenCalledTimes(3); // initial, cap-refused, then one retry without the display lease
+    const canvas = screen.getByTestId('konva-image-surface');
+    expect(canvas.getAttribute('data-picture')).toBe('bitmap-4');
+    expect(decoded[2].closed).toBe(true); // refused overlapping allocation was rolled back
+    expect(decoded[3].closed).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(caches[0].getStats().bytes).toBeLessThanOrEqual(13 * 1024 * 1024);
+  } finally {
+    view.unmount();
+    editor.dispose();
+  }
+});
+
+it('keeps the images-unavailable fallback when the replacement bitmap cannot fit by itself', async () => {
+  mountActivation({ shell: () => <div data-testid="konva-image-surface" /> });
+  const caches = [];
+  vi.doMock('@stagecraft/renderer/canvas/imageCache.js', async importOriginal => {
+    const actual = await importOriginal();
+    return { ...actual, createCanonicalImageCache: options => {
+      const cache = actual.createCanonicalImageCache({ ...options, limitBytes: 6 * 1024 * 1024 });
+      vi.spyOn(cache, 'ensure');
+      caches.push(cache);
+      return cache;
+    } };
+  });
+  const decoded = [];
+  vi.stubGlobal('createImageBitmap', vi.fn(async (blob, sx, sy, sw, sh, options) => {
+    const bitmap = { width: options.resizeWidth, height: options.resizeHeight, closed: false, close() { this.closed = true; this.width = 0; this.height = 0; } };
+    decoded.push(bitmap);
+    return bitmap;
+  }));
+  const editor = editorWithSinglePicture();
+  const source = sourceFor(() => ({ bytes: PNG, width: 2000, height: 1000, contentType: 'image/png' }));
+  const { EditorProvider } = await import('../EditorProvider.jsx');
+  const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
+  const view = render(<EditorProvider editor={editor}><PresentationEditorProvider source={source}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
+  try {
+    await waitFor(() => expect(screen.getByTestId('konva-image-surface')).toBeTruthy());
+    const snapshot = editor.getSnapshot();
+    act(() => editor.dispatch('presentation.setGeometry', {
+      slideId: 's1', objectId: 'picture-1',
+      geometry: { ...snapshot.document.slides[0].objects[0].geometry, width: 2857500 },
+    }, { expectedRevision: snapshot.revision }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'image-memory-cap'));
+    expect(decoded).toHaveLength(1);
+    expect(caches[0].ensure).toHaveBeenCalledTimes(3); // initial + one lease-free retry, then no further retry
+    expect(screen.queryByTestId('konva-image-surface')).toBeNull();
   } finally {
     view.unmount();
     editor.dispose();
