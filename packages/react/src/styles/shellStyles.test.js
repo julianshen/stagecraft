@@ -73,7 +73,8 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // the shadcn focus-visible utilities, which the UI stylesheet test pins. Everything else is still
     // main.css's business.
     const uiCss = readCss('packages/react/src/styles/ui.css');
-    expect(uiCss).toContain('.focus-visible\\:outline-ring:focus-visible');
+    // V1: the ring is one utility now — `.focus-ring:focus-visible` carries the outline.
+    expect(uiCss).toContain('.focus-ring');
     expect(uiCss).toContain('outline-color: var(--sc-ring)');
     // Menu rows (context menu, popovers, palette) moved to the shared row vocabulary, which carries the
     // ring itself — asserted here so the contract cannot silently lose it.

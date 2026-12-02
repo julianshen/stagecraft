@@ -27,11 +27,11 @@ const COMPONENT_GROUPS = [
   },
 ];
 
-/** Insert-component picker. Radix Popover supplies the focus trap, Escape and aria-expanded. */
+/** Insert-component picker. */
 export default function ComponentMenu({ onPick }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Components">
       <PopoverTrigger asChild>
         <IconButton name="component" title="Components" active={open} aria-haspopup="menu" aria-expanded={open} />
       </PopoverTrigger>
@@ -43,6 +43,9 @@ export default function ComponentMenu({ onPick }) {
             {group.items.map(item => (
               <button
                 key={item.id}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
                 className={`${menuRowClass()} cmp-item h-auto items-start py-1`}
                 onClick={() => { onPick && onPick(item.id); setOpen(false); }}
               >

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
@@ -78,13 +78,15 @@ describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, fir
     const { container } = render(<div className="stagecraft-editor" data-theme="light">{renderMenu(onPick)}</div>);
     const trigger = container.querySelector('button[aria-haspopup="menu"]');
 
-    await user.click(trigger);
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
     const menu = screen.getByRole('menu', { name });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-controls', menu.id);
     expect(menu.id).not.toBe('');
     const firstItem = screen.getByRole(role, { name: new RegExp(first) });
-    expect(firstItem).toHaveFocus();
+    await waitFor(() => expect(firstItem).toHaveFocus());
 
     await user.keyboard('{End}');
     expect(screen.getByRole(role, { name: new RegExp(last) })).toHaveFocus();
@@ -105,7 +107,9 @@ describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, fir
     const { container } = render(<div className="stagecraft-editor" data-theme="light">{renderMenu(vi.fn())}</div>);
     const trigger = container.querySelector('button[aria-haspopup="menu"]');
 
-    await user.click(trigger);
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(screen.getByRole('menu', { name })).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu', { name })).toBeNull();

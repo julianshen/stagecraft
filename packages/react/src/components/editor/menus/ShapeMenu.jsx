@@ -25,7 +25,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
   const active = SHAPE_IDS.includes(tool);
   const current = SHAPE_TOOLS.find(s => s.id === tool) || SHAPE_TOOLS[0];
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Shapes">
       <PopoverTrigger asChild>
         <button
           className={`iconbtn shape-trigger${active ? ' active' : ''}`}
@@ -44,9 +44,12 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
           {SHAPE_TOOLS.map(shape => (
             <button
               key={shape.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={tool === shape.id}
+              tabIndex={-1}
               className={menuRowClass(tool === shape.id) + ' shape-cell size-8 justify-center p-0'}
               title={shape.label}
-              aria-pressed={tool === shape.id}
               onClick={() => { setTool(shape.id); setOpen(false); if (onPick) onPick(shape.id); }}
             >
               <Icon name={shape.icon} size={16} />

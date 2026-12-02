@@ -18,7 +18,7 @@ const PICKER_TYPES = CHART_TYPES.map((id) => ({ id, label: CHART_TYPE_LABELS[id]
 export default function ChartTypePicker({ onPick }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Chart type">
       <PopoverTrigger asChild>
         <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add chart" aria-expanded={open} aria-haspopup="menu">
           <Icon name="chart-bar" size={14} /> <Icon name="chevron-down" size={11} className="text-muted-foreground" />
@@ -30,6 +30,9 @@ export default function ChartTypePicker({ onPick }) {
           {PICKER_TYPES.map(chart => (
             <button
               key={chart.id}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
               className="ctp-cell flex flex-col items-center gap-1 rounded-md border border-border px-2 py-3 text-[12px] text-foreground outline-none transition-colors hover:bg-accent focus-ring"
               onClick={() => { onPick && onPick(chart.id); setOpen(false); }}
             >

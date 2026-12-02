@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
@@ -29,7 +29,7 @@ export function Avatar({ name, color, size = 22, initials }) {
 // can find out.
 const UI_VARIANT = { ghost: 'ghost', quiet: 'ghost', outline: 'outline', primary: 'inverse', accent: 'default' };
 
-export function Button({ children, variant = 'ghost', size, icon, kbd, style, className, soon = false, disabled, ...rest }) {
+export const Button = forwardRef(function Button({ children, variant = 'ghost', size, icon, kbd, style, className, soon = false, disabled, ...rest }, ref) {
   const cls = `btn ${variant}${size === 'lg' ? ' lg' : ''}${soon ? ' is-soon' : ''}${className ? ` ${className}` : ''}`;
   return (
     <UiButton
@@ -37,6 +37,7 @@ export function Button({ children, variant = 'ghost', size, icon, kbd, style, cl
       size={size === 'lg' ? 'md' : 'sm'}
       className={cn(cls, variant === 'quiet' && 'text-muted-foreground')}
       style={style}
+      ref={ref}
       disabled={disabled || soon}
       {...rest}
     >
@@ -46,9 +47,9 @@ export function Button({ children, variant = 'ghost', size, icon, kbd, style, cl
       {kbd && <Kbd className="ml-1">{kbd}</Kbd>}
     </UiButton>
   );
-}
+});
 
-export function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false, ...rest }) {
+export const IconButton = forwardRef(function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false, ...rest }, ref) {
   const label = soon ? `${title} — coming soon` : title;
   return (
     <UiButton
@@ -68,13 +69,14 @@ export function IconButton({ name, active, title, size = 14, onClick, style, dis
       aria-pressed={active === undefined ? undefined : active}
       aria-disabled={soon || undefined}
       style={style}
+      ref={ref}
       disabled={disabled}
       {...rest}
     >
       <Icon name={name} size={size} />
     </UiButton>
   );
-}
+});
 
 // ---------------- Field / Input ----------------
 export function FieldRow({ label, children }) {

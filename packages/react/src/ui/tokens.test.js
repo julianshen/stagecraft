@@ -211,7 +211,9 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
 
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {
     const legacy = readFileSync(path.join(__dirname, '../styles/main.css'), 'utf8');
-    expect(legacy).toContain('border-radius: var(--radius-md, 0)');
+    // V3: a literal, because the tokenless `var(--radius-md, 0)` started resolving to the scoped theme's 6px.
+    expect(legacy).toMatch(/border-radius: 0;/);
+    expect(legacy).not.toContain('border-radius: var(--radius-md');
   });
 });
 

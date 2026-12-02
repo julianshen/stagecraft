@@ -29,13 +29,16 @@ export const LAYOUT_LABELS = Object.freeze(Object.fromEntries(LAYOUT_OPTIONS.map
 // .layout-opt), and the LAYOUT_OPTIONS vocabulary are all single-sourced here. The
 // active card mirrors `current`; `aria-label` names each card ("Chart layout") so it
 // reads distinctly from same-named controls elsewhere (e.g. the Components rail chips).
-export function LayoutGrid({ current, onPick }) {
+export function LayoutGrid({ current, onPick, menu = false }) {
   return (
     <div className="layout-grid">
       {LAYOUT_OPTIONS.map(o => (
         <button
           key={o.id}
           type="button"
+          role={menu ? 'menuitemradio' : undefined}
+          aria-checked={menu ? current === o.id : undefined}
+          tabIndex={menu ? -1 : undefined}
           className={`layout-opt${current === o.id ? ' on' : ''}`}
           aria-label={`${o.label} layout`}
           onClick={() => onPick?.(o.id)}

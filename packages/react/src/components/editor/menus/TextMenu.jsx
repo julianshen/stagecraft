@@ -14,7 +14,7 @@ const TEXT_STYLES = [
 export default function TextMenu({ onPick }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Add text">
       <PopoverTrigger asChild>
         <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add text" aria-expanded={open} aria-haspopup="menu">
           <Icon name="text" size={14} /> <Icon name="chevron-down" size={11} className="text-muted-foreground" />
@@ -25,6 +25,9 @@ export default function TextMenu({ onPick }) {
         {TEXT_STYLES.map(style => (
           <button
             key={style.id}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
             className={`${menuRowClass()} text-opt h-auto items-center py-1`}
             onClick={() => { onPick && onPick(style.id); setOpen(false); }}
           >

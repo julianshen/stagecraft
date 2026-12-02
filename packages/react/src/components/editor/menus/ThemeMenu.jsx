@@ -28,7 +28,7 @@ export const accentLabel = (o) => `oklch(.62/${String(o.chroma).replace(/^0(?=\.
 export default function ThemeMenu({ current, onPick }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Deck theme">
       <PopoverTrigger asChild>
         <button className={`select h-[var(--sc-control-h)] rounded-md border border-transparent px-1.5 text-[12px] font-medium text-secondary-foreground outline-none transition-colors hover:bg-accent focus-ring-inset${open ? ' open bg-accent' : ''}`} aria-haspopup="menu" aria-expanded={open}>
           <Icon name="palette" size={13} /> <span className="tb-select-value">{cap(current) || 'Default'}</span> <Icon name="chevron-down" size={11} className="chev" />
@@ -39,8 +39,11 @@ export default function ThemeMenu({ current, onPick }) {
         {THEME_OPTIONS.map(option => (
           <button
             key={option.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={current === option.id}
+            tabIndex={-1}
             className={menuRowClass(current === option.id) + ' theme-opt'}
-            aria-pressed={current === option.id}
             onClick={() => { onPick && onPick(option.id); setOpen(false); }}
           >
             <span className="theme-sw size-4 rounded-md" style={{ background: accentColor(option) }} />

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from './utils.js';
 
@@ -20,11 +20,25 @@ const PopoverContext = createContext(null);
 
 const VIEWPORT_MARGIN = 8;
 
-export function Popover({ open, onOpenChange, children }) {
+export function Popover({ open, onOpenChange, children, mode, label }) {
   const setOpen = useCallback(next => onOpenChange?.(next), [onOpenChange]);
   const triggerRef = useRef(null);
+  const contentRef = useRef(null);
+  const contentId = useId();
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (mode && !open && wasOpen.current) {
+      const active = document.activeElement;
+      // An outside press should keep focus on its target. Restore only when the focused popup item was
+      // removed (Escape or an activation), which leaves focus on body in Chromium.
+      if (!active || active === document.body || !active.isConnected) {
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+    }
+    wasOpen.current = Boolean(open);
+  }, [mode, open]);
   return (
-    <PopoverContext.Provider value={{ open, setOpen, triggerRef }}>
+    <PopoverContext.Provider value={{ open, setOpen, triggerRef, contentRef, contentId, mode, label }}>
       {children}
     </PopoverContext.Provider>
   );
@@ -37,7 +51,8 @@ export const PopoverTrigger = React.forwardRef(function PopoverTrigger({ childre
   return React.cloneElement(child, {
     ...props,
     // Callers' ARIA wins: several triggers are `aria-haspopup="menu"`, and "true" is a lie for them.
-    'aria-haspopup': child.props['aria-haspopup'] ?? props['aria-haspopup'] ?? 'true',
+    'aria-haspopup': child.props['aria-haspopup'] ?? props['aria-haspopup'] ?? (context?.mode === 'menu' ? 'menu' : context?.mode === 'grid' ? 'grid' : 'true'),
+    'aria-controls': context?.mode ? context.contentId : (child.props['aria-controls'] ?? props['aria-controls']),
     ref: node => {
       context.triggerRef.current = node;
       if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
@@ -65,7 +80,51 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
 
   const setRefs = node => {
     localRef.current = node;
+    if (context?.contentRef) context.contentRef.current = node;
     if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
+  };
+
+  useEffect(() => {
+    if (!context?.open || !context.mode) return;
+    const content = localRef.current;
+    const selected = context.mode === 'menu'
+      ? content?.querySelector('[role="menuitemradio"][aria-checked="true"]')
+      : null;
+    const first = context.mode === 'menu'
+      ? content?.querySelector('[role="menuitem"], [role="menuitemradio"]')
+      : content?.querySelector('[role="gridcell"]');
+    (selected ?? first)?.focus({ preventScroll: true });
+    console.log('FOCUS-DBG', context.mode, first?.textContent, document.activeElement?.textContent);
+  }, [context?.mode, context?.open]);
+
+  const onKeyDown = event => {
+    props.onKeyDown?.(event);
+    if (event.defaultPrevented || !context?.mode) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      context.setOpen(false);
+      return;
+    }
+
+    if (context.mode === 'menu') {
+      const items = [...(localRef.current?.querySelectorAll('[role="menuitem"], [role="menuitemradio"]') ?? [])]
+        .filter(item => !item.disabled && item.getAttribute('aria-disabled') !== 'true');
+      if (!items.length) return;
+      const current = items.indexOf(document.activeElement);
+      let next = current;
+      if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+      else if (event.key === 'ArrowUp') next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'Enter' || event.key === ' ') {
+        const active = items[current];
+        if (active) { event.preventDefault(); active.click(); }
+        return;
+      } else return;
+      event.preventDefault();
+      items[next]?.focus({ preventScroll: true });
+    }
   };
 
   // Anchor to the trigger's rectangle. Fixed positioning, so a scrolling rail or a transformed ancestor
@@ -112,12 +171,17 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
   return (
     <div
       ref={setRefs}
+      id={context?.mode ? context.contentId : props.id}
+      role={context?.mode === 'menu' ? 'menu' : context?.mode === 'grid' ? 'grid' : props.role}
+      aria-label={context?.mode ? (props['aria-label'] ?? context.label) : props['aria-label']}
+      tabIndex={context?.mode ? -1 : props.tabIndex}
       className={cn(
         'fixed z-50 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none',
         className,
       )}
       style={{ ...(position ?? { visibility: 'hidden', left: 0, top: 0 }), ...style }}
       {...props}
+      onKeyDown={onKeyDown}
     >
       {children}
     </div>
