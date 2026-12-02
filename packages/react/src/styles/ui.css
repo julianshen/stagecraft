@@ -535,6 +535,10 @@
     border-style: var(--tw-border-style);
     border-width: 1px;
   }
+.stagecraft-editor .border-0, .stagecraft-presentation .border-0 {
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+  }
 .stagecraft-editor .border-t, .stagecraft-presentation .border-t {
     border-top-style: var(--tw-border-style);
     border-top-width: 1px;
@@ -1322,10 +1326,6 @@
   }
 .stagecraft-editor .gap-2\.5 {
     gap: calc(var(--spacing) * 2.5);
-  }
-.stagecraft-editor .border-0 {
-    border-style: var(--tw-border-style);
-    border-width: 0px;
   }
 .stagecraft-editor .border-r {
     border-right-style: var(--tw-border-style);

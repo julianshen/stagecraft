@@ -1,6 +1,7 @@
-/* Slide rendering & Konva canvas internals (moved verbatim from PresentationEditor.css per C1).
-   Paper, default object text, table borders, images, and Konva viewport rules stay paper-white
-   and do not follow dark mode. */
+/* Slide rendering & Konva canvas internals extracted from PresentationEditor.css.
+   Paper, default object text, table borders, images, and Konva viewport rules stay paper-light
+   and do not follow dark mode (canvas surround padding 16px and #172033 inline-editor text
+   colour are intentional). */
 .stagecraft-presentation { --stagecraft-presentation-border:var(--line,#d6dce7); --stagecraft-presentation-accent:var(--accent,#2563eb); }
 .stagecraft-presentation-thumbnail svg { width:100%; display:block; background:white; }
 .stagecraft-presentation-canvas { display:flex; flex-direction:column; flex:1 1 0; min-width:0; padding:16px; overflow:auto; position:relative; background:var(--sc-background,var(--bg,#eef1f6)); }

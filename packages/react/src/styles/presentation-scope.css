@@ -70,14 +70,16 @@
   outline-offset: 2px;
 }
 
-/* Strip browser UA button defaults only on the restyled chrome buttons and ghost Buttons,
-   never on unconverted raw buttons (K1). */
-.stagecraft-presentation [role="tab"],
-.stagecraft-presentation-thumbnail,
-.stagecraft-presentation-toolbar button.text-foreground,
-.stagecraft-presentation-slide-actions button.text-foreground,
-.stagecraft-presentation-decks button.text-foreground,
-.stagecraft-presentation-attributes button.text-foreground {
+/* Strip browser UA button defaults at zero specificity (:where) only on the restyled chrome
+   buttons and ghost Buttons, so utilities (border-b-2, border, text-muted-foreground) always win. */
+:where(
+  .stagecraft-presentation [role="tab"],
+  .stagecraft-presentation-thumbnail,
+  .stagecraft-presentation-toolbar button.text-foreground,
+  .stagecraft-presentation-slide-actions button.text-foreground,
+  .stagecraft-presentation-decks button.text-foreground,
+  .stagecraft-presentation-attributes button.text-foreground
+) {
   border: 0;
   background: transparent;
   color: inherit;
@@ -85,10 +87,10 @@
 }
 
 /* Token-styled raw buttons in unconverted chrome/fallback regions (RunFormatControls Reset,
-   canvas fallback notices) without altering .stagecraft-konva-controls height (K1). */
+   canvas fallback notices) without altering .stagecraft-konva-controls or .stagecraft-konva-fallback-bar (K1, V3). */
 .stagecraft-presentation-attributes button:not([class]),
 .stagecraft-presentation-canvas > button:not([class]),
-.stagecraft-presentation-canvas > div > button:not([class]) {
+.stagecraft-presentation-canvas > div:not(.stagecraft-konva-fallback-bar) > button:not([class]) {
   height: var(--sc-control-h);
   padding: 0 10px;
   border: 1px solid var(--sc-border);
@@ -103,7 +105,7 @@
 
 .stagecraft-presentation-attributes button:not([class]):disabled,
 .stagecraft-presentation-canvas > button:not([class]):disabled,
-.stagecraft-presentation-canvas > div > button:not([class]):disabled {
+.stagecraft-presentation-canvas > div:not(.stagecraft-konva-fallback-bar) > button:not([class]):disabled {
   opacity: 0.45;
   cursor: default;
 }

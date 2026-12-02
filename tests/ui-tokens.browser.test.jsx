@@ -15,6 +15,7 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { accentTokens } from '../packages/react/src/lib/accentTokens.js';
 import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
+import { Button } from '../packages/react/src/ui/button.jsx';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 
 beforeAll(() => {
@@ -195,6 +196,32 @@ describe('theme switching', () => {
     } finally {
       unmount();
       localStorage.removeItem('stagecraft.tw');
+    }
+  });
+
+  it('keeps active ribbon tab underline, outline Button border, and zero border on primary Button under presentation-scope.css', () => {
+    const ed = createEditor({ document: createDocument(), validateDocument, plugins: [documentPlugin, presentationPlugin] });
+    try {
+      const { container } = render(
+        <EditorProvider editor={ed}>
+          <PresentationEditor />
+          <div className="stagecraft-presentation">
+            <Button variant="default" data-testid="primary-btn">Export</Button>
+          </div>
+        </EditorProvider>,
+      );
+      const activeTab = container.querySelector('[role="tab"][aria-selected="true"]');
+      const inactiveTab = container.querySelector('[role="tab"][aria-selected="false"]');
+      expect(Number.parseFloat(styleOf(activeTab).borderBottomWidth)).toBeGreaterThanOrEqual(2);
+      expect(styleOf(activeTab).color).not.toBe(styleOf(inactiveTab).color);
+
+      const addSlideBtn = screen.getByRole('button', { name: 'Add slide' });
+      expect(styleOf(addSlideBtn).borderTopWidth).toBe('1px');
+
+      const primaryBtn = container.querySelector('[data-testid="primary-btn"]');
+      expect(styleOf(primaryBtn).borderTopWidth).toBe('0px');
+    } finally {
+      ed.dispose();
     }
   });
 });

@@ -8,9 +8,10 @@ import { render } from '@testing-library/react';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, presentationScopeCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -47,7 +48,9 @@ describe('Konva transport controls', () => {
   it('stay square inside a presentation root', () => {
     const { container } = render(
       <div className="stagecraft-presentation" data-theme="light">
-        <div className="stagecraft-konva-fallback-bar"><button type="button">Next</button></div>
+        <div className="stagecraft-presentation-canvas">
+          <div className="stagecraft-konva-fallback-bar"><button type="button">Next</button></div>
+        </div>
       </div>,
     );
     expect(getComputedStyle(container.querySelector('button')).borderTopLeftRadius).toBe('0px');
