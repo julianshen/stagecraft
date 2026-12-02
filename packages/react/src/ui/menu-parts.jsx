@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { cn } from './utils.js';
+import { Kbd } from './kbd.jsx';
 
 /**
  * The row vocabulary shared by every menu, popover and the command palette.
@@ -36,7 +37,7 @@ export function MenuSectionLabel({ className, children }) {
 }
 
 export function MenuKbd({ children }) {
-  return <span className="ml-auto font-mono text-[10.5px] text-muted-foreground">{children}</span>;
+  return <Kbd className="ml-auto">{children}</Kbd>;
 }
 
 export function MenuSeparator() {
