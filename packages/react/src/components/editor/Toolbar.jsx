@@ -19,7 +19,7 @@ import { TIPS } from './SlideEditor.jsx';
  * `no-divider`) stays on the element as a hook. The legacy `.toolbar` rules in main.css are gone.
  */
 function Group({ children, className }) {
-  return <div className={cn('group', className)}>{children}</div>;
+  return <div className={cn('group flex items-center gap-0.5', className)}>{children}</div>;
 }
 
 export default function Toolbar({
@@ -28,7 +28,7 @@ export default function Toolbar({
   deck, currentLayout, slots, callbacks,
 }) {
   return (
-    <div className="toolbar">
+    <div className="toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2">
       <Group>
         <IconButton name="undo" title="Undo" disabled={!canUndo} onClick={() => callbacks.onUndo && callbacks.onUndo()}/>
         <IconButton name="redo" title="Redo" disabled={!canRedo} onClick={() => callbacks.onRedo && callbacks.onRedo()}/>
@@ -101,7 +101,7 @@ export default function Toolbar({
 
       {slots.toolbarExtras}
 
-      <div className="spacer" />
+      <div className="spacer flex-1" />
 
       <Group className="no-divider" >
         {callbacks.onComment && (

@@ -214,49 +214,12 @@
   margin-left: 6px;
 }
 
-/* ============================================================
-   toolbar (below topbar in editor)
-   ============================================================ */
-.stagecraft-editor .toolbar {
-  height: var(--toolbar-h);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  gap: 3px;
-  flex-shrink: 0;
-}
-.stagecraft-editor .toolbar .group {
-  display: flex; align-items: center; gap: 1px;
-  padding-right: 6px;
-  margin-right: 2px;
-  position: relative;
-}
-.stagecraft-editor .toolbar .group::after {
-  content: '';
-  position: absolute;
-  right: 0; top: 50%;
-  transform: translateY(-50%);
-  width: 1px; height: 16px;
-  background: var(--line);
-}
-.stagecraft-editor .toolbar .group:last-child::after,
-.stagecraft-editor .toolbar .group.no-divider::after { display: none; }
-.stagecraft-editor .toolbar .group.no-divider { padding-right: 0; margin-right: 0; }
-.stagecraft-editor .toolbar .spacer { flex: 1; }
-
 .stagecraft-editor .tb-select-label { color: var(--ink-4); }
 .stagecraft-editor .tb-select-value { color: var(--ink); font-weight: 550; }
 
 /* The toolbar's layout/theme pickers and the inspector fields still use this control; PR-4 replaces
    it with the shadcn Select. */
-.stagecraft-editor .select {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
+/* .select wrappers are laid out by utilities at their call sites now; only the chevron tint remains. */
 .stagecraft-editor .select .chev { color: var(--ink-3); }
 
 /* ============================================================

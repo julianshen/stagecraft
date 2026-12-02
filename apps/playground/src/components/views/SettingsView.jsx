@@ -301,7 +301,7 @@ function AISettings() {
                 <div className="routing-t">{task.t}</div>
                 <div className="routing-d">{task.d}</div>
               </div>
-              <div className="select routing-select">
+              <div className="select routing-select relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
                 <select value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
@@ -387,7 +387,7 @@ function GeneralSettings() {
         <div className="set-row">
           <div className="set-row-label"><div className="srl-title">Language <SoonTag/></div></div>
           <div className="set-row-control">
-            <div className="select is-soon">
+            <div className="select is-soon relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring opacity-45">
               <select value="en-US" disabled onChange={() => {}}>
                 <option value="en-US">en-US</option>
                 <option value="en-GB">en-GB</option>
@@ -448,7 +448,7 @@ function ExportSettings() {
         <div className="set-row">
           <div className="set-row-label"><div className="srl-title">Default format</div></div>
           <div className="set-row-control">
-            <div className="select">
+            <div className="select relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
               <select aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
                 <option value="pptx">PowerPoint (.pptx)</option>
                 <option value="pdf">PDF</option>
