@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Editor from './components/editor/Editor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { useDeckHistory } from './hooks/useDeckHistory.js';

@@ -865,13 +865,6 @@
 .stagecraft-editor .focus-visible\:bg-accent:focus-visible, .stagecraft-presentation .focus-visible\:bg-accent:focus-visible {
     background-color: var(--sc-accent);
   }
-.stagecraft-editor .focus-visible\:outline-2:focus-visible, .stagecraft-presentation .focus-visible\:outline-2:focus-visible {
-    outline-style: var(--tw-outline-style);
-    outline-width: 2px;
-  }
-.stagecraft-editor .focus-visible\:outline-ring:focus-visible, .stagecraft-presentation .focus-visible\:outline-ring:focus-visible {
-    outline-color: var(--sc-ring);
-  }
 .stagecraft-editor .disabled\:pointer-events-none:disabled, .stagecraft-presentation .disabled\:pointer-events-none:disabled {
     pointer-events: none;
   }
@@ -1066,11 +1059,6 @@
   syntax: "*";
   inherits: false;
 }
-@property --tw-outline-style {
-  syntax: "*";
-  inherits: false;
-  initial-value: solid;
-}
 @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
     .stagecraft-editor *, .stagecraft-presentation *, .stagecraft-editor ::before, .stagecraft-presentation ::before, .stagecraft-editor ::after, .stagecraft-presentation ::after, .stagecraft-editor ::backdrop, .stagecraft-presentation ::backdrop {
       --tw-translate-x: 0;
@@ -1112,7 +1100,6 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
-      --tw-outline-style: solid;
     }
   }
 

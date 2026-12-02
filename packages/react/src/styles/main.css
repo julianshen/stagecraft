@@ -1748,9 +1748,10 @@
 .stagecraft-konva-controls button,
 .stagecraft-konva-fallback-bar button {
   padding: 4px 10px;
-  /* `--radius-md` only exists once the UI token layer is loaded; before that this resolved to nothing and
-     the buttons were square. Keep them that way rather than inheriting a shadcn radius. */
-  border-radius: var(--radius-md, 0);
+  /* Square, deliberately: these are canvas-transport controls, not shadcn surfaces. The token read
+     `var(--radius-md, 0)` and started resolving to the scoped theme's 6px once the presentation root got the
+     theme — a regression, not a design — so the value is a literal now. */
+  border-radius: 0;
   border: 1px solid var(--line, #cbd5e1);
   background: var(--panel, #ffffff);
   color: var(--ink, #0f172a);

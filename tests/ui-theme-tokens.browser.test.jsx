@@ -40,3 +40,16 @@ describe('theme utilities inside the editor', () => {
     expect(mono.toLowerCase()).toContain('jetbrains');
   });
 });
+
+// V3: the canvas-transport buttons are square on purpose. `var(--radius-md, 0)` started resolving to the
+// scoped theme's 6px once the presentation root carried the theme.
+describe('Konva transport controls', () => {
+  it('stay square inside a presentation root', () => {
+    const { container } = render(
+      <div className="stagecraft-presentation" data-theme="light">
+        <div className="stagecraft-konva-fallback-bar"><button type="button">Next</button></div>
+      </div>,
+    );
+    expect(getComputedStyle(container.querySelector('button')).borderTopLeftRadius).toBe('0px');
+  });
+});

@@ -1,0 +1,114 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import mainCss from '../packages/react/src/styles/main.css?raw';
+import uiCss from '../packages/react/src/styles/ui.css?raw';
+import ComponentMenu from '../packages/react/src/components/editor/menus/ComponentMenu.jsx';
+import ShapeMenu from '../packages/react/src/components/editor/menus/ShapeMenu.jsx';
+import TextMenu from '../packages/react/src/components/editor/menus/TextMenu.jsx';
+import LayoutMenu from '../packages/react/src/components/editor/menus/LayoutMenu.jsx';
+import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.jsx';
+import ChartTypePicker from '../packages/react/src/components/editor/menus/ChartTypePicker.jsx';
+
+beforeAll(() => {
+  for (const text of [uiCss, mainCss]) {
+    const style = document.createElement('style');
+    style.textContent = text;
+    document.head.append(style);
+  }
+});
+afterEach(cleanup);
+
+const menuCases = [
+  {
+    name: 'Components',
+    render: onPick => <ComponentMenu onPick={onPick} />,
+    first: 'Agenda',
+    last: 'Risks',
+    chosen: 'Text',
+    role: 'menuitem',
+  },
+  {
+    name: 'Shapes',
+    render: onPick => <ShapeMenu tool="shape" setTool={vi.fn()} onPick={onPick} />,
+    first: 'Rectangle',
+    last: 'Arrow',
+    chosen: 'Rounded',
+    role: 'menuitemradio',
+  },
+  {
+    name: 'Add text',
+    render: onPick => <TextMenu onPick={onPick} />,
+    first: 'Heading',
+    last: 'Body',
+    chosen: 'Subheading',
+    role: 'menuitem',
+  },
+  {
+    name: 'Change layout',
+    render: onPick => <LayoutMenu current="blank" onPick={onPick} />,
+    first: 'Cover layout',
+    last: 'Blank layout',
+    chosen: 'Agenda layout',
+    role: 'menuitemradio',
+  },
+  {
+    name: 'Deck theme',
+    render: onPick => <ThemeMenu current="indigo" onPick={onPick} />,
+    first: 'Indigo',
+    last: 'Slate',
+    chosen: 'Emerald',
+    role: 'menuitemradio',
+  },
+  {
+    name: 'Chart type',
+    render: onPick => <ChartTypePicker onPick={onPick} />,
+    first: 'Line',
+    last: 'Donut',
+    chosen: 'Bar',
+    role: 'menuitem',
+  },
+];
+
+describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, first, last, chosen, role }) => {
+  it('opens with focus, supports menu navigation/activation, and returns focus to its trigger', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light">{renderMenu(onPick)}</div>);
+    const trigger = container.querySelector('button[aria-haspopup="menu"]');
+
+    await user.click(trigger);
+    const menu = screen.getByRole('menu', { name });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
+    expect(menu.id).not.toBe('');
+    const firstItem = screen.getByRole(role, { name: new RegExp(first) });
+    expect(firstItem).toHaveFocus();
+
+    await user.keyboard('{End}');
+    expect(screen.getByRole(role, { name: new RegExp(last) })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole(role, { name: new RegExp(first) })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    const second = screen.getByRole(role, { name: new RegExp(chosen) });
+    expect(second).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('menu', { name })).toBeNull();
+  });
+
+  it('closes on Escape and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<div className="stagecraft-editor" data-theme="light">{renderMenu(vi.fn())}</div>);
+    const trigger = container.querySelector('button[aria-haspopup="menu"]');
+
+    await user.click(trigger);
+    expect(screen.getByRole('menu', { name })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+});
