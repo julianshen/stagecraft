@@ -20,7 +20,7 @@ When `surface="konva"` is requested, `computeSurfaceDecision` evaluates eligibil
 - `unresolved-appearance` (native/unauthored slide or object appearance)
 - `unsupported-content` (tables, charts, groups, bullets, and unsupported styles)
 - `invalid-geometry`
-- `load-failed`, `render-failed`
+- `images-unavailable` (one or more image handles could not be decoded or retained), `load-failed`, `render-failed`
 - `loading`, `fonts-unavailable`, `fonts-timeout`, `canvas-unavailable`
 
 Users can toggle `Switch to standard view` / `Return to canvas view` per editor instance without persisting global preferences.
@@ -29,9 +29,13 @@ Users can toggle `Switch to standard view` / `Return to canvas view` per editor 
 
 The experimental canvas admits source-proved PPTX PNG and JPEG pictures whose frame, crop, flip flags, rotation, and image appearance are supported by the source proof. Intrinsic PNG transparency is preserved. The renderer consumes the proved descriptor and a decoded bitmap; it does not reinterpret Office XML or fetch an asset URL. The frame remains the selection and hit-test region. Flip gestures are not implemented in this tranche; imported flips are painted and retained through the existing document model.
 
-The editor provider owns one decoded-image cache for its editor/source pair. The cache resolves bytes only through that source's `getImage` method, downsamples and crops through `@stagecraft/renderer/canvas/imageCache`, and enforces a 256 MiB decoded-memory limit. On a first visit, the standard SVG surface stays visible until every picture is decoded; only then does the canvas replace it as one complete frame. A cache failure keeps the standard view and reports a generic load failure without exposing image bytes, names, or paths. A revisit can synchronously reuse a complete cached image set before paint, avoiding an SVG flash when those handles remain cached. Cache eviction or replacement requires a fresh readiness pass.
+Each mounted canvas owns one decoded-image cache scoped to its editor/source pair. The cache resolves bytes only through that source's `getImage` method, downsamples and crops through `@stagecraft/renderer/canvas/imageCache`, and enforces a 256 MiB decoded-memory limit. On a first visit, the standard SVG surface stays visible until every picture is decoded; only then does the canvas replace it as one complete frame. A cache failure keeps the standard view with the `images-unavailable` diagnostic and a generic message, without exposing image bytes, names, or paths. A revisit can synchronously reuse a complete cached image set before paint, avoiding an SVG flash when those handles remain cached. Cache eviction or replacement requires a fresh readiness pass; the ready marker is discarded whenever a non-touching cache probe misses.
 
-Chromium still refuses non-1 EXIF orientation when the image decoder cannot guarantee orientation-neutral pixels; those slides remain on the standard view. Native PowerPoint verification and the 64-image performance acceptance are pending in IMG-2b; the picture-enabled canvas remains experimental opt-in.
+### Picture transforms and history (IMG-2b)
+
+The image's rectangular frame is the hit region, selection frame, and Transformer target, including transparent and cropped areas. Move, resize, and rotate use the existing revision-checked geometry command and remain one undoable edit. Decoded handles are captured at gesture start; pointer moves do not resolve bytes or decode images. Imported `flipH`/`flipV` pictures paint with those flips and preserve them through geometry edits, export, and re-import. Flip handles/gestures are not implemented; flipped non-picture shapes remain a whole-slide fallback.
+
+Chromium still refuses non-1 EXIF orientation when the image decoder cannot guarantee orientation-neutral pixels; those slides remain on the standard view. Native PowerPoint behavior has not been independently verified for the picture-enabled canvas. The canvas remains experimental opt-in.
 
 Native PPTX shrink text is painted from stored `fontScale`/`lnSpcReduction` values when source paragraph spacing is omitted or 100%, matching the previously shipped admission behavior. Font sizes snap to the nearest whole point with a 1 pt floor only when `fontScale < 100000`; absent scale and 100% preserve fractional sizes, correcting the canvas behavior shipped in #171. The measured PowerPoint 16.115 window used Calibri at 28 pt and 48 pt, source spacing 90%, 120%, and 150%, and reductions of 0, 10%, and 20%. Within those samples, the admitted effective-spacing values were 80% and 110–150%; the tested 70%, 90%, and 100% effective values fell back to SVG. For non-default source spacing, only effective 80% or 110–150% is admitted. Compatibility means omitted/100% source spacing with any stored reduction remains admitted if the effective value is finite and positive, including reductions that produce effective 70% or 90%; these combinations were not independently cleared by the parity evidence and remain a known mismatch. The 48 pt, effective-100% sample is +1.5 CSS px and is an accepted limitation. Default/100% source spacing with a 100% reduction (effective 0%) was admitted on master but now refuses because zero spacing cannot be rendered. Export fit selection uses the same snap rule (only when `fontScale < 100000`; absent/100% preserves fractional sizes) and subtractive line-spacing reduction; it writes the searched `fontScale` and `lnSpcReduction` values unchanged. Native canvas admission does not alter the source file.
 
@@ -55,6 +59,19 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` (`
 | Isolated-clone opt-in `@stagecraft/react/konva` consumer | Entry `163,889` B gzip (**0** `konva` npm); lazy `65,260` B (**63.73 KiB**) gzip | Lazy split `<= 100 KiB` | PASS |
 | Isolated-clone opt-in `@stagecraft/react/konva` runtime smoke | `konvaChunkRequests: 1`, `canvasMounted: true`, `pageErrors: 0` | Loads & mounts cleanly | PASS |
 
+### IMG-2 final-head bundle inventory (`5d130c5e7fd5a987206a53fd911f4fbbabe2df2d`)
+
+Measured with `node spikes/canonical-konva-integration/bundle.mjs` on 2026-12-02 (Vite 8 / Oxc, gzip):
+
+| Check | Measured | Budget | Result |
+|---|---:|---:|---|
+| Canonical painter main-chunk growth | `47,352 B` (`429,545 B` with canonical vs `382,193 B` without) | `<= 87,040 B` (85 KiB) | PASS |
+| Opt-in consumer lazy Konva chunk | `78,120 B` | `<= 102,400 B` (100 KiB) | PASS |
+| Standalone Konva shell | `91,374 B` | `<= 102,400 B` (100 KiB) | PASS |
+| Default-SVG consumer entry | `131,080 B`; zero Konva modules in graph | zero Konva modules | PASS |
+| Default-SVG runtime | 4 requests; zero Konva requests; `globalThis.Konva` undefined | zero Konva requests | PASS |
+| Opt-in consumer runtime | one Konva chunk request; canvas mounted; zero page errors | lazy load and mount | PASS |
+
 ## 5. Production Performance (`b7bcf2f`)
 
 Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` via `node spikes/canonical-konva-integration/run-bench.mjs` on a production `vite build` (`minify: 'oxc'`) in `HeadlessChrome/141.0.7390.37` on macOS `darwin arm64` (`Apple M4 Pro`, 14 cores, `Node v26.13.1`) at `1600x900` CSS (`20` cold samples, `10` warmups, `80` warm repaints, `80` drag frames with real `requestAnimationFrame` + `batchDraw`):
@@ -75,6 +92,10 @@ Measured on `2026-11-26` at commit `b7bcf2f444db7e0794255fba40a96a849fe3f6ea` vi
 - **Cold slide budget disclosure (DPR 2)**:
   - **Passed**: Warm repaint (`0.2 ms med / 0.4 ms p95 <= 4 ms`), drag handler (`0.1 ms med / 0.2 ms p95 <= 8 ms`), backing store (`2` layers, `49.44 MB <= 90 MB`; hit canvas already `pixelRatio = 1` at `[1600, 900]`), and `coldSlideSwitchMs` on a mounted `Stage` (**`0.6 ms med / 1.3 ms p95`** for 16-obj DPR 2; `4.0 ms med / 4.7 ms p95` for 256-obj DPR 2).
   - **Measured deviation**: Initial fresh `KonvaStage` mount + DPR-2 `3200x1800` backing-store allocation + first draw on the 16-object scene at DPR 2 measures **`18.0 ms med / 20.4 ms p95 / 37.7 ms max`** (`2.5 ms` scene build + `15.0 ms` React mount & Stage/canvas alloc + `0.8 ms` explicit draw) vs the `<= 16 ms` ADR 0001 cold target. Because initial DPR-2 mount p95 exceeds `16 ms`, `surface="konva"` remains **experimental opt-in** (default `'svg'`).
+
+### Warm repaint attribution (IMG-2b)
+
+The final-head representative 16-object shape/text run at `5d130c5e7fd5a987206a53fd911f4fbbabe2df2d` measured warm repaint p95 `0.9 ms` at DPR 1 and `0.3 ms` at DPR 2, within the `<= 4 ms` budget. The 256-object / 64-image stress comparison **exceeds the `<= 4 ms` repaint budget: BUDGET MISS at both DPRs**. Across three final-head runs, the worst p95 was `7.0 / 9.0 ms` at DPR 1 / 2. Load averages (1/5/15 minutes) before → after were `4.52/5.46/5.71 → 4.72/5.27/5.62`, `4.45/5.19/5.59 → 4.49/5.05/5.50`, and `4.31/4.98/5.47 → 4.41/4.89/5.40`. For cached gestures, worst DPR-2 middle drag/resize p95 was `6.3 / 5.1 ms` (within `<= 8 ms`). The uncached DPR-2 controls **MISS**: middle drag p95 was `7.9 / 8.2 / 8.6 ms` and edge resize was `8.1 / 7.7 / 8.2 ms` over runs 1/2/3. Pointerdown capture **MISSED** in one of three runs: DPR-2, 400% middle capture was `16.4 ms` p95 (`30.7 ms` max); the same row measured `10.7 / 12.8 ms` p95 in runs 2/3. Run load averages (1/5/15 minutes) before → after were `4.52/5.46/5.71 → 4.72/5.27/5.62`, `4.45/5.19/5.59 → 4.49/5.05/5.50`, and `4.31/4.98/5.47 → 4.41/4.89/5.40`; measured head `5d130c5e7fd5a987206a53fd911f4fbbabe2df2d`. All three misses are shipped by user decision 2026-12-02 and tracked by FU-IMG-PERF (stress repaint, uncached gesture frames, and 400% capture outlier). The selection render task p95 was `8.9 ms`. At DPR 2, stage backing plus gesture cache was `76.90 MiB` (`54.93 + 21.97 MiB`) and decoded images used `15.63 MiB` from `22.22 MiB` of source bytes. On first visit, 20 cold samples showed prepare p95 `47.8 ms`, decode p95 `184.0 ms`, and first paint `8.0–9.1 ms` at DPR 2.
 
 ## 6. KONVA-3 Native PPTX Admission Status (`4ac21ec`)
 
