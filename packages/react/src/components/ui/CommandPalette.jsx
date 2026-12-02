@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog.jsx';
 
 // ⌘K command palette: a filterable list of the editor commands that apply
 // right now (from lib/commands.js). ↑/↓ move the highlight, Enter or a click
-// runs the command and closes, Escape or a backdrop click closes.
+// runs the command and closes. Escape and the backdrop belong to the Dialog primitive.
 // `getCommands(query)` returns [{ id, label, icon, kbd, run }].
 export function CommandPalette({ getCommands, onClose }) {
   const paletteId = useId();
@@ -31,7 +31,6 @@ export function CommandPalette({ getCommands, onClose }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.max(0, Math.min(current + 1, commands.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(current - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (commands[current]) run(commands[current]); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
   };
 
   // An overlay, not a block in the flow: PR-3 deleted `.palette*` and PR-6b deleted `.modal*`, so this
@@ -39,15 +38,7 @@ export function CommandPalette({ getCommands, onClose }) {
   // the scrim and the focus trap; the panel sits near the top, the way a command palette should.
   return (
     <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
-      <DialogContent
-        showClose={false}
-        role="dialog"
-        aria-label="Command palette"
-        className="w-[560px] gap-0 p-0"
-        /* Tailwind v4 centres with the `translate` property, which composes with `transform` — an inline
-           transform would double the offset. Override neither twice: inline `translate` wins. */
-        style={{ top: '12vh', translate: '-50% 0' }}
-      >
+      <DialogContent showClose={false} placement="top" aria-label="Command palette" className="w-[560px] gap-0 p-0">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground">
           <Icon name="search" size={13} />

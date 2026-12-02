@@ -149,6 +149,9 @@
 .stagecraft-editor .top-3, .stagecraft-presentation .top-3 {
     top: calc(var(--spacing) * 3);
   }
+.stagecraft-editor .top-\[12vh\], .stagecraft-presentation .top-\[12vh\] {
+    top: 12vh;
+  }
 .stagecraft-editor .right-3, .stagecraft-presentation .right-3 {
     right: calc(var(--spacing) * 3);
   }
@@ -379,6 +382,10 @@
   }
 .stagecraft-editor .-translate-y-1\/2, .stagecraft-presentation .-translate-y-1\/2 {
     --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+.stagecraft-editor .translate-y-0, .stagecraft-presentation .translate-y-0 {
+    --tw-translate-y: 0px;
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
 .stagecraft-editor .transform, .stagecraft-presentation .transform {

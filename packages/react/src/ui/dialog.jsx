@@ -2,6 +2,8 @@ import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
+import { Button } from './button.jsx';
+
 import { cn } from './utils.js';
 import { ScopedPortal } from './portal.jsx';
 
@@ -14,7 +16,9 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-export const DialogContent = React.forwardRef(function DialogContent({ className, children, size = 'md', showClose = true, closeDisabled = false, ...props }, ref) {
+export const DialogContent = React.forwardRef(function DialogContent({
+  className, children, size = 'md', placement = 'center', showClose = true, closeDisabled = false, ...props
+}, ref) {
   return (
     <DialogPrimitive.Portal>
       <ScopedPortal>
@@ -22,7 +26,10 @@ export const DialogContent = React.forwardRef(function DialogContent({ className
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] -translate-x-1/2 -translate-y-1/2 flex-col',
+          'fixed left-1/2 z-50 flex max-h-[85vh] -translate-x-1/2 flex-col',
+          // `placement="top"` is the palette's: centred horizontally, near the top; the default centres both
+          // ways. Tailwind v4 centres with `translate`, which composes with `transform`, so one pair only.
+          placement === 'top' ? 'top-[12vh] translate-y-0' : 'top-1/2 -translate-y-1/2',
           'rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-lg outline-none',
           size === 'sm' && 'w-[420px]', size === 'md' && 'w-[560px]', size === 'lg' && 'w-[720px]',
           className,
@@ -30,13 +37,18 @@ export const DialogContent = React.forwardRef(function DialogContent({ className
         {...props}
       >
         {children}
-        {showClose && <DialogPrimitive.Close
-          aria-label="Close dialog"
-          disabled={closeDisabled}
-          className="absolute right-3 top-3 grid size-6 place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45"
-        >
-          <X size={14} />
-        </DialogPrimitive.Close>}
+        {showClose && (
+          <DialogPrimitive.Close asChild disabled={closeDisabled}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Close dialog"
+              className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+            >
+              <X size={14} aria-hidden="true" />
+            </Button>
+          </DialogPrimitive.Close>
+        )}
         </DialogPrimitive.Content>
       </ScopedPortal>
     </DialogPrimitive.Portal>
