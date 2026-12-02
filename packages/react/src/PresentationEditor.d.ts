@@ -31,7 +31,7 @@ export type PresentationSurfaceReason =
   | 'loading' | 'no-slide' | 'not-canonical' | 'unsupported-format'
   | 'plugin-renderer' | 'inherited-appearance' | 'unsupported-content' | 'unresolved-appearance'
   | 'invalid-geometry' | 'unsupported-embedding'
-  | 'fonts-unavailable' | 'fonts-timeout' | 'canvas-unavailable'
+  | 'fonts-unavailable' | 'fonts-timeout' | 'images-unavailable' | 'canvas-unavailable'
   | 'load-failed' | 'render-failed';
 export type PresentationSurfaceOutcome = {
   requested: PresentationSurface;

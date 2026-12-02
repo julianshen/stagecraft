@@ -18,12 +18,20 @@ When `surface="konva"` is requested, `computeSurfaceDecision` evaluates eligibil
 - `unsupported-embedding` (ancestor CSS rotation, skew, perspective, reflection, or non-positive scale; observed dynamically via `MutationObserver`, `ResizeObserver`, `resize`, and `transitionend`/`transitioncancel`/`animationend`/`animationcancel`, cancelling active drags on fallback)
 - `inherited-appearance` (layout/master artwork, inherited background, authored layout mismatch, or theme object defaults; offers `Use a white background` when writable and caused by an inherited background)
 - `unresolved-appearance` (native/unauthored slide or object appearance)
-- `unsupported-content` (images, tables, charts, groups, bullets, unsupported styles)
+- `unsupported-content` (tables, charts, groups, bullets, and unsupported styles)
 - `invalid-geometry`
 - `load-failed`, `render-failed`
 - `loading`, `fonts-unavailable`, `fonts-timeout`, `canvas-unavailable`
 
 Users can toggle `Switch to standard view` / `Return to canvas view` per editor instance without persisting global preferences.
+
+### Picture activation (IMG-2a)
+
+The experimental canvas admits source-proved PPTX PNG and JPEG pictures whose frame, crop, flip flags, rotation, and image appearance are supported by the source proof. Intrinsic PNG transparency is preserved. The renderer consumes the proved descriptor and a decoded bitmap; it does not reinterpret Office XML or fetch an asset URL. The frame remains the selection and hit-test region. Flip gestures are not implemented in this tranche; imported flips are painted and retained through the existing document model.
+
+The editor provider owns one decoded-image cache for its editor/source pair. The cache resolves bytes only through that source's `getImage` method, downsamples and crops through `@stagecraft/renderer/canvas/imageCache`, and enforces a 256 MiB decoded-memory limit. On a first visit, the standard SVG surface stays visible until every picture is decoded; only then does the canvas replace it as one complete frame. A cache failure keeps the standard view and reports a generic load failure without exposing image bytes, names, or paths. A revisit can synchronously reuse a complete cached image set before paint, avoiding an SVG flash when those handles remain cached. Cache eviction or replacement requires a fresh readiness pass.
+
+Chromium still refuses non-1 EXIF orientation when the image decoder cannot guarantee orientation-neutral pixels; those slides remain on the standard view. Native PowerPoint verification and the 64-image performance acceptance are pending in IMG-2b; the picture-enabled canvas remains experimental opt-in.
 
 Native PPTX shrink text is painted from stored `fontScale`/`lnSpcReduction` values when source paragraph spacing is omitted or 100%, matching the previously shipped admission behavior. Font sizes snap to the nearest whole point with a 1 pt floor only when `fontScale < 100000`; absent scale and 100% preserve fractional sizes, correcting the canvas behavior shipped in #171. The measured PowerPoint 16.115 window used Calibri at 28 pt and 48 pt, source spacing 90%, 120%, and 150%, and reductions of 0, 10%, and 20%. Within those samples, the admitted effective-spacing values were 80% and 110–150%; the tested 70%, 90%, and 100% effective values fell back to SVG. For non-default source spacing, only effective 80% or 110–150% is admitted. Compatibility means omitted/100% source spacing with any stored reduction remains admitted if the effective value is finite and positive, including reductions that produce effective 70% or 90%; these combinations were not independently cleared by the parity evidence and remain a known mismatch. The 48 pt, effective-100% sample is +1.5 CSS px and is an accepted limitation. Default/100% source spacing with a 100% reduction (effective 0%) was admitted on master but now refuses because zero spacing cannot be rendered. Export fit selection uses the same snap rule (only when `fontScale < 100000`; absent/100% preserves fractional sizes) and subtractive line-spacing reduction; it writes the searched `fontScale` and `lnSpcReduction` values unchanged. Native canvas admission does not alter the source file.
 

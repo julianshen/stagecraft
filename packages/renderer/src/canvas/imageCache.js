@@ -154,14 +154,23 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
   };
 
   /** An entry of the same region whose bitmap is at least the size now needed. */
-  const reusableFor = (group, target) => {
+  const reusableFor = (group, target, { touchEntry = true } = {}) => {
     for (const key of groups.get(group) ?? []) {
       const entry = entries.get(key);
       if (!entry || entry.width < target.width || entry.height < target.height) continue;
-      touch(key, entry);
+      if (touchEntry) touch(key, entry);
       return { key, entry };
     }
     return null;
+  };
+
+  const lookupLive = (descriptor, sessionKey, { touchEntry = true, size = null } = {}) => {
+    if (!descriptor?.assetId) return null;
+    const source = size ?? sourceSizes.get(assetKey(sessionKey, descriptor.assetId));
+    if (!source) return null;
+    const region = imageDecodeRegion({ source, crop: descriptor.crop, frame: descriptor.frame });
+    const group = groupKey(sessionKey, descriptor.assetId, region.rect);
+    return { source, region, group, reusable: reusableFor(group, region.target, { touchEntry }) };
   };
 
   async function decodeOne(input, group, region, claim) {
@@ -216,6 +225,24 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
     }
   }
 
+  /**
+   * A synchronous hit-only lookup for a slide revisited after it was decoded. It never resolves
+   * bytes or decodes, and returns null unless every descriptor has a reusable live entry. The
+   * render path can pass touch:false to keep this read-only; effect/interaction callers promote hits
+   * in the LRU by default. Callers must consume returned handles before the next ensure() call.
+   */
+  function peek(descriptors, options = {}) {
+    if (disposed) return null;
+    const sessionKey = options.sessionKey ?? '';
+    const handles = new Map();
+    for (const descriptor of descriptors ?? []) {
+      const live = lookupLive(descriptor, sessionKey, { touchEntry: options.touch !== false });
+      if (!live?.reusable) return null;
+      handles.set(descriptor.id ?? descriptor.assetId, live.reusable.entry.bitmap);
+    }
+    return { status: 'ready', handles, diagnostics: [] };
+  }
+
   async function admit(descriptors, resolve, sessionKey, claimed) {
     const handles = new Map();
     const diagnostics = [];
@@ -256,9 +283,12 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       }
       // The crop is part of the decode identity: two pictures may share one asset with different
       // a:srcRect crops, and those must not alias each other.
-      const region = imageDecodeRegion({ source: size, crop: descriptor.crop, frame: descriptor.frame });
-      const group = groupKey(sessionKey, descriptor.assetId, region.rect);
-      const reusable = reusableFor(group, region.target);
+      const live = lookupLive(descriptor, sessionKey, { size });
+      if (!live) {
+        diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.sizeUnknown, objectId: descriptor.id });
+        continue;
+      }
+      const { region, group, reusable } = live;
       if (reusable) {
         handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);
         claim(reusable.key);
@@ -379,6 +409,7 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
 
   return {
     ensure,
+    peek,
     getStats() { return { entries: entries.size, bytes: totalBytes, limitBytes, disposed }; },
     dispose() {
       disposed = true;

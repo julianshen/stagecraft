@@ -6,12 +6,14 @@ declare const canonicalNodeBrand: unique symbol;
 export interface CanonicalNode {
  readonly [canonicalNodeBrand]: true;
  readonly id: string;
- readonly type: 'text' | 'shape';
+ readonly type: 'text' | 'shape' | 'image';
  readonly geometry: Readonly<NonNullable<DocumentObject['geometry']>>;
  /** CSS slide pixels, 9525 EMU/px; rotation in degrees about the frame center. */
  readonly frame: Readonly<{ x: number; y: number; width: number; height: number; rotation: number }>;
  /** Hit region stays the frame even when horizontal text spills outside it. */
  readonly hitShape: 'rect' | 'ellipse';
+ /** Present for proved PPTX pictures; paint uses the decoded handle from the source-scoped cache. */
+ readonly paint: { readonly image?: CanonicalImageNodeDescriptor; readonly shape?: string; readonly fill?: string | null; readonly text?: unknown };
  readonly textIds: readonly { readonly paragraphId: string; readonly runIds: readonly string[] }[];
 }
 export interface CanonicalScene {
@@ -38,6 +40,8 @@ export interface CanonicalImageNodeDescriptor {
   readonly crop: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
   readonly flipH: boolean;
   readonly flipV: boolean;
+  /** Source EXIF orientation; non-1 values remain refused by the browser decoder. */
+  readonly orientation: number;
   readonly alpha: number;
   readonly hitShape: 'rect';
 }

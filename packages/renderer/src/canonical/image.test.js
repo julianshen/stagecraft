@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from '@stagecraft/core/document';
-import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
+import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 import { imageNodeDescriptor } from './image.js';
 import { buildCanonicalScene } from './scene.js';
 
-const picture = (overrides = {}) => {
-  const object = {
-    id: 'pic-1',
-    type: 'image',
-    source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [2, 0] },
-    geometry: { x: 190500, y: 95250, width: 1905000, height: 952500, rotation: 0 },
-    image: { assetId: 'asset:rel:ppt/slides/slide1.xml:rId2', alt: 'A picture' },
-    extensions: {
-      pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 },
-    },
-    ...overrides,
-  };
-  return { ...object, extensions: { ...object.extensions, stagecraftNativeAppearance: nativeImageAppearanceProof(object) } };
-};
+const picture = (overrides = {}) => provedPicture('pic-1', 'asset:rel:ppt/slides/slide1.xml:rId2', {
+  source: { format: 'pptx', part: 'ppt/slides/slide1.xml', path: [2, 0] },
+  geometry: { x: 190500, y: 95250, width: 1905000, height: 952500, rotation: 0 },
+  image: { assetId: 'asset:rel:ppt/slides/slide1.xml:rId2', alt: 'A picture' },
+  ...overrides,
+});
 
 describe('canonical image descriptor', () => {
   it('describes a proved picture in scene units', () => {
@@ -39,9 +31,8 @@ describe('canonical image descriptor', () => {
   it('carries the crop as source fractions and the frame rotation and flips', () => {
     const object = picture({
       geometry: { x: 0, y: 0, width: 190500, height: 190500, rotation: 270 },
+      extensions: { pptxImage: { format: 'png', fill: 'stretch', effects: 'none', flipH: true, flipV: false, crop: { left: 10000, top: 20000, right: 30000, bottom: 40000 }, orientation: 1 } },
     });
-    object.extensions.pptxImage = { ...object.extensions.pptxImage, flipH: true, crop: { left: 10000, top: 20000, right: 30000, bottom: 40000 } };
-    object.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(object);
     const descriptor = imageNodeDescriptor(object);
     expect(descriptor.frame.rotation).toBe(270);
     expect(descriptor.flipH).toBe(true);
@@ -55,10 +46,10 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(unproved)).toBeNull();
     const stale = picture();
     stale.geometry.x += 9525;
+    expect(imageNodeDescriptor(stale)).toMatchObject({ frame: { x: 21 } });
+    stale.extensions.pptxImage.flipH = true;
     expect(imageNodeDescriptor(stale)).toBeNull();
-    const tiled = picture();
-    tiled.extensions.pptxImage.fill = 'tile';
-    tiled.extensions.stagecraftNativeAppearance = nativeImageAppearanceProof(tiled);
+    const tiled = picture({ extensions: { pptxImage: { format: 'png', fill: 'tile', effects: 'none', flipH: false, flipV: false, crop: { left: 0, top: 0, right: 0, bottom: 0 }, orientation: 1 } } });
     expect(imageNodeDescriptor(tiled)).toBeNull();
     expect(imageNodeDescriptor({ type: 'shape' })).toBeNull();
   });
@@ -75,13 +66,13 @@ describe('canonical image descriptor', () => {
     expect(imageNodeDescriptor(atEdge)).toBeTruthy();
   });
 
-  it('is not activated by the scene in IMG-1a', () => {
+  it('is admitted by the scene after image proof validation', () => {
     const document = createDocument({
       assets: [{ id: 'asset:rel:ppt/slides/slide1.xml:rId2', extensions: { stagecraftAuthored: true, contentType: 'image/png' } }],
       slides: [{ id: 's', extensions: { stagecraftAuthored: true }, objects: [picture()] }],
     });
     const result = buildCanonicalScene(document, 's');
-    expect(result.status).toBe('unsupported');
-    expect(result.diagnostics).toEqual([{ code: 'object-type', objectId: 'pic-1' }]);
+    expect(result.status).toBe('ready');
+    expect(result.scene.nodes[0]).toMatchObject({ id: 'pic-1', type: 'image', paint: { image: { assetId: 'asset:rel:ppt/slides/slide1.xml:rId2' } } });
   });
 });

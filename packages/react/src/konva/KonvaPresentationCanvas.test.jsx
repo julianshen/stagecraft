@@ -335,6 +335,7 @@ describe('KONVA-2b surface decision, fallback wording, and API boundary', () => 
     expect(surfaceMessageForReason('invalid-geometry')).toBe('Showing the standard view: an object on this slide has an invalid size or position.');
     expect(surfaceMessageForReason('fonts-unavailable')).toBe('Showing the standard view: the slide fonts did not load.');
     expect(surfaceMessageForReason('fonts-timeout')).toBe('Showing the standard view: the slide fonts did not load.');
+    expect(surfaceMessageForReason('images-unavailable')).toBe('Showing the standard view: one or more pictures could not be loaded for canvas view.');
     expect(surfaceMessageForReason('canvas-unavailable')).toBe('Showing the standard view: canvas view could not start.');
     expect(surfaceMessageForReason('load-failed')).toBe('Showing the standard view: canvas view could not start.');
     expect(surfaceMessageForReason('render-failed')).toBe('Showing the standard view: canvas view could not start.');

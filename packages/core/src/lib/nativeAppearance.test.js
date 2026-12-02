@@ -748,6 +748,9 @@ describe('native appearance proof helpers', () => {
 });
 
 describe('native image appearance proofs', () => {
+  const stableJson = value => Array.isArray(value) ? `[${value.map(stableJson).join(',')}]`
+    : value && typeof value === 'object' ? `{${Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`
+      : JSON.stringify(value);
   const imageObject = () => ({
     id: 'pic-1',
     type: 'image',
@@ -776,13 +779,24 @@ describe('native image appearance proofs', () => {
     expect(isNativeImageAppearanceValid(object)).toBe(true);
   });
 
-  it('binds the proof input to the geometry, asset and image appearance facts', () => {
+  it('accepts persisted v1 image proofs whose input included the unchanged geometry', () => {
+    const object = imageObject();
+    const legacyInput = JSON.parse(nativeImageAppearanceInput(object));
+    legacyInput.geometry = object.geometry;
+    const legacy = withProof(object);
+    legacy.extensions.stagecraftNativeAppearance.input = stableJson(legacyInput);
+    expect(isNativeImageAppearanceValid(legacy)).toBe(true);
+    const moved = structuredClone(legacy);
+    moved.geometry.x += 12700;
+    expect(isNativeImageAppearanceValid(moved)).toBe(false);
+    expect(isNativeImageAppearanceValid(withProof(object))).toBe(true);
+  });
+
+  it('binds the proof input to the asset and image appearance facts', () => {
     const object = imageObject();
     const input = nativeImageAppearanceInput(object);
     expect(nativeImageAppearanceInput(imageObject())).toBe(input);
     for (const mutate of [
-      item => { item.geometry.x += 1; },
-      item => { item.geometry.rotation = 90; },
       item => { item.image.assetId = 'asset:rId3'; },
       item => { item.extensions.pptxImage.orientation = 6; },
       item => { item.extensions.pptxImage.crop.left = 10000; },
@@ -794,9 +808,31 @@ describe('native image appearance proofs', () => {
     }
   });
 
+  it('keeps a picture proof valid across geometry edits while still binding its asset and appearance', () => {
+    const object = withProof();
+    const input = object.extensions.stagecraftNativeAppearance.input;
+    for (const change of [
+      item => { item.geometry.x += 12700; },
+      item => { item.geometry.width += 12700; },
+      item => { item.geometry.rotation = 90; },
+    ]) {
+      const edited = structuredClone(object);
+      change(edited);
+      expect(nativeImageAppearanceInput(edited)).toBe(input);
+      expect(isNativeImageAppearanceValid(edited)).toBe(true);
+    }
+
+    const changedAsset = structuredClone(object);
+    changedAsset.image.assetId = 'asset:rId3';
+    expect(isNativeImageAppearanceValid(changedAsset)).toBe(false);
+    const changedAppearance = structuredClone(object);
+    changedAppearance.extensions.pptxImage.flipH = true;
+    expect(isNativeImageAppearanceValid(changedAppearance)).toBe(false);
+  });
+
   it('rejects stale, partial and forged proofs', () => {
     const stale = withProof();
-    stale.geometry.x += 10;
+    stale.extensions.pptxImage.crop.left += 100;
     expect(isNativeImageAppearanceValid(stale)).toBe(false);
     const missing = imageObject();
     expect(isNativeImageAppearanceValid(missing)).toBe(false);

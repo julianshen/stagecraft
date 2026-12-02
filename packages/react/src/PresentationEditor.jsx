@@ -1,6 +1,7 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
 import { buildCanonicalScene, canonicalTextBodyFontFamilies, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
+import { useCanonicalImageCache, useCanonicalImageReadiness } from './useCanonicalImageReadiness.js';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -735,7 +736,7 @@ export function PresentationToolbar({
   </header>;
 }
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-function ImagePreview({ assetId, alt, source, isAuthored }) {
+function ImagePreview({ assetId, alt, source, isAuthored, appearance }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     if (!assetId || typeof source?.getImage !== 'function' || typeof URL?.createObjectURL !== 'function') {
@@ -761,6 +762,22 @@ function ImagePreview({ assetId, alt, source, isAuthored }) {
   if (!url) {
     return <span className="stagecraft-presentation-placeholder">Image: {alt || assetId}</span>;
   }
+  const crop = appearance?.crop;
+  const isNativeFit = appearance?.fill === 'stretch' && crop;
+  const left = isNativeFit ? crop.left / 100000 : 0;
+  const right = isNativeFit ? crop.right / 100000 : 0;
+  const top = isNativeFit ? crop.top / 100000 : 0;
+  const bottom = isNativeFit ? crop.bottom / 100000 : 0;
+  const width = 100 / Math.max(0.00001, 1 - left - right);
+  const height = 100 / Math.max(0.00001, 1 - top - bottom);
+  const proofCrop = isNativeFit ? <span className="stagecraft-presentation-image-crop">
+    <span className="stagecraft-presentation-image-crop-content" style={{
+      transform: `${appearance.flipH ? 'scaleX(-1)' : ''}${appearance.flipH && appearance.flipV ? ' ' : ''}${appearance.flipV ? 'scaleY(-1)' : ''}` || undefined,
+    }}><img className="stagecraft-presentation-image is-native-proofed" src={url} alt={alt || ''} style={{
+      left: `${-left * width}%`, top: `${-top * height}%`, width: `${width}%`, height: `${height}%`,
+    }} /></span>
+  </span> : null;
+  if (proofCrop) return proofCrop;
   return <img className={`stagecraft-presentation-image${isAuthored ? ' is-authored' : ''}`} src={url} alt={alt || ''} />;
 }
 
@@ -968,7 +985,7 @@ function Artwork({
                 : object.type === 'table' && object.table
                   ? <table className="stagecraft-presentation-table"><tbody>{object.table.rows.map(row => <tr key={row.id}>{row.cells.map(cell => <td key={cell.id}>{(cell.text?.paragraphs ?? []).map(p => <p key={p.id}>{p.runs.map(run => <span key={run.id} style={runStyle(run, scale)}>{run.text}</span>)}</p>)}</td>)}</tr>)}</tbody></table>
                   : object.type === 'image' && object.image
-                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} />
+                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} appearance={object.extensions?.stagecraftNativeAppearance ? object.extensions?.pptxImage : null} />
                     : object.type === 'chart' && object.chart
                       ? <PresentationChart chart={object.chart} />
                       : <span className="stagecraft-presentation-placeholder">Unsupported preview: {object.type}</span>}
@@ -1082,6 +1099,8 @@ export function PresentationCanvas({
     if (!wantsKonva || !ui.canonical || isOdpDoc || !ui.activeSlide) return null;
     return buildCanonicalScene(ui.snapshot.document, ui.activeSlide.id);
   }, [wantsKonva, ui.canonical, isOdpDoc, ui.snapshot.document, ui.activeSlide]);
+  const imageCache = useCanonicalImageCache(ui.editor, ui.source, wantsKonva);
+  const imageStateForScene = useCanonicalImageReadiness(sceneResult, imageCache, ui.source);
 
   const lastEmbeddingTransformRef = useRef(null);
   const checkEmbeddingTransform = rootEl => {
@@ -1238,13 +1257,15 @@ export function PresentationCanvas({
     return () => { cancelled = true; };
   }, [canAttemptKonva, sceneResult, sceneFontKey, ownerKey, fontRetrySeq, sceneFontSignature, fontAvailability]);
 
+  // Font readiness cannot affect a scene with no text nodes, so it must not delay image/shape canvas activation.
+  const sceneHasText = Boolean(sceneResult?.scene?.nodes.some(node => node.paint.text?.body));
   const sameOwnerFontsReady = fontState.owner === ownerKey
     && fontState.status === 'ready'
     && fontState.slideId === ui.activeSlide?.id
     && fontState.fontSignature === sceneFontSignature;
   const currentFontStatus = (fontState.owner === ownerKey && fontState.key === sceneFontKey)
     ? fontState.status
-    : (sameOwnerFontsReady ? 'ready' : 'loading');
+    : (sameOwnerFontsReady || !sceneHasText ? 'ready' : 'loading');
 
   useEffect(() => {
     if (!canAttemptKonva || !sceneResult?.scene) return undefined;
@@ -1271,6 +1292,7 @@ export function PresentationCanvas({
     plugins: ui.plugins,
     outerTransformUnsupported,
     sceneResult,
+    imageStatus: imageStateForScene.status,
     moduleLoaded: Boolean(KonvaShell),
     fontStatus: currentFontStatus,
     loadError: konvaLoadError,
@@ -1541,7 +1563,7 @@ export function PresentationCanvas({
   }, [konvaActive, svgOverride]);
   const showFallbackNotice = surface === 'konva' && !svgOverride && decision.status === 'fallback' && decision.reason;
   const fallbackDiagnostic = showFallbackNotice
-    ? surfaceDiagnosticForReason(decision.reason, sceneResult?.diagnostics)
+    ? surfaceDiagnosticForReason(decision.reason, decision.reason === 'images-unavailable' ? imageStateForScene.diagnostics : sceneResult?.diagnostics)
     : null;
   const canSetWhiteBg = decision.reason === 'inherited-appearance'
     && sceneResult?.diagnostics?.every(d => d.code === 'inherited-background')
@@ -1625,6 +1647,8 @@ export function PresentationCanvas({
     {!ui.canonical ? <p role="alert">PresentationEditor requires a canonical v1 document (schemaVersion 1, emu units).</p> : !ui.activeSlide ? <p>No slides. Add a slide to begin.</p> : konvaActive ? (
       <KonvaShell
         scene={sceneResult.scene}
+        imageHandles={imageStateForScene.handles}
+        imageEpoch={imageStateForScene.epoch}
         showRulers={showRulers}
         revision={ui.snapshot.revision}
         ownerKey={ownerKey}

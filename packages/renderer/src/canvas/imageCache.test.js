@@ -107,6 +107,27 @@ describe('image source size', () => {
 });
 
 describe('canonical image cache', () => {
+  it('peeks only fully cached handles for a synchronous revisit before another ensure', async () => {
+    const decode = decodeHook();
+    const resolve = vi.fn(resolver);
+    const cache = createCanonicalImageCache({ decode });
+    const image = descriptor({ frame: { x: 0, y: 0, width: 20, height: 10 } });
+    try {
+      expect(cache.peek([image], { sessionKey: 's' })).toBeNull();
+      const first = await cache.ensure([image], resolve, { sessionKey: 's' });
+      const calls = { resolve: resolve.mock.calls.length, decode: decode.mock.calls.length };
+      const moved = { ...image, frame: { ...image.frame, x: image.frame.x + 100 } };
+      const revisit = cache.peek([moved], { sessionKey: 's' });
+      expect(revisit).toMatchObject({ status: 'ready', diagnostics: [] });
+      expect(revisit.handles.get('pic-1')).toBe(first.handles.get('pic-1'));
+      expect(resolve).toHaveBeenCalledTimes(calls.resolve);
+      expect(decode).toHaveBeenCalledTimes(calls.decode);
+      expect(cache.peek([{ ...moved, frame: { ...moved.frame, width: 200 } }], { sessionKey: 's' })).toBeNull();
+    } finally {
+      cache.dispose();
+    }
+  });
+
   it('decodes the crop rectangle itself, not the whole picture', async () => {
     const decode = decodeHook();
     const cache = createCanonicalImageCache({ decode });
@@ -614,6 +635,39 @@ describe('canonical image cache', () => {
       const again = await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
       expect(again.handles.get('pic-1')).toBe(created[0]); // a was not re-decoded
       expect(created).toHaveLength(3);
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('does not promote render-only image probes in the LRU', async () => {
+    const cache = createCanonicalImageCache({ limitBytes: 2 * decodedImageBytes(10, 10), decode: decodeHook() });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], ten, { sessionKey: 's' });
+      const renderProbe = cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false });
+      expect(renderProbe?.status).toBe('ready');
+      await cache.ensure([descriptor({ assetId: 'c', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false })).toBeNull();
+      expect(cache.peek([descriptor({ assetId: 'b', frame })], { sessionKey: 's', touch: false })?.status).toBe('ready');
+    } finally {
+      cache.dispose();
+    }
+  });
+
+  it('promotes effect image peeks in the LRU by default', async () => {
+    const cache = createCanonicalImageCache({ limitBytes: 2 * decodedImageBytes(10, 10), decode: decodeHook() });
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const ten = sized(10, 10);
+    try {
+      await cache.ensure([descriptor({ assetId: 'a', frame })], ten, { sessionKey: 's' });
+      await cache.ensure([descriptor({ assetId: 'b', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's' })?.status).toBe('ready');
+      await cache.ensure([descriptor({ assetId: 'c', frame })], ten, { sessionKey: 's' });
+      expect(cache.peek([descriptor({ assetId: 'a', frame })], { sessionKey: 's', touch: false })?.status).toBe('ready');
+      expect(cache.peek([descriptor({ assetId: 'b', frame })], { sessionKey: 's', touch: false })).toBeNull();
     } finally {
       cache.dispose();
     }
