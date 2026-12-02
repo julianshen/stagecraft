@@ -375,6 +375,17 @@ export function nativeImageAppearanceInput(object) {
   });
 }
 
+// Version-1 proofs written before geometry was removed from this input remain readable. The legacy
+// form is rebuilt from the current frame, so it preserves old documents without admitting a stale
+// proof after a move or resize.
+const legacyNativeImageAppearanceInput = object => stableJson({
+  type: object.type,
+  source: sourceInput(object.source),
+  geometry: object.geometry,
+  image: { assetId: object.image?.assetId },
+  imageAppearance: object.extensions?.pptxImage,
+});
+
 /** The frame rule every canonical node shares: a safe-integer rectangle with a representable far edge. */
 export const validNativeGeometry = geometry => record(geometry)
   && ['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(geometry[key]))
@@ -414,7 +425,8 @@ export function isNativeImageAppearanceValid(object) {
   if (!validImageAppearance(appearance)) return false;
   if (!validNativeGeometry(object.geometry)) return false;
   if (!validProofHeader(proof, ['version', 'sourceFormat', 'appearanceResolved', 'input'])) return false;
-  return proof.input === nativeImageAppearanceInput(object);
+  return proof.input === nativeImageAppearanceInput(object)
+    || proof.input === legacyNativeImageAppearanceInput(object);
 }
 
 export function isNativeObjectAppearanceValid(object, context) {

@@ -126,6 +126,7 @@ export function exhaustiveSurfaceReason(reason: PresentationSurfaceReason): stri
     case 'unsupported-embedding':
     case 'fonts-unavailable':
     case 'fonts-timeout':
+    case 'images-unavailable':
     case 'canvas-unavailable':
     case 'load-failed':
     case 'render-failed':

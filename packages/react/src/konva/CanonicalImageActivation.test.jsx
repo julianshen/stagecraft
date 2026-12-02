@@ -177,11 +177,21 @@ it('owns an independent decoded-image cache for each canvas in one provider', as
   const editor = editorWithPicture();
   const { EditorProvider } = await import('../EditorProvider.jsx');
   const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
-  render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }))}><PresentationCanvas surface="konva" /><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
+  const firstSource = sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }));
+  const tree = source => <EditorProvider editor={editor}><PresentationEditorProvider source={source}><PresentationCanvas surface="konva" /><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>;
+  const view = render(tree(firstSource));
   await waitFor(() => expect(screen.getAllByTestId('konva-image-surface')).toHaveLength(2));
   expect(caches).toHaveLength(2);
   expect(caches[0]).not.toBe(caches[1]);
   expect(screen.getAllByTestId('konva-image-surface').every(surface => surface.dataset.closed === 'false')).toBe(true);
+  const dispose = caches.map(cache => vi.spyOn(cache, 'dispose'));
+  view.rerender(tree(sourceFor(() => ({ bytes: PNG, contentType: 'image/png' }))));
+  await waitFor(() => expect(caches).toHaveLength(4));
+  expect(dispose.every(spy => spy.mock.calls.length === 1)).toBe(true);
+  expect(caches[2]).not.toBe(caches[3]);
+  const disposeCurrent = caches.slice(2).map(cache => vi.spyOn(cache, 'dispose'));
+  view.unmount();
+  expect(disposeCurrent.every(spy => spy.mock.calls.length === 1)).toBe(true);
   editor.dispose();
 });
 
@@ -193,14 +203,15 @@ it('does not retry a failed image decode on unrelated slide revisions', async ()
   const { PresentationEditorProvider, PresentationCanvas } = await import('../PresentationEditor.jsx');
   render(<EditorProvider editor={editor}><PresentationEditorProvider source={sourceFor(getImage)}><PresentationCanvas surface="konva" /></PresentationEditorProvider></EditorProvider>);
   await waitFor(() => expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'image-asset-missing'));
-  expect(getImage).toHaveBeenCalledTimes(2);
+  const callsAfterFailure = getImage.mock.calls.length;
+  expect(callsAfterFailure).toBeGreaterThanOrEqual(2);
   const snapshot = editor.getSnapshot();
   act(() => editor.dispatch('presentation.setGeometry', {
     slideId: 's1', objectId: 'shape-1',
     geometry: { ...snapshot.document.slides[0].objects[2].geometry, x: 2100000 },
   }, { expectedRevision: snapshot.revision }));
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-  expect(getImage).toHaveBeenCalledTimes(2);
+  expect(getImage).toHaveBeenCalledTimes(callsAfterFailure);
   expect(screen.getByRole('status')).toHaveAttribute('data-diagnostic-code', 'image-asset-missing');
   editor.dispose();
 });

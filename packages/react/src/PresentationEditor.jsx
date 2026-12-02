@@ -1,8 +1,7 @@
 import { AUTHORED_TEXT_COLOR } from '@stagecraft/core/lib/authoredText.js';
 import { DEFAULT_TEXT_INSETS_EMU, createFontAvailability, getSharedFontAvailability, measureShrinkFits, measureResizeFits, resizeFallback, setSharedFontAvailability, waitForAutofitFonts } from '@stagecraft/renderer';
 import { buildCanonicalScene, canonicalTextBodyFontFamilies, waitForCanonicalFonts } from '@stagecraft/renderer/canonical';
-import { createCanonicalImageCache } from '@stagecraft/renderer/canvas/imageCache.js';
-import { useCanonicalImageReadiness } from './useCanonicalImageReadiness.js';
+import { useCanonicalImageCache, useCanonicalImageReadiness } from './useCanonicalImageReadiness.js';
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEditor, useEditorSnapshot } from './EditorProvider.jsx';
 import { runStyle, RunFormatControls, formatFontSlotDisplay } from './CanonicalEditorSurface.jsx';
@@ -129,7 +128,6 @@ export function PresentationEditorProvider({
   });
   const selectedRef = useRef(selected);
   const imageInsertContextRef = useRef(null);
-  const [imageCacheOwner, setImageCacheOwner] = useState(null);
   const [zoom, setZoomState] = useState(100),
     [error, setError] = useState(null),
     [exporting, setExporting] = useState(false),
@@ -157,11 +155,6 @@ export function PresentationEditorProvider({
       if (lifecycle.current === token) lifecycle.current = null;
     };
   }, [source, editor]);
-  useLayoutEffect(() => {
-    const cacheOwner = { editor, source, cache: createCanonicalImageCache() };
-    setImageCacheOwner(cacheOwner);
-    return () => cacheOwner.cache.dispose();
-  }, [editor, source]);
   const doc = snapshot.document;
   const canonical = doc?.schemaVersion === 1 && doc?.units === 'emu' && Array.isArray(doc.slides) && Number.isFinite(doc.size?.width) && doc.size.width > 0 && Number.isFinite(doc.size?.height) && doc.size.height > 0;
   const slides = canonical ? doc.slides : [];
@@ -592,7 +585,6 @@ export function PresentationEditorProvider({
     zoom,
     readOnly: locked,
     source,
-    imageCache: imageCacheOwner?.editor === editor && imageCacheOwner?.source === source ? imageCacheOwner.cache : null,
     canonical,
     error,
     exporting,
@@ -744,7 +736,7 @@ export function PresentationToolbar({
   </header>;
 }
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-function ImagePreview({ assetId, alt, source, isAuthored }) {
+function ImagePreview({ assetId, alt, source, isAuthored, appearance }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     if (!assetId || typeof source?.getImage !== 'function' || typeof URL?.createObjectURL !== 'function') {
@@ -770,6 +762,22 @@ function ImagePreview({ assetId, alt, source, isAuthored }) {
   if (!url) {
     return <span className="stagecraft-presentation-placeholder">Image: {alt || assetId}</span>;
   }
+  const crop = appearance?.crop;
+  const isNativeFit = appearance?.fill === 'stretch' && crop;
+  const left = isNativeFit ? crop.left / 100000 : 0;
+  const right = isNativeFit ? crop.right / 100000 : 0;
+  const top = isNativeFit ? crop.top / 100000 : 0;
+  const bottom = isNativeFit ? crop.bottom / 100000 : 0;
+  const width = 100 / Math.max(0.00001, 1 - left - right);
+  const height = 100 / Math.max(0.00001, 1 - top - bottom);
+  const proofCrop = isNativeFit ? <span className="stagecraft-presentation-image-crop" aria-hidden="true">
+    <span className="stagecraft-presentation-image-crop-content" style={{
+      transform: `${appearance.flipH ? 'scaleX(-1)' : ''}${appearance.flipH && appearance.flipV ? ' ' : ''}${appearance.flipV ? 'scaleY(-1)' : ''}` || undefined,
+    }}><img className="stagecraft-presentation-image is-native-proofed" src={url} alt={alt || ''} style={{
+      left: `${-left * width}%`, top: `${-top * height}%`, width: `${width}%`, height: `${height}%`,
+    }} /></span>
+  </span> : null;
+  if (proofCrop) return proofCrop;
   return <img className={`stagecraft-presentation-image${isAuthored ? ' is-authored' : ''}`} src={url} alt={alt || ''} />;
 }
 
@@ -977,7 +985,7 @@ function Artwork({
                 : object.type === 'table' && object.table
                   ? <table className="stagecraft-presentation-table"><tbody>{object.table.rows.map(row => <tr key={row.id}>{row.cells.map(cell => <td key={cell.id}>{(cell.text?.paragraphs ?? []).map(p => <p key={p.id}>{p.runs.map(run => <span key={run.id} style={runStyle(run, scale)}>{run.text}</span>)}</p>)}</td>)}</tr>)}</tbody></table>
                   : object.type === 'image' && object.image
-                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} />
+                    ? <ImagePreview assetId={object.image.assetId} alt={object.image.alt} source={editorCtx?.source} isAuthored={authored(object)} appearance={object.extensions?.stagecraftNativeAppearance ? object.extensions?.pptxImage : null} />
                     : object.type === 'chart' && object.chart
                       ? <PresentationChart chart={object.chart} />
                       : <span className="stagecraft-presentation-placeholder">Unsupported preview: {object.type}</span>}
@@ -1091,7 +1099,8 @@ export function PresentationCanvas({
     if (!wantsKonva || !ui.canonical || isOdpDoc || !ui.activeSlide) return null;
     return buildCanonicalScene(ui.snapshot.document, ui.activeSlide.id);
   }, [wantsKonva, ui.canonical, isOdpDoc, ui.snapshot.document, ui.activeSlide]);
-  const imageStateForScene = useCanonicalImageReadiness(sceneResult, ui.imageCache, ui.source);
+  const imageCache = useCanonicalImageCache(ui.editor, ui.source);
+  const imageStateForScene = useCanonicalImageReadiness(sceneResult, imageCache, ui.source);
 
   const lastEmbeddingTransformRef = useRef(null);
   const checkEmbeddingTransform = rootEl => {

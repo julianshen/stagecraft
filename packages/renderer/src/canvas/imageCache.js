@@ -284,6 +284,10 @@ export function createCanonicalImageCache({ limitBytes = IMAGE_CACHE_LIMIT_BYTES
       // The crop is part of the decode identity: two pictures may share one asset with different
       // a:srcRect crops, and those must not alias each other.
       const live = lookupLive(descriptor, sessionKey, { size });
+      if (!live) {
+        diagnostics.push({ code: IMAGE_DIAGNOSTIC_CODES.sizeUnknown, objectId: descriptor.id });
+        continue;
+      }
       const { region, group, reusable } = live;
       if (reusable) {
         handles.set(descriptor.id ?? descriptor.assetId, reusable.entry.bitmap);

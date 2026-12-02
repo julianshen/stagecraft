@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { IMAGE_DIAGNOSTIC_CODES } from '@stagecraft/renderer/canvas/imageCache.js';
+import { createCanonicalImageCache, IMAGE_DIAGNOSTIC_CODES } from '@stagecraft/renderer/canvas/imageCache.js';
 import { EMPTY_HANDLES } from './imageHandles.js';
 
 const nextImageState = (current, { scene, signature, cache, status, handles = EMPTY_HANDLES, diagnostics = [] }) => ({
@@ -19,17 +19,17 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
   const scene = sceneResult?.status === 'ready' ? sceneResult.scene : null;
   const sceneImages = useMemo(() => scene?.nodes.filter(node => node.type === 'image').map(node => node.paint.image) ?? [], [scene]);
   const signature = useMemo(() => sceneImages.length
-    ? JSON.stringify([scene.slideId, sceneImages.map(image => [image.id, image.assetId, image.crop, image.orientation])])
+    ? JSON.stringify([scene.slideId, sceneImages.map(image => [image.id, image.assetId, image.crop, image.orientation, image.frame?.width, image.frame?.height])])
     : null, [scene, sceneImages]);
   const [imageState, setImageState] = useState(() => ({
     scene: null, signature: null, cache: null, status: 'ready', handles: EMPTY_HANDLES, diagnostics: [], epoch: 0,
   }));
   const warmCacheRef = useRef(cache);
   const warmedSlidesRef = useRef(new Map());
+  const failedEnsureRef = useRef(null);
   const currentStateMatches = imageState.cache === cache && imageState.signature === signature;
   const alreadyReady = currentStateMatches && imageState.status === 'ready';
-  const warmSignature = warmCacheRef.current === cache ? warmedSlidesRef.current.get(scene?.slideId) : null;
-  const cached = sceneImages.length && !alreadyReady && warmSignature === signature
+  const cached = sceneImages.length && !alreadyReady
     ? cache?.peek(sceneImages, { sessionKey: 'presentation', touch: false })
     : null;
   const cachedReady = cached?.status === 'ready';
@@ -37,14 +37,19 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
     ? { status: 'ready', handles: EMPTY_HANDLES, diagnostics: [], epoch: imageState.epoch }
     : cachedReady
       ? { status: 'ready', handles: cached.handles, diagnostics: [], epoch: imageState.epoch }
-      : currentStateMatches
+      : imageState.cache === cache && imageState.scene?.slideId === scene?.slideId && imageState.status === 'ready'
+        ? { status: 'ready', handles: imageState.handles, diagnostics: [], epoch: imageState.epoch }
+        : currentStateMatches
         ? imageState
         : { status: 'loading', handles: EMPTY_HANDLES, diagnostics: [], epoch: imageState.epoch };
 
+  // The render peek is non-touching; promoting/ensuring here completes before the browser paints,
+  // so Konva never receives a handle that another cache operation has already retired.
   useLayoutEffect(() => {
     if (warmCacheRef.current !== cache) {
       warmCacheRef.current = cache;
       warmedSlidesRef.current.clear();
+      failedEnsureRef.current = null;
     }
     if (!sceneImages.length || !scene) {
       setImageState(current => nextImageState(current, {
@@ -53,9 +58,6 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
       return undefined;
     }
     if (!cache) {
-      setImageState(current => nextImageState(current, {
-        scene, signature, cache, status: 'failed', diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.disposed }],
-      }));
       return undefined;
     }
 
@@ -64,42 +66,65 @@ export function useCanonicalImageReadiness(sceneResult, cache, source) {
     if (live?.status === 'ready') {
       const promoted = cache.peek(sceneImages, { sessionKey: 'presentation' });
       warmedSlidesRef.current.set(scene.slideId, signature);
+      failedEnsureRef.current = null;
       setImageState(current => current.cache === cache && current.signature === signature && current.status === 'ready'
         ? current
         : nextImageState(current, { scene, signature, cache, status: 'ready', handles: promoted.handles }));
       return undefined;
     }
 
+    if (failedEnsureRef.current?.cache === cache && failedEnsureRef.current?.source === source
+      && failedEnsureRef.current?.signature === signature) return undefined;
     warmedSlidesRef.current.delete(scene.slideId);
     let cancelled = false;
     if (typeof source?.getImage !== 'function') {
+      failedEnsureRef.current = { cache, source, signature };
       setImageState(current => nextImageState(current, {
         scene, signature, cache, status: 'failed', diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.assetMissing }],
       }));
       return undefined;
     }
-    setImageState(current => current.cache === cache && current.signature === signature && current.status === 'loading'
-      ? current
-      : nextImageState(current, { scene, signature, cache, status: 'loading' }));
+    setImageState(current => current.cache === cache && current.scene?.slideId === scene.slideId
+      && current.status === 'ready'
+      ? { ...current, scene, signature }
+      : current.cache === cache && current.signature === signature && current.status === 'loading'
+        ? current
+        : nextImageState(current, { scene, signature, cache, status: 'loading' }));
     cache.ensure(sceneImages, assetId => source.getImage(assetId), { sessionKey: 'presentation' })
       .then(result => {
         if (cancelled) return;
         if (result.status !== 'ready' || result.diagnostics.length) {
+          failedEnsureRef.current = { cache, source, signature };
           setImageState(current => nextImageState(current, {
             scene, signature, cache, status: 'failed', diagnostics: result.diagnostics,
           }));
           return;
         }
+        failedEnsureRef.current = null;
         warmedSlidesRef.current.set(scene.slideId, signature);
         setImageState(current => nextImageState(current, { scene, signature, cache, status: 'ready', handles: result.handles }));
       })
       .catch(() => {
-        if (!cancelled) setImageState(current => nextImageState(current, {
-          scene, signature, cache, status: 'failed', diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed }],
-        }));
+        if (!cancelled) {
+          failedEnsureRef.current = { cache, source, signature };
+          setImageState(current => nextImageState(current, {
+            scene, signature, cache, status: 'failed', diagnostics: [{ code: IMAGE_DIAGNOSTIC_CODES.decodeFailed }],
+          }));
+        }
       });
     return () => { cancelled = true; };
   }, [scene, signature, cache, source, sceneImages]);
 
   return stateForScene;
+}
+
+/** A decoded-image cache belongs to one canvas instance and one source session. */
+export function useCanonicalImageCache(editor, source) {
+  const [owner, setOwner] = useState(null);
+  useLayoutEffect(() => {
+    const next = { editor, source, cache: createCanonicalImageCache() };
+    setOwner(next);
+    return () => next.cache.dispose();
+  }, [editor, source]);
+  return owner?.editor === editor && owner?.source === source ? owner.cache : null;
 }
