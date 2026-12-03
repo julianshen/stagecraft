@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
@@ -131,6 +131,24 @@ describe.each(menuCases)('$name keyboard menu', ({ name, render: renderMenu, fir
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(trigger).toHaveFocus();
   });
+});
+
+it.each(['scroll', 'resize'])('does not refocus the first menu item when %s repositions an open popover', async eventType => {
+  const user = userEvent.setup();
+  const { container } = render(<div className="stagecraft-editor" data-theme="light"><ComponentMenu onPick={vi.fn()} /></div>);
+  const trigger = container.querySelector('button[aria-haspopup="menu"]');
+  await user.tab();
+  await user.keyboard('{Enter}');
+  await screen.findByRole('menu', { name: 'Components' });
+  const first = screen.getByRole('menuitem', { name: /Agenda/ });
+  const second = screen.getByRole('menuitem', { name: /Text/ });
+  await waitFor(() => expect(first).toHaveFocus());
+
+  await user.keyboard('{ArrowDown}');
+  expect(second).toHaveFocus();
+  act(() => { window.dispatchEvent(new Event(eventType)); });
+  await waitFor(() => expect(second).toHaveFocus());
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
 });
 
 describe('table size picker keyboard grid', () => {

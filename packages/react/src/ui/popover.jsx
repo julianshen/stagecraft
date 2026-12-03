@@ -76,6 +76,7 @@ export const PopoverAnchor = ({ children }) => children;
 export const PopoverContent = React.forwardRef(function PopoverContent({ className, align = 'start', sideOffset = 4, style, children, ...props }, ref) {
   const context = useContext(PopoverContext);
   const localRef = useRef(null);
+  const hasFocusedOnOpenRef = useRef(false);
   const [position, setPosition] = useState(null);
 
   const setRefs = node => {
@@ -85,7 +86,11 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
   };
 
   useLayoutEffect(() => {
-    if (!context?.open || !context.mode || !position) return;
+    if (!context?.open) {
+      hasFocusedOnOpenRef.current = false;
+      return;
+    }
+    if (!context.mode || !position || hasFocusedOnOpenRef.current) return;
     const content = localRef.current;
     const selected = context.mode === 'menu'
       ? content?.querySelector('[role="menuitemradio"][aria-checked="true"]')
@@ -93,7 +98,11 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
     const first = context.mode === 'menu'
       ? content?.querySelector('[role="menuitem"], [role="menuitemradio"]')
       : content?.querySelector('[role="gridcell"]');
-    (selected ?? first)?.focus({ preventScroll: true });
+    const target = selected ?? first;
+    if (target) {
+      target.focus({ preventScroll: true });
+      hasFocusedOnOpenRef.current = true;
+    }
   }, [context?.mode, context?.open, position]);
 
   const onKeyDown = event => {
