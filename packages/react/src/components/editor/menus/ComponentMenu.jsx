@@ -35,7 +35,7 @@ export default function ComponentMenu({ onPick }) {
       <PopoverTrigger asChild>
         <IconButton name="component" title="Components" active={open} aria-haspopup="menu" aria-expanded={open} />
       </PopoverTrigger>
-      <PopoverContent className="menu-pop w-[264px]">
+      <PopoverContent className="menu-pop max-h-[70vh] w-[264px] overflow-y-auto">
         <div className="px-2 pb-1 pt-1 text-[13px] font-semibold text-foreground">Insert component</div>
         {COMPONENT_GROUPS.map(group => (
           <div key={group.group} className="cmp-group">

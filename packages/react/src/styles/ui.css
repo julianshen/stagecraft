@@ -312,6 +312,9 @@
 .stagecraft-editor .h-px, .stagecraft-presentation .h-px {
     height: 1px;
   }
+.stagecraft-editor .max-h-\[70vh\], .stagecraft-presentation .max-h-\[70vh\] {
+    max-height: 70vh;
+  }
 .stagecraft-editor .max-h-\[85vh\], .stagecraft-presentation .max-h-\[85vh\] {
     max-height: 85vh;
   }

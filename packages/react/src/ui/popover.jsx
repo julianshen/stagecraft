@@ -100,7 +100,7 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
       : content?.querySelector('[role="gridcell"]');
     const target = selected ?? first;
     if (target) {
-      target.focus({ preventScroll: true });
+      target.focus();
       hasFocusedOnOpenRef.current = true;
     }
   }, [context?.mode, context?.open, position]);
@@ -131,7 +131,7 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
         return;
       } else return;
       event.preventDefault();
-      items[next]?.focus({ preventScroll: true });
+      items[next]?.focus();
     }
   };
 

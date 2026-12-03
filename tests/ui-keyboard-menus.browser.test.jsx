@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { page } from 'vitest/browser';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -149,6 +150,30 @@ it.each(['scroll', 'resize'])('does not refocus the first menu item when %s repo
   act(() => { window.dispatchEvent(new Event(eventType)); });
   await waitFor(() => expect(second).toHaveFocus());
   expect(trigger).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('keeps the last component choice reachable in a short viewport', async () => {
+  const user = userEvent.setup();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  await act(async () => { await page.viewport(width, 220); });
+  try {
+    const { container } = render(<div className="stagecraft-editor" data-theme="light"><ComponentMenu onPick={vi.fn()} /></div>);
+    const trigger = container.querySelector('button[aria-haspopup="menu"]');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Components' });
+    expect(menu.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1);
+    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+
+    await user.keyboard('{End}');
+    const last = screen.getByRole('menuitem', { name: /Risks/ });
+    expect(last).toHaveFocus();
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(menu.getBoundingClientRect().bottom + 1);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  } finally {
+    await act(async () => { await page.viewport(width, height); });
+  }
 });
 
 describe('table size picker keyboard grid', () => {
