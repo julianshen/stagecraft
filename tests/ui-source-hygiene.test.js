@@ -24,6 +24,8 @@ const walk = dir => readdirSync(dir).flatMap(entry => {
 });
 
 const files = SOURCE_DIRS.flatMap(dir => walk(path.join(ROOT, dir)));
+// The JSX-text rule covers every component the app renders, not just the chrome trees the other rules scope to.
+const jsxFiles = ['packages/react/src', 'apps/playground/src'].flatMap(dir => walk(path.join(ROOT, dir)));
 const relative = file => path.relative(ROOT, file);
 
 describe('icons', () => {
@@ -84,6 +86,27 @@ describe('logging', () => {
         if (/console\.(log|debug)\s*\(/.test(line) && !line.trim().startsWith('//')) {
           offenders.push(`${relative(file)}:${index + 1}`);
         }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('JSX text', () => {
+  it('never starts with a one-line block comment', () => {
+    // A `/* … */` written straight into JSX is *text*: the command palette shipped with its own source comment
+    // printed across the top of the panel. This catches the shape that leaked — a single-line block comment
+    // opening at the start of a line outside braces. A module's `/** … */` doc block opens with two stars and
+    // closes on a later line, so it is not this shape; produced comments in a JS block (`/* … */` in code) are
+    // legitimate and rare enough to allowlist if they ever appear.
+    const offenders = [];
+    for (const file of jsxFiles.filter(f => /\.(jsx|tsx)$/.test(f))) {
+      const text = readFileSync(file, 'utf8');
+      for (const [index, line] of text.split('\n').entries()) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('/*') || trimmed.startsWith('/**') || trimmed.startsWith('{/*')) continue;
+        if (!trimmed.includes('*/')) continue;
+        offenders.push(`${relative(file)}:${index + 1}: ${trimmed.slice(0, 60)}`);
       }
     }
     expect(offenders).toEqual([]);
