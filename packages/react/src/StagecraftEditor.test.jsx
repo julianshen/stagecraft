@@ -35,7 +35,8 @@ describe('StagecraftEditor', () => {
     const root = container.querySelector('.stagecraft-editor');
     expect(root).not.toBeNull();
     expect(root.getAttribute('data-theme')).toBe('light');
-    expect(root.getAttribute('data-density')).toBe('comfortable');
+    // The base scale is called `default`; `comfortable` was an alias that never existed in CSS.
+    expect(root.getAttribute('data-density')).toBe('default');
     expect(root.getAttribute('tabindex')).toBe('-1');
     expect(root.style.getPropertyValue('--accent')).toBeTruthy();
     expect(document.documentElement.getAttribute('data-theme')).toBe(prevTheme);

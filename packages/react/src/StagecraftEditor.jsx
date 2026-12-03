@@ -3,6 +3,7 @@ import Editor from './components/editor/Editor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { useDeckHistory } from './hooks/useDeckHistory.js';
 import { accentTokens } from './lib/accentTokens.js';
+import { normalizeDensity } from './lib/density.js';
 import { EditorScopeProvider } from './ui/scope.jsx';
 
 /**
@@ -17,7 +18,7 @@ export function StagecraftEditor({
   onDeckChange,
   theme = 'light',
   accent = 'indigo',
-  density = 'comfortable',
+  density = 'default',
   layoutVariant = 'default',
   onPresent,
   onOpenExport,
@@ -55,7 +56,7 @@ export function StagecraftEditor({
       }}
       className={['stagecraft-editor', className].filter(Boolean).join(' ')}
       data-theme={theme}
-      data-density={density}
+      data-density={normalizeDensity(density)}
       style={{
         ...accentTokens(accent, theme),
         ...style,
