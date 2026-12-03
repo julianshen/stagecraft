@@ -10,6 +10,8 @@ import { cleanup, render } from '@testing-library/react';
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
+import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss]) {
@@ -64,5 +66,54 @@ describe('app shell geometry', () => {
     // so assert it is a real box rather than a fixed pixel count.
     expect(dot.getBoundingClientRect().width).toBeGreaterThan(1);
     expect(getComputedStyle(dot).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  });
+});
+
+// (1) The toolbar's groups are separated by a real divider; the row is the only place the old `.toolbar
+// .group::after` rule is remembered.
+describe('toolbar group dividers', () => {
+  it('draws one between groups and none before the right-hand group', () => {
+    const { container } = render(
+      <div className="app stagecraft-editor" data-theme="light" style={{ display: 'flex', flexDirection: 'column' }}>
+        <StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />
+      </div>,
+    );
+    const toolbar = container.querySelector('.toolbar');
+    expect(toolbar).toBeTruthy();
+    const dividers = [...toolbar.querySelectorAll('[data-group-divider]')];
+    expect(dividers.length).toBeGreaterThanOrEqual(3);
+    const groupCount = toolbar.querySelectorAll('.group').length;
+    // One fewer divider than groups: the last group asks for none.
+    expect(dividers.length).toBe(groupCount - 1);
+    const box = dividers[0].getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(8);
+    expect(box.width).toBeLessThanOrEqual(2);
+  });
+});
+
+// (2) The select-style triggers put their icon and label on one line: each is a flex row with a gap. A stacked
+// icon is what the verifier saw.
+describe('select-style triggers', () => {
+  it('centre each icon and label on the same line', async () => {
+    const { container } = render(
+      <div className="app stagecraft-editor" data-theme="light" style={{ display: 'flex', flexDirection: 'column' }}>
+        <StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />
+      </div>,
+    );
+    const triggers = [...container.querySelectorAll('.toolbar .select, .toolbar .shape-trigger')];
+    expect(triggers.length).toBeGreaterThanOrEqual(2);
+    for (const trigger of triggers) {
+      // `inline-flex` or `flex` both lay the trigger out as a row; what matters is the row behaviour below.
+      expect(getComputedStyle(trigger).display).toMatch(/^(inline-)?flex$/);
+      expect(getComputedStyle(trigger).flexDirection).toBe('row');
+      expect(getComputedStyle(trigger).alignItems).toBe('center');
+      const label = trigger.querySelector('.tb-select-value') ?? trigger.querySelector('svg:last-of-type');
+      const icon = trigger.querySelector('svg');
+      if (!label || !icon) continue;
+      const a = icon.getBoundingClientRect();
+      const b = label.getBoundingClientRect();
+      // Vertical centres within 1px — the verifier's measure.
+      expect(Math.abs((a.top + a.height / 2) - (b.top + b.height / 2))).toBeLessThanOrEqual(1);
+    }
   });
 });

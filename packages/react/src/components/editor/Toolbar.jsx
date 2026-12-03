@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Button, IconButton } from '../ui/Primitives.jsx';
+import { Separator } from '../../ui/separator.jsx';
 import { cn } from '../../ui/utils.js';
 import ShapeMenu from './menus/ShapeMenu.jsx';
 import ComponentMenu from './menus/ComponentMenu.jsx';
@@ -18,8 +19,13 @@ import { TIPS } from './SlideEditor.jsx';
  * primitives, and every class the tests and the host rely on (`toolbar`, `group`, `spacer`,
  * `no-divider`) stays on the element as a hook. The legacy `.toolbar` rules in main.css are gone.
  */
-function Group({ children, className }) {
-  return <div className={cn('group flex items-center gap-0.5', className)}>{children}</div>;
+function Group({ children, className, divider = true }) {
+  return (
+    <>
+      <div className={cn('group flex items-center gap-0.5', className)}>{children}</div>
+      {divider && <Separator orientation="vertical" className="mx-0.5" style={{ height: 'calc(var(--toolbar-h) - 14px)' }} data-group-divider="" />}
+    </>
+  );
 }
 
 export default function Toolbar({
@@ -103,7 +109,7 @@ export default function Toolbar({
 
       <div className="spacer flex-1" />
 
-      <Group className="no-divider" >
+      <Group className="no-divider" divider={false}>
         {callbacks.onComment && (
           <Button variant="ghost" icon="comment-dot" onClick={callbacks.onComment}>
             Comments
