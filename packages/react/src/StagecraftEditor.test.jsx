@@ -184,3 +184,25 @@ describe('StagecraftEditor', () => {
   });
 
 });
+
+describe('density vocabulary', () => {
+  it('normalises the legacy alias at the root and for the editor', () => {
+    const { container } = render(<StagecraftEditor density="comfortable" />);
+    const root = container.querySelector('.stagecraft-editor');
+    // `comfortable` never existed in CSS; it renders the base scale, so the attribute says so.
+    expect(root.getAttribute('data-density')).toBe('default');
+  });
+
+  it('normalises anything unknown the same way', () => {
+    const { container } = render(<StagecraftEditor density="spacious" />);
+    expect(container.querySelector('.stagecraft-editor').getAttribute('data-density')).toBe('default');
+  });
+
+  it('passes the scales CSS actually styles through untouched', () => {
+    for (const value of ['compact', 'cozy']) {
+      const { container, unmount } = render(<StagecraftEditor density={value} />);
+      expect(container.querySelector('.stagecraft-editor').getAttribute('data-density')).toBe(value);
+      unmount();
+    }
+  });
+});

@@ -67,7 +67,7 @@ export function StagecraftEditor({
         onDeckChange={handleDeckChange}
         accent={accent}
         layoutVariant={layoutVariant}
-        density={density}
+        density={normalizeDensity(density)}
         onPresent={onPresent}
         onOpenExport={onOpenExport}
         onUndo={isControlled ? onUndo : (onUndo ?? history.undo)}

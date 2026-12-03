@@ -33,7 +33,7 @@ export interface LegacyEditorProps<Deck = Record<string, unknown>> {
   onDeckChange: (updater: DeckUpdater<Deck>) => void;
   accent?: string;
   layoutVariant?: string;
-  density?: string;
+  density?: Density;
   onPresent?: () => void;
   onOpenExport?: () => void;
   onUndo?: () => void;
@@ -70,7 +70,7 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
   keysEnabled?: boolean;
   keyboardScope?: 'focus' | 'window';
   renderAIDrawer?: EditorSurfaceProps['renderAIDrawer'];
-  theme?: { accent?: string; density?: string };
+  theme?: { accent?: string; density?: Density };
 }
 
 export function SlideEditor<Deck = Record<string, unknown>>(props: SlideEditorProps<Deck>): ReactElement;
