@@ -196,6 +196,9 @@
       max-width: 96rem;
     }
   }
+.stagecraft-editor .mx-0\.5, .stagecraft-presentation .mx-0\.5 {
+    margin-inline: calc(var(--spacing) * 0.5);
+  }
 .stagecraft-editor .my-1, .stagecraft-presentation .my-1 {
     margin-block: var(--spacing);
   }
@@ -1144,9 +1147,6 @@
   }
 .stagecraft-editor .right-\[3px\] {
     right: 3px;
-  }
-.stagecraft-editor .mx-0\.5 {
-    margin-inline: calc(var(--spacing) * 0.5);
   }
 .stagecraft-editor .mr-1\.5 {
     margin-right: calc(var(--spacing) * 1.5);
