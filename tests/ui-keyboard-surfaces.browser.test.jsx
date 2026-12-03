@@ -197,5 +197,41 @@ describe('keyboard reachability on the Files and template surfaces', () => {
     await user.keyboard('{Home}');
     expect(screen.getByRole('button', { name: 'Slide 1' })).toHaveFocus();
   });
+
+  it('roves only among expanded-section slides after the current section collapses', async () => {
+    const user = userEvent.setup();
+    const flat = [
+      { id: 'slide-1', elements: [] },
+      { id: 'slide-2', elements: [] },
+      { id: 'slide-3', elements: [] },
+      { id: 'slide-4', elements: [] },
+    ];
+    render(<div className="stagecraft-editor" data-theme="light"><ThumbsPane
+      flat={flat}
+      sections={[
+        { id: 'section-1', name: 'Section 1', slides: ['slide-1', 'slide-2'] },
+        { id: 'section-2', name: 'Section 2', slides: ['slide-3', 'slide-4'] },
+      ]}
+      curId="slide-2"
+      onPick={() => {}}
+      renderSlide={slide => <div>{slide.id}</div>}
+    /></div>);
+
+    await user.click(document.querySelector('button[data-section-id="section-1"]'));
+    expect(screen.queryByRole('button', { name: 'Slide 2' })).toBeNull();
+    const firstVisible = screen.getByRole('button', { name: 'Slide 3' });
+    await waitFor(() => expect(firstVisible).toHaveAttribute('tabindex', '0'));
+
+    screen.getByRole('button', { name: /Rename: Section 2/ }).focus();
+    await user.tab();
+    await user.tab();
+    expect(firstVisible).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(firstVisible).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('button', { name: 'Slide 4' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(firstVisible).toHaveFocus();
+  });
 });
 

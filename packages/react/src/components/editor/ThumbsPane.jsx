@@ -82,9 +82,12 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
   const [collapsed, setCollapsed] = useState(new Set());
   const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
   const idxById = new Map(flat.map((slide, index) => [slide.id, index]));
-  const rovingTarget = idxById.has(rovingId)
+  const visibleSlideIds = sections.flatMap(section => collapsed.has(section.id) ? [] : section.slides)
+    .filter(id => idxById.has(id));
+  const visibleSlideIdSet = new Set(visibleSlideIds);
+  const rovingTarget = visibleSlideIdSet.has(rovingId)
     ? rovingId
-    : idxById.has(curId) ? curId : flat[0]?.id;
+    : visibleSlideIdSet.has(curId) ? curId : visibleSlideIds[0];
   useEffect(() => {
     if (rovingId !== rovingTarget) setRovingId(rovingTarget);
   }, [rovingId, rovingTarget]);
