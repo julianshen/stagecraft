@@ -95,7 +95,11 @@ describe('sorter geometry', () => {
     await waitFor(() => expect(getComputedStyle(card).borderTopColor).toBe(getComputedStyle(accent).borderTopColor));
     const style = getComputedStyle(card);
     expect(style.transform).toBe('none');
-    expect(style.boxShadow).not.toBe('none'); // the wash ring is painted
+    // The wash ring main.css drew (`0 0 0 2px var(--accent-wash)`), in the colour it resolves to.
+    accent.style.boxShadow = '0 0 0 2px var(--accent-wash)';
+    const ring = getComputedStyle(accent).boxShadow;
+    expect(style.boxShadow).toContain(ring.slice(0, ring.indexOf(')') + 1));
+    expect(style.boxShadow).toContain('0px 0px 0px 2px');
     accent.remove();
   });
 
