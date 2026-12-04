@@ -227,7 +227,8 @@ describe('theme switching', () => {
     }
   });
 
-  it('fills the viewport without whole-page scroll when a deck is loaded and an object is selected', async () => {
+  it('fills the viewport without whole-page scroll at 1280x800 and keeps the inspector reachable at 414x896', async () => {
+    await page.viewport(1280, 800);
     const { container, unmount } = render(<SourceWorkspace />);
     try {
       fireEvent.click(screen.getByRole('button', { name: 'New PPTX' }));
@@ -240,6 +241,18 @@ describe('theme switching', () => {
         expect(screen.getByText('Object properties')).toBeInTheDocument();
       });
       expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+
+      await page.viewport(414, 896);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const workspace = container.querySelector('.stagecraft-source-workspace');
+      const inspector = container.querySelector('.stagecraft-presentation-attributes');
+      expect(workspace).toBeTruthy();
+      expect(inspector).toBeTruthy();
+      expect(styleOf(workspace).overflowY).not.toBe('hidden');
+      inspector.scrollIntoView({ block: 'end' });
+      const rect = inspector.getBoundingClientRect();
+      expect(rect.height).toBeGreaterThan(0);
+      expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
     } finally {
       unmount();
     }

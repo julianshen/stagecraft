@@ -92,3 +92,15 @@
   outline: 2px solid var(--sc-ring);
   outline-offset: 2px;
 }
+@media (max-width: 800px) {
+  .stagecraft-source-workspace.stagecraft-presentation {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+  }
+  .stagecraft-source-workspace > section:not(.source-empty),
+  .stagecraft-source-workspace > section:not(.source-empty) > .stagecraft-presentation,
+  .stagecraft-source-workspace .stagecraft-presentation-workspace {
+    flex: none;
+  }
+}
