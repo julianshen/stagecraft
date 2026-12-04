@@ -231,6 +231,7 @@ once, in that fallback, and the dark presentation block overrides only the colou
 | `--sc-accent` | `--bg-3` | hover surface (shadcn's meaning; **not** our brand accent) |
 | `--sc-accent-wash` | `--accent-wash` | selected rows (checked/selected only) |
 | `--sc-accent-foreground` | `--ink` | text on hover |
+| `--sc-scrim` | literal — no Stagecraft token | dialog scrim: black at 45% in **both** themes, because a foreground-tinted scrim reads as a grey wash in dark |
 | `--sc-destructive` | `--danger` | destructive action (fills) |
 | `--sc-destructive-foreground` | `--accent-ink` | text on a destructive fill |
 | `--sc-destructive-text` | `--danger-text` | destructive *text* — the fill colour is 4.17:1 on `--bg`, this is 5.15:1 |
