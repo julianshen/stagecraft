@@ -17,7 +17,7 @@ export default function SorterOutline({ deck, flat, active, setActive, onOpenSli
                 || s.subtitle
                 || '—';
               return (
-                <div key={sid} className="outline-section mb-2.5 grid cursor-pointer grid-cols-[56px_1fr_120px] items-start gap-3.5 rounded-md border border-border bg-card p-3 transition-[border-color] hover:border-input" onClick={() => onOpenSlide(idx)}>
+                <div key={sid} className="outline-section mb-2.5 grid cursor-pointer grid-cols-[56px_1fr_120px] items-start gap-3.5 rounded-md border border-border bg-card px-3.5 py-3 transition-[border-color] hover:border-input" onClick={() => onOpenSlide(idx)}>
                   <div className="num font-mono text-[11px] text-muted-foreground">{String(idx + 1).padStart(2, '0')}</div>
                   <div>
                     <div className="ol-title mb-1 text-[15px] font-semibold tracking-[-0.01em]">{s.title || s.subtitle || '(untitled)'}</div>

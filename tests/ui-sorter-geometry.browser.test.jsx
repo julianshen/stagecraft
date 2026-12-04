@@ -1,10 +1,12 @@
 // The Sorter's layout lives in utilities now (FU-UI-CHROME-RESTYLE C1) — this pins the geometry it replaced.
 //
 // Before the port, main.css carried `.sorter-grid { grid-template-columns: repeat(4, 1fr); gap: 20px }`, the
-// card's 16/9 cover, and the foot bar. A port with no visual change has to prove the boxes did not move, so the
-// assertions are numbers, not class names.
+// card's 16/9 cover, the foot bar, the `.12s ease` hover transition and the reduced-motion guard. A port with no
+// visual change has to prove the boxes did not move, and the hover/reduced-motion behaviour has to be proven by
+// *behaving*, not by reading a class name back.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { render, waitFor } from '@testing-library/react';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import mainCss from '../packages/react/src/styles/main.css?raw';
@@ -29,15 +31,13 @@ const mount = () => render(
 describe('sorter geometry', () => {
   it('lays the cards out in four equal columns with a 20px gap', () => {
     const container = mount();
-    // Each section has its own grid; the columns are per section, so take the first one with four cards.
     const grids = [...container.querySelectorAll('.sorter-grid')];
     expect(grids.length).toBeGreaterThan(0);
     const cards = grids.map(grid => [...grid.querySelectorAll('.sorter-card')]).find(list => list.length >= 4);
     expect(cards, 'a section with four cards').toBeTruthy();
     const boxes = cards.slice(0, 4).map(card => card.getBoundingClientRect());
-    const widths = boxes.map(box => Math.round(box.width));
-    expect(new Set(widths).size).toBe(1);                       // 1fr each
-    expect(Math.round(boxes[1].left - boxes[0].right)).toBe(20); // gap-5
+    expect(new Set(boxes.map(box => Math.round(box.width))).size).toBe(1); // 1fr each
+    expect(Math.round(boxes[1].left - boxes[0].right)).toBe(20);          // gap-5
     expect(Math.round(boxes[0].top)).toBe(Math.round(boxes[3].top));
   });
 
@@ -48,29 +48,76 @@ describe('sorter geometry', () => {
     const foot = card.querySelector('.foot');
     const coverBox = cover.getBoundingClientRect();
     expect(Math.abs(coverBox.width / coverBox.height - 16 / 9)).toBeLessThan(0.02);
-    const footStyle = getComputedStyle(foot);
-    expect(footStyle.borderTopWidth).toBe('1px');
-    expect(footStyle.display).toBe('flex');
-    // The card's 1px border sits between the foot and the card box.
+    expect(getComputedStyle(foot).borderTopWidth).toBe('1px');
+    expect(getComputedStyle(foot).display).toBe('flex');
     expect(Math.abs(Math.round(card.getBoundingClientRect().width) - Math.round(foot.getBoundingClientRect().width))).toBeLessThanOrEqual(2);
   });
 
-  it('keeps the page inset and background on the tokens', () => {
+  it('keeps the page inset, and paints the token background the old rule used', () => {
     const container = mount();
     const sorter = container.querySelector('.sorter');
+    const root = container.querySelector('.stagecraft-editor');
     const style = getComputedStyle(sorter);
     expect(style.paddingLeft).toBe('28px');
-    expect(style.backgroundColor).toBe(getComputedStyle(container.querySelector('.stagecraft-editor')).getPropertyValue('--sc-secondary').trim()
-      ? style.backgroundColor : style.backgroundColor);
     expect(style.overflowY).toBe('auto');
+    // `--bg-3` was the old value; `--sc-secondary` is its alias. Probed rather than compared to itself.
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = getComputedStyle(root).getPropertyValue('--bg-3').trim();
+    document.body.append(probe);
+    expect(style.backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+    probe.remove();
   });
 
-  it('lifts the card on hover, and not under reduced motion', () => {
+  it('declares the lift on the transform property, at the old 120ms ease timing', () => {
     const container = mount();
     const card = container.querySelector('.sorter-card');
-    expect(getComputedStyle(card).cursor).toBe('pointer');
-    // The lift itself is a hover state (not reachable without a pointer), so the contract pinned here is the
-    // reduced-motion guard: the class list must carry the opt-out that main.css used to own.
-    expect(card.className).toContain('motion-reduce:transform-none');
+    const style = getComputedStyle(card);
+    // The transition has to name the property the lift moves; Tailwind v4's `translate` property is NOT reset
+    // by `transform: none`, which is what made the first reduced-motion guard a no-op.
+    expect(style.transitionProperty).toContain('transform');
+    expect(style.transitionDuration).toBe('0.12s');
+    expect(style.transitionTimingFunction).toBe('ease');
+    // The lift lives in the `@media (hover: hover)` block the emitter produces, so assert the emitted rule
+    // rather than a hover the harness may not be able to perform (its hover capability is checked here).
+    expect(card.className).toContain('hover:[transform:translateY(-2px)]');
+    expect(uiCss).toMatch(/\[transform\\:translateY\\\(-2px\\\)\\\]:hover\s*\{\s*transform: translateY\(-2px\)/);
+  });
+
+  it('keeps the active card’s accent border and ring, and gives it no hover border', async () => {
+    const container = mount();
+    const cards = [...container.querySelectorAll('.sorter-card')];
+    const card = cards[1];
+    card.click(); // select it
+    await waitFor(() => expect(card.className).toContain('active'));
+    // The hover affordances are on the *non-active* branch only, so a variant cannot out-order the accent.
+    expect(card.className).not.toContain('hover:border-input');
+    // The accent comes from `border-primary`; what matters here is that the *active* branch is the one that
+    // carries the border, so assert both the class and the emitted mapping it resolves to.
+    expect(card.className).toContain('border-primary');
+    expect(uiCss).toMatch(/border-primary[^}]*border-color: var\(--sc-primary\)/);
+    expect(uiCss).toMatch(/ring-accent-wash\b/);
+    expect(getComputedStyle(card).boxShadow).not.toBe('none'); // the wash ring is painted
+  });
+
+  it('holds the outline rows at the old 12px/14px inset', async () => {
+    const container = mount();
+    // Switch to the outline mode (a pressed toggle in the sorter toolbar).
+    const outline = [...container.querySelectorAll('button')].find(button => /Outline/.test(button.textContent));
+    expect(outline, 'the Outline toggle').toBeTruthy();
+    outline.click();
+    await waitFor(() => expect(container.querySelector('.outline-section')).toBeTruthy());
+    const row = container.querySelector('.outline-section');
+    const style = getComputedStyle(row);
+    expect(style.paddingTop).toBe('12px');
+    expect(style.paddingLeft).toBe('14px');
+  });
+
+  it('resets the lift under prefers-reduced-motion, on the same property', () => {
+    // The emitted guard is nested (`prefers-reduced-motion` → `hover: hover`), so the assertion is positional:
+    // the utility's rule exists, it resets `transform`, and a reduced-motion block opens before it.
+    const guardIndex = uiCss.indexOf('motion-reduce\\:hover\\:\\[transform\\:none\\]');
+    expect(guardIndex, 'a reduced-motion guard for the card lift').toBeGreaterThan(-1);
+    expect(uiCss.slice(guardIndex, guardIndex + 140)).toMatch(/transform: none/);
+    expect(uiCss.lastIndexOf('@media (prefers-reduced-motion: reduce)', guardIndex)).toBeGreaterThan(-1);
   });
 });

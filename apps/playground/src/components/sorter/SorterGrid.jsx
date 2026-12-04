@@ -64,7 +64,12 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                   <div
                     key={s.id}
                     data-sid={s.id}
-                    className={`sorter-card relative cursor-pointer overflow-hidden rounded-md border bg-card transition-[border-color,transform,box-shadow] motion-reduce:transform-none hover:-translate-y-0.5 hover:border-input hover:shadow-lg ${active === s.id ? 'active border-primary shadow-[0_0_0_2px_var(--sc-accent-wash)]' : 'border-border'}`}
+                    className={`sorter-card relative cursor-pointer overflow-hidden rounded-md border bg-card transition-[border-color,transform,box-shadow] duration-[120ms] ease-[ease] motion-reduce:hover:[transform:none] ${active === s.id
+                      ? 'active border-primary ring-2 ring-accent-wash'
+                      // The lift and the big shadow are hover affordances for a *selectable* card; the active
+                      // card keeps its accent border and wash ring instead (main.css's `.active` used to win
+                      // by order, which a variant cannot be relied on to reproduce).
+                      : 'border-border hover:[transform:translateY(-2px)] hover:border-input hover:shadow-lg'}`}
                     onClick={() => setActive(s.id)}
                     onDoubleClick={() => onOpenSlide(idx)}
                     {...(editable ? dragProps(s.id, sec) : {})}
