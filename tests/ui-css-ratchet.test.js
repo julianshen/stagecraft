@@ -12,8 +12,11 @@ const ROOT = path.resolve(__dirname, '..');
 const SHEETS = ['packages/react/src/styles/main.css', 'packages/react/src/styles/slides.css'];
 // Classes the app is scoped by, not styled by: they identify a root, so no className needs to say them.
 const SCOPE = new Set(['stagecraft-editor', 'stagecraft-presentation', 'app']);
-// Prefixes assembled at runtime (`toast-${tone}`, `deck-${id}`); each one is a review item, not a free pass.
-const DYNAMIC_PREFIXES = ['toast-', 'deck-', 'slide-', 'sec-', 'el-', 'grp-', 'present-', 'ai-', 'section-', 'list-', 'text-', 'r-'];
+// Prefixes assembled at runtime. Exactly one is needed today: `Toaster` builds `toast-${tone}`, so the four
+// toast rules are the only classes with no literal in any source. A second case below fails if a prefix here
+// stops exempting anything, so this list cannot quietly become a place to hide dead classes — `slide-` alone
+// would have let `slide-mini-scale` and `slide-scale` through.
+const DYNAMIC_PREFIXES = ['toast-'];
 
 const walk = dir => {
   const out = [];
@@ -28,8 +31,8 @@ const walk = dir => {
 const sources = ['packages', 'apps'].flatMap(dir => walk(path.join(ROOT, dir)));
 const haystack = sources.map(file => readFileSync(file, 'utf8')).join('\n');
 
-const referenced = name =>
-  new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`).test(haystack) || DYNAMIC_PREFIXES.some(prefix => name.startsWith(prefix));
+const literal = name => new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`).test(haystack);
+const referenced = name => literal(name) || DYNAMIC_PREFIXES.some(prefix => name.startsWith(prefix));
 
 const selectorsOf = file => {
   const classes = new Set();
@@ -38,6 +41,13 @@ const selectorsOf = file => {
   });
   return [...classes];
 };
+
+describe('the dynamic-prefix allowlist', () => {
+  it.each(DYNAMIC_PREFIXES)('%s still exempts a class that needs it', prefix => {
+    const exempted = SHEETS.flatMap(selectorsOf).filter(name => name.startsWith(prefix) && !literal(name));
+    expect(exempted, `${prefix} no longer exempts anything — remove it from DYNAMIC_PREFIXES`).not.toEqual([]);
+  });
+});
 
 describe('class selectors in the shipped sheets', () => {
   it.each(SHEETS)('%s: every class is referenced by a source file', file => {
