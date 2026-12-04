@@ -37,7 +37,7 @@ A single canvas painter, fed by the deck model, drawn at the device's real resol
 
 | Area | Today | Files |
 |---|---|---|
-| Render | DOM + CSS for 13 template layouts; inline SVG for charts and roadmap; `ElementsLayer` (div/`img`/SVG) for free elements | `slides/SlideRenderer.jsx` (846 lines), `styles/main.css` |
+| Render | DOM + CSS for 13 template layouts; inline SVG for charts and roadmap; `ElementsLayer` (div/`img`/SVG) for free elements | `slides/SlideRenderer.jsx` (846 lines), `styles/slides.css` |
 | Scale | 1920×1080 DOM scaled by CSS transform | `ui/Primitives.jsx` `ScaledSlide` |
 | Editing | DOM overlay of `.el-hit` divs + window pointer listeners: move/resize/rotate, group frame, marquee, smart guides, pen, shape draw | `editor/CanvasSlide.jsx` (697 lines) |
 | Geometry math | Pure: move, rotated resize, group resize/rotate, marquee, align/distribute, snap | `lib/elements.js` (670), `lib/align.js` |

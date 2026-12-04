@@ -1,8 +1,16 @@
 // The next dead-rule sweep should fail this test, not need a human (UI-SHADCN PR-8, S2).
 //
-// Every class selector in the shipped chrome sheets must be mentioned by a non-test source under `packages/` or
-// `apps/` — as a className string, a template literal, or a `cn()` argument. Dynamic names are the one honest
-// exception, so they are listed here by their prefix and reviewed when that list grows.
+// What this catches: class selectors that are **hyphenated or otherwise distinctive** in name and that no
+// non-test source under `packages/` or `apps/` mentions at all. That is the shape a dead rule takes when a
+// component is deleted or renamed — `slide-scale`, `conn-row`, `usage-fill`.
+//
+// What it does NOT catch, by design of its matcher: a single common word (`comment`, `pill`, `name`, `at`,
+// `more`, `active`). The match is a whole-word search in the raw text, so English prose in a comment — "done",
+// "current", "dark" — satisfies it. Those rules still need a human to look, and a stricter matcher (className
+// strings, template literals and `cn()` arguments only) is a recorded follow-up, not something this test
+// pretends to do.
+//
+// Dynamic names are the one honest exception, listed by prefix and reviewed when that list grows.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
