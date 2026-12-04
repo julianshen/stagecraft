@@ -1,11 +1,10 @@
 // The Sorter's layout lives in utilities now (FU-UI-CHROME-RESTYLE C1) — this pins the geometry it replaced.
 //
 // Before the port, main.css carried `.sorter-grid { grid-template-columns: repeat(4, 1fr); gap: 20px }`, the
-// card's 16/9 cover, the foot bar, the `.12s ease` hover transition and the reduced-motion guard. A port with no
-// visual change has to prove the boxes did not move, and the hover/reduced-motion behaviour has to be proven by
-// *behaving*, not by reading a class name back.
+// card's 16/9 cover, the foot bar, the `.12s ease` hover lift and its reduced-motion guard. The boxes must not
+// move, and hover is proven by hovering.
 import { beforeAll, describe, expect, it } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import { userEvent } from 'vitest/browser';
 import { render, waitFor } from '@testing-library/react';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -68,40 +67,36 @@ describe('sorter geometry', () => {
     probe.remove();
   });
 
-  it('declares the lift on the transform property, at the old 120ms ease timing', () => {
+  it('lifts an idle card on hover with the old --shadow-2, on the .12s ease transition', async () => {
     const container = mount();
-    const card = container.querySelector('.sorter-card');
+    const card = container.querySelectorAll('.sorter-card')[2];
     const style = getComputedStyle(card);
-    // The transition has to name the property the lift moves; Tailwind v4's `translate` property is NOT reset
-    // by `transform: none`, which is what made the first reduced-motion guard a no-op.
     expect(style.transitionProperty).toContain('transform');
-    expect(style.transitionDuration).toBe('0.12s');
-    expect(style.transitionTimingFunction).toBe('ease');
-    // The lift lives in the `@media (hover: hover)` block the emitter produces, so assert the emitted rule
-    // rather than a hover the harness may not be able to perform (its hover capability is checked here).
-    expect(card.className).toContain('hover:[transform:translateY(-2px)]');
-    // D2 promised parity with `.new-card`, whose hover is `--shadow-2`; `--shadow-2` is `shadow-md` in the
-    // theme, not `shadow-lg` (which is `--shadow-3`).
-    expect(card.className).toContain('hover:shadow-md');
-    expect(card.className).not.toContain('hover:shadow-lg');
-    expect(uiCss).toMatch(/shadow-md\b[^}]*--tw-shadow: var\(--sc-shadow-2\)/);
-    expect(uiCss).toMatch(/\[transform\\:translateY\\\(-2px\\\)\\\]:hover\s*\{\s*transform: translateY\(-2px\)/);
+    expect(style.transitionDuration.split(', ').every(d => d === '0.12s')).toBe(true);
+    expect(style.transitionTimingFunction.split(', ').every(t => t === 'ease')).toBe(true);
+    expect(style.transform).toBe('none');
+    await userEvent.hover(card);
+    await waitFor(() => expect(getComputedStyle(card).transform).toBe('matrix(1, 0, 0, 1, 0, -2)'));
+    // .new-card's hover shadow is --shadow-2 (0 8px 24px); --shadow-3 would be 0 24px 80px.
+    expect(getComputedStyle(card).boxShadow).toContain('0px 8px 24px');
   });
 
-  it('keeps the active card’s accent border and ring, and gives it no hover border', async () => {
+  it('keeps the active card’s accent border and wash ring under the pointer, without the lift', async () => {
     const container = mount();
-    const cards = [...container.querySelectorAll('.sorter-card')];
-    const card = cards[1];
-    card.click(); // select it
+    const card = container.querySelectorAll('.sorter-card')[1];
+    card.click();
     await waitFor(() => expect(card.className).toContain('active'));
-    // The hover affordances are on the *non-active* branch only, so a variant cannot out-order the accent.
-    expect(card.className).not.toContain('hover:border-input');
-    // The accent comes from `border-primary`; what matters here is that the *active* branch is the one that
-    // carries the border, so assert both the class and the emitted mapping it resolves to.
-    expect(card.className).toContain('border-primary');
-    expect(uiCss).toMatch(/border-primary[^}]*border-color: var\(--sc-primary\)/);
-    expect(uiCss).toMatch(/ring-accent-wash\b/);
-    expect(getComputedStyle(card).boxShadow).not.toBe('none'); // the wash ring is painted
+    await userEvent.hover(card);
+    const accent = document.createElement('div');
+    accent.style.borderColor = 'var(--accent)';
+    accent.style.borderStyle = 'solid';
+    container.querySelector('.stagecraft-editor').append(accent);
+    // The border animates to the accent on the .12s transition; wait it out.
+    await waitFor(() => expect(getComputedStyle(card).borderTopColor).toBe(getComputedStyle(accent).borderTopColor));
+    const style = getComputedStyle(card);
+    expect(style.transform).toBe('none');
+    expect(style.boxShadow).not.toBe('none'); // the wash ring is painted
+    accent.remove();
   });
 
   it('holds the outline rows at the old 12px/14px inset', async () => {
@@ -115,14 +110,17 @@ describe('sorter geometry', () => {
     const style = getComputedStyle(row);
     expect(style.paddingTop).toBe('12px');
     expect(style.paddingLeft).toBe('14px');
+    expect(style.transitionDuration.split(', ').every(d => d === '0.12s')).toBe(true);
   });
 
-  it('resets the lift under prefers-reduced-motion, on the same property', () => {
-    // The emitted guard is nested (`prefers-reduced-motion` → `hover: hover`), so the assertion is positional:
-    // the utility's rule exists, it resets `transform`, and a reduced-motion block opens before it.
-    const guardIndex = uiCss.indexOf('motion-reduce\\:hover\\:\\[transform\\:none\\]');
-    expect(guardIndex, 'a reduced-motion guard for the card lift').toBeGreaterThan(-1);
-    expect(uiCss.slice(guardIndex, guardIndex + 140)).toMatch(/transform: none/);
-    expect(uiCss.lastIndexOf('@media (prefers-reduced-motion: reduce)', guardIndex)).toBeGreaterThan(-1);
+  it('resets the lift under prefers-reduced-motion, on the property the lift moves', () => {
+    // Reduced motion cannot be emulated from inside the page, so read the shipped rule from the CSSOM.
+    const rules = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]);
+    const guard = rules
+      .filter(rule => rule instanceof CSSMediaRule && rule.conditionText.includes('prefers-reduced-motion'))
+      .flatMap(rule => [...rule.cssRules])
+      .find(rule => rule.selectorText?.includes('.hover-lift:hover'));
+    expect(guard, 'a reduced-motion rule for .hover-lift').toBeTruthy();
+    expect(guard.style.transform).toBe('none');
   });
 });

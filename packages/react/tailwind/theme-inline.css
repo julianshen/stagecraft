@@ -48,3 +48,26 @@
   --shadow-md: var(--sc-shadow-2);
   --shadow-lg: var(--sc-shadow-3);
 }
+
+/* Chrome motion, one definition. It lives here because both passes import this file: a utility defined in
+ * ui.css alone is never generated for the playground (pass B).
+ * The legacy chrome moved on `.12s ease`; Tailwind's default is 150ms on its own curve, so a port that wrote
+ * `transition-colors` drifted silently. A lift written with `-translate-y-*` moves the `translate` property,
+ * which a `transform: none` guard does not reset (C1's first reduced-motion guard was a no-op), so `hover-lift`
+ * owns the lift and its guard on the same property. */
+@utility chrome-transition {
+  transition-property: border-color, background-color, color, transform, box-shadow;
+  transition-duration: 0.12s;
+  transition-timing-function: ease;
+}
+
+@utility hover-lift {
+  &:hover {
+    transform: translateY(-2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+  }
+}

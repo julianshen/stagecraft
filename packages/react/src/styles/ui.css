@@ -1287,6 +1287,7 @@
     --spacing: 0.25rem;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
+    --tracking-wider: 0.05em;
     --aspect-video: 16 / 9;
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -1340,6 +1341,14 @@
   }
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
+  }
+.stagecraft-editor .hover-lift:hover {
+    transform: translateY(-2px);
+  }
+@media (prefers-reduced-motion: reduce) {
+    .stagecraft-editor .hover-lift:hover {
+      transform: none;
+    }
   }
 .stagecraft-editor .grid-cols-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1429,22 +1438,9 @@
 .stagecraft-editor .ring-border {
     --tw-ring-color: var(--sc-border);
   }
-.stagecraft-editor .transition-\[border-color\,transform\,box-shadow\] {
-    transition-property: border-color,transform,box-shadow;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
-.stagecraft-editor .transition-\[border-color\] {
-    transition-property: border-color;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
-.stagecraft-editor .duration-\[120ms\] {
-    --tw-duration: 120ms;
-    transition-duration: 120ms;
-  }
-.stagecraft-editor .ease-\[ease\] {
-    --tw-ease: ease;
+.stagecraft-editor .chrome-transition {
+    transition-property: border-color, background-color, color, transform, box-shadow;
+    transition-duration: 0.12s;
     transition-timing-function: ease;
   }
 .stagecraft-editor .focus-within\:ring-2:focus-within {
@@ -1455,9 +1451,6 @@
     --tw-ring-color: var(--sc-ring);
   }
 @media (hover: hover) {
-    .stagecraft-editor .hover\:\[transform\:translateY\(-2px\)\]:hover {
-      transform: translateY(-2px);
-    }
     .stagecraft-editor .hover\:shadow-md:hover {
       --tw-shadow: var(--sc-shadow-2);
       box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -1467,21 +1460,6 @@
     --tw-outline-style: none;
     outline-style: none;
   }
-@media (prefers-reduced-motion: reduce) {
-    @media (hover: hover) {
-      .stagecraft-editor .motion-reduce\:hover\:\[transform\:none\]:hover {
-        transform: none;
-      }
-    }
-  }
-@property --tw-duration {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-ease {
-  syntax: "*";
-  inherits: false;
-}
 @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
     .stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after, .stagecraft-editor ::backdrop {
       --tw-rotate-x: initial;
@@ -1520,7 +1498,5 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
-      --tw-duration: initial;
-      --tw-ease: initial;
     }
   }
