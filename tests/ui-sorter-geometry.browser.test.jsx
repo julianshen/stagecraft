@@ -113,14 +113,28 @@ describe('sorter geometry', () => {
     expect(style.transitionDuration.split(', ').every(d => d === '0.12s')).toBe(true);
   });
 
-  it('resets the lift under prefers-reduced-motion, on the property the lift moves', () => {
-    // Reduced motion cannot be emulated from inside the page, so read the shipped rule from the CSSOM.
-    const rules = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]);
-    const guard = rules
-      .filter(rule => rule instanceof CSSMediaRule && rule.conditionText.includes('prefers-reduced-motion'))
-      .flatMap(rule => [...rule.cssRules])
-      .find(rule => rule.selectorText?.includes('.hover-lift:hover'));
-    expect(guard, 'a reduced-motion rule for .hover-lift').toBeTruthy();
-    expect(guard.style.transform).toBe('none');
+  it('resets the lift under prefers-reduced-motion, after the lift so it wins', () => {
+    // Reduced motion cannot be emulated from inside the page, so read the shipped sheet: the guard must exist,
+    // reset the property the lift moves, and come later than the lift at the same specificity.
+    const top = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]);
+    const flat = top.flatMap(rule => (rule instanceof CSSMediaRule
+      ? [...rule.cssRules].map(inner => ({ media: rule.conditionText, rule: inner }))
+      : [{ media: '', rule }]));
+    const isLift = ({ rule }) => rule.selectorText === '.stagecraft-editor .hover-lift:hover';
+    const lift = flat.findIndex(entry => isLift(entry) && !entry.media.includes('reduce'));
+    const guard = flat.findIndex(entry => isLift(entry) && entry.media.includes('prefers-reduced-motion'));
+    expect(lift, 'the lift rule').toBeGreaterThan(-1);
+    expect(guard, 'a reduced-motion rule for .hover-lift').toBeGreaterThan(lift);
+    expect(flat[lift].rule.style.transform).toBe('translateY(-2px)');
+    expect(flat[guard].rule.style.transform).toBe('none');
+  });
+
+  it('keeps the slide paper white behind the scaled thumbnail, in dark theme too', () => {
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="dark" style={{ height: 900 }}>
+        <SorterView deck={SAMPLE_DECK} onBack={() => {}} onOpenSlide={() => {}} />
+      </div>,
+    );
+    expect(getComputedStyle(container.querySelector('.sorter-card .cover')).backgroundColor).toBe('rgb(255, 255, 255)');
   });
 });

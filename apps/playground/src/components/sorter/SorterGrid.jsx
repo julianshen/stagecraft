@@ -73,7 +73,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                     onDoubleClick={() => onOpenSlide(idx)}
                     {...(editable ? dragProps(s.id, sec) : {})}
                   >
-                    <div className="cover relative aspect-video overflow-hidden">
+                    <div className="cover relative aspect-video overflow-hidden bg-white">
                       <ScaledSlide>
                         <Slide slide={s} deck={deck} sectionName={s.sectionName} num={idx + 1} total={flat.length}/>
                       </ScaledSlide>

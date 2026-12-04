@@ -62,10 +62,13 @@
 }
 
 @utility hover-lift {
-  &:hover {
-    transform: translateY(-2px);
+  /* Gated like Tailwind's own hover variants, so a tap on a touch screen does not leave the card half-hovered. */
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+    }
   }
-  @media (prefers-reduced-motion: reduce) {
+  @media (hover: hover) and (prefers-reduced-motion: reduce) {
     &:hover {
       transform: none;
     }

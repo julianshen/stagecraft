@@ -1284,6 +1284,7 @@
 /* ---- shell pass: scoped to .stagecraft-editor only (the app chrome, never the source workspace) ---- */
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 .stagecraft-editor {
+    --color-white: #fff;
     --spacing: 0.25rem;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -1342,10 +1343,12 @@
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
   }
-.stagecraft-editor .hover-lift:hover {
-    transform: translateY(-2px);
+@media (hover: hover) {
+    .stagecraft-editor .hover-lift:hover {
+      transform: translateY(-2px);
+    }
   }
-@media (prefers-reduced-motion: reduce) {
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
     .stagecraft-editor .hover-lift:hover {
       transform: none;
     }
@@ -1377,6 +1380,9 @@
   }
 .stagecraft-editor .bg-muted-foreground {
     background-color: var(--sc-muted-foreground);
+  }
+.stagecraft-editor .bg-white {
+    background-color: var(--color-white);
   }
 .stagecraft-editor .p-7 {
     padding: calc(var(--spacing) * 7);
