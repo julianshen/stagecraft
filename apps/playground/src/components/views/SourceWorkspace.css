@@ -94,9 +94,8 @@
 }
 @media (max-width: 800px) {
   .stagecraft-source-workspace.stagecraft-presentation {
-    height: auto;
-    min-height: 100vh;
-    overflow: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .stagecraft-source-workspace > section:not(.source-empty),
   .stagecraft-source-workspace > section:not(.source-empty) > .stagecraft-presentation,

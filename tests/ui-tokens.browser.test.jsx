@@ -250,8 +250,9 @@ describe('theme switching', () => {
       const inspector = container.querySelector('.stagecraft-presentation-attributes');
       expect(workspace).toBeTruthy();
       expect(inspector).toBeTruthy();
-      expect(styleOf(workspace).overflowY).not.toBe('hidden');
-      inspector.scrollIntoView({ block: 'end' });
+      expect(workspace.scrollHeight).toBeGreaterThan(workspace.clientHeight);
+      workspace.scrollTop = 1e6;
+      expect(workspace.scrollTop).toBeGreaterThan(0);
       const rect = inspector.getBoundingClientRect();
       expect(rect.height).toBeGreaterThan(0);
       expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
