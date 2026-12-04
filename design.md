@@ -209,8 +209,10 @@ bare `.stagecraft-presentation`, which has no editor ancestor to inherit from. T
 once, in that fallback, and the dark presentation block overrides only the colours that change.
 
 > **This table is the single source of the mapping, and it is kept in sync by a test**
-> (`tests/ui-design-tokens.test.js`): every row must be declared in `packages/react/src/ui/tokens.css` as
-> `--sc-…: var(--token…)`, and the sheet may not declare an alias this table does not list. Both files are
+> (`tests/ui-design-tokens.test.js`): every alias documented here must be declared in
+> `packages/react/src/ui/tokens.css` — as the `var(--token)` this row maps it to, or, where the Token cell says
+> **literal** (`--sc-scrim`), as a literal value reading no Stagecraft token. The sheet may not declare an alias
+> this table does not list, and a row may not name a token the declaration does not read. Both files are
 > hand-authored — change the table first, then the sheet, and the test will tell you if they disagree.
 > `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, the density scales) and the legacy chrome that
 > still reads them; `slides.css` holds the slide-content and presenter rules `main.css` used to carry.
