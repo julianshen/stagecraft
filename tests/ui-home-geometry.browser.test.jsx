@@ -64,7 +64,6 @@ describe('Home utility layout', () => {
     expect(newCard.className).toContain('hover:shadow-md');
     expect(newCard.className).toContain('motion-reduce:hover:[transform:none]');
     expect(getComputedStyle(newCard).aspectRatio).toBe('4 / 3');
-    expect(grid.className).toContain('grid-cols-4');
     expect(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(grid).columnGap).toBe('14px');
 
