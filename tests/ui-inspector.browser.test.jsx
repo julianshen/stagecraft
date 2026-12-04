@@ -7,12 +7,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

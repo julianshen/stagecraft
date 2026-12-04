@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import ComponentMenu from '../packages/react/src/components/editor/menus/ComponentMenu.jsx';
 import ShapeMenu from '../packages/react/src/components/editor/menus/ShapeMenu.jsx';
@@ -14,7 +15,7 @@ import ChartTypePicker from '../packages/react/src/components/editor/menus/Chart
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

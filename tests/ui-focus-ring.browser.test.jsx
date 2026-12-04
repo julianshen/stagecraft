@@ -7,13 +7,14 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
 import { Toggle } from '../packages/react/src/ui/toggle.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

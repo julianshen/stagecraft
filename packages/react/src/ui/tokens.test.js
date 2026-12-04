@@ -95,7 +95,6 @@ describe('generated UI stylesheet', () => {
 
 describe('token layer', () => {
   const tokens = readFileSync(TOKENS_CSS, 'utf8');
-  const declared = [...tokens.matchAll(/^\s*(--sc-[a-z0-9-]+):/gm)].map(match => match[1]);
 
   // The exact alias set used to be hard-coded here as a third copy. `tests/ui-design-tokens.test.js` now
   // checks the same claim in both directions against `design.md` (every documented alias declared, no alias

@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
 import { Toggle } from '../packages/react/src/ui/toggle.jsx';
@@ -21,7 +22,7 @@ import { CommandPalette } from '../packages/react/src/components/ui/CommandPalet
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

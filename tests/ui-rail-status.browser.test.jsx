@@ -3,13 +3,14 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

@@ -9,13 +9,14 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Popover, PopoverContent, PopoverTrigger } from '../packages/react/src/ui/popover.jsx';
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

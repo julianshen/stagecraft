@@ -39,13 +39,9 @@
   position: relative;
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
 }
-/* Slide-transition entrances the presenter plays on advance (Animate panel →
-   slide.transition; mapped to a name by lib/transitions.js). These apply to the
-   <ScaledSlide> root, which sizes its content from its own getBoundingClientRect —
-   so an entrance must NOT use `transform: scale` (the measured rect includes the
-   transform, so a scaling root would mis-size the slide). 'morph' has no real web
-   analogue, so it's approximated as a soft blur dissolve (filter doesn't affect
-   the measured rect); slide's translateX shifts position, not width/height. */
+/* Slide-transition entrances (the keyframes themselves) live in `apps/playground/src/host.css`: the
+   presenter plays them on advance and they apply to the <ScaledSlide> root, so an entrance must not
+   use `transform: scale` — the root sizes itself from its own rect, transform included. */
 /* Laser: a transparent capture layer over the slide; the dot follows the
    pointer (positioned in % by LaserPointer). */
 .stagecraft-editor .laser-layer { position: absolute; inset: 0; z-index: 1; }
