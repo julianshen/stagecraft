@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { page } from 'vitest/browser';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -166,6 +167,42 @@ describe('keyboard reachability on the Files and template surfaces', () => {
     expect(screen.getByRole('button', { name: 'Slide 3' })).toHaveFocus();
     await user.keyboard('{Home}');
     expect(first).toHaveFocus();
+  });
+
+  it('scrolls the rail when keyboard navigation moves focus beyond its viewport', async () => {
+    const user = userEvent.setup();
+    const flat = Array.from({ length: 12 }, (_, index) => ({ id: `slide-${index + 1}`, elements: [] }));
+    const { container } = render(<div className="stagecraft-editor" data-theme="light">
+      <ThumbsPane
+        flat={flat}
+        sections={[{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }]}
+        curId="slide-1"
+        onPick={() => {}}
+        renderSlide={slide => <div>{slide.id}</div>}
+      />
+    </div>);
+    const rail = container.querySelector('[aria-label="Slide navigation"]');
+    const viewport = rail.querySelector('.thumbs');
+    rail.style.height = '260px';
+    rail.style.width = '220px';
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+
+    const first = screen.getByRole('button', { name: 'Slide 1' });
+    first.focus();
+    await user.keyboard('{End}');
+    const last = screen.getByRole('button', { name: 'Slide 12' });
+    expect(last).toHaveFocus();
+    const viewportRect = viewport.getBoundingClientRect();
+    const lastRect = last.getBoundingClientRect();
+    expect(lastRect.top).toBeGreaterThanOrEqual(viewportRect.top);
+    expect(lastRect.bottom).toBeLessThanOrEqual(viewportRect.bottom);
+
+    first.focus();
+    for (let index = 0; index < 11; index += 1) await user.keyboard('{ArrowDown}');
+    expect(last).toHaveFocus();
+    const arrowRect = last.getBoundingClientRect();
+    expect(arrowRect.top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+    expect(arrowRect.bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
   });
 
   it('moves the single rail tab stop across sections and Home/End span the deck', async () => {

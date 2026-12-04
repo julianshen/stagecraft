@@ -38,7 +38,7 @@ export default function TableSizePicker({ onPick }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[186px]"
+        className="w-[186px] max-h-[70vh] overflow-y-auto"
         onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}
         onKeyDown={event => {
           if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
@@ -58,7 +58,7 @@ export default function TableSizePicker({ onPick }) {
               : event.key === 'ArrowRight' ? Math.min(TSP_MAX_C - 1, col + 1)
             : event.key === 'ArrowLeft' ? Math.max(0, col - 1) : col;
           setHover({ r: nextRow + 1, c: nextCol + 1 });
-          event.currentTarget.querySelector(`[data-row="${nextRow}"][data-column="${nextCol}"]`)?.focus({ preventScroll: true });
+          event.currentTarget.querySelector(`[data-row="${nextRow}"][data-column="${nextCol}"]`)?.focus();
         }}
       >
         <div className="px-2 pb-1 pt-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground" role="status" aria-live="polite">

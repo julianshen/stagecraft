@@ -177,6 +177,31 @@ it('keeps the last component choice reachable in a short viewport', async () => 
 });
 
 describe('table size picker keyboard grid', () => {
+  it('scrolls the grid to keep keyboard-focused cells visible in a short viewport', async () => {
+    const user = userEvent.setup();
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    await act(async () => { await page.viewport(width, 180); });
+    try {
+      const { container } = render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={vi.fn()} /></div>);
+      await user.tab();
+      await user.keyboard('{Enter}');
+      const grid = await screen.findByRole('grid', { name: 'Insert table size' });
+      expect(grid.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+      expect(grid.scrollHeight).toBeGreaterThan(grid.clientHeight);
+
+      for (let index = 0; index < 7; index += 1) await user.keyboard('{ArrowDown}');
+      const bottomCell = screen.getByRole('gridcell', { name: '1 column by 8 rows' });
+      expect(bottomCell).toHaveFocus();
+      expect(bottomCell.getBoundingClientRect().top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);
+      expect(bottomCell.getBoundingClientRect().bottom).toBeLessThanOrEqual(grid.getBoundingClientRect().bottom);
+      expect(container.querySelector('button[title="Add table"]')).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      cleanup();
+      await act(async () => { await page.viewport(width, height); });
+    }
+  });
+
   it('extends a size with arrows, announces it, inserts on Enter, and restores trigger focus', async () => {
     const user = userEvent.setup();
     const onPick = vi.fn();

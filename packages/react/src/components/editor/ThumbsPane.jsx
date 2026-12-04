@@ -62,7 +62,7 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
         const target = event.key === 'Home' ? visible[0]
           : event.key === 'End' ? visible[visible.length - 1]
             : visible[current + (event.key === 'ArrowDown' ? 1 : -1)];
-        target?.focus({ preventScroll: true });
+        target?.focus();
       }}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, slide.id) : undefined}
       {...dragHandlers}
