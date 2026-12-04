@@ -228,6 +228,8 @@ describe('theme switching', () => {
   });
 
   it('fills the viewport without whole-page scroll at 1280x800 and keeps the inspector reachable at 414x896', async () => {
+    const prevWidth = window.innerWidth;
+    const prevHeight = window.innerHeight;
     await page.viewport(1280, 800);
     const { container, unmount } = render(<SourceWorkspace />);
     try {
@@ -255,10 +257,13 @@ describe('theme switching', () => {
       expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
     } finally {
       unmount();
+      await page.viewport(prevWidth, prevHeight);
     }
   });
 
   it('keeps the empty-state card hugging its content instead of stretching to fill the viewport', async () => {
+    const prevWidth = window.innerWidth;
+    const prevHeight = window.innerHeight;
     await page.viewport(1280, 800);
     const { container, unmount } = render(<SourceWorkspace />);
     try {
@@ -267,6 +272,7 @@ describe('theme switching', () => {
       expect(card.getBoundingClientRect().height).toBeLessThan(300);
     } finally {
       unmount();
+      await page.viewport(prevWidth, prevHeight);
     }
   });
 
@@ -320,15 +326,21 @@ describe('theme switching', () => {
     }
   });
 
-  it('keeps speaker-notes textarea at normal font-weight (400) instead of inheriting label weight', async () => {
+  it('keeps speaker-notes and attribute textareas at normal font-weight (400) instead of inheriting label weight', async () => {
     const { container, unmount } = render(<SourceWorkspace />);
     try {
       fireEvent.click(screen.getByRole('button', { name: 'New PPTX' }));
       await waitFor(() => {
         expect(container.querySelector('.stagecraft-presentation-notes textarea')).toBeTruthy();
       });
+      fireEvent.click(screen.getByRole('tab', { name: 'Insert' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+      await waitFor(() => {
+        expect(container.querySelector('.stagecraft-presentation-attributes textarea')).toBeTruthy();
+      });
       const notesTextarea = container.querySelector('.stagecraft-presentation-notes textarea');
-      expect(styleOf(notesTextarea).fontWeight).toBe('400');
+      const attrTextarea = container.querySelector('.stagecraft-presentation-attributes textarea');
+      expect([styleOf(notesTextarea).fontWeight, styleOf(attrTextarea).fontWeight]).toEqual(['400', '400']);
     } finally {
       unmount();
     }
