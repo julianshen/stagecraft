@@ -183,7 +183,13 @@ export function Menu({ items, style, onClose, label }) {
   useEffect(() => {
     returnTo.current = document.activeElement;
     ref.current?.focus({ preventScroll: true });
-    return () => { if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true }); };
+    return () => {
+      const active = document.activeElement;
+      const focusWasInMenu = ref.current?.contains(active);
+      if (returnTo.current?.isConnected && (focusWasInMenu || !active || active === document.body || !active.isConnected)) {
+        returnTo.current.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   // Keep the menu inside the viewport: the caller positions it at the pointer, which near an edge would

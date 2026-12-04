@@ -5,7 +5,9 @@
 // point and asserts geometry, not classes: position, width, icon containment, viewport clamp, and that
 // the chrome around it has not moved.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React, { useState } from 'react';
 
 import { Menu } from '../packages/react/src/components/ui/Primitives.jsx';
 
@@ -179,5 +181,48 @@ describe('context menu semantics', () => {
       seen.add(announced(menu).textContent);
     }
     expect([...seen].sort()).toEqual(['Copy', 'Cut', 'Paste']);
+  });
+
+  it('keeps focus on an outside input when a pointer press dismisses the menu', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return <div onClick={event => {
+        if (event.target.matches('input')) setOpen(false);
+      }}>
+        <button type="button" onClick={() => setOpen(true)}>Open menu</button>
+        <input aria-label="Inspector field" />
+        {open && <Menu items={[{ label: 'Copy' }]} style={{ left: 0, top: 0 }} onClose={() => setOpen(false)} label="Actions" />}
+      </div>;
+    }
+
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open menu' });
+    const input = screen.getByRole('textbox', { name: 'Inspector field' });
+    await user.click(opener);
+    await screen.findByRole('menu', { name: 'Actions' });
+
+    await user.click(input);
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Actions' })).toBeNull());
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('returns focus to the opener when Escape closes the menu', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return <div>
+        <button type="button" onClick={() => setOpen(true)}>Open menu</button>
+        {open && <Menu items={[{ label: 'Copy' }]} style={{ left: 0, top: 0 }} onClose={() => setOpen(false)} label="Actions" />}
+      </div>;
+    }
+
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open menu' });
+    await user.click(opener);
+    await screen.findByRole('menu', { name: 'Actions' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Actions' })).toBeNull());
+    expect(opener).toHaveFocus();
   });
 });
