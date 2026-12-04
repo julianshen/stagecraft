@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import type { Density } from './EditorProvider.d.ts';
 import type { EditorSurfaceProps } from './EditorProvider.js';
 
 export type DeckUpdater<Deck = Record<string, unknown>> = Deck | ((prev: Deck) => Deck);
@@ -9,7 +10,7 @@ export interface StagecraftEditorProps<Deck = Record<string, unknown>> {
   onDeckChange?: (updater: DeckUpdater<Deck>) => void;
   theme?: 'light' | 'dark';
   accent?: string;
-  density?: 'compact' | 'comfortable' | 'cozy';
+  density?: Density;
   layoutVariant?: 'default' | 'floating' | 'left-only';
   onPresent?: () => void;
   onOpenExport?: () => void;
@@ -32,7 +33,7 @@ export interface LegacyEditorProps<Deck = Record<string, unknown>> {
   onDeckChange: (updater: DeckUpdater<Deck>) => void;
   accent?: string;
   layoutVariant?: string;
-  density?: string;
+  density?: Density;
   onPresent?: () => void;
   onOpenExport?: () => void;
   onUndo?: () => void;
@@ -69,7 +70,7 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
   keysEnabled?: boolean;
   keyboardScope?: 'focus' | 'window';
   renderAIDrawer?: EditorSurfaceProps['renderAIDrawer'];
-  theme?: { accent?: string; density?: string };
+  theme?: { accent?: string; density?: Density };
 }
 
 export function SlideEditor<Deck = Record<string, unknown>>(props: SlideEditorProps<Deck>): ReactElement;

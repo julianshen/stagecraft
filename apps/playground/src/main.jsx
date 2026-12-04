@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import SourceWorkspace from './components/views/SourceWorkspace.jsx';
-import '@stagecraft/react/styles/main.css';
+import '@stagecraft/react/styles.css';
 import './host.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

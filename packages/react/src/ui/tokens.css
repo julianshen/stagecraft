@@ -1,0 +1,100 @@
+/* The Stagecraft design tokens, aliased to the names shadcn/ui components use. */
+/* */
+/* Authored once and included by every scope that hosts our chrome. The aliases point at the existing */
+/* `--bg` / `--ink` / `--accent*` tokens, which already carry light and dark values (main.css, design.md) */
+/* — so both themes come for free and this file contains no colour values of its own. */
+/* */
+/* `--sc-accent` is shadcn's hover surface, not our brand accent: our accent is `--sc-primary`. */
+
+/* A centred dialog must not overflow a narrow viewport; 92vw keeps it inside at any width and is a
+   hand-written rule because Tailwind's scanner did not emit the arbitrary percentage form. */
+.stagecraft-editor [role="dialog"],
+.stagecraft-presentation [role="dialog"] {
+  max-width: 92vw;
+}
+
+.stagecraft-editor,
+.stagecraft-presentation {
+  /* surfaces */
+  --sc-background: var(--bg, oklch(0.985 0.004 85));
+  --sc-foreground: var(--ink, oklch(0.22 0.01 85));
+  --sc-card: var(--panel, oklch(1 0 0));
+  --sc-card-foreground: var(--ink, oklch(0.22 0.01 85));
+  --sc-popover: var(--panel, oklch(1 0 0));
+  --sc-popover-foreground: var(--ink, oklch(0.22 0.01 85));
+  --sc-muted: var(--bg-2, oklch(0.965 0.005 85));
+  /* Measured (Appendix A of the PR): --ink-3 is 3.87:1 on --bg-2 in light, below the 4.5:1 text
+     threshold; --ink-2 is 8.32:1. Meta text on our surfaces therefore uses --ink-2. */
+  --sc-muted-foreground: var(--ink-2, oklch(0.4 0.008 85));
+
+  /* actions */
+  --sc-primary: var(--accent, oklch(0.62 0.17 265));
+  /* Filled controls (white label on the fill) use the strong variant; --sc-primary stays the ring,
+     underline, icon and selected-outline colour. */
+  --sc-primary-strong: var(--accent-2, oklch(0.55 0.17 265));
+  --sc-primary-foreground: var(--accent-ink, oklch(0.96 0.02 265));
+  --sc-secondary: var(--bg-3, oklch(0.945 0.006 85));
+  --sc-secondary-foreground: var(--ink-2, oklch(0.4 0.008 85));
+  --sc-accent: var(--bg-3, oklch(0.945 0.006 85));
+  --sc-accent-wash: var(--accent-wash, oklch(0.62 0.17 265 / 0.08));
+  --sc-accent-foreground: var(--ink, oklch(0.22 0.01 85));
+  /* Fills use --danger (L 0.60). Text needs 4.5:1, and L 0.60 measures 4.17:1 on the light background, so
+     destructive *text* reads the darker variant. */
+  --sc-destructive: var(--danger, oklch(0.6 0.2 25));
+  --sc-destructive-text: var(--danger-text, oklch(0.55 0.2 25));
+  --sc-destructive-foreground: var(--accent-ink, oklch(0.96 0.02 265));
+
+  /* lines and state */
+  --sc-border: var(--line, oklch(0.9 0.006 85));
+  --sc-input: var(--line-2, oklch(0.82 0.008 85));
+  --sc-ring: var(--accent, oklch(0.62 0.17 265));
+  /* Dialog scrim: dark in both themes, because a foreground-tinted scrim reads as grey wash in dark. */
+  --sc-scrim: oklch(0 0 0 / 0.45);
+  --sc-success: var(--success, oklch(0.62 0.13 155));
+  --sc-warning: var(--warn, oklch(0.7 0.15 70));
+
+  /* radii */
+  --sc-radius-sm: var(--radius-s, 4px);
+  --sc-radius: var(--radius, 6px);
+  --sc-radius-lg: var(--radius-l, 10px);
+  --sc-radius-xl: calc(var(--radius-l, 10px) + 2px);
+
+  /* type */
+  --sc-font-sans: var(--f-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+  --sc-font-mono: var(--f-mono, 'JetBrains Mono', ui-monospace, Menlo, monospace);
+
+  /* elevation */
+  --sc-shadow-1: var(--shadow-1, 0 1px 0 oklch(0 0 0 / 0.04));
+  --sc-shadow-2: var(--shadow-2, 0 8px 24px oklch(0 0 0 / 0.08), 0 1px 0 oklch(0 0 0 / 0.04));
+  --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.18), 0 2px 0 oklch(0 0 0 / 0.04));
+
+  /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
+     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
+     imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
+     token layer in main.css, via styles.css). */
+  --sc-control-h: var(--ctrl-h, 26px);
+}
+
+/* A bare `.stagecraft-presentation` in dark: only the colours that actually change. The shared block above
+ * carries the light palette as fallbacks, so this is the whole dark story for that root. */
+.stagecraft-presentation[data-theme="dark"] {
+  --sc-background: oklch(0.17 0.01 260);
+  --sc-foreground: oklch(0.96 0.008 260);
+  --sc-card: oklch(0.22 0.012 260);
+  --sc-card-foreground: oklch(0.96 0.008 260);
+  --sc-popover: oklch(0.22 0.012 260);
+  --sc-popover-foreground: oklch(0.96 0.008 260);
+  --sc-muted: oklch(0.2 0.01 260);
+  --sc-muted-foreground: oklch(0.82 0.01 260);
+  --sc-secondary: oklch(0.235 0.012 260);
+  --sc-secondary-foreground: oklch(0.82 0.01 260);
+  --sc-accent: oklch(0.235 0.012 260);
+  --sc-accent-foreground: oklch(0.96 0.008 260);
+  /* The user's accent wins; the literal is only the fallback when no palette is set. */
+  --sc-accent-wash: var(--accent-wash, oklch(0.62 0.17 265 / 0.18));
+  --sc-border: oklch(0.3 0.015 260);
+  --sc-input: oklch(0.38 0.018 260);
+  --sc-shadow-1: 0 1px 0 oklch(0 0 0 / 0.4);
+  --sc-shadow-2: 0 8px 24px oklch(0 0 0 / 0.4), 0 1px 0 oklch(0 0 0 / 0.4);
+  --sc-shadow-3: 0 24px 80px oklch(0 0 0 / 0.6), 0 2px 0 oklch(0 0 0 / 0.4);
+}

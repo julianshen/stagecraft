@@ -53,6 +53,13 @@ Antialiasing: `-webkit-font-smoothing: antialiased` always. Features: `cv11, ss0
 
 Default accent is **Indigo**. Configurable to any of:
 
+> **Two accent weights.** `--accent` (L 0.62) is a *line* colour: rings, underlines, icons, selected
+> outlines — it is deliberately loose. `--accent-2` (L 0.55, same hue/chroma) is the **filled**-control
+> colour, because a white label on the accent has to clear 4.5:1: at L 0.62 white measures 3.4–4.0:1 on the
+> six palettes, at L 0.55 it measures 4.56–5.36:1 (worst case emerald 4.56). `--sc-primary` still aliases
+> `--accent`; `--sc-primary-strong` aliases `--accent-2` and only the filled variants use it
+> (`packages/react/src/ui/tokens.test.js` pins both the ratio and the separation).
+
 | Name | Hue | Chroma | CSS |
 |---|---|---|---|
 | Indigo | 265 | 0.17 | `oklch(0.62 0.17 265)` |
@@ -64,7 +71,7 @@ Default accent is **Indigo**. Configurable to any of:
 Accent tokens derived:
 ```css
 --accent:      oklch(0.62 {chroma} {hue})
---accent-2:    oklch(0.55 {chroma} {hue})          /* pressed / hover */
+--accent-2:    oklch(0.55 {chroma} {hue})          /* pressed/hover, and the filled-control fill */
 --accent-wash: oklch(0.62 {chroma} {hue} / 0.08)   /* light: 0.08 / dark: 0.18 */
 --accent-ink:  oklch(0.96 0.02 {hue})               /* text on dark accent */
 ```
@@ -123,7 +130,8 @@ Dark theme multiplies opacities ×5.
 | `quiet` | none | `ink-3` | Subtle secondary actions |
 | `outline` | none + border `line` | `ink-2` | Alternative secondary |
 | `primary` | `ink` | `bg` | Modal confirm |
-| `accent` | `--accent` | white | Primary CTA (Present) |
+| `accent` | `--accent` | — | rings, underlines, icons, selected outlines |
+| `accent-strong` | `--accent-2` | `#fff` | **filled** controls only — Present, Export PPTX, primary buttons, filled badges, on-toggle |
 
 Height: **26px** (lg: 32px). Padding: `0 8px`. Font: 12.5px / 500.
 
@@ -189,6 +197,46 @@ Slides use hardcoded light colors (they look like paper/screens):
 Custom SVG path icons, 16×16 viewBox, stroke-only (no fill), `currentColor`. Used as `<Icon name="..." size={14} />`.
 
 Available icons: `chevron-down`, `chevron-right`, `chevron-left`, `chevron-up`, `arrow-right`, `arrow-left`, `plus`, `minus`, `x`, `check`, `search`, `text`, `shape`, `circle`, `line`, `triangle`, `diamond`, `hexagon`, `rounded-rect`, `arrow-shape`, `pentagon`, `image`, `pen`, `grid`, `table`, `list`, `sidebar`, `folder`, `document`, `star`, `bolt`, `sparkle`, `play`, `pause`, `stop`, `layers`, `columns`, `rows`, `lock`, `eye`, `eye-off`, `message`, `share`, `copy`, `trash`, `chart-up`, `chart-bar`, `user`, `palette`, `sun`, `moon`, `comment-dot`, `history`, `settings`, `flag`, `link`, `download`, `upload`, `refresh`, `bold`, `italic`, `underline`, `align-left`, `align-center`, `align-right`, `move`, `zoom-in`, `zoom-out`, `expand`, `key`, `dot`, `menu`, `more-h`, `more-v`, `filter`, `sort`, `magic`, `template`, `presentation`, `outline`, `aspect`, `logic`, `ai`, `frame`, `cursor`, `timeline`, `component`.
+
+---
+
+## UI layer (shadcn/ui) — token aliases
+
+The chrome is built on shadcn/ui primitives (Tailwind v4 + Radix, vendored in `packages/react/src/ui`)
+whose CSS variables alias the tokens above. The aliases read `var(--token, <palette>)`: **inert wherever the
+base tokens exist** (so both themes and `[data-density]` keep working unchanged) and the whole palette on a
+bare `.stagecraft-presentation`, which has no editor ancestor to inherit from. The palette appears exactly
+once, in that fallback, and the dark presentation block overrides only the colours that change.
+
+| shadcn variable | Token | Role |
+|---|---|---|
+| `--sc-background` | `--bg` | app background |
+| `--sc-foreground` | `--ink` | primary text |
+| `--sc-card` / `--sc-popover` | `--panel` | cards, panels, menus, dialogs |
+| `--sc-card-foreground` / `--sc-popover-foreground` | `--ink` | text on those surfaces |
+| `--sc-primary` | `--accent` | primary action (Present, confirm) |
+| `--sc-primary-foreground` | `--accent-ink` | text on primary |
+| `--sc-secondary` | `--bg-3` | secondary action surface |
+| `--sc-secondary-foreground` | `--ink-2` | text on secondary |
+| `--sc-muted` | `--bg-2` | panes, rails |
+| `--sc-muted-foreground` | `--ink-2` | meta text — measured 3.87:1 for `--ink-3` on `--bg-2` (light), so text uses `--ink-2` (8.32:1) |
+| `--sc-accent` | `--bg-3` | hover surface (shadcn's meaning; **not** our brand accent) |
+| `--sc-accent-foreground` | `--ink` | text on hover |
+| `--sc-destructive` | `--danger` | destructive action |
+| `--sc-border` / `--sc-input` | `--line` / `--line-2` | borders |
+| `--sc-ring` | `--accent` | focus ring (2 px, 2 px offset) |
+| `--sc-radius*` | `--radius-s` / `--radius` / `--radius-l` | radii |
+| `--sc-font-sans` / `--sc-font-mono` | `--f-sans` / `--f-mono` | Inter / JetBrains Mono |
+| `--sc-control-h` | new: 26 px (`compact` 22, `cozy` 30) | density-preserving control height |
+
+Generated stylesheet: `packages/react/src/styles/ui.css` (`npm run build:ui-css`, CI-checked by
+`npm run check:ui-css`). It contains no preflight and every selector is scoped to `.stagecraft-editor` /
+`.stagecraft-presentation`, so a consumer's page is never touched; consumers import
+`@stagecraft/react/styles.css` and need no Tailwind.
+
+**Known brand constraint (measured):** `--accent-ink` on `--accent` is 3.32:1 in both themes — fine for
+large text and UI components, below 4.5:1 for 12.5 px labels. Reaching 4.5 would mean changing the accent
+lightness (a brand decision), not a UI-layer one.
 
 ---
 

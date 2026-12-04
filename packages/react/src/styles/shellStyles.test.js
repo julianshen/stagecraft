@@ -66,18 +66,26 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
 
+  // The title is the contract's name and stays put; part of the contract now lives in the UI layer, so
+  // the assertions below cover both sources (main.css selectors + the shadcn focus-visible ring).
   it('provides a :focus-visible outline for all interactive controls in main.css', () => {
+    // .btn, .iconbtn and .topbar-nav .tab moved to the UI layer (UI-SHADCN PR-2): their ring comes from
+    // the shadcn focus-visible utilities, which the UI stylesheet test pins. Everything else is still
+    // main.css's business.
+    const uiCss = readCss('packages/react/src/styles/ui.css');
+    // V1: the ring is one utility now — `.focus-ring:focus-visible` carries the outline.
+    expect(uiCss).toContain('.focus-ring');
+    expect(uiCss).toContain('outline-color: var(--sc-ring)');
+    // Menu rows (context menu, popovers, palette) moved to the shared row vocabulary, which carries the
+    // ring itself — asserted here so the contract cannot silently lose it.
+    const menuParts = readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8');
+    // V1: the ring is one shared utility now; the menu rows carry it.
+    expect(menuParts).toContain('focus-ring');
+    expect(menuParts).toContain('focus-ring');
     const requiredSelectors = [
-      '.btn',
-      '.iconbtn',
-      '.topbar-nav .tab',
       '.inspector-tabs button',
       '.seg button',
       '.menu-item',
-      '.ctx-item',
-      '.theme-opt',
-      '.text-opt',
-      '.cmp-item',
       '.chip',
       '.slide-thumb',
       '.sorter-card',
@@ -112,8 +120,15 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(primaryPreview.body).not.toMatch(/rgba\(255,\s*255,\s*255/i);
     expect(primaryMeta.body).not.toMatch(/oklch\(0\.7\s+0\s+0\)/i);
 
-    const accentBtn = mainBlocks.find(b => b.selector === '.stagecraft-editor .btn.accent');
-    expect(accentBtn.body).toContain('var(--accent-ink)');
+    // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
+    // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
+    // the ring/underline colour.
+    // alias --accent / --accent-ink — so the contrast contract is asserted where it now lives.
+    const buttonSource = readFileSync('packages/react/src/ui/button.jsx', 'utf8');
+    expect(buttonSource).toContain('bg-primary-strong text-white');
+    const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
+    // A3: the alias carries the palette as a fallback; the token is what matters.
+    expect(tokens).toMatch(/--sc-primary-foreground: var\(--accent-ink[,)]/);
 
     const darkSwatchRule = mainBlocks.find(
       b => b.selector.includes('[data-theme="dark"]') && (b.selector.includes('.theme-sw') || b.selector.includes('.swatch')),
@@ -165,16 +180,33 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       expect(block, `missing block for ${sel}`).toBeTruthy();
       expect(block.body).toContain(expected);
     };
-    for (const sel of ['.stagecraft-editor .btn', '.stagecraft-editor .iconbtn', '.stagecraft-editor .select', '.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
+    // The buttons take their height from --sc-control-h, which aliases --ctrl-h (tokens.css), so the
+    // density scale still has one source; the remaining chrome keeps using --ctrl-h directly.
+    const tokens = readFileSync('packages/react/src/ui/tokens.css', 'utf8');
+    expect(tokens).toContain('--sc-control-h: var(--ctrl-h, 26px)');
+    // The toolbar's layout/theme pickers take their height from the same token through utilities.
+    expect(readFileSync('packages/react/src/components/editor/menus/LayoutMenu.jsx', 'utf8')).toContain('h-[var(--sc-control-h)]');
+    for (const file of ['button.jsx', 'input.jsx', 'toggle.jsx']) {
+      expect(readFileSync(`packages/react/src/ui/${file}`, 'utf8'), `${file} must use the density token`).toContain('var(--sc-control-h)');
+    }
+    for (const sel of ['.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
       expectBody(sel, 'var(--ctrl-h)');
     }
     for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]', '.stagecraft-editor .cell-input']) {
       expectBody(sel, 'var(--ctrl-h-sm)');
     }
-    for (const sel of ['.stagecraft-editor .btn.lg', '.stagecraft-editor .pane-header', '.stagecraft-editor .inspector-tabs', '.stagecraft-editor .routing-select']) {
+    expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
+    // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
+    // component below. The remaining chrome still takes --ctrl-h-lg from main.css.
+    expect(readFileSync('packages/react/src/components/editor/inspector/InspectorBody.jsx', 'utf8')).toContain('border-b-2');
+    for (const sel of ['.stagecraft-editor .pane-header', '.stagecraft-editor .routing-select']) {
       expectBody(sel, 'var(--ctrl-h-lg)');
     }
-    expectBody('.stagecraft-editor .pane-section', 'var(--pane-pad)');
+    const paneSection = mainBlocks.find(b => b.selector === '.stagecraft-editor .pane-section');
+    expect(paneSection.body).toContain('padding-block');
+    expect(paneSection.body).toContain('padding-inline: 0');
+    const inspectorBody = mainBlocks.find(b => b.selector === '.stagecraft-editor .inspector-body');
+    expect(inspectorBody.body).toContain('padding-inline: 12px');
   });
 
   it('maps PresentationEditor.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {

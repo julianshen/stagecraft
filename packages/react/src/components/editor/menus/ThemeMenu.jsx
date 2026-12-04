@@ -1,5 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { MenuSectionLabel, menuRowClass } from '../../../ui/menu-parts.jsx';
 
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
@@ -25,30 +27,31 @@ export const accentLabel = (o) => `oklch(.62/${String(o.chroma).replace(/^0(?=\.
 
 export default function ThemeMenu({ current, onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`select${open ? ' open' : ''}`} onClick={() => setOpen(v => !v)}>
-        <Icon name="palette" size={13} /> <span className="tb-select-value">{cap(current) || 'Default'}</span> <Icon name="chevron-down" size={11} className="chev" />
-      </button>
-      {open && (
-        <div className="menu-pop" style={{ width: 180 }}>
-          <div className="tsp-label" style={{ textAlign: 'left', marginBottom: 6 }}>Deck theme</div>
-          {THEME_OPTIONS.map(o => (
-            <button key={o.id} className={`theme-opt${current === o.id ? ' on' : ''}`} onClick={() => { onPick && onPick(o.id); setOpen(false); }}>
-              <span className="theme-sw" style={{ background: accentColor(o) }} />
-              <span className="theme-name">{o.label}</span>
-              {current === o.id && <Icon name="check" size={13} style={{ marginLeft: 'auto', color: 'var(--accent)' }} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Deck theme">
+      <PopoverTrigger asChild>
+        <button className={`select inline-flex items-center gap-1 h-[var(--sc-control-h)] rounded-md border border-transparent px-1.5 text-[12px] font-medium text-secondary-foreground outline-none transition-colors hover:bg-accent focus-ring-inset${open ? ' open bg-accent' : ''}`} aria-haspopup="menu" aria-expanded={open}>
+          <Icon name="palette" size={13} /> <span className="tb-select-value">{cap(current) || 'Default'}</span> <Icon name="chevron-down" size={11} className="chev" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="menu-pop w-[188px]">
+        <MenuSectionLabel>Deck theme</MenuSectionLabel>
+        {THEME_OPTIONS.map(option => (
+          <button
+            key={option.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={current === option.id}
+            tabIndex={-1}
+            className={menuRowClass(current === option.id) + ' theme-opt'}
+            onClick={() => { onPick && onPick(option.id); setOpen(false); }}
+          >
+            <span className="theme-sw size-4 rounded-md" style={{ background: accentColor(option) }} />
+            <span className="theme-name">{option.label}</span>
+            {current === option.id && <Icon name="check" size={13} className="ml-auto text-primary" />}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

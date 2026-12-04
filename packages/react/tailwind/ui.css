@@ -1,0 +1,68 @@
+/* Tailwind v4 input for the Stagecraft UI layer (UI-SHADCN, PR-1).
+ *
+ * Two things matter here and both are load-bearing:
+ *   1. `theme.css` + `utilities.css` instead of `tailwindcss` — the full import pulls preflight, and
+ *      preflight would reset the *host page* of any library consumer. No preflight, no reset.
+ *   2. `@theme inline` — every alias below resolves at build time, so the generated CSS carries
+ *      `var(--sc-*)` (our scoped tokens) and emits no global `:root` block of its own.
+ *
+ * The generated file is post-processed by scripts/ui-css-scope.mjs, which wraps every selector in
+ * `.stagecraft-editor, .stagecraft-presentation`. Tailwind v4 has no utility prefix, so scoping is
+ * what keeps these class names off the host page.
+ *
+ * TWO PASSES, ONE SHEET. This sheet styles two roots and they must not be styled alike:
+ *
+ *   pass A (this file)  scans `packages/react/src` only, and is scoped to BOTH roots.
+ *   pass B (shell.css)  scans the repo, and is scoped to `.stagecraft-editor` ONLY.
+ *
+ * The app shell (`apps/playground/src` — top bar, sorter, modals, views) needs its utilities or it
+ * collapses (the top bar lost 17px of height when the scan was narrowed). The `?mode=source` workspace
+ * renders a bare `.stagecraft-presentation` and is PR-7's to design, so it gets the UI layer's utilities
+ * and nothing from the shell. `scripts/build-ui-css.mjs` concatenates the two passes and drops the rules
+ * pass B repeats from pass A (pass A wins).
+ */
+/* `source(none)`: without it Tailwind still auto-detects every file in the repo, so the generated sheet
+ * carried classes from packages/source, the vendored officeview code and the tests — and an unrelated
+ * untracked file could change the output. Only the paths listed below are scanned. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../src");
+/* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
+ * would shadow the legacy shell's own `.outline` modifier. */
+@source not inline("outline");
+
+/* Safelist: the classes the cascade/isolation contracts prove (tests/ui-cascade.browser.test.jsx and
+ * tests/ui-isolation.browser.test.jsx render them on fixtures). They cannot come from the scan — test files
+ * are deliberately not scanned, because their prose would emit utilities nobody uses. */
+@source inline("bg-primary text-primary-foreground border border-border border-b border-primary inline-flex items-center h-[var(--sc-control-h)]");
+
+@import "./theme-inline.css";
+
+
+/* The keyboard focus ring, as one utility.
+ *
+ * It used to be four utilities typed out at every call site, and it drifted: the chrome carried
+ * `focus-visible:outline-2` with `outline-none`, and because v4's `outline-none` sets
+ * `--tw-outline-style: none`, the ring resolved to *nothing* — the three primitives got `outline-solid` in
+ * PR-1, the chrome never did, which is how most of the app lost its visible focus. One utility, one fix.
+ *
+ * `focus-ring` sits outside the element; `focus-ring-inset` pulls it inside, for controls in a clipped row.
+ */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: 2px;
+    outline-color: var(--sc-ring);
+  }
+}
+
+@utility focus-ring-inset {
+  outline: none;
+  &:focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: -2px;
+    outline-color: var(--sc-ring);
+  }
+}

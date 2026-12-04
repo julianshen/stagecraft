@@ -1,5 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { MenuSectionLabel, menuRowClass } from '../../../ui/menu-parts.jsx';
 
 // Exported for the drift guard: every tool id must resolve to a real shape in
 // the shared registry (lib/shapes.js), else it would create an element that
@@ -20,42 +22,43 @@ const SHAPE_IDS = SHAPE_TOOLS.map(s => s.id);
 
 export default function ShapeMenu({ tool, setTool, onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
   const active = SHAPE_IDS.includes(tool);
   const current = SHAPE_TOOLS.find(s => s.id === tool) || SHAPE_TOOLS[0];
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        className={`iconbtn shape-trigger${active ? ' active' : ''}`}
-        title="Shapes"
-        onClick={() => { setTool(current.id); setOpen(v => !v); }}
-      >
-        <Icon name={current.icon} size={14} />
-        <span className="shape-caret"><Icon name="chevron-down" size={8} /></span>
-      </button>
-      {open && (
-        <div className="shape-pop">
-          <div className="tsp-label">Shapes</div>
-          <div className="shape-grid">
-            {SHAPE_TOOLS.map(s => (
-              <button
-                key={s.id}
-                className={`shape-cell${tool === s.id ? ' on' : ''}`}
-                title={s.label}
-                onClick={() => { setTool(s.id); setOpen(false); if (onPick) onPick(s.id); }}
-              >
-                <Icon name={s.icon} size={16} />
-              </button>
-            ))}
-          </div>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Shapes">
+      <PopoverTrigger asChild>
+        <button
+          // The ring stands on its own: main.css still covers `.iconbtn` as a backstop, but PR-8 deletes that
+          // sheet and the utility has to survive it.
+          className={`iconbtn shape-trigger inline-flex items-center gap-1 focus-ring-inset${active ? ' active' : ''}`}
+          title="Shapes"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => { setTool(current.id); }}
+        >
+          <Icon name={current.icon} size={14} />
+          <span className="shape-caret"><Icon name="chevron-down" size={8} /></span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="shape-pop w-[212px]">
+        <MenuSectionLabel>Shapes</MenuSectionLabel>
+        <div className="shape-grid grid grid-cols-5 gap-1 p-0.5">
+          {SHAPE_TOOLS.map(shape => (
+            <button
+              key={shape.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={tool === shape.id}
+              tabIndex={-1}
+              className={menuRowClass(tool === shape.id) + ' shape-cell size-8 justify-center p-0'}
+              title={shape.label}
+              onClick={() => { setTool(shape.id); setOpen(false); if (onPick) onPick(shape.id); }}
+            >
+              <Icon name={shape.icon} size={16} />
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

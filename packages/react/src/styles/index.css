@@ -1,0 +1,9 @@
+/* The library stylesheet a consumer imports (`@stagecraft/react/styles.css`).
+ *
+ * `ui.css` is generated (Tailwind utilities + our token aliases, scoped to the editor roots);
+ * `main.css` is the legacy design system, still authoritative for the surfaces that have not been
+ * migrated. ui.css comes first so that, while both exist, the legacy rules win where they overlap —
+ * a half-migrated surface never regresses. Surface PRs delete the main.css blocks they replace.
+ */
+@import './ui.css';
+@import './main.css';

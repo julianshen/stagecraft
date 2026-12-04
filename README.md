@@ -82,3 +82,14 @@ Validation:
 - `npm run check:boundaries`: dependency direction, declared imports and workspace export resolution.
 
 Install test browsers with `npx playwright install chromium`. `CHROMIUM_PATH` may select an existing compatible executable. OfficeView vendor sources remain unmodified; use `npm run sync:officeview` to refresh the pinned dependency.
+
+## Overriding the UI layer
+
+`@stagecraft/react/styles.css` ships the generated utilities, scoped to `.stagecraft-editor` and
+`.stagecraft-presentation` — they cannot reach a host page. Two consequences for a consumer:
+
+- **Utilities are specificity-scoped, not prefixed.** To override one, write a selector that is *more*
+  specific than `.stagecraft-editor .bg-primary` (or set the `--sc-*` token it reads), not a bare `.bg-primary`.
+- **The theme is a token layer, not a palette.** Anything you want to change wholesale — accent, radius,
+  density, dark — goes through the `--sc-*` variables or `data-theme`/`data-density`, which is what the
+  shipped pages do.

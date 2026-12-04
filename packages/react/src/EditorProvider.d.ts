@@ -1,3 +1,6 @@
+  /** `compact` and `cozy` are the scales the stylesheet defines; `default` is the base one.
+   *  `comfortable` is accepted and normalised to `default` — it never existed in CSS. */
+export type Density = 'default' | 'compact' | 'cozy' | 'comfortable';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { Editor, EditorSnapshot } from '@stagecraft/core/editor';
 
@@ -10,7 +13,7 @@ export function useEditorSnapshot<Document = unknown>(): EditorSnapshot<Document
 export interface EditorSurfaceProps {
   theme?: 'light' | 'dark';
   accent?: string;
-  density?: 'comfortable' | 'compact';
+  density?: Density;
   layoutVariant?: string;
   onPresent?: () => void;
   onOpenExport?: () => void;

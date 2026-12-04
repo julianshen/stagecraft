@@ -145,3 +145,13 @@ describe('home search shortcut', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('Settings toggle pressed state', () => {
+  it('reports pressed=false in the editor and pressed=true in settings', () => {
+    const { unmount } = render(<TopBar {...base} view="editor" />);
+    expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-pressed')).toBe('false');
+    unmount();
+    render(<TopBar {...base} view="settings" />);
+    expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-pressed')).toBe('true');
+  });
+});

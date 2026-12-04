@@ -1,0 +1,20 @@
+/* Pass B of the shipped UI stylesheet (UI-SHADCN PR-1) — see `ui.css` for the two-pass design.
+ *
+ * Scans the app shell (`apps/playground`: top bar, sorter, modals, views) — and nothing else. A repo-wide scan
+ * worked but dragged in test prose and vendored code, and made the sheet change when an unrelated file
+ * changed. The
+ * result is scoped to `.stagecraft-editor` only: the presentation root gets the UI layer's utilities
+ * (pass A) and nothing of the shell, so the `?mode=source` workspace keeps its look until PR-7.
+ *
+ * No `@theme` block here: pass A emits the custom properties, and this file only adds the classes that
+ * pass A did not already produce.
+ */
+/* The theme import is load-bearing: fractional spacing (`px-2.5`, `gap-2.5`) and every other theme-driven
+ * utility is generated only when the theme is present. Without it this pass emitted arbitrary-value classes
+ * alone, and the top bar lost its padding and its gaps. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "./theme-inline.css";
+@import "tailwindcss/utilities.css" layer(utilities) source("../../../apps/playground/src");
+
+/* `outline` is a cva *variant name*, not a class — see ui.css. */
+@source not inline("outline");

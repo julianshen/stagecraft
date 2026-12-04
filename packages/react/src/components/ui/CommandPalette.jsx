@@ -1,9 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
+import { Kbd } from '../../ui/kbd.jsx';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog.jsx';
 
 // ⌘K command palette: a filterable list of the editor commands that apply
 // right now (from lib/commands.js). ↑/↓ move the highlight, Enter or a click
-// runs the command and closes, Escape or a backdrop click closes.
+// runs the command and closes. Escape and the backdrop belong to the Dialog primitive.
 // `getCommands(query)` returns [{ id, label, icon, kbd, run }].
 export function CommandPalette({ getCommands, onClose }) {
   const paletteId = useId();
@@ -15,23 +18,34 @@ export function CommandPalette({ getCommands, onClose }) {
   const commands = useMemo(() => getCommands(query), [getCommands, query]);
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  // The Dialog primitive returns focus to its trigger; the palette is opened from a shortcut, so it has no
+  // trigger and remembers the element that had focus instead.
+  useEffect(() => {
+    const previous = document.activeElement;
+    inputRef.current?.focus();
+    return () => { if (previous && previous.isConnected) previous.focus?.({ preventScroll: true }); };
+  }, []);
 
   const run = (cmd) => { onClose(); cmd.run(); };
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.max(0, Math.min(current + 1, commands.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(current - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); if (commands[current]) run(commands[current]); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
   };
 
+  // An overlay, not a block in the flow: PR-3 deleted `.palette*` and PR-6b deleted `.modal*`, so this
+  // markup had been rendering under the status bar with no scrim. The Dialog primitive owns the portal,
+  // the scrim and the focus trap; the panel sits near the top, the way a command palette should.
   return (
-    <div className="modal-backdrop palette-backdrop" onClick={onClose}>
-      <div className="modal small palette" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
-        <div className="palette-search">
+    <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
+      <DialogContent showClose={false} placement="top" aria-label="Command palette" className="w-[560px] gap-0 p-0">
+        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        {/* One ring on the row (focus-within), none on the input — the input keeps focus, the row shows it. */}
+        <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground outline-none focus-within:outline-2 focus-within:outline-solid focus-within:-outline-offset-2 focus-within:outline-ring">
           <Icon name="search" size={13} />
           <input
             ref={inputRef}
+            className="h-full min-w-0 flex-1 bg-transparent outline-none"
             role="combobox"
             aria-expanded="true"
             aria-controls={listId}
@@ -42,25 +56,25 @@ export function CommandPalette({ getCommands, onClose }) {
             onKeyDown={onKeyDown}
           />
         </div>
-        <ul className="palette-list" id={listId} role="listbox">
-          {commands.length === 0 && <li className="palette-empty">No matching commands</li>}
+        <ul className="palette-list max-h-[320px] overflow-auto p-1.5" id={listId} role="listbox">
+          {commands.length === 0 && <li className="palette-empty px-2 py-3 text-[12.5px] text-muted-foreground">No matching commands</li>}
           {commands.map((c, i) => (
             <li
               key={c.id}
               id={`${paletteId}-${c.id}`}
               role="option"
               aria-selected={i === current}
-              className={`ctx-item${i === current ? ' active' : ''}`}
+              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowClass()}`}
               onMouseEnter={() => setActive(i)}
               onClick={() => run(c)}
             >
               <span className="ico">{c.icon && <Icon name={c.icon} size={13} />}</span>
               <span className="lbl">{c.label}</span>
-              {c.kbd && <span className="kbd">{c.kbd}</span>}
+              {c.kbd && <Kbd>{c.kbd}</Kbd>}
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

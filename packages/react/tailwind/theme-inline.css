@@ -1,0 +1,50 @@
+/* The Tailwind theme aliases for the Stagecraft tokens (UI-SHADCN PR-1).
+ *
+ * Shared by BOTH passes. It used to live in the layer input alone, so the shell pass emitted its own copies of
+ * the theme-driven utilities (`rounded-*`, `shadow-*`, `font-*`) with Tailwind's defaults, and — being later in
+ * the sheet — those won inside the editor: `.shadow-lg` was a hard-coded shadow rather than
+ * `var(--sc-shadow-3)`. One alias table, imported twice, and the two passes agree.
+ */
+@theme inline {
+  /* surfaces */
+  --color-background: var(--sc-background);
+  --color-foreground: var(--sc-foreground);
+  --color-card: var(--sc-card);
+  --color-card-foreground: var(--sc-card-foreground);
+  --color-popover: var(--sc-popover);
+  --color-popover-foreground: var(--sc-popover-foreground);
+  --color-muted: var(--sc-muted);
+  --color-muted-foreground: var(--sc-muted-foreground);
+
+  /* actions — note shadcn's `accent` is a hover surface, our brand accent is `primary` */
+  --color-primary: var(--sc-primary);
+  --color-primary-strong: var(--sc-primary-strong);
+  --color-primary-foreground: var(--sc-primary-foreground);
+  --color-secondary: var(--sc-secondary);
+  --color-secondary-foreground: var(--sc-secondary-foreground);
+  --color-accent: var(--sc-accent);
+  --color-accent-wash: var(--sc-accent-wash);
+  --color-accent-foreground: var(--sc-accent-foreground);
+  --color-destructive: var(--sc-destructive);
+  --color-destructive-text: var(--sc-destructive-text);
+  --color-destructive-foreground: var(--sc-destructive-foreground);
+
+  /* lines and state */
+  --color-border: var(--sc-border);
+  --color-input: var(--sc-input);
+  --color-ring: var(--sc-ring);
+  --color-scrim: var(--sc-scrim);
+  --color-success: var(--sc-success);
+  --color-warning: var(--sc-warning);
+
+  /* radii, type, elevation */
+  --radius-sm: var(--sc-radius-sm);
+  --radius-md: var(--sc-radius);
+  --radius-lg: var(--sc-radius-lg);
+  --radius-xl: var(--sc-radius-xl);
+  --font-sans: var(--sc-font-sans);
+  --font-mono: var(--sc-font-mono);
+  --shadow-xs: var(--sc-shadow-1);
+  --shadow-md: var(--sc-shadow-2);
+  --shadow-lg: var(--sc-shadow-3);
+}

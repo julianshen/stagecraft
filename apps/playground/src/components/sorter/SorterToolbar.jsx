@@ -1,28 +1,42 @@
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { Button } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Separator } from '@stagecraft/react/ui/separator.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 
+// The sorter's toolbar, on the same layout vocabulary as the editor's: groups of controls separated by
+// a hairline, the mode switch as a segmented control on tokens. This was the last consumer of the shared
+// `.toolbar` / `.group` / `.spacer` block in main.css, so that block leaves with this change.
 export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onRearrange, rearranging, rearrangeError }) {
   return (
-    <div className="toolbar">
-      <div className="group">
+    <div className="toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2">
+      <div className="group flex items-center gap-0.5">
         <Button variant="ghost" icon="chevron-left" onClick={onBack}>Editor</Button>
       </div>
-      <div className="group">
-        <div className="seg" style={{ width: 220 }}>
-          <button className={mode === 'grid' ? 'active' : ''} onClick={() => setMode('grid')}>
-            <Icon name="grid" size={12}/> Grid
-          </button>
-          <button className={mode === 'outline' ? 'active' : ''} onClick={() => setMode('outline')}>
-            <Icon name="outline" size={12}/> Outline
-          </button>
+      <Separator orientation="vertical" className="mx-0.5 h-4"/>
+      <div className="group flex items-center gap-0.5">
+        <div role="group" aria-label="Sorter view" className="mode-switch inline-flex h-[var(--sc-control-h)] items-center gap-0.5 rounded-md bg-muted p-0.5">
+          {[['grid', 'Grid'], ['outline', 'Outline']].map(([id, label]) => (
+            <button
+              key={id}
+              className={cn(
+                'mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12px] leading-none outline-none transition-colors focus-ring-inset',
+                mode === id ? 'active bg-popover font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+              )}
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              <Icon name={id} size={12}/> {label}
+            </button>
+          ))}
         </div>
       </div>
-      <div className="group">
+      <Separator orientation="vertical" className="mx-0.5 h-4"/>
+      <div className="group flex items-center gap-0.5">
         <Button variant="ghost" icon="filter" soon>All sections</Button>
         <Button variant="ghost" icon="sort" soon>By order</Button>
       </div>
-      <div className="spacer"/>
-      <div className="group" style={{ border: 0 }}>
+      <div className="spacer flex-1"/>
+      <div className="group flex items-center gap-1">
         {onAddSection && <Button variant="ghost" icon="plus" onClick={onAddSection}>New section</Button>}
         {onRearrange && (
           <Button variant="ghost" icon="ai" onClick={onRearrange} disabled={rearranging}>
@@ -30,7 +44,7 @@ export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onR
           </Button>
         )}
         {onRearrange && rearrangeError && (
-          <span role="status" style={{ marginLeft: 8, fontSize: 12, color: 'var(--warn)' }}>{rearrangeError}</span>
+          <span role="status" className="ml-2 text-[12px] text-warning">{rearrangeError}</span>
         )}
       </div>
     </div>

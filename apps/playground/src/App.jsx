@@ -5,6 +5,7 @@ import TopBar from './components/TopBar.jsx';
 
 import HomeView     from './components/views/HomeView.jsx';
 import { StagecraftEditor } from '@stagecraft/react';
+import { EditorScopeProvider } from '@stagecraft/react/ui/scope.jsx';
 import DefaultAIDrawer from './components/editor/drawers/DefaultAIDrawer.jsx';
 import SorterView   from './components/views/SorterView.jsx';
 import SettingsView from './components/views/SettingsView.jsx';
@@ -55,6 +56,7 @@ export default function App() {
   }, [view]);
 
   const [modal, setModal] = useState(null);     // 'templates' | 'export' | null
+  const focusEditorAfterTemplateRef = useRef(false);
   const [presenting, setPresenting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -93,6 +95,20 @@ export default function App() {
   // Clear search when leaving home view.
   useEffect(() => { if (view !== 'home') setSearchQuery(''); }, [view]);
 
+  useEffect(() => {
+    if (!focusEditorAfterTemplateRef.current) return;
+    const shouldFocusEditor = view === 'editor';
+    focusEditorAfterTemplateRef.current = false;
+    if (!shouldFocusEditor) return;
+    const frame = requestAnimationFrame(() => {
+      const editorRoot = document.querySelector('.stagecraft-editor');
+      const target = editorRoot?.querySelector('.leftpane .thumb[data-sid]')
+        ?? editorRoot?.querySelector('.stagecraft-presentation-canvas');
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
+
   // Refresh the library whenever Home is shown (badges/edited times stay current).
   useEffect(() => {
     if (view !== 'home') return;
@@ -130,7 +146,9 @@ export default function App() {
       const meta = await createDeck(template?.name, templateDeck(template));
       if (!meta?.id) return;          // no deck created — leave the picker open
       setModal(null);
-      await handleOpenDeck(meta.id);
+      focusEditorAfterTemplateRef.current = true;
+      const opened = await handleOpenDeck(meta.id);
+      if (!opened) focusEditorAfterTemplateRef.current = false;
     } catch { /* server error — leave the picker open */ }
   };
   // Start with AI: save the generated deck to the library and open it. A failure
@@ -233,6 +251,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo, modal]);
 
+  // The app shell is an editor root too, so its dialogs and tooltips must carry *its* theme, density and
+  // accent (they are set inline here, not only on the document element).
+  // Callback refs, not `useRef` + a `[]`-deps effect: the presenting branch renders a *different* root, so a
+  // one-shot effect left the portal host pointing at a detached node — every shell dialog opened after
+  // Present→exit portalled into nothing while Radix still blocked the page.
+  const [shellHost, setShellHost] = useState(null);
   const editorScope = {
     className: 'app stagecraft-editor',
     'data-theme': tw.theme,
@@ -240,10 +264,18 @@ export default function App() {
     style: accentTokens(tw.accent, tw.theme),
   };
   if (presenting) {
-    return <div {...editorScope}><PresenterView deck={deck} onExit={() => setPresenting(false)}/></div>;
+    return (
+      <EditorScopeProvider host={shellHost}>
+        <div {...editorScope}>
+          <PresenterView deck={deck} onExit={() => setPresenting(false)} />
+          <div ref={setShellHost} data-stagecraft-portal-host="" />
+        </div>
+      </EditorScopeProvider>
+    );
   }
 
   return (
+    <EditorScopeProvider host={shellHost}>
     <div {...editorScope} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
       <TopBar
         view={view}
@@ -319,6 +351,8 @@ export default function App() {
       {/* ---- tweaks panel (activated via postMessage) ---- */}
       <TweaksPanel state={tw} setState={setTw}/>
       <Toaster toasts={toasts} onDismiss={dismiss}/>
+      <div ref={setShellHost} data-stagecraft-portal-host="" />
     </div>
+    </EditorScopeProvider>
   );
 }

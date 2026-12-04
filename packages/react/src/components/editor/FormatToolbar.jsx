@@ -76,14 +76,14 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
     >
       <div className="seg">
         {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
-          <button key={k} className={fmt[k] ? 'active' : ''} aria-label={label} onMouseDown={keep} onClick={() => toggle(k)}>
+          <button key={k} className={`focus-ring-inset ${fmt[k] ? 'active' : ''}`} aria-label={label} onMouseDown={keep} onClick={() => toggle(k)}>
             <Icon name={k} size={12} />
           </button>
         ))}
       </div>
       <button aria-label="Decrease size" onMouseDown={keep} onClick={() => step(-SIZE_STEP)}><Icon name="minus" size={12} /></button>
       <span className="fmt-size">{size ?? '—'}</span>
-      <button aria-label="Increase size" onMouseDown={keep} onClick={() => step(SIZE_STEP)}><Icon name="plus" size={12} /></button>
+      <button aria-label="Increase size" className="focus-ring-inset" onMouseDown={keep} onClick={() => step(SIZE_STEP)}><Icon name="plus" size={12} /></button>
       {/* onChange (not onInput): commit once when the pick is settled, so the
           whole editor doesn't re-render on every picker-drag frame. */}
       <input type="color" aria-label="Text color" value={toHex(fmt.color)} onChange={(e) => onFormat(active.key, 'color', e.target.value)} />

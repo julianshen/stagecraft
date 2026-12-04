@@ -35,7 +35,8 @@ describe('StagecraftEditor', () => {
     const root = container.querySelector('.stagecraft-editor');
     expect(root).not.toBeNull();
     expect(root.getAttribute('data-theme')).toBe('light');
-    expect(root.getAttribute('data-density')).toBe('comfortable');
+    // The base scale is called `default`; `comfortable` was an alias that never existed in CSS.
+    expect(root.getAttribute('data-density')).toBe('default');
     expect(root.getAttribute('tabindex')).toBe('-1');
     expect(root.style.getPropertyValue('--accent')).toBeTruthy();
     expect(document.documentElement.getAttribute('data-theme')).toBe(prevTheme);
@@ -141,10 +142,15 @@ describe('StagecraftEditor', () => {
     expect(onChange1).toHaveBeenCalledTimes(1);
     expect(onChange2).not.toHaveBeenCalled();
 
-    // Command palette shortcut inside editor 2 only opens palette in editor 2.
+    // Command palette shortcut inside editor 2 opens *one* palette, and it belongs to editor 2: the modal
+    // portals to the body, so the ownership shows up as the scope wrapper it carries, not as containment.
     fireEvent.keyDown(ed2, { key: 'k', ctrlKey: true });
-    expect(within(ed1).queryByRole('dialog', { name: 'Command palette' })).toBeNull();
-    expect(within(ed2).queryByRole('dialog', { name: 'Command palette' })).not.toBeNull();
+    const palettes = within(document.body).queryAllByRole('dialog', { name: 'Command palette' });
+    expect(palettes).toHaveLength(1);
+    const scope = palettes[0].closest('.stagecraft-editor, .stagecraft-presentation');
+    expect(scope).toBeTruthy();
+    expect(scope.getAttribute('data-theme')).toBe(ed2.getAttribute('data-theme'));
+    expect(scope.style.getPropertyValue('--accent')).toBe(ed2.style.getPropertyValue('--accent'));
   });
   it('handles app shortcuts on non-text controls while preserving text undo', () => {
     const onUndo = vi.fn();
@@ -177,4 +183,26 @@ describe('StagecraftEditor', () => {
     expect(getByRole('dialog', { name: 'Command palette' })).not.toBeNull();
   });
 
+});
+
+describe('density vocabulary', () => {
+  it('normalises the legacy alias at the root and for the editor', () => {
+    const { container } = render(<StagecraftEditor density="comfortable" />);
+    const root = container.querySelector('.stagecraft-editor');
+    // `comfortable` never existed in CSS; it renders the base scale, so the attribute says so.
+    expect(root.getAttribute('data-density')).toBe('default');
+  });
+
+  it('normalises anything unknown the same way', () => {
+    const { container } = render(<StagecraftEditor density="spacious" />);
+    expect(container.querySelector('.stagecraft-editor').getAttribute('data-density')).toBe('default');
+  });
+
+  it('passes the scales CSS actually styles through untouched', () => {
+    for (const value of ['compact', 'cozy']) {
+      const { container, unmount } = render(<StagecraftEditor density={value} />);
+      expect(container.querySelector('.stagecraft-editor').getAttribute('data-density')).toBe(value);
+      unmount();
+    }
+  });
 });

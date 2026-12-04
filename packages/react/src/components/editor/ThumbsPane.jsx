@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { IconButton, ScaledSlide } from '../ui/Primitives.jsx';
 import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
@@ -42,12 +42,28 @@ function thumbPropsEqual(prev, next) {
 // One thumbnail card. Memoized so a per-keystroke deck edit (Data tab,
 // Co-pilot) re-renders only the edited slide's thumb instead of all N —
 // each thumb is a full <Slide> render behind a ResizeObserver.
-const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, onPick, onContextMenu, dragHandlers }) {
+const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
   return (
-    <div
+    <button
+      type="button"
       data-sid={slide.id}
       className={`thumb ${isActive ? 'active' : ''}`}
+      aria-label={`Slide ${idx + 1}`}
+      aria-current={isActive ? 'true' : undefined}
+      tabIndex={tabIndex}
+      onFocus={() => onFocusThumb(slide.id)}
       onClick={() => onPick(slide.id)}
+      onKeyDown={event => {
+        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const rail = event.currentTarget.closest('[aria-label="Slide navigation"]');
+        const visible = Array.from(rail?.querySelectorAll('button.thumb[data-sid]') ?? []);
+        const current = visible.indexOf(event.currentTarget);
+        const target = event.key === 'Home' ? visible[0]
+          : event.key === 'End' ? visible[visible.length - 1]
+            : visible[current + (event.key === 'ArrowDown' ? 1 : -1)];
+        target?.focus();
+      }}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, slide.id) : undefined}
       {...dragHandlers}
     >
@@ -58,12 +74,23 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
         </ScaledSlide>
         {nComments > 0 && <div className="thumb-comments">{nComments}</div>}
       </div>
-    </div>
+    </button>
   );
 }, thumbPropsEqual);
 
 export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
   const [collapsed, setCollapsed] = useState(new Set());
+  const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
+  const idxById = new Map(flat.map((slide, index) => [slide.id, index]));
+  const visibleSlideIds = sections.flatMap(section => collapsed.has(section.id) ? [] : section.slides)
+    .filter(id => idxById.has(id));
+  const visibleSlideIdSet = new Set(visibleSlideIds);
+  const rovingTarget = visibleSlideIdSet.has(rovingId)
+    ? rovingId
+    : visibleSlideIdSet.has(curId) ? curId : visibleSlideIds[0];
+  useEffect(() => {
+    if (rovingId !== rovingTarget) setRovingId(rovingTarget);
+  }, [rovingId, rovingTarget]);
   function toggleSection(id) {
     setCollapsed(prev => {
       const next = new Set(prev);
@@ -78,11 +105,10 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
   const { dragProps } = useReorderDrag(onReorder);
   // Hoisted out of the thumb loop: per-slide lookups would be O(n²)/O(n·m)
   // per render, and ThumbsPane itself re-renders on every deck edit.
-  const idxById = new Map(flat.map((f, i) => [f.id, i]));
   const commentCounts = new Map();
   for (const c of comments) commentCounts.set(c.slide, (commentCounts.get(c.slide) || 0) + 1);
   return (
-    <aside className="leftpane">
+    <aside className="leftpane" aria-label="Slide navigation">
       <div className="pane-header">
         <span>Slides · {flat.length}</span>
         <div className="actions">
@@ -96,7 +122,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           const isCollapsed = collapsed.has(sec.id);
           return (
           <React.Fragment key={sec.id}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 2 }}>
+            <div className="sec-row sticky top-0 z-10 flex w-full items-center gap-0.5 border-b border-border bg-muted py-1">
               {editingId === sec.id ? (
                 <input
                   autoFocus
@@ -116,13 +142,13 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   data-section-id={sec.id}
                   onClick={() => toggleSection(sec.id)}
                   aria-expanded={!isCollapsed}
-                  style={{ flex: 1, padding: '10px 4px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                  className="flex flex-1 cursor-pointer items-center justify-between px-1 text-left focus-ring-inset"
                 >
-                  <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />
                     {String(si + 1).padStart(2, '0')} · {sec.name}
                   </span>
-                  <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10, color: 'var(--ink-4)' }}>{sec.slides.length}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{sec.slides.length}</span>
                 </button>
               )}
               {editingId !== sec.id && <>
@@ -145,6 +171,8 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   deck={deckCtx.deck}
                   renderSlide={renderSlide}
                   onPick={onPick}
+                  tabIndex={sid === rovingTarget ? 0 : -1}
+                  onFocusThumb={setRovingId}
                   onContextMenu={onThumbContextMenu}
                   // Load-bearing: Thumb never reads secSlides, but the memo
                   // comparator does — its identity changes when this section is
@@ -159,6 +187,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           );
         })}
         <button
+          className="focus-ring-inset"
           style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12, width: '100%' }}
           onClick={() => onAddSection?.()}
         >

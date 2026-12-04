@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { cn } from '../../../ui/utils.js';
 
 // Deep-frozen (array + each option) like the other shared constant tables
 // (SHAPES, CHART_SERIES_HEX, …) so a consumer can't mutate the shared vocabulary.
@@ -29,14 +30,17 @@ export const LAYOUT_LABELS = Object.freeze(Object.fromEntries(LAYOUT_OPTIONS.map
 // .layout-opt), and the LAYOUT_OPTIONS vocabulary are all single-sourced here. The
 // active card mirrors `current`; `aria-label` names each card ("Chart layout") so it
 // reads distinctly from same-named controls elsewhere (e.g. the Components rail chips).
-export function LayoutGrid({ current, onPick }) {
+export function LayoutGrid({ current, onPick, menu = false }) {
   return (
     <div className="layout-grid">
       {LAYOUT_OPTIONS.map(o => (
         <button
           key={o.id}
           type="button"
-          className={`layout-opt${current === o.id ? ' on' : ''}`}
+          role={menu ? 'menuitemradio' : undefined}
+          aria-checked={menu ? current === o.id : undefined}
+          tabIndex={menu ? -1 : undefined}
+          className={cn(`layout-opt${current === o.id ? ' on' : ''}`, 'focus-ring-inset')}
           aria-label={`${o.label} layout`}
           onClick={() => onPick?.(o.id)}
         >

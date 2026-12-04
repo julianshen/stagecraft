@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import Editor from './components/editor/Editor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { useDeckHistory } from './hooks/useDeckHistory.js';
 import { accentTokens } from './lib/accentTokens.js';
+import { normalizeDensity } from './lib/density.js';
+import { EditorScopeProvider } from './ui/scope.jsx';
 
 /**
  * Styled, self-contained Stagecraft slide editor wrapper.
@@ -16,7 +18,7 @@ export function StagecraftEditor({
   onDeckChange,
   theme = 'light',
   accent = 'indigo',
-  density = 'comfortable',
+  density = 'default',
   layoutVariant = 'default',
   onPresent,
   onOpenExport,
@@ -32,6 +34,9 @@ export function StagecraftEditor({
   style,
 }) {
   const rootRef = useRef(null);
+  // A callback ref: portalled UI renders into a host inside *this* root, so it inherits the theme, density
+  // and accent instead of copying them (and never points at a node that has been swapped out).
+  const [scopeHost, setScopeHost] = useState(null);
   const isControlled = deck !== undefined;
   const history = useDeckHistory(() =>
     isControlled ? null : JSON.parse(JSON.stringify(defaultDeck ?? SAMPLE_DECK))
@@ -41,6 +46,7 @@ export function StagecraftEditor({
   const handleDeckChange = isControlled ? (onDeckChange ?? (() => {})) : history.commit;
 
   return (
+    <EditorScopeProvider host={scopeHost}>
     <div
       ref={rootRef}
       tabIndex={-1}
@@ -50,7 +56,7 @@ export function StagecraftEditor({
       }}
       className={['stagecraft-editor', className].filter(Boolean).join(' ')}
       data-theme={theme}
-      data-density={density}
+      data-density={normalizeDensity(density)}
       style={{
         ...accentTokens(accent, theme),
         ...style,
@@ -61,7 +67,7 @@ export function StagecraftEditor({
         onDeckChange={handleDeckChange}
         accent={accent}
         layoutVariant={layoutVariant}
-        density={density}
+        density={normalizeDensity(density)}
         onPresent={onPresent}
         onOpenExport={onOpenExport}
         onUndo={isControlled ? onUndo : (onUndo ?? history.undo)}
@@ -74,7 +80,9 @@ export function StagecraftEditor({
         renderAIDrawer={renderAIDrawer}
         slots={slots}
       />
+      <div ref={setScopeHost} data-stagecraft-portal-host="" />
     </div>
+    </EditorScopeProvider>
   );
 }
 

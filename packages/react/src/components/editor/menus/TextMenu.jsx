@@ -1,5 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { Button } from '../../ui/Primitives.jsx';
+import { cn } from '../../../ui/utils.js';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { MenuSectionLabel, menuRowClass, menuRowDescriptionClass } from '../../../ui/menu-parts.jsx';
 
 const TEXT_STYLES = [
   { id: 'heading', label: 'Heading', sample: 'Aa', size: '30px', weight: 700, desc: 'Large title' },
@@ -9,32 +13,32 @@ const TEXT_STYLES = [
 
 export default function TextMenu({ onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button className={`btn ghost icon-caret${open ? ' active' : ''}`} title="Add text" style={open ? { background: 'var(--bg-3)', color: 'var(--ink)' } : null} onClick={() => setOpen(v => !v)}>
-        <Icon name="text" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
-      </button>
-      {open && (
-        <div className="menu-pop" style={{ width: 212 }}>
-          <div className="tsp-label" style={{ textAlign: 'left', marginBottom: 6 }}>Add text</div>
-          {TEXT_STYLES.map(t => (
-            <button key={t.id} className="text-opt" onClick={() => { onPick && onPick(t.id); setOpen(false); }}>
-              <span className="text-sample" style={{ fontSize: t.size, fontWeight: t.weight }}>{t.sample}</span>
-              <span className="text-meta">
-                <span className="text-name">{t.label}</span>
-                <span className="text-desc">{t.desc}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <Popover open={open} onOpenChange={setOpen} mode="menu" label="Add text">
+      <PopoverTrigger asChild>
+        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add text" aria-expanded={open} aria-haspopup="menu">
+          <Icon name="text" size={14} /> <Icon name="chevron-down" size={11} className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="menu-pop w-[212px]">
+        <MenuSectionLabel>Add text</MenuSectionLabel>
+        {TEXT_STYLES.map(style => (
+          <button
+            key={style.id}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className={`${menuRowClass()} text-opt h-auto items-center py-1`}
+            onClick={() => { onPick && onPick(style.id); setOpen(false); }}
+          >
+            <span className="text-sample grid w-9 shrink-0 place-items-center text-muted-foreground" style={{ fontSize: style.size, fontWeight: style.weight, lineHeight: 1 }}>{style.sample}</span>
+            <span className="text-meta flex min-w-0 flex-col">
+              <span className="text-name text-[12.5px] font-medium text-foreground">{style.label}</span>
+              <span className={`text-desc ${menuRowDescriptionClass}`}>{style.desc}</span>
+            </span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { draftOutline, buildDeck } from '../../lib/aiDeck.js';
 import { describeLLMError } from '../../lib/llmClient.js';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 
 // "Start with AI": describe a topic → review the drafted outline (drop slides
 // you don't want) → generate the slides with live progress → `onCreate(deck)`,
@@ -105,13 +106,24 @@ export function AiDeckModal({ onClose, onCreate }) {
   // Only the topic step closes on a backdrop click — a stray click must not
   // discard a drafted outline or generated slides (Cancel / × still close).
   return (
-    <div className="modal-backdrop" onClick={step === 'topic' ? onClose : undefined}>
-      <div className="modal medium" role="dialog" aria-label="Start with AI" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h3>Start with AI</h3>
-          <IconButton name="x" title="Close" onClick={onClose} disabled={locked}/>
-        </div>
-        <div className="modal-body">
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      {/* The *implicit* dismissal channels (backdrop click, Escape) must not discard a drafted outline or
+          generated slides — they are guarded on their own props below. The explicit ones (×, Cancel) route
+          through onOpenChange and must always work, or a stray overlay would trap the editor. */}
+      <DialogContent
+        size="md"
+        aria-label="Start with AI"
+        aria-describedby={undefined}
+        /* One contract while a request is in flight: Cancel is disabled, so the × is too — otherwise the
+           dialog closed but the request kept running and its result landed on a closed modal. */
+        closeDisabled={locked}
+        onInteractOutside={event => { if (step !== 'topic') event.preventDefault(); }}
+        onEscapeKeyDown={event => { if (step !== 'topic') event.preventDefault(); }}
+      >
+        <DialogHeader>
+          <DialogTitle>Start with AI</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           {editingTopic && (
             <textarea
               aria-label="Deck topic"
@@ -141,8 +153,8 @@ export function AiDeckModal({ onClose, onCreate }) {
               </ol>
             </>
           )}
-        </div>
-        <div className="modal-foot">
+        </DialogBody>
+        <DialogFooter>
           <span className="ai-deck-status" role={error ? 'alert' : 'status'}>
             {error || (step === 'building' ? (done >= count ? 'Saving…' : `Generating slide ${done + 1} of ${count}…`) : '')}
           </span>
@@ -168,8 +180,8 @@ export function AiDeckModal({ onClose, onCreate }) {
                 )}
             </>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

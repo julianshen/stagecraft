@@ -7,6 +7,7 @@ import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClie
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
+import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 
 // ---- provider + model catalog ----
 const PROVIDERS = [
@@ -188,7 +189,7 @@ function AISettings() {
       <Section label="Provider" desc="Where Co-pilot requests are sent. Bring your own key — requests go directly to the provider.">
         <div className="provider-grid">
           {PROVIDERS.map(p => (
-            <button key={p.id} className={`provider-card ${provider === p.id ? 'active' : ''}`} onClick={() => pickProvider(p.id)}>
+            <button key={p.id} className={`provider-card focus-ring-inset ${provider === p.id ? 'active' : ''}`} onClick={() => pickProvider(p.id)}>
               <div className="provider-mark">{p.mark}</div>
               <div className="provider-meta">
                 <div className="provider-name">{p.name}</div>
@@ -253,7 +254,7 @@ function AISettings() {
       <Section label="Default model" desc="Used unless a task below overrides it.">
         <div className="model-list">
           {models.map(m => (
-            <button key={m.id} className={`model-row ${model === m.id ? 'active' : ''}`} onClick={() => save({ model: m.id })}>
+            <button key={m.id} className={`model-row focus-ring-inset ${model === m.id ? 'active' : ''}`} onClick={() => save({ model: m.id })}>
               <div className="model-radio"/>
               <div className="model-name">{m.name}</div>
               <span className="model-tier">{m.tier}</span>
@@ -301,7 +302,7 @@ function AISettings() {
                 <div className="routing-t">{task.t}</div>
                 <div className="routing-d">{task.d}</div>
               </div>
-              <div className="select routing-select">
+              <div className="select routing-select relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset">
                 <select value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
@@ -387,7 +388,7 @@ function GeneralSettings() {
         <div className="set-row">
           <div className="set-row-label"><div className="srl-title">Language <SoonTag/></div></div>
           <div className="set-row-control">
-            <div className="select is-soon">
+            <div className="select is-soon relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset opacity-45">
               <select value="en-US" disabled onChange={() => {}}>
                 <option value="en-US">en-US</option>
                 <option value="en-GB">en-GB</option>
@@ -448,7 +449,7 @@ function ExportSettings() {
         <div className="set-row">
           <div className="set-row-label"><div className="srl-title">Default format</div></div>
           <div className="set-row-control">
-            <div className="select">
+            <div className="select relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset">
               <select aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
                 <option value="pptx">PowerPoint (.pptx)</option>
                 <option value="pdf">PDF</option>
@@ -487,7 +488,7 @@ function ShortcutSettings() {
         <Section key={grp.g} label={grp.g}>
           <div className="shortcut-grid">
             {grp.rows.map(([n, k]) => (
-              <div key={n} className="shortcut-row"><span>{n}</span><span className="kbd">{k}</span></div>
+              <div key={n} className="shortcut-row"><span>{n}</span><Kbd>{k}</Kbd></div>
             ))}
           </div>
         </Section>
@@ -504,7 +505,7 @@ export default function SettingsView({ tw, setTw }) {
       <aside className="settings-nav">
         <div className="settings-nav-title">Settings</div>
         {SETTINGS_NAV.map(n => (
-          <button key={n.id} className={`settings-nav-item ${section === n.id ? 'active' : ''}`} onClick={() => setSection(n.id)}>
+          <button key={n.id} className={`settings-nav-item focus-ring-inset ${section === n.id ? 'active' : ''}`} onClick={() => setSection(n.id)}>
             <Icon name={n.icon} size={14}/> <span>{n.label}</span>
           </button>
         ))}

@@ -38,6 +38,8 @@ export default defineConfig({
       // The 90% gate is enforced against the unit-tested core. As suites are
       // added for more of the app, widen `include` to bring them under the gate.
       include: [
+        'scripts/ui-css-scope.mjs',
+        'scripts/build-ui-css.mjs',
         'packages/core/src/lib/jsonEqual.js',
         'packages/core/src/lib/authoredText.js',
         'packages/core/src/lib/nativeAppearance.js',
@@ -51,6 +53,7 @@ export default defineConfig({
         'packages/pptx/src/adapter.js',
         'packages/server/src/index.js',
 
+        'packages/react/src/ui/**/*.{js,jsx}',
         'packages/react/src/StagecraftEditor.jsx',
         'packages/react/src/EditorProvider.jsx',
         'packages/react/src/CanonicalEditorSurface.jsx',

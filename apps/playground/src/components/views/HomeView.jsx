@@ -133,10 +133,12 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         />
         <div className="home-actions">
           {newCards.map(c => (
-            <div
+            <button
               key={c.id}
+              type="button"
               className={`new-card ${c.primary ? 'primary' : ''}`}
               onClick={() => onNewCard(c.id)}
+              aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
               <div className="preview">
                 {c.primary
@@ -153,7 +155,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                 <div className="title">{c.title}</div>
                 <div className="meta">{c.meta}</div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -192,10 +194,17 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
           <div className="deck-grid">
             {cards.map((d) => (
               <div key={d.id} className="deck-card" onClick={() => onOpenDeck(d.id)}>
-                <div className="cover">
+                <button
+                  type="button"
+                  className="deck-card-open"
+                  aria-label={`Open ${d.name}`}
+                  onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
+                  hidden={renaming === d.id}
+                />
+                <div className="cover" aria-hidden="true">
                   <DeckCover deck={d}/>
                 </div>
-                <div className="info">
+                <div className="info" aria-hidden={renaming !== d.id}>
                   <div className="title">
                     {renaming === d.id ? (
                       <input
@@ -215,28 +224,28 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                     )}
                     {d.active && <span className="badge" style={{ background: 'var(--accent-wash)', color: 'var(--accent)' }}>LIVE</span>}
-                    <div style={{ marginLeft: 'auto', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
-                      <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
-                      {menuId === d.id && (
-                        <div className="deck-menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 10, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-2)', padding: 4, minWidth: 130 }}>
-                          <button className="menu-item" style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer', borderRadius: 4 }} onClick={() => startRename(d)}>Rename</button>
-                          <button
-                            className="menu-item"
-                            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: confirmingDelete ? 'var(--accent-wash)' : 'none', border: 0, color: 'var(--danger)', cursor: 'pointer', borderRadius: 4, fontWeight: confirmingDelete ? 600 : 400 }}
-                            onClick={() => {
-                              if (confirmingDelete) { setMenuId(null); setConfirmingDelete(false); onDeleteDeck?.(d.id); }
-                              else setConfirmingDelete(true); // arm — require a second click to confirm
-                            }}
-                          >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
-                        </div>
-                      )}
-                    </div>
                   </div>
                   <div className="sub">
                     <span>{d.slides} slides</span>
                     <span style={{ color: 'var(--ink-4)' }}>·</span>
                     <span>{d.edited}</span>
                   </div>
+                </div>
+                <div className="deck-card-actions" onClick={event => event.stopPropagation()}>
+                  <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
+                  {menuId === d.id && (
+                    <div className="deck-menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 10, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-2)', padding: 4, minWidth: 130 }}>
+                      <button className="menu-item" style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer', borderRadius: 4 }} onClick={() => startRename(d)}>Rename</button>
+                      <button
+                        className="menu-item"
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: confirmingDelete ? 'var(--accent-wash)' : 'none', border: 0, color: 'var(--danger)', cursor: 'pointer', borderRadius: 4, fontWeight: confirmingDelete ? 600 : 400 }}
+                        onClick={() => {
+                          if (confirmingDelete) { setMenuId(null); setConfirmingDelete(false); onDeleteDeck?.(d.id); }
+                          else setConfirmingDelete(true);
+                        }}
+                      >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -253,7 +262,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             {cards.map((d) => (
               <div key={d.id} className="row" style={menuId === d.id ? { position: 'relative', zIndex: 1 } : undefined} onClick={() => onOpenDeck(d.id)}>
                 <div className="name-cell">
-                  <div className="mini" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
+                  <div className="mini" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {renaming === d.id ? (
                       <input
@@ -270,7 +279,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                         style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)' }}
                       />
                     ) : (
-                      <div style={{ fontWeight: 550 }}>{d.name}</div>
+                      <button type="button" className="deck-row-open" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
                     )}
                     <div className="mono" style={{ fontSize: 10 }}>{d.id}.deck</div>
                   </div>
