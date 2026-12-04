@@ -1,0 +1,260 @@
+/* Token-only chrome layout & form styling for PresentationEditor (.stagecraft-presentation).
+   All colours, radii, shadows, and typography resolve from --sc-* aliases (tokens.css). */
+
+.stagecraft-presentation {
+  color-scheme: light;
+  color: var(--sc-foreground);
+  background: var(--sc-background);
+  font-family: var(--sc-font-sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-lg);
+  box-shadow: var(--sc-shadow-1);
+  overflow: hidden;
+}
+
+.stagecraft-presentation[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+.stagecraft-presentation[data-density="compact"],
+[data-density="compact"] .stagecraft-presentation:not([data-density]) {
+  --sc-control-h: 22px;
+}
+
+.stagecraft-presentation[data-density="cozy"],
+[data-density="cozy"] .stagecraft-presentation:not([data-density]) {
+  --sc-control-h: 30px;
+}
+
+.stagecraft-presentation-workspace {
+  display: flex;
+  align-items: stretch;
+  min-height: 580px;
+}
+
+.stagecraft-presentation-toolbar {
+  background: var(--sc-card);
+  color: var(--sc-card-foreground);
+  border-bottom: 1px solid var(--sc-border);
+}
+
+.stagecraft-presentation-slides,
+.stagecraft-presentation-decks {
+  flex: 0 0 188px;
+  max-height: 800px;
+  background: var(--sc-muted);
+  color: var(--sc-foreground);
+  border-right: 1px solid var(--sc-border);
+}
+
+.stagecraft-presentation-attributes {
+  flex: 0 0 260px;
+  max-height: 800px;
+  background: var(--sc-card);
+  color: var(--sc-card-foreground);
+  border-left: 1px solid var(--sc-border);
+}
+
+.stagecraft-presentation-notes {
+  background: var(--sc-card);
+  color: var(--sc-card-foreground);
+  border-top: 1px solid var(--sc-border);
+  padding: 10px 14px;
+}
+
+/* Focus ring: 2px --sc-ring, 2px offset, :focus-visible only (contract §5 / D4). */
+.stagecraft-presentation :is(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--sc-ring, currentColor);
+  outline-offset: 2px;
+}
+
+/* Strip browser UA button defaults at zero specificity (:where) only on the restyled chrome
+   buttons and ghost Buttons, so utilities (border-b-2, border, text-muted-foreground) always win. */
+:where(
+  .stagecraft-presentation [role="tab"],
+  .stagecraft-presentation-thumbnail,
+  .stagecraft-presentation-toolbar button.text-foreground,
+  .stagecraft-presentation-slide-actions button.text-foreground,
+  .stagecraft-presentation-decks button.text-foreground,
+  .stagecraft-presentation-attributes button.text-foreground
+) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+/* Token-styled raw buttons in unconverted chrome/fallback regions (RunFormatControls Reset,
+   canvas fallback notices) without altering .stagecraft-konva-controls or .stagecraft-konva-fallback-bar (K1, V3). */
+.stagecraft-presentation-attributes button:not([class]),
+.stagecraft-presentation-canvas > button:not([class]),
+.stagecraft-presentation-canvas > div:not(.stagecraft-konva-fallback-bar) > button:not([class]) {
+  height: var(--sc-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background: var(--sc-card);
+  color: var(--sc-foreground);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.stagecraft-presentation-attributes button:not([class]):disabled,
+.stagecraft-presentation-canvas > button:not([class]):disabled,
+.stagecraft-presentation-canvas > div:not(.stagecraft-konva-fallback-bar) > button:not([class]):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stagecraft-presentation input {
+  box-sizing: border-box;
+}
+
+/* Token-styled raw text/number inputs in unconverted attribute subcomponents (K2). */
+.stagecraft-presentation-attributes input:not([type="color"]):not([type="checkbox"]):not([type="radio"]) {
+  display: block;
+  width: 100%;
+  height: var(--sc-control-h);
+  padding: 0 8px;
+  border: 1px solid var(--sc-input);
+  border-radius: var(--sc-radius);
+  background: var(--sc-background);
+  color: var(--sc-foreground);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+/* Token-styled native form controls in chrome panels where no Radix primitive exists (C4).
+   Scoped to .stagecraft-presentation-attributes and .stagecraft-presentation-notes so canvas
+   inline-editor textareas (.stagecraft-presentation-inline-editor / .stagecraft-konva-inline-editor)
+   are never affected. */
+.stagecraft-presentation-attributes select,
+.stagecraft-presentation-attributes textarea,
+.stagecraft-presentation-notes textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--sc-input);
+  border-radius: var(--sc-radius);
+  background: var(--sc-background);
+  color: var(--sc-foreground);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  transition: border-color 120ms ease;
+}
+
+.stagecraft-presentation-attributes select {
+  height: var(--sc-control-h);
+  padding: 0 8px;
+}
+
+.stagecraft-presentation-attributes textarea,
+.stagecraft-presentation-notes textarea {
+  min-height: 56px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.stagecraft-presentation-attributes select:disabled,
+.stagecraft-presentation-attributes textarea:disabled,
+.stagecraft-presentation-attributes textarea[readonly],
+.stagecraft-presentation-notes textarea:disabled,
+.stagecraft-presentation-notes textarea[readonly] {
+  opacity: 0.6;
+  background: var(--sc-muted);
+}
+
+.stagecraft-presentation input[type="color"] {
+  width: 36px;
+  height: var(--sc-control-h);
+  padding: 2px;
+  border: 1px solid var(--sc-input);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-background);
+  cursor: pointer;
+}
+
+.stagecraft-presentation-attributes fieldset {
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--sc-border);
+}
+
+.stagecraft-presentation-attributes legend {
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sc-muted-foreground);
+}
+
+.stagecraft-presentation-attributes label {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--sc-muted-foreground);
+}
+
+.stagecraft-presentation-notice {
+  max-width: 65em;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--sc-muted-foreground);
+}
+
+.stagecraft-presentation .stagecraft-font-details {
+  margin-top: 8px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  padding: 6px 8px;
+  background: var(--sc-muted);
+}
+
+.stagecraft-presentation .stagecraft-font-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sc-foreground);
+}
+
+.stagecraft-presentation .stagecraft-font-slot {
+  margin-top: 6px;
+  display: grid;
+  gap: 4px;
+}
+
+.stagecraft-presentation .stagecraft-font-token {
+  font-size: 11px;
+  font-family: var(--sc-font-mono);
+  color: var(--sc-muted-foreground);
+}
+
+.stagecraft-presentation-chart-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.stagecraft-presentation-chart-group { margin-top: 8px; }
+.stagecraft-presentation-chart-series { border-top: 1px solid var(--sc-border); padding-top: 6px; margin-top: 6px; }
+.stagecraft-presentation-range-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.stagecraft-presentation-para-format,
+.stagecraft-presentation-body-layout,
+.stagecraft-presentation-range-format { margin-top: 8px; }
+.stagecraft-presentation-bullet { margin-right: 4px; }
+.stagecraft-presentation-paragraph { border-top: 1px solid var(--sc-border); padding-top: 8px; margin-top: 8px; }
+.stagecraft-presentation-paragraph-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 12px; }
+.stagecraft-presentation-plugin-section { border-top: 1px solid var(--sc-border); margin-top: 10px; padding-top: 8px; }
+.stagecraft-presentation-plugin-section h3 { font-size: 12.5px; font-weight: 600; margin: 0 0 6px; }
+
+@media (max-width: 800px) {
+  .stagecraft-presentation-workspace { flex-wrap: wrap; align-content: flex-start; }
+  .stagecraft-presentation-slides { flex-basis: 120px; }
+  .stagecraft-presentation-canvas { min-height: 320px; }
+  .stagecraft-presentation-attributes { flex-basis: 100%; max-height: none; border-left: 0; border-top: 1px solid var(--sc-border); }
+}

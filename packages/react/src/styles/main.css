@@ -1816,19 +1816,19 @@
      `var(--radius-md, 0)` and started resolving to the scoped theme's 6px once the presentation root got the
      theme — a regression, not a design — so the value is a literal now. */
   border-radius: 0;
-  border: 1px solid var(--line, #cbd5e1);
-  background: var(--panel, #ffffff);
-  color: var(--ink, #0f172a);
+  border: 1px solid var(--sc-border, var(--line, #cbd5e1));
+  background: var(--sc-card, var(--panel, #ffffff));
+  color: var(--sc-foreground, var(--ink, #0f172a));
   font-size: 12px;
   cursor: pointer;
 }
 .stagecraft-konva-controls button[aria-pressed='true'] {
-  border-color: var(--accent, #2563eb);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 25%, transparent);
+  border-color: var(--sc-primary, var(--accent, #2563eb));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc-primary, var(--accent, #2563eb)) 25%, transparent);
 }
 .stagecraft-konva-controls button:focus-visible,
 .stagecraft-konva-fallback-bar button:focus-visible {
-  outline: 2px solid var(--accent, #2563eb);
+  outline: 2px solid var(--sc-ring, var(--accent, #2563eb));
   outline-offset: 2px;
 }
 .stagecraft-konva-fallback-bar {
@@ -1838,7 +1838,7 @@
   gap: 8px;
   margin-top: 6px;
   font-size: 12px;
-  color: var(--ink-3, #475569);
+  color: var(--sc-muted-foreground, var(--ink-3, #475569));
 }
 .stagecraft-konva-fallback-bar p { margin: 0; }
 

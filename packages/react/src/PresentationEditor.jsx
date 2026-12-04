@@ -38,7 +38,14 @@ import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy
 import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
-import './PresentationEditor.css';
+import './styles/ui.css';
+import './styles/presentation-scope.css';
+import './styles/presentation-slides.css';
+import { Badge } from './ui/badge.jsx';
+import { Button } from './ui/button.jsx';
+import { Input } from './ui/input.jsx';
+import { ScrollArea } from './ui/scroll-area.jsx';
+import { Separator } from './ui/separator.jsx';
 const Context = createContext(null);
 const editorPanelRefs = new WeakMap();
 const PT = 12700;
@@ -635,7 +642,28 @@ export function DeckList({
   className = '',
   style
 }) {
-  return <nav aria-label="Presentations" className={`stagecraft-presentation-decks ${className}`} style={style}>{items.length ? items.map(item => <button key={item.id} disabled={item.disabled} aria-current={item.id === activeId ? 'page' : undefined} onClick={() => onSelect?.(item.id)}><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</button>) : <p>{emptyMessage}</p>}</nav>;
+  return (
+    <nav aria-label="Presentations" className={`stagecraft-presentation-decks flex flex-col ${className}`} style={style}>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="flex flex-col gap-1 p-2.5">
+          {items.length ? items.map(item => (
+            <Button
+              key={item.id}
+              variant={item.id === activeId ? 'secondary' : 'ghost'}
+              size="sm"
+              disabled={item.disabled}
+              aria-current={item.id === activeId ? 'page' : undefined}
+              className="h-auto w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left whitespace-normal"
+              onClick={() => onSelect?.(item.id)}
+            >
+              <strong className="text-[12.5px] font-medium leading-tight">{item.title}</strong>
+              {item.description && <small className="text-[11px] font-normal text-muted-foreground">{item.description}</small>}
+            </Button>
+          )) : <p className="px-2 py-3 text-[12px] text-muted-foreground">{emptyMessage}</p>}
+        </div>
+      </ScrollArea>
+    </nav>
+  );
 }
 function ZoomControl({ value, onChange }) {
   const [draft, setDraft] = useState(String(value));
@@ -648,9 +676,23 @@ function ZoomControl({ value, onChange }) {
       setDraft(String(next));
     } else setDraft(String(value));
   }
-  return <label>Zoom <input aria-label="Zoom" type="number" min={ZOOM_MIN} max={ZOOM_MAX} value={draft}
-    onChange={event => setDraft(event.target.value)} onBlur={commit}
-    onKeyDown={event => { if (event.key === 'Enter') { commit(); event.currentTarget.blur(); } }} />%</label>;
+  return (
+    <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+      <span>Zoom</span>
+      <Input
+        aria-label="Zoom"
+        type="number"
+        min={ZOOM_MIN}
+        max={ZOOM_MAX}
+        value={draft}
+        className="w-16 font-mono text-right tabular-nums"
+        onChange={event => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={event => { if (event.key === 'Enter') { commit(); event.currentTarget.blur(); } }}
+      />
+      <span>%</span>
+    </label>
+  );
 }
 export function PresentationToolbar({
   className = '',
@@ -690,49 +732,87 @@ export function PresentationToolbar({
     }
   }
   return <header className={`stagecraft-presentation-toolbar ${className}`} style={style}>
-    <div role="tablist" aria-label="Ribbon tabs">{['Home', 'Insert', 'View'].map(name => <button role="tab" id={`${ribbonId}-${name}`} aria-controls={`${ribbonId}-panel`} tabIndex={tab === name ? 0 : -1} key={name} aria-selected={tab === name} onKeyDown={event => {
-        const tabs = ['Home', 'Insert', 'View'];
-        const next = event.key === 'ArrowRight' ? (tabs.indexOf(name) + 1) % 3 : event.key === 'ArrowLeft' ? (tabs.indexOf(name) + 2) % 3 : event.key === 'Home' ? 0 : event.key === 'End' ? 2 : -1;
-        if (next >= 0) {
-          event.preventDefault();
-          setTab(tabs[next]);
-          event.currentTarget.parentElement.children[next].focus();
-        }
-      }} onClick={() => setTab(name)}>{name}</button>)}</div>
-    <div role="tabpanel" id={`${ribbonId}-panel`} aria-labelledby={`${ribbonId}-${tab}`}><div role="toolbar" aria-label={`${tab} toolbar`}>
-      {tab === 'Home' && <><button disabled={ui.readOnly || !ui.snapshot.canUndo} onClick={ui.undo}>Undo</button><button disabled={ui.readOnly || !ui.snapshot.canRedo} onClick={ui.redo}>Redo</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection} onClick={ui.removeObject}>Delete object</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection || index >= ui.activeSlide.objects.length - 1} onClick={() => ui.moveObject(index + 1)}>Bring forward</button><button disabled={!ui.can('object-structure') || !hasTopLevelSelection || index <= 0} onClick={() => ui.moveObject(index - 1)}>Send backward</button></>}
-      {tab === 'Insert' && <>
-        {[['text', 'Text box'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse']].map(([kind, label]) => <button key={kind} disabled={!ui.activeSlide || !ui.can('object-structure')} onClick={() => ui.addObject(kind)}>{label}</button>)}
-        <button disabled={!ui.activeSlide || !ui.can('object-table')} onClick={() => ui.addTable(2, 2)}>Table</button>
-        <button disabled={!ui.activeSlide || !ui.can('object-chart')} onClick={() => ui.addChart('bar')}>Chart</button>
-        {typeof ui.source?.registerImage === 'function' && <>
-          <button disabled={!canImage} onClick={() => imageInputRef.current?.click()}>Image</button>
-          <input ref={imageInputRef} type="file" accept="image/png,image/jpeg" hidden aria-hidden="true" onChange={onImagePicked} />
-        </>}
-        <button disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Blank slide</button>
-      </>}
-      {tab === 'View' && <><ZoomControl value={ui.zoom} onChange={ui.setZoom} /><button onClick={() => ui.setZoom(100)}>100%</button></>}
-      {pluginActions.map(({ pluginId, action }) => (
-        <PluginErrorBoundary key={`${pluginId}:${action.id}`} resetKey={`${pluginId}:${action.id}:${tab}`} resetIdentity={action.render ?? action} onError={ui.reportError}>
-          {action.render ? <PluginRenderSlot render={action.render} arg={ui} /> : (
-            <button
-              disabled={Boolean(safePluginCall(action.disabled, false, reportPredicateError, ui))}
-              onClick={() => {
-                try {
-                  Promise.resolve(action.onAction?.(ui)).catch(ui.reportError);
-                } catch (err) {
-                  ui.reportError(err);
-                }
-              }}
-            >
-              {action.label}
-            </button>
-          )}
-        </PluginErrorBoundary>
+    <div role="tablist" aria-label="Ribbon tabs" className="flex items-center gap-1 border-b border-border px-3">
+      {['Home', 'Insert', 'View'].map(name => (
+        <button
+          type="button"
+          role="tab"
+          id={`${ribbonId}-${name}`}
+          aria-controls={`${ribbonId}-panel`}
+          tabIndex={tab === name ? 0 : -1}
+          key={name}
+          aria-selected={tab === name}
+          className={`relative -mb-px inline-flex h-8 items-center border-b-2 px-3 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring ${tab === name ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          onKeyDown={event => {
+            const tabs = ['Home', 'Insert', 'View'];
+            const next = event.key === 'ArrowRight' ? (tabs.indexOf(name) + 1) % 3 : event.key === 'ArrowLeft' ? (tabs.indexOf(name) + 2) % 3 : event.key === 'Home' ? 0 : event.key === 'End' ? 2 : -1;
+            if (next >= 0) {
+              event.preventDefault();
+              setTab(tabs[next]);
+              event.currentTarget.parentElement.children[next].focus();
+            }
+          }}
+          onClick={() => setTab(name)}
+        >
+          {name}
+        </button>
       ))}
-      {ui.exportAvailable && <button disabled={!ui.canExport || ui.exporting} onClick={ui.exportSnapshot}>{ui.exporting ? 'Exporting…' : 'Export'}</button>}
-      <span>Revision {ui.snapshot.revision}{ui.readOnly ? ' · Read only' : ''}</span>
-    </div></div>
+    </div>
+    <div role="tabpanel" id={`${ribbonId}-panel`} aria-labelledby={`${ribbonId}-${tab}`}>
+      <div role="toolbar" aria-label={`${tab} toolbar`} className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 min-h-[calc(var(--sc-control-h)+10px)]">
+        {tab === 'Home' && <>
+          <Button variant="ghost" size="sm" disabled={ui.readOnly || !ui.snapshot.canUndo} onClick={ui.undo}>Undo</Button>
+          <Button variant="ghost" size="sm" disabled={ui.readOnly || !ui.snapshot.canRedo} onClick={ui.redo}>Redo</Button>
+          <Separator orientation="vertical" className="mx-1 h-4" />
+          <Button variant="ghost" size="sm" disabled={!ui.can('object-structure') || !hasTopLevelSelection} onClick={ui.removeObject}>Delete object</Button>
+          <Button variant="ghost" size="sm" disabled={!ui.can('object-structure') || !hasTopLevelSelection || index >= ui.activeSlide.objects.length - 1} onClick={() => ui.moveObject(index + 1)}>Bring forward</Button>
+          <Button variant="ghost" size="sm" disabled={!ui.can('object-structure') || !hasTopLevelSelection || index <= 0} onClick={() => ui.moveObject(index - 1)}>Send backward</Button>
+        </>}
+        {tab === 'Insert' && <>
+          {[['text', 'Text box'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse']].map(([kind, label]) => (
+            <Button key={kind} variant="ghost" size="sm" disabled={!ui.activeSlide || !ui.can('object-structure')} onClick={() => ui.addObject(kind)}>{label}</Button>
+          ))}
+          <Separator orientation="vertical" className="mx-1 h-4" />
+          <Button variant="ghost" size="sm" disabled={!ui.activeSlide || !ui.can('object-table')} onClick={() => ui.addTable(2, 2)}>Table</Button>
+          <Button variant="ghost" size="sm" disabled={!ui.activeSlide || !ui.can('object-chart')} onClick={() => ui.addChart('bar')}>Chart</Button>
+          {typeof ui.source?.registerImage === 'function' && <>
+            <Button variant="ghost" size="sm" disabled={!canImage} onClick={() => imageInputRef.current?.click()}>Image</Button>
+            <input ref={imageInputRef} type="file" accept="image/png,image/jpeg" hidden aria-hidden="true" onChange={onImagePicked} />
+          </>}
+          <Separator orientation="vertical" className="mx-1 h-4" />
+          <Button variant="outline" size="sm" disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Blank slide</Button>
+        </>}
+        {tab === 'View' && <>
+          <ZoomControl value={ui.zoom} onChange={ui.setZoom} />
+          <Button variant="outline" size="sm" onClick={() => ui.setZoom(100)}>100%</Button>
+        </>}
+        {pluginActions.map(({ pluginId, action }) => (
+          <PluginErrorBoundary key={`${pluginId}:${action.id}`} resetKey={`${pluginId}:${action.id}:${tab}`} resetIdentity={action.render ?? action} onError={ui.reportError}>
+            {action.render ? <PluginRenderSlot render={action.render} arg={ui} /> : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={Boolean(safePluginCall(action.disabled, false, reportPredicateError, ui))}
+                onClick={() => {
+                  try {
+                    Promise.resolve(action.onAction?.(ui)).catch(ui.reportError);
+                  } catch (err) {
+                    ui.reportError(err);
+                  }
+                }}
+              >
+                {action.label}
+              </Button>
+            )}
+          </PluginErrorBoundary>
+        ))}
+        <div className="ml-auto flex items-center gap-2">
+          {ui.exportAvailable && <Button variant="default" size="sm" disabled={!ui.canExport || ui.exporting} onClick={ui.exportSnapshot}>{ui.exporting ? 'Exporting…' : 'Export'}</Button>}
+          <Badge variant="secondary" className="font-mono">Revision {ui.snapshot.revision}</Badge>
+          {ui.readOnly && <Badge variant="outline">Read only</Badge>}
+        </div>
+      </div>
+    </div>
   </header>;
 }
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -1035,7 +1115,40 @@ export function SlideList({
   const ui = usePresentationEditor(),
     slides = ui.canonical ? ui.snapshot.document.slides : [],
     index = slides.findIndex(s => s.id === ui.selection.slideId);
-  return <nav aria-label="Slides" className={`stagecraft-presentation-slides ${className}`} style={style}><div className="stagecraft-presentation-slide-actions"><button disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Add slide</button><button disabled={!ui.can('slide-structure') || !ui.activeSlide || (!!ui.source && slides.length <= 1)} onClick={ui.removeSlide}>Remove slide</button><button disabled={!ui.can('slide-structure') || index <= 0} onClick={() => ui.moveSlide(index - 1)}>Move slide up</button><button disabled={!ui.can('slide-structure') || index < 0 || index >= slides.length - 1} onClick={() => ui.moveSlide(index + 1)}>Move slide down</button></div>{slides.map((slide, i) => <button className="stagecraft-presentation-thumbnail" key={slide.id} aria-label={`Slide ${i + 1}`} aria-current={slide.id === ui.selection.slideId ? 'page' : undefined} onClick={() => ui.selectSlide(slide.id)}><Artwork slide={slide} size={ui.snapshot.document.size} editorCtx={ui} /><span>{i + 1}{slide.name ? ` · ${slide.name}` : ''}</span></button>)}</nav>;
+  return (
+    <nav aria-label="Slides" className={`stagecraft-presentation-slides flex flex-col ${className}`} style={style}>
+      <div className="stagecraft-presentation-slide-actions flex flex-wrap gap-1 border-b border-border p-2">
+        <Button variant="outline" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure')} onClick={ui.addSlide}>Add slide</Button>
+        <Button variant="outline" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || !ui.activeSlide || (!!ui.source && slides.length <= 1)} onClick={ui.removeSlide}>Remove slide</Button>
+        <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index <= 0} onClick={() => ui.moveSlide(index - 1)}>Move slide up</Button>
+        <Button variant="ghost" size="sm" className="px-2 text-[11.5px]" disabled={!ui.can('slide-structure') || index < 0 || index >= slides.length - 1} onClick={() => ui.moveSlide(index + 1)}>Move slide down</Button>
+      </div>
+      <ScrollArea className="flex-1 min-h-0" viewportClassName="[&>div]:!block">
+        <div className="flex flex-col gap-2 p-2.5">
+          {slides.map((slide, i) => {
+            const active = slide.id === ui.selection.slideId;
+            return (
+              <button
+                type="button"
+                className={`stagecraft-presentation-thumbnail group flex w-full flex-col gap-1.5 rounded-md border p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring ${active ? 'border-primary bg-accent-wash shadow-sm' : 'border-border bg-card hover:bg-accent'}`}
+                key={slide.id}
+                aria-label={`Slide ${i + 1}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => ui.selectSlide(slide.id)}
+              >
+                <div className="w-full overflow-hidden rounded-sm border border-border">
+                  <Artwork slide={slide} size={ui.snapshot.document.size} editorCtx={ui} />
+                </div>
+                <span className="truncate px-0.5 text-[11px] font-medium text-muted-foreground group-hover:text-foreground">
+                  {i + 1}{slide.name ? ` · ${slide.name}` : ''}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </ScrollArea>
+    </nav>
+  );
 }
 export function PresentationCanvas({
   className = '',
@@ -1714,7 +1827,7 @@ function GeometryField({
   const shown = String(value / PT),
     [draft, setDraft] = useState(shown);
   useEffect(() => setDraft(shown), [shown, disabled]);
-  return <label>{name} (pt)<input aria-label={`${name} (pt)`} type="number" step="0.1" disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)} onBlur={() => {
+  return <label>{name} (pt)<Input aria-label={`${name} (pt)`} type="number" step="0.1" disabled={disabled} value={draft} className="font-mono tabular-nums" onChange={event => setDraft(event.target.value)} onBlur={() => {
       if (draft !== shown) commit(draft.trim() === '' ? NaN : Math.round(Number(draft) * PT));
       setDraft(shown);
     }} onKeyDown={event => {
@@ -1731,7 +1844,7 @@ function SlidePropertiesFields({ slide, editor, source, disabled, onCommit }) {
       <legend>Slide properties</legend>
       <label>
         Slide name
-        <input
+        <Input
           aria-label="Slide name"
           type="text"
           disabled={disabled}
@@ -1756,9 +1869,9 @@ function SlidePropertiesFields({ slide, editor, source, disabled, onCommit }) {
         />
       </label>
       {slide.background && (
-        <button type="button" disabled={disabled} onClick={() => onCommit({ background: null })}>
+        <Button variant="outline" size="sm" className="mt-2" disabled={disabled} onClick={() => onCommit({ background: null })}>
           Clear background
-        </button>
+        </Button>
       )}
     </fieldset>
   );
@@ -1803,10 +1916,10 @@ export function NotesPanel({
   return (
     <section aria-label="Speaker notes" className={`stagecraft-presentation-notes ${className}`} style={style}>
       {!slide ? (
-        <p>No active slide.</p>
+        <p className="text-[12px] text-muted-foreground">No active slide.</p>
       ) : (
-        <label>
-          Speaker notes
+        <label className="grid gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span>Speaker notes</span>
           <textarea
             aria-label="Speaker notes"
             value={draft}
@@ -1954,7 +2067,7 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
         <strong>Categories</strong>
         {draft.categories.map((cat, cIdx) => (
           <div key={cIdx} className="stagecraft-presentation-chart-row">
-            <input
+            <Input
               aria-label={`Category ${cIdx + 1}`}
               type="text"
               maxLength={1000}
@@ -1967,8 +2080,9 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
               onBlur={() => tryCommit(draft)}
               onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
             />
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               aria-label={`Remove category ${cIdx + 1}`}
               disabled={!canEdit || draft.categories.length <= 1}
               onClick={() => {
@@ -1982,11 +2096,13 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
               }}
             >
               Remove
-            </button>
+            </Button>
           </div>
         ))}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-1.5"
           disabled={!canEdit || draft.categories.length >= 100}
           onClick={() => {
             const nextDraft = {
@@ -1999,7 +2115,7 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
           }}
         >
           Add category
-        </button>
+        </Button>
       </div>
 
       <div className="stagecraft-presentation-chart-group">
@@ -2007,7 +2123,7 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
         {draft.series.map((s, sIdx) => (
           <div key={sIdx} className="stagecraft-presentation-chart-series">
             <div className="stagecraft-presentation-chart-row">
-              <input
+              <Input
                 aria-label={`Series ${sIdx + 1} name`}
                 type="text"
                 maxLength={1000}
@@ -2020,8 +2136,9 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
                 onBlur={() => tryCommit(draft)}
                 onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
               />
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 aria-label={`Remove series ${sIdx + 1}`}
                 disabled={!canEdit || draft.kind === 'pie' || draft.series.length <= 1}
                 onClick={() => {
@@ -2031,17 +2148,18 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
                 }}
               >
                 Remove series
-              </button>
+              </Button>
             </div>
             {s.values.map((val, vIdx) => (
               <label key={vIdx}>
                 {draft.categories[vIdx] || `Category ${vIdx + 1}`}
-                <input
+                <Input
                   aria-label={`Series ${sIdx + 1} value ${vIdx + 1}`}
                   type="number"
                   step="any"
                   disabled={!canEdit}
                   value={val}
+                  className="font-mono tabular-nums"
                   onChange={event => {
                     const series = draft.series.map((item, i) => (
                       i === sIdx
@@ -2057,8 +2175,10 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
             ))}
           </div>
         ))}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-1.5"
           disabled={!canEdit || draft.kind === 'pie' || draft.series.length >= 20}
           onClick={() => {
             const nextDraft = {
@@ -2070,7 +2190,7 @@ function ChartPropertiesFields({ object, editor, source, canEdit, onCommit, onEr
           }}
         >
           Add series
-        </button>
+        </Button>
       </div>
     </fieldset>
   );
@@ -2207,13 +2327,14 @@ function ParagraphFormatFields({ paragraph, index, editor, source, revision, dis
       {PARAGRAPH_NUMBER_FIELDS.map(field => (
         <label key={field.key}>
           {field.label}
-          <input
+          <Input
             aria-label={`Paragraph ${index + 1} ${field.aria}`}
             type="number"
             min={field.min}
             max={field.max}
             step={field.step}
             value={drafts[field.key]}
+            className="font-mono tabular-nums"
             onFocus={captureRev}
             onChange={e => { const value = e.target.value; setDrafts(current => ({ ...current, [field.key]: value })); }}
             onBlur={() => commitField(field)}
@@ -2302,12 +2423,13 @@ function TextBodyLayoutFields({ object, editor, source, revision, isOdpDoc, disa
           {['left', 'top', 'right', 'bottom'].map(side => (
             <label key={side}>
               Inset {side} (pt)
-              <input
+              <Input
                 aria-label={`Text inset ${side}`}
                 type="number"
                 min="0"
                 step="0.1"
                 value={insets[side]}
+                className="font-mono tabular-nums"
                 onFocus={() => { startRevRef.current = revision; }}
                 onChange={e => setInsets(prev => ({ ...prev, [side]: e.target.value }))}
                 onBlur={() => {
@@ -2451,15 +2573,15 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
           : 'Select a range above to format across runs.'}
       </small>
       <div className="stagecraft-presentation-range-actions">
-        <button type="button" aria-label="Range bold" disabled={!hasRange} onClick={() => applyRange({ bold: true })}>Bold</button>
-        <button type="button" aria-label="Range unbold" disabled={!hasRange} onClick={() => applyRange({ bold: false })}>Unbold</button>
-        <button type="button" aria-label="Range reset bold" disabled={!hasRange} onClick={() => applyRange({ bold: null })}>Reset bold</button>
-        <button type="button" aria-label="Range italic" disabled={!hasRange} onClick={() => applyRange({ italic: true })}>Italic</button>
-        <button type="button" aria-label="Range unitalic" disabled={!hasRange} onClick={() => applyRange({ italic: false })}>Unitalic</button>
-        <button type="button" aria-label="Range reset italic" disabled={!hasRange} onClick={() => applyRange({ italic: null })}>Reset italic</button>
+        <Button variant="outline" size="sm" aria-label="Range bold" disabled={!hasRange} onClick={() => applyRange({ bold: true })}>Bold</Button>
+        <Button variant="outline" size="sm" aria-label="Range unbold" disabled={!hasRange} onClick={() => applyRange({ bold: false })}>Unbold</Button>
+        <Button variant="ghost" size="sm" aria-label="Range reset bold" disabled={!hasRange} onClick={() => applyRange({ bold: null })}>Reset bold</Button>
+        <Button variant="outline" size="sm" aria-label="Range italic" disabled={!hasRange} onClick={() => applyRange({ italic: true })}>Italic</Button>
+        <Button variant="outline" size="sm" aria-label="Range unitalic" disabled={!hasRange} onClick={() => applyRange({ italic: false })}>Unitalic</Button>
+        <Button variant="ghost" size="sm" aria-label="Range reset italic" disabled={!hasRange} onClick={() => applyRange({ italic: null })}>Reset italic</Button>
         <label>
           Range size (pt)
-          <input
+          <Input
             aria-label="Range font size"
             type="number"
             min="1"
@@ -2467,6 +2589,7 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
             step="0.01"
             disabled={!hasRange}
             value={rangeSize}
+            className="font-mono tabular-nums"
             onChange={e => setRangeSize(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter' && hasRange && rangeSize.trim() !== '') {
@@ -2477,7 +2600,7 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
         </label>
         <label>
           Range font
-          <input
+          <Input
             aria-label="Range font family"
             type="text"
             maxLength={64}
@@ -2502,14 +2625,15 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
             onChange={e => setRangeColor(e.target.value.toLowerCase())}
           />
         </label>
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           aria-label="Range apply colour"
           disabled={!hasRange}
           onClick={() => applyRange({ color: rangeColor.toLowerCase() })}
         >
           Apply colour
-        </button>
+        </Button>
       </div>
       <details className="stagecraft-font-details">
         <summary>Font details</summary>
@@ -2520,7 +2644,7 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
           <div key={slot} className="stagecraft-font-slot">
             <label>
               Range {label}
-              <input
+              <Input
                 aria-label={`Range ${label}`}
                 type="text"
                 maxLength={64}
@@ -2536,14 +2660,15 @@ function CrossRunRangeFormatFields({ object, editor, source, slideId, revision, 
                 }}
               />
             </label>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label={`Range reset ${label}`}
               disabled={!hasRange}
               onClick={() => applyRange({ [slot]: null })}
             >
               Reset
-            </button>
+            </Button>
             {!info.mixed && info.value.startsWith('+') && <small className="stagecraft-font-token">{formatFontSlotDisplay(info.value)}</small>}
           </div>
         ))}
@@ -2593,11 +2718,15 @@ export function AttributePanel({
 
   let runCounter = 0;
 
-  return <aside ref={panelRef} aria-label="Attribute panel" className={`stagecraft-presentation-attributes ${className}`} style={style}>
-    {!object ? <p>Select an object to inspect its properties.</p> : <>
-      <h2>Object properties</h2>
-      <p>{object.type}</p>
-      {object.geometry && <fieldset><legend>Geometry</legend>{[['x', 'X'], ['y', 'Y'], ['width', 'Width'], ['height', 'Height']].map(([key, name]) => <GeometryField key={`${object.id}-${key}`} name={name} value={object.geometry[key]} disabled={!eligible || !ui.can('object-geometry')} commit={value => {
+  return <aside ref={panelRef} aria-label="Attribute panel" className={`stagecraft-presentation-attributes flex flex-col ${className}`} style={style}>
+    <ScrollArea className="flex-1 min-h-0" viewportClassName="[&>div]:!block">
+    <div className="flex flex-col gap-3 p-3 min-w-0">
+    {!object ? <p className="text-[12px] text-muted-foreground">Select an object to inspect its properties.</p> : <>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="m-0 text-[13px] font-semibold tracking-tight">Object properties</h2>
+        <Badge variant="secondary" className="uppercase">{object.type}</Badge>
+      </div>
+      {object.geometry && <fieldset><legend>Geometry</legend><div className="grid grid-cols-2 gap-x-2">{[['x', 'X'], ['y', 'Y'], ['width', 'Width'], ['height', 'Height']].map(([key, name]) => <GeometryField key={`${object.id}-${key}`} name={name} value={object.geometry[key]} disabled={!eligible || !ui.can('object-geometry')} commit={value => {
           if (!Number.isSafeInteger(value) || ['width', 'height'].includes(key) && value <= 0) {
             ui.reportError(new Error('Geometry must be finite with positive sizes and fit within safe integer EMU coordinates.'));
             return;
@@ -2606,8 +2735,8 @@ export function AttributePanel({
             ...object.geometry,
             [key]: value
           });
-        }} />)}</fieldset>}
-      {!eligible && <small>Native geometry is read only for this object.</small>}
+        }} />)}</div></fieldset>}
+      {!eligible && <small className="text-[11px] text-muted-foreground">Native geometry is read only for this object.</small>}
       {canFill && <label>Fill<input aria-label="Fill" type="color" value={HEX_COLOR.test(object.fill ?? '') ? object.fill : '#4472c4'} disabled={!ui.can('object-style')} onChange={event => ui.setPaint(event.target.value)} /></label>}
       {object.type === 'table' && object.table && (
         <fieldset className="stagecraft-presentation-table-editor">
@@ -2724,16 +2853,17 @@ export function AttributePanel({
           {paragraphs.map((paragraph, pIndex) => (
             <div key={paragraph.id} className="stagecraft-presentation-paragraph">
               <div className="stagecraft-presentation-paragraph-head">
-                <span>Paragraph {pIndex + 1}</span>
+                <span className="font-medium text-foreground">Paragraph {pIndex + 1}</span>
               {ui.hasCommand('presentation.setText') && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     aria-label={`Remove paragraph ${pIndex + 1}`}
                     disabled={!canRichText || paragraphs.length <= 1}
                     onClick={() => ui.setText(paragraphs.filter(p => p.id !== paragraph.id))}
                   >
                     Remove paragraph
-                  </button>
+                  </Button>
                 )}
               </div>
               {paragraph.runs.map(run => {
@@ -2762,8 +2892,10 @@ export function AttributePanel({
                       onFormat={(format, rev) => ui.setRunFormat(run.id, format, rev)}
                     />
               {ui.hasCommand('presentation.setText') && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="mt-1"
                         aria-label={`Remove run ${idx + 1}`}
                         disabled={!canRichText || paragraph.runs.length <= 1}
                         onClick={() => ui.setText(paragraphs.map(p => (
@@ -2773,7 +2905,7 @@ export function AttributePanel({
                         )))}
                       >
                         Remove run
-                      </button>
+                      </Button>
                     )}
                   </div>
                 );
@@ -2792,8 +2924,10 @@ export function AttributePanel({
                 />
               )}
               {ui.hasCommand('presentation.setText') && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
                   aria-label={`Add run to paragraph ${pIndex + 1}`}
                   disabled={!canRichText}
                   onClick={() => ui.setText(paragraphs.map(p => (
@@ -2803,18 +2937,20 @@ export function AttributePanel({
                   )))}
                 >
                   Add run
-                </button>
+                </Button>
               )}
             </div>
           ))}
           {ui.hasCommand('presentation.setText') && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
               disabled={!canRichText}
               onClick={() => ui.setText([...paragraphs, createAuthoredParagraph()])}
             >
               Add paragraph
-            </button>
+            </Button>
           )}
         </fieldset>
       ) : (
@@ -2891,6 +3027,8 @@ export function AttributePanel({
         </section>
       </PluginErrorBoundary>
     ))}
+    </div>
+    </ScrollArea>
   </aside>;
 }
 
@@ -2907,9 +3045,11 @@ export function PresentationEditor({
   surface = 'svg',
   showRulers,
   onSurfaceChange,
+  theme,
+  density,
   className = '',
   style,
   ...providerProps
 }) {
-  return <PresentationEditorProvider {...providerProps}><section aria-label="Presentation editor" className={`stagecraft-presentation ${className}`} style={style}>{showToolbar && (renderToolbar ? renderToolbar() : <PresentationToolbar />)}<div className="stagecraft-presentation-workspace">{showDeckList && <DeckList items={decks} activeId={activeDeckId} onSelect={onDeckSelect} />} {showSlideList && <SlideList />}<PresentationCanvas surface={surface} showRulers={showRulers} onSurfaceChange={onSurfaceChange} />{showAttributePanel && <AttributePanel />}</div>{showNotesPanel && <NotesPanel />}</section></PresentationEditorProvider>;
+  return <PresentationEditorProvider {...providerProps}><section aria-label="Presentation editor" data-theme={theme} data-density={density} className={`stagecraft-presentation ${className}`} style={style}>{showToolbar && (renderToolbar ? renderToolbar() : <PresentationToolbar />)}<div className="stagecraft-presentation-workspace">{showDeckList && <DeckList items={decks} activeId={activeDeckId} onSelect={onDeckSelect} />} {showSlideList && <SlideList />}<PresentationCanvas surface={surface} showRulers={showRulers} onSurfaceChange={onSurfaceChange} />{showAttributePanel && <AttributePanel />}</div>{showNotesPanel && <NotesPanel />}</section></PresentationEditorProvider>;
 }

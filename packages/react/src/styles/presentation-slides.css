@@ -1,0 +1,62 @@
+/* Slide rendering & Konva canvas internals extracted from PresentationEditor.css.
+   Paper, default object text, table borders, images, and Konva viewport rules stay paper-light
+   and do not follow dark mode (canvas surround padding 16px and #172033 inline-editor text
+   colour are intentional). */
+.stagecraft-presentation { --stagecraft-presentation-border:var(--line,#d6dce7); --stagecraft-presentation-accent:var(--accent,#2563eb); }
+.stagecraft-presentation-thumbnail svg { width:100%; display:block; background:white; }
+.stagecraft-presentation-canvas { display:flex; flex-direction:column; flex:1 1 0; min-width:0; padding:16px; overflow:auto; position:relative; background:var(--sc-background,var(--bg,#eef1f6)); }
+.stagecraft-presentation-canvas:focus-visible { outline:2px solid var(--sc-ring,var(--accent,#2563eb)); outline-offset:-2px; }
+.stagecraft-presentation .stagecraft-presentation-inline-editor:focus-visible,
+.stagecraft-presentation .stagecraft-konva-inline-editor:focus-visible { outline-offset:-1px; }
+.stagecraft-presentation-paper { background:white; box-shadow:0 4px 20px #17203320; max-width:none; margin:0 auto; }
+.stagecraft-presentation-paper svg { width:100%; display:block; touch-action:none; }
+.stagecraft-presentation-object { width:100%; height:100%; overflow:hidden; font:16px sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }
+.stagecraft-presentation-object p { margin:0; }
+.stagecraft-presentation-placeholder { font-size:12px; color:var(--ink-3,#64748b); background:var(--bg-2,#f1f5f9); }
+.stagecraft-presentation-table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+.stagecraft-presentation-table td { border:1px solid var(--stagecraft-presentation-border,#d6dce7); padding:4px; vertical-align:top; }
+.stagecraft-presentation-image { width:100%; height:100%; object-fit:contain; image-orientation:none; display:block; }
+.stagecraft-presentation-image.is-authored { object-fit:fill; }
+.stagecraft-presentation-image-crop { position:relative; display:block; width:100%; height:100%; overflow:hidden; }
+.stagecraft-presentation-image-crop-content { position:absolute; inset:0; display:block; overflow:hidden; transform-origin:center; }
+.stagecraft-presentation-image.is-native-proofed { position:absolute; max-width:none; object-fit:fill; }
+.stagecraft-presentation-inline-editor { width:100%; height:100%; box-sizing:border-box; appearance:none; overflow:hidden; resize:none; font:inherit; padding:0; border:0; outline:1px solid var(--stagecraft-presentation-accent,var(--sc-primary,#2563eb)); outline-offset:-1px; background:transparent; color:#172033; }
+.stagecraft-presentation-inline-editor::selection { color:inherit; background:color-mix(in srgb,var(--stagecraft-presentation-accent,var(--sc-primary,#2563eb)) 32%,transparent); }
+.stagecraft-konva-surface { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; width:100%; height:100%; min-width:0; min-height:0; }
+.stagecraft-presentation-canvas > .stagecraft-konva-surface { flex:1 1 0; height:auto; min-height:0; }
+.stagecraft-konva-scroll-viewport { flex:1 1 0; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--sc-background,var(--bg,#eef1f6)); }
+.stagecraft-konva-scroll-spacer { position:relative; }
+.stagecraft-konva-scroll-spacer.has-rulers { display:grid; grid-template-columns:var(--konva-ruler-gutter) minmax(0,1fr); grid-template-rows:var(--konva-ruler-gutter) minmax(0,1fr); }
+.stagecraft-konva-paper-rect { position:absolute; z-index:0; pointer-events:none; box-shadow:0 4px 20px #17203320; }
+.stagecraft-konva-stage-viewport { position:sticky; grid-column:2; grid-row:2; align-self:start; justify-self:start; z-index:1; display:flex; align-items:center; justify-content:center; overflow:hidden; pointer-events:none; }
+.stagecraft-konva-stage-viewport canvas { pointer-events:auto; }
+.stagecraft-konva-rulers { display:contents; color:var(--ink-2,var(--sc-foreground)); font-family:var(--f-mono,monospace); font-size:var(--konva-ruler-label-size); font-variant-numeric:tabular-nums; line-height:1; }
+.stagecraft-konva-ruler-horizontal,
+.stagecraft-konva-ruler-vertical,
+.stagecraft-konva-ruler-corner { position:sticky; z-index:4; overflow:hidden; pointer-events:auto; background:var(--sc-muted,var(--bg-2,#eef1f6)); }
+.stagecraft-konva-ruler-horizontal { grid-column:2; grid-row:1; top:0; height:var(--konva-ruler-gutter); }
+.stagecraft-konva-ruler-vertical { grid-column:1; grid-row:2; left:0; width:var(--konva-ruler-gutter); }
+.stagecraft-konva-ruler-corner { grid-column:1; grid-row:1; top:0; left:0; width:var(--konva-ruler-gutter); height:var(--konva-ruler-gutter); }
+.stagecraft-konva-ruler-horizontal::after,
+.stagecraft-konva-ruler-vertical::after,
+.stagecraft-konva-ruler-corner::after { position:absolute; background:var(--sc-border,var(--line,#d6dce7)); content:""; }
+.stagecraft-konva-ruler-horizontal::after { right:0; bottom:0; left:0; height:1px; transform:scaleY(var(--konva-ruler-pixel-scale)); transform-origin:bottom; }
+.stagecraft-konva-ruler-vertical::after { top:0; right:0; bottom:0; width:1px; transform:scaleX(var(--konva-ruler-pixel-scale)); transform-origin:right; }
+.stagecraft-konva-ruler-corner::after { right:0; bottom:0; width:1px; height:1px; transform:scale(var(--konva-ruler-pixel-scale)); transform-origin:bottom right; }
+.stagecraft-konva-ruler-track { position:absolute; }
+.stagecraft-konva-ruler-track-x { top:0; left:0; height:100%; }
+.stagecraft-konva-ruler-track-y { top:0; left:0; width:100%; }
+.stagecraft-konva-ruler-tick { position:absolute; display:block; box-sizing:border-box; white-space:nowrap; }
+.stagecraft-konva-ruler-track-x .stagecraft-konva-ruler-tick { top:0; width:28px; height:100%; }
+.stagecraft-konva-ruler-track-x .stagecraft-konva-ruler-tick::before { position:absolute; bottom:0; left:0; width:1px; height:35%; background:var(--sc-border,var(--line,#d6dce7)); content:""; transform:scaleX(var(--konva-ruler-pixel-scale)); transform-origin:left; }
+.stagecraft-konva-ruler-track-x .stagecraft-konva-ruler-tick.is-major::before { height:65%; background:var(--sc-input,var(--line-2,#aab5c6)); }
+.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-tick { left:0; width:100%; height:22px; }
+.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-tick::before { position:absolute; top:0; right:0; width:35%; height:1px; background:var(--sc-border,var(--line,#d6dce7)); content:""; transform:scaleY(var(--konva-ruler-pixel-scale)); transform-origin:top; }
+.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-tick.is-major::before { width:65%; background:var(--sc-input,var(--line-2,#aab5c6)); }
+.stagecraft-konva-ruler-track-x .stagecraft-konva-ruler-label { position:absolute; top:4px; left:3px; }
+.stagecraft-konva-ruler-track-y .stagecraft-konva-ruler-label { position:absolute; top:50%; left:6px; transform:translate(-50%,-50%) rotate(-90deg); transform-origin:center; }
+.stagecraft-konva-inline-frame { position:absolute; z-index:2; box-sizing:border-box; min-width:0; min-height:0; outline:1px solid var(--stagecraft-presentation-accent,#2563eb); outline-offset:-1px; transform-origin:center; pointer-events:auto; }
+.stagecraft-konva-inline-frame:focus-within { outline-width:2px; outline-offset:-2px; }
+.stagecraft-konva-inline-editor { position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; min-width:0; min-height:0; margin:0; border:0; padding:0; background:transparent; resize:none; transform-origin:top left; translate:0 0; pointer-events:auto; }
+.stagecraft-presentation .stagecraft-konva-inline-editor:focus-visible { outline:none; }
+@media(max-width:800px) { .stagecraft-presentation-canvas { padding:12px; } }

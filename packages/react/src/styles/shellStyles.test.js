@@ -137,10 +137,13 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(Boolean(darkSwatchRule) || themeSw.body.includes('var(--line')).toBe(true);
   });
 
-  it('provides :focus-visible outlines in PresentationEditor.css, canonical.css, and SourceWorkspace.css', () => {
-    const presBlocks = extractBlocks(readCss('packages/react/src/PresentationEditor.css'));
+  it('provides :focus-visible outlines in presentation-scope.css, presentation-slides.css, canonical.css, and SourceWorkspace.css', () => {
+    const presBlocks = [
+      ...extractBlocks(readCss('packages/react/src/styles/presentation-scope.css')),
+      ...extractBlocks(readCss('packages/react/src/styles/presentation-slides.css')),
+    ];
     for (const sel of ['button', 'input', 'textarea', 'select', '.stagecraft-presentation-canvas']) {
-      expect(hasFocusVisibleOutline(presBlocks, sel), `missing :focus-visible outline for ${sel} in PresentationEditor.css`).toBe(true);
+      expect(hasFocusVisibleOutline(presBlocks, sel), `missing :focus-visible outline for ${sel} in presentation-scope.css`).toBe(true);
     }
 
     const canonicalBlocks = extractBlocks(readCss('packages/react/src/styles/canonical.css'));
@@ -209,10 +212,10 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(inspectorBody.body).toContain('padding-inline: 12px');
   });
 
-  it('maps PresentationEditor.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {
-    const presCss = readCss('packages/react/src/PresentationEditor.css');
-    for (const tok of ['var(--panel,', 'var(--bg,', 'var(--ink,', 'var(--accent,', 'var(--line,', 'var(--f-sans,', 'var(--radius']) {
-      expect(presCss, `PresentationEditor.css missing ${tok}`).toContain(tok);
+  it('maps presentation-scope.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {
+    const presCss = readCss('packages/react/src/styles/presentation-scope.css');
+    for (const tok of ['var(--sc-card)', 'var(--sc-background)', 'var(--sc-foreground)', 'var(--sc-ring', 'var(--sc-border)', 'var(--sc-font-sans)', 'var(--sc-radius']) {
+      expect(presCss, `presentation-scope.css missing ${tok}`).toContain(tok);
     }
 
     const canonicalCss = readCss('packages/react/src/styles/canonical.css');
@@ -221,7 +224,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
 
     const sourceCss = readCss('apps/playground/src/components/views/SourceWorkspace.css');
-    for (const tok of ['var(--ink,', 'var(--bg,', 'var(--ink-3,', 'var(--accent,', 'var(--panel,', 'var(--danger,', 'var(--danger-wash, #fff1f2)', 'var(--f-sans,', 'var(--radius']) {
+    for (const tok of ['var(--sc-foreground)', 'var(--sc-background)', 'var(--sc-muted-foreground)', 'var(--sc-ring)', 'var(--sc-card)', 'var(--sc-destructive)', 'var(--sc-font-sans)', 'var(--sc-radius']) {
       expect(sourceCss, `SourceWorkspace.css missing ${tok}`).toContain(tok);
     }
     expect(sourceCss).not.toContain('color-mix(');

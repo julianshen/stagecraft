@@ -7,7 +7,8 @@ import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import { mountKonvaPresentationEditor, nextFrame, waitForStage } from '../../test/browserTestUtils.js';
 import { EMU_PER_PX } from './transformGeometry.js';
-import '../PresentationEditor.css';
+import '../styles/presentation-scope.css';
+import '../styles/presentation-slides.css';
 
 // The shell lays its canvas out from its container's height, so the test host has to carry one.
 const hostStyle = document.createElement('style');

@@ -107,8 +107,12 @@
 .stagecraft-editor, .stagecraft-presentation {
     --color-white: #fff;
     --spacing: 0.25rem;
+    --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
+    --tracking-tight: -0.025em;
+    --tracking-wider: 0.05em;
+    --leading-tight: 1.25;
     --radius-md: var(--sc-radius);
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -196,11 +200,26 @@
       max-width: 96rem;
     }
   }
+.stagecraft-editor .m-0, .stagecraft-presentation .m-0 {
+    margin: 0px;
+  }
 .stagecraft-editor .mx-0\.5, .stagecraft-presentation .mx-0\.5 {
     margin-inline: calc(var(--spacing) * 0.5);
   }
+.stagecraft-editor .mx-1, .stagecraft-presentation .mx-1 {
+    margin-inline: var(--spacing);
+  }
 .stagecraft-editor .my-1, .stagecraft-presentation .my-1 {
     margin-block: var(--spacing);
+  }
+.stagecraft-editor .mt-1, .stagecraft-presentation .mt-1 {
+    margin-top: var(--spacing);
+  }
+.stagecraft-editor .mt-1\.5, .stagecraft-presentation .mt-1\.5 {
+    margin-top: calc(var(--spacing) * 1.5);
+  }
+.stagecraft-editor .mt-2, .stagecraft-presentation .mt-2 {
+    margin-top: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .-mb-px, .stagecraft-presentation .-mb-px {
     margin-bottom: -1px;
@@ -276,6 +295,9 @@
 .stagecraft-editor .h-1\.5, .stagecraft-presentation .h-1\.5 {
     height: calc(var(--spacing) * 1.5);
   }
+.stagecraft-editor .h-4, .stagecraft-presentation .h-4 {
+    height: calc(var(--spacing) * 4);
+  }
 .stagecraft-editor .h-7, .stagecraft-presentation .h-7 {
     height: calc(var(--spacing) * 7);
   }
@@ -321,11 +343,20 @@
 .stagecraft-editor .max-h-\[320px\], .stagecraft-presentation .max-h-\[320px\] {
     max-height: 320px;
   }
+.stagecraft-editor .min-h-0, .stagecraft-presentation .min-h-0 {
+    min-height: 0px;
+  }
+.stagecraft-editor .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\], .stagecraft-presentation .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\] {
+    min-height: calc(var(--sc-control-h) + 10px);
+  }
 .stagecraft-editor .w-1\.5, .stagecraft-presentation .w-1\.5 {
     width: calc(var(--spacing) * 1.5);
   }
 .stagecraft-editor .w-9, .stagecraft-presentation .w-9 {
     width: calc(var(--spacing) * 9);
+  }
+.stagecraft-editor .w-16, .stagecraft-presentation .w-16 {
+    width: calc(var(--spacing) * 16);
   }
 .stagecraft-editor .w-\[186px\], .stagecraft-presentation .w-\[186px\] {
     width: 186px;
@@ -429,6 +460,9 @@
 .stagecraft-editor .flex-col, .stagecraft-presentation .flex-col {
     flex-direction: column;
   }
+.stagecraft-editor .flex-wrap, .stagecraft-presentation .flex-wrap {
+    flex-wrap: wrap;
+  }
 .stagecraft-editor .place-items-center, .stagecraft-presentation .place-items-center {
     place-items: center;
   }
@@ -465,6 +499,14 @@
 .stagecraft-editor .gap-3, .stagecraft-presentation .gap-3 {
     gap: calc(var(--spacing) * 3);
   }
+.stagecraft-editor .gap-x-2, .stagecraft-presentation .gap-x-2 {
+    column-gap: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .truncate, .stagecraft-presentation .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 .stagecraft-editor .overflow-auto, .stagecraft-presentation .overflow-auto {
     overflow: auto;
   }
@@ -495,6 +537,10 @@
 .stagecraft-editor .border, .stagecraft-presentation .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
+  }
+.stagecraft-editor .border-0, .stagecraft-presentation .border-0 {
+    border-style: var(--tw-border-style);
+    border-width: 0px;
   }
 .stagecraft-editor .border-t, .stagecraft-presentation .border-t {
     border-top-style: var(--tw-border-style);
@@ -542,6 +588,9 @@
 .stagecraft-editor .bg-border, .stagecraft-presentation .bg-border {
     background-color: var(--sc-border);
   }
+.stagecraft-editor .bg-card, .stagecraft-presentation .bg-card {
+    background-color: var(--sc-card);
+  }
 .stagecraft-editor .bg-destructive, .stagecraft-presentation .bg-destructive {
     background-color: var(--sc-destructive);
   }
@@ -584,11 +633,23 @@
 .stagecraft-editor .p-1\.5, .stagecraft-presentation .p-1\.5 {
     padding: calc(var(--spacing) * 1.5);
   }
+.stagecraft-editor .p-2, .stagecraft-presentation .p-2 {
+    padding: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .p-2\.5, .stagecraft-presentation .p-2\.5 {
+    padding: calc(var(--spacing) * 2.5);
+  }
+.stagecraft-editor .p-3, .stagecraft-presentation .p-3 {
+    padding: calc(var(--spacing) * 3);
+  }
 .stagecraft-editor .p-5, .stagecraft-presentation .p-5 {
     padding: calc(var(--spacing) * 5);
   }
 .stagecraft-editor .p-px, .stagecraft-presentation .p-px {
     padding: 1px;
+  }
+.stagecraft-editor .px-0\.5, .stagecraft-presentation .px-0\.5 {
+    padding-inline: calc(var(--spacing) * 0.5);
   }
 .stagecraft-editor .px-1, .stagecraft-presentation .px-1 {
     padding-inline: var(--spacing);
@@ -598,6 +659,9 @@
   }
 .stagecraft-editor .px-2, .stagecraft-presentation .px-2 {
     padding-inline: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .px-2\.5, .stagecraft-presentation .px-2\.5 {
+    padding-inline: calc(var(--spacing) * 2.5);
   }
 .stagecraft-editor .px-3, .stagecraft-presentation .px-3 {
     padding-inline: calc(var(--spacing) * 3);
@@ -613,6 +677,12 @@
   }
 .stagecraft-editor .py-1, .stagecraft-presentation .py-1 {
     padding-block: var(--spacing);
+  }
+.stagecraft-editor .py-1\.5, .stagecraft-presentation .py-1\.5 {
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+.stagecraft-editor .py-2, .stagecraft-presentation .py-2 {
+    padding-block: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .py-3, .stagecraft-presentation .py-3 {
     padding-block: calc(var(--spacing) * 3);
@@ -646,6 +716,9 @@
   }
 .stagecraft-editor .text-left, .stagecraft-presentation .text-left {
     text-align: left;
+  }
+.stagecraft-editor .text-right, .stagecraft-presentation .text-right {
+    text-align: right;
   }
 .stagecraft-editor .align-bottom, .stagecraft-presentation .align-bottom {
     vertical-align: bottom;
@@ -694,9 +767,17 @@
     --tw-leading: 1;
     line-height: 1;
   }
+.stagecraft-editor .leading-tight, .stagecraft-presentation .leading-tight {
+    --tw-leading: var(--leading-tight);
+    line-height: var(--leading-tight);
+  }
 .stagecraft-editor .font-medium, .stagecraft-presentation .font-medium {
     --tw-font-weight: var(--font-weight-medium);
     font-weight: var(--font-weight-medium);
+  }
+.stagecraft-editor .font-normal, .stagecraft-presentation .font-normal {
+    --tw-font-weight: var(--font-weight-normal);
+    font-weight: var(--font-weight-normal);
   }
 .stagecraft-editor .font-semibold, .stagecraft-presentation .font-semibold {
     --tw-font-weight: var(--font-weight-semibold);
@@ -709,6 +790,17 @@
 .stagecraft-editor .tracking-\[0\.06em\], .stagecraft-presentation .tracking-\[0\.06em\] {
     --tw-tracking: 0.06em;
     letter-spacing: 0.06em;
+  }
+.stagecraft-editor .tracking-tight, .stagecraft-presentation .tracking-tight {
+    --tw-tracking: var(--tracking-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+.stagecraft-editor .tracking-wider, .stagecraft-presentation .tracking-wider {
+    --tw-tracking: var(--tracking-wider);
+    letter-spacing: var(--tracking-wider);
+  }
+.stagecraft-editor .whitespace-normal, .stagecraft-presentation .whitespace-normal {
+    white-space: normal;
   }
 .stagecraft-editor .whitespace-nowrap, .stagecraft-presentation .whitespace-nowrap {
     white-space: nowrap;
@@ -749,6 +841,10 @@
 .stagecraft-editor .italic, .stagecraft-presentation .italic {
     font-style: italic;
   }
+.stagecraft-editor .tabular-nums, .stagecraft-presentation .tabular-nums {
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
 .stagecraft-editor .underline, .stagecraft-presentation .underline {
     text-decoration-line: underline;
   }
@@ -765,6 +861,10 @@
   }
 .stagecraft-editor .shadow-md, .stagecraft-presentation .shadow-md {
     --tw-shadow: var(--sc-shadow-2);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.stagecraft-editor .shadow-sm, .stagecraft-presentation .shadow-sm {
+    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 .stagecraft-editor .ring, .stagecraft-presentation .ring {
@@ -839,6 +939,11 @@
     -webkit-user-select: none;
     user-select: none;
   }
+@media (hover: hover) {
+    .stagecraft-editor :is(:where(.group):hover .group-hover\:text-foreground), .stagecraft-presentation :is(:where(.group):hover .group-hover\:text-foreground) {
+      color: var(--sc-foreground);
+    }
+  }
 .stagecraft-editor .placeholder\:text-muted-foreground::placeholder, .stagecraft-presentation .placeholder\:text-muted-foreground::placeholder {
     color: var(--sc-muted-foreground);
   }
@@ -888,6 +993,20 @@
 .stagecraft-editor .focus-visible\:bg-accent:focus-visible, .stagecraft-presentation .focus-visible\:bg-accent:focus-visible {
     background-color: var(--sc-accent);
   }
+.stagecraft-editor .focus-visible\:outline-2:focus-visible, .stagecraft-presentation .focus-visible\:outline-2:focus-visible {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+  }
+.stagecraft-editor .focus-visible\:outline-offset-2:focus-visible, .stagecraft-presentation .focus-visible\:outline-offset-2:focus-visible {
+    outline-offset: 2px;
+  }
+.stagecraft-editor .focus-visible\:outline-ring:focus-visible, .stagecraft-presentation .focus-visible\:outline-ring:focus-visible {
+    outline-color: var(--sc-ring);
+  }
+.stagecraft-editor .focus-visible\:outline-solid:focus-visible, .stagecraft-presentation .focus-visible\:outline-solid:focus-visible {
+    --tw-outline-style: solid;
+    outline-style: solid;
+  }
 .stagecraft-editor .disabled\:pointer-events-none:disabled, .stagecraft-presentation .disabled\:pointer-events-none:disabled {
     pointer-events: none;
   }
@@ -911,6 +1030,9 @@
   }
 .stagecraft-editor .\[\&_svg\]\:shrink-0 svg, .stagecraft-presentation .\[\&_svg\]\:shrink-0 svg {
     flex-shrink: 0;
+  }
+.stagecraft-editor .\[\&\>div\]\:\!block > div, .stagecraft-presentation .\[\&\>div\]\:\!block > div {
+    display: block !important;
   }
 @property --tw-translate-x {
   syntax: "*";
@@ -961,6 +1083,26 @@
   inherits: false;
 }
 @property --tw-tracking {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ordinal {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
   syntax: "*";
   inherits: false;
 }
@@ -1101,6 +1243,11 @@
       --tw-leading: initial;
       --tw-font-weight: initial;
       --tw-tracking: initial;
+      --tw-ordinal: initial;
+      --tw-slashed-zero: initial;
+      --tw-numeric-figure: initial;
+      --tw-numeric-spacing: initial;
+      --tw-numeric-fraction: initial;
       --tw-shadow: 0 0 #0000;
       --tw-shadow-color: initial;
       --tw-shadow-alpha: 100%;
@@ -1165,9 +1312,6 @@
     width: 5px;
     height: 5px;
   }
-.stagecraft-editor .h-4 {
-    height: calc(var(--spacing) * 4);
-  }
 .stagecraft-editor .h-\[calc\(var\(--topbar-h\)-1px\)\] {
     height: calc(var(--topbar-h) - 1px);
   }
@@ -1186,19 +1330,12 @@
 .stagecraft-editor .gap-2\.5 {
     gap: calc(var(--spacing) * 2.5);
   }
-.stagecraft-editor .border-0 {
-    border-style: var(--tw-border-style);
-    border-width: 0px;
-  }
 .stagecraft-editor .border-r {
     border-right-style: var(--tw-border-style);
     border-right-width: 1px;
   }
 .stagecraft-editor .bg-muted-foreground {
     background-color: var(--sc-muted-foreground);
-  }
-.stagecraft-editor .px-2\.5 {
-    padding-inline: calc(var(--spacing) * 2.5);
   }
 .stagecraft-editor .py-\[3px\] {
     padding-block: 3px;
