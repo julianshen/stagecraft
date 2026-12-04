@@ -3,6 +3,7 @@
 // The mapping is only real if a utility that asks for `bg-background` paints the *same* colour as the
 // Stagecraft token it aliases, in both themes, at every density. Computed styles, not string matching.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
@@ -239,6 +240,18 @@ describe('theme switching', () => {
         expect(screen.getByText('Object properties')).toBeInTheDocument();
       });
       expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('keeps the empty-state card hugging its content instead of stretching to fill the viewport', async () => {
+    await page.viewport(1280, 800);
+    const { container, unmount } = render(<SourceWorkspace />);
+    try {
+      const card = container.querySelector('section.source-empty');
+      expect(card).toBeTruthy();
+      expect(card.getBoundingClientRect().height).toBeLessThan(300);
     } finally {
       unmount();
     }
