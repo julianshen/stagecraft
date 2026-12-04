@@ -302,8 +302,10 @@ describe('theme switching', () => {
     const { container, unmount } = render(
       <div className="stagecraft-presentation" data-theme="dark" style={{ backgroundColor: 'var(--sc-background)' }}>
         <div className="stagecraft-presentation-canvas" style={{ backgroundColor: 'var(--sc-background)' }}>
-          <div className="stagecraft-konva-controls">
-            <button type="button">Select</button>
+          <div className="stagecraft-konva-surface">
+            <div className="stagecraft-konva-controls">
+              <button type="button" className="stagecraft-konva-escape">Switch to standard view</button>
+            </div>
           </div>
           <div className="stagecraft-konva-fallback-bar">
             <p>Fallback notice</p>
@@ -320,6 +322,7 @@ describe('theme switching', () => {
 
       expect(contrast(styleOf(fallbackText).color, canvasBg)).toBeGreaterThanOrEqual(4.5);
       expect(styleOf(controlBtn).backgroundColor).not.toBe('rgb(255, 255, 255)');
+      expect(styleOf(fallbackBtn).backgroundColor).not.toBe('rgb(255, 255, 255)');
       expect(contrast(styleOf(controlBtn).color, styleOf(controlBtn).backgroundColor)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(styleOf(fallbackBtn).color, styleOf(fallbackBtn).backgroundColor)).toBeGreaterThanOrEqual(4.5);
     } finally {
