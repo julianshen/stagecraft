@@ -104,13 +104,13 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   ];
 
   return (
-    <div className="home">
-      <aside className="home-side">
-        <div className="group-label">Library</div>
+    <div className="home grid h-full min-h-0 grid-cols-[220px_1fr]">
+      <aside className="home-side flex flex-col gap-[2px] overflow-y-auto border-r border-border bg-muted px-2 py-3">
+        <div className="group-label px-[10px] pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-4)] uppercase">Library</div>
         {sections.map(s => (
           <div
             key={s.id}
-            className={`side-item ${s.soon ? 'is-soon' : 'active'}`}
+            className={`side-item flex cursor-pointer items-center gap-[10px] rounded-md px-[10px] py-1.5 text-[12.5px] ${s.soon ? 'is-soon text-[var(--ink-2)] hover:bg-secondary hover:text-foreground' : 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary'}`}
             aria-disabled={s.soon || undefined}
             style={s.soon ? { cursor: 'default' } : undefined}
           >
@@ -118,29 +118,29 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             <span>{s.label}</span>
             {s.soon
               ? <span style={{ marginLeft: 'auto' }}><SoonTag /></span>
-              : <span className="count">{String(s.count).padStart(2, '0')}</span>}
+              : <span className="count ml-auto font-mono text-[10.5px] text-[var(--ink-4)]">{String(s.count).padStart(2, '0')}</span>}
           </div>
         ))}
       </aside>
 
-      <main className="home-main">
-        <h1>{greeting(new Date())}</h1>
-        <p className="home-sub">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.</p>
+      <main className="home-main overflow-y-auto p-[28px_36px_60px]">
+        <h1 className="m-0 mb-[2px] font-sans text-[22px] font-semibold tracking-[-0.02em]">{greeting(new Date())}</h1>
+        <p className="home-sub mt-0 mb-6 text-[13px] text-muted-foreground">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.</p>
 
         <input
           ref={fileRef} type="file" hidden onChange={onPickFile}
           accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
         />
-        <div className="home-actions">
+        <div className="home-actions mb-9 grid grid-cols-4 gap-[10px]">
           {newCards.map(c => (
             <button
               key={c.id}
               type="button"
-              className={`new-card ${c.primary ? 'primary' : ''}`}
+              className={`new-card relative flex w-full flex-col justify-between overflow-hidden rounded-xl !border !p-4 text-left aspect-[4/3] cursor-pointer transition-[border-color,transform,box-shadow] duration-[120ms] ease-[ease] hover:[transform:translateY(-2px)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2 motion-reduce:hover:[transform:none] ${c.primary ? 'primary !border-foreground !bg-foreground !text-background hover:!border-foreground' : '!border-border !bg-card !text-foreground hover:!border-[var(--line-2)]'}`}
               onClick={() => onNewCard(c.id)}
               aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
-              <div className="preview">
+              <div className={`preview relative mb-3 flex-1 overflow-hidden rounded-md ${c.primary ? 'bg-black/20 text-background' : 'bg-muted'}`}>
                 {c.primary
                   ? <div style={{ display: 'grid', placeItems: 'center', width: '100%', height: '100%' }}>
                       <div style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px dashed rgba(255,255,255,0.3)', display: 'grid', placeItems: 'center' }}>
@@ -152,15 +152,15 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                     </div>}
               </div>
               <div>
-                <div className="title">{c.title}</div>
-                <div className="meta">{c.meta}</div>
+                <div className="title mb-0.5 text-[13px] font-[550]">{c.title}</div>
+                <div className={`meta font-mono text-[11.5px] ${c.primary ? 'text-background/70' : 'text-muted-foreground'}`}>{c.meta}</div>
               </div>
             </button>
           ))}
         </div>
 
-        <div className="section-head">
-          <h2>Your decks · {cards.length}</h2>
+        <div className="section-head mb-[14px] flex items-center justify-between">
+          <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.04em] text-[var(--ink-2)] uppercase">Your decks · {cards.length}</h2>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <Button variant="ghost" icon="filter" soon>Filter</Button>
             <Button
@@ -171,7 +171,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               title={sortDir === 'desc' ? 'Sorted by edited · newest first' : sortDir === 'asc' ? 'Sorted by edited · oldest first' : 'Sort by edited time'}
               onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
             >Edited</Button>
-            <div className="toggles">
+            <div className="toggles flex gap-0.5">
               <IconButton name="grid"  active={view === 'grid'} title="Grid view" onClick={() => setView('grid')}/>
               <IconButton name="list"  active={view === 'list'} title="List view" onClick={() => setView('list')}/>
             </div>
@@ -191,21 +191,21 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="deck-grid">
+          <div className="deck-grid mb-8 grid grid-cols-4 gap-[14px]">
             {cards.map((d) => (
-              <div key={d.id} className="deck-card" onClick={() => onOpenDeck(d.id)}>
+              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card transition-[border-color] duration-[120ms] hover:border-[var(--line-2)]" onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
-                  className="deck-card-open"
+                  className="deck-card-open absolute inset-0 z-[1] h-full w-full !border-0 !bg-transparent !p-0 rounded-[inherit] cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-[-2px]"
                   aria-label={`Open ${d.name}`}
                   onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
                   hidden={renaming === d.id}
                 />
-                <div className="cover" aria-hidden="true">
+                <div className="cover pointer-events-none relative aspect-video overflow-hidden border-b border-border bg-muted" aria-hidden="true">
                   <DeckCover deck={d}/>
                 </div>
-                <div className="info" aria-hidden={renaming !== d.id}>
-                  <div className="title">
+                <div className="info pointer-events-none p-[10px_12px]" aria-hidden={renaming !== d.id}>
+                  <div className="title mb-0.5 flex items-center justify-between text-[12.5px] font-[550]">
                     {renaming === d.id ? (
                       <input
                         autoFocus
@@ -223,15 +223,15 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                     ) : (
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                     )}
-                    {d.active && <span className="badge" style={{ background: 'var(--accent-wash)', color: 'var(--accent)' }}>LIVE</span>}
+                    {d.active && <span className="badge rounded-sm px-[5px] py-px font-mono text-[9.5px] font-medium" style={{ background: 'var(--accent-wash)', color: 'var(--accent)' }}>LIVE</span>}
                   </div>
-                  <div className="sub">
+                  <div className="sub flex items-center gap-2 font-mono text-[10.5px] text-muted-foreground">
                     <span>{d.slides} slides</span>
                     <span style={{ color: 'var(--ink-4)' }}>·</span>
                     <span>{d.edited}</span>
                   </div>
                 </div>
-                <div className="deck-card-actions" onClick={event => event.stopPropagation()}>
+                <div className="deck-card-actions pointer-events-auto absolute top-2 right-2 z-[2]" onClick={event => event.stopPropagation()}>
                   <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
                   {menuId === d.id && (
                     <div className="deck-menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 10, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-2)', padding: 4, minWidth: 130 }}>
@@ -251,8 +251,8 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             ))}
           </div>
         ) : (
-          <div className="deck-table">
-            <div className="row header">
+          <div className="deck-table overflow-visible rounded-xl border border-border bg-card">
+            <div className="row header grid grid-cols-[1fr_110px_120px_140px_100px] items-center rounded-t-xl border-b border-border bg-muted px-[14px] py-[10px] font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase">
               <div>Name</div>
               <div>Slides</div>
               <div>Last edited</div>
@@ -260,9 +260,9 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               <div></div>
             </div>
             {cards.map((d) => (
-              <div key={d.id} className="row" style={menuId === d.id ? { position: 'relative', zIndex: 1 } : undefined} onClick={() => onOpenDeck(d.id)}>
-                <div className="name-cell">
-                  <div className="mini" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
+              <div key={d.id} className="row grid grid-cols-[1fr_110px_120px_140px_100px] items-center border-b border-border px-[14px] py-[10px] text-[12.5px] hover:bg-muted last:border-b-0" style={menuId === d.id ? { position: 'relative', zIndex: 1 } : undefined} onClick={() => onOpenDeck(d.id)}>
+                <div className="name-cell flex items-center gap-[10px]">
+                  <div className="mini aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {renaming === d.id ? (
                       <input
@@ -279,18 +279,18 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                         style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)' }}
                       />
                     ) : (
-                      <button type="button" className="deck-row-open" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
+                      <button type="button" className="deck-row-open !border-0 !bg-transparent !p-0 !font-[inherit] !text-foreground font-[550] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
                     )}
-                    <div className="mono" style={{ fontSize: 10 }}>{d.id}.deck</div>
+                    <div className="mono font-mono text-[10px] text-muted-foreground">{d.id}.deck</div>
                   </div>
                 </div>
-                <div className="mono">{String(d.slides).padStart(2, '0')}</div>
-                <div className="mono">{d.edited}</div>
+                <div className="mono font-mono text-[11px] text-muted-foreground">{String(d.slides).padStart(2, '0')}</div>
+                <div className="mono font-mono text-[11px] text-muted-foreground">{d.edited}</div>
                 <div>
                   <span style={{
                     fontFamily: 'var(--f-mono)', fontSize: 10.5, padding: '2px 8px', borderRadius: 3,
                     background: d.active ? 'var(--accent-wash)' : 'var(--bg-2)',
-                    color: d.active ? 'var(--accent)' : 'var(--ink-3)',
+                    color: d.active ? 'var(--accent)' : 'var(--ink-2)',
                   }}>
                     {d.active ? 'LIVE' : 'READY'}
                   </span>

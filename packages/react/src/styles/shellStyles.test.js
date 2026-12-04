@@ -113,11 +113,14 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch');
   });
 
-  it('uses theme-aware contrast for .new-card.primary, accent fills, and swatch borders in main.css', () => {
-    const primaryPreview = mainBlocks.find(b => b.selector === '.stagecraft-editor .new-card.primary .preview');
-    const primaryMeta = mainBlocks.find(b => b.selector === '.stagecraft-editor .new-card.primary .meta');
-    expect(primaryPreview.body).not.toMatch(/rgba\(255,\s*255,\s*255/i);
-    expect(primaryMeta.body).not.toMatch(/oklch\(0\.7\s+0\s+0\)/i);
+  it('uses theme-aware contrast for Home primary cards, accent fills, and swatch borders', () => {
+    const homeSource = readFileSync(resolve(root, 'apps/playground/src/components/views/HomeView.jsx'), 'utf8');
+    const uiCss = readCss('packages/react/src/styles/ui.css');
+    expect(homeSource).toContain("'primary !border-foreground !bg-foreground !text-background hover:!border-foreground'");
+    expect(homeSource).toContain("'bg-black/20 text-background'");
+    expect(homeSource).toContain("'text-background/70'");
+    expect(uiCss).toContain('background-color: color-mix(in srgb, #000 20%, transparent)');
+    expect(uiCss).toContain('.text-background\\/70');
 
     // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
     // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
