@@ -344,6 +344,9 @@ describe('theme switching', () => {
       });
       const notesTextarea = container.querySelector('.stagecraft-presentation-notes textarea');
       const attrTextarea = container.querySelector('.stagecraft-presentation-attributes textarea');
+      const directFormatFieldset = container.querySelector('.stagecraft-presentation-attributes fieldset.stagecraft-canonical-format');
+      expect(directFormatFieldset).toBeTruthy();
+      expect(Number.parseFloat(styleOf(directFormatFieldset).marginTop)).toBeGreaterThanOrEqual(8);
       expect([styleOf(notesTextarea).fontWeight, styleOf(attrTextarea).fontWeight]).toEqual(['400', '400']);
     } finally {
       unmount();
