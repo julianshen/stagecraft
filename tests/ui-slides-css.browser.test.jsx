@@ -1,55 +1,37 @@
-// The slide/presenter sheet must actually load (UI-SHADCN PR-8).
+// The shipped stylesheet entry must actually load the slide/presenter rules (UI-SHADCN PR-8).
 //
-// PR-8 moved the slide-content and presenter rules out of `main.css` into `slides.css`. A file boundary is
-// invisible to every other test in the suite — nothing renders a slide *with* the stylesheet's expectations —
-// so this pins that the moved rules arrive, in the shipped order, and that they still win where they did.
-import { beforeAll, describe, expect, it } from 'vitest';
+// PR-8 moved slide content and presenter mode out of `main.css` into `slides.css`, and the only thing that makes
+// that split real is `index.css` importing it. This imports the shipped entry itself — not the sheets by name —
+// so one assertion proves the wiring *and* that the moved rules still win where they did. Dropping the import
+// from `index.css` is the mutant, and it turns these cases red.
+import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
-import uiCss from '../packages/react/src/styles/ui.css?raw';
-import mainCss from '../packages/react/src/styles/main.css?raw';
-import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import indexCss from '../packages/react/src/styles/index.css?raw';
+import '../packages/react/src/styles/index.css';
 
-beforeAll(() => {
-  // The order `index.css` imports them in.
-  for (const text of [uiCss, mainCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+const styleOf = element => getComputedStyle(element);
 
-describe('slides.css', () => {
-  it('is imported by the shipped entry point, after main.css', () => {
-    // The behaviour cases below inject the file themselves; this is the wiring that makes it reach a consumer.
-    // Dropping the import is the mutant, and it is what this line exists to catch.
-    const order = [...indexCss.matchAll(/@import '\.\/([\w-]+)\.css';/g)].map(m => m[1]);
-    expect(order).toContain('slides');
-    expect(order.indexOf('slides')).toBe(order.indexOf('main') + 1);
-  });
-
-  it('styles slide content', () => {
+describe('the shipped stylesheet entry', () => {
+  it('loads the slide content rules', () => {
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light">
         <div data-testid="slide" className="slide dark">x</div>
       </div>,
     );
     const slide = container.querySelector('[data-testid="slide"]');
-    // Values straight from the moved block: 1920×1080 paper and the dark scheme.
-    expect(getComputedStyle(slide).width).toBe('1920px');
-    expect(getComputedStyle(slide).height).toBe('1080px');
-    expect(getComputedStyle(slide).backgroundColor).toBe('rgb(12, 14, 18)');
-    expect(getComputedStyle(slide).color).toBe('rgb(240, 242, 245)');
+    // 1920×1080 paper and the dark scheme, both from the moved block.
+    expect(styleOf(slide).width).toBe('1920px');
+    expect(styleOf(slide).height).toBe('1080px');
+    expect(styleOf(slide).backgroundColor).toBe('rgb(12, 14, 18)');
+    expect(styleOf(slide).color).toBe('rgb(240, 242, 245)');
   });
 
-  it('styles the presenter overlay', () => {
+  it('loads the presenter overlay rules', () => {
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light">
         <div data-testid="presenter" className="presenter">x</div>
       </div>,
     );
-    const presenter = container.querySelector('[data-testid="presenter"]');
-    expect(getComputedStyle(presenter).position).toBe('fixed');
+    expect(styleOf(container.querySelector('[data-testid="presenter"]')).position).toBe('fixed');
   });
 });

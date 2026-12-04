@@ -87,7 +87,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       '.seg button',
       '.menu-item',
       '.chip',
-      '.slide-thumb',
       '.sorter-card',
       'input',
       'textarea',

@@ -1,8 +1,7 @@
-/* Slide rendering and presenter mode (UI-SHADCN PR-8).
+/* Slide content and presenter mode.
  *
- * Moved out of `main.css` verbatim: these rules draw slide *content* and the fullscreen presenter overlay,
- * not editor chrome, and nothing about them is being restyled — the move is a file boundary, checked by a
- * zero-pixel tour diff against the commit before it.
+ * These draw the slide itself and the fullscreen presenter overlay, not editor chrome — which is why they are a
+ * sheet of their own: chrome is being migrated to utilities, and none of this is.
  */
 
 /* ============================================================

@@ -135,7 +135,6 @@
   .seg button,
   .menu-item,
   .chip,
-  .slide-thumb,
   .sorter-card,
   /* The legacy button pair was dropped from this list when the toolbar moved to the shadcn primitives, which
      left every survivor — the Shapes trigger, Settings' Test connection, the key-reveal — on the browser's
@@ -196,26 +195,6 @@
 /* ============================================================
    shell
    ============================================================ */
-
-
-/* avatars */
-.stagecraft-editor .avatars .avatar {
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  border: 1.5px solid var(--bg-2);
-  margin-left: -5px;
-  display: grid; place-items: center;
-  font-size: 10px;
-  font-weight: 600;
-  color: #fff;
-}
-.stagecraft-editor .avatars .avatar:first-child { margin-left: 0; }
-.stagecraft-editor .avatars .more {
-  font-family: var(--f-mono);
-  font-size: 10px;
-  color: var(--ink-3);
-  margin-left: 6px;
-}
 
 .stagecraft-editor .tb-select-value { color: var(--ink); font-weight: 550; }
 
@@ -343,7 +322,6 @@
   border-radius: var(--radius-s);
 }
 
-/* mini slide scaling — we render at real size and scale */
 /* ============================================================
    canvas area
    ============================================================ */
@@ -1092,26 +1070,6 @@
   border-radius: 50%;
 }
 
-/* comments */
-.stagecraft-editor .comment {
-  padding: 10px 12px;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.stagecraft-editor .comment-head .name { font-weight: 550; font-size: 12.5px; }
-.stagecraft-editor .comment-head .at {
-  font-family: var(--f-mono); font-size: 10.5px; color: var(--ink-4);
-}
-.stagecraft-editor .comment .pill {
-  margin-left: auto;
-  font-family: var(--f-mono);
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: var(--radius-s);
-  background: var(--bg);
-}
-
 /* ============================================================
    Tweaks panel
    ============================================================ */
@@ -1399,8 +1357,6 @@
 }
 .stagecraft-editor .switch.on .knob { left: 17px; }
 
-/* usage */
-/* connections */
 /* shortcuts */
 .stagecraft-editor .shortcut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; }
 .stagecraft-editor .shortcut-row {
@@ -1409,7 +1365,6 @@
   border-bottom: 1px dashed var(--line);
 }
 
-/* plan */
 /* footer actions */
 .stagecraft-editor .settings-footer-actions {
   display: flex; align-items: center; gap: 8px;

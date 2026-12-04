@@ -97,19 +97,9 @@ describe('token layer', () => {
   const tokens = readFileSync(TOKENS_CSS, 'utf8');
   const declared = [...tokens.matchAll(/^\s*(--sc-[a-z0-9-]+):/gm)].map(match => match[1]);
 
-  it('declares exactly the documented aliases', () => {
-    expect(new Set(declared)).toEqual(new Set([
-      '--sc-background', '--sc-foreground', '--sc-card', '--sc-card-foreground',
-      '--sc-popover', '--sc-popover-foreground', '--sc-muted', '--sc-muted-foreground',
-      '--sc-primary', '--sc-primary-strong', '--sc-primary-foreground', '--sc-secondary', '--sc-secondary-foreground',
-      '--sc-accent', '--sc-accent-foreground', '--sc-accent-wash', '--sc-destructive', '--sc-destructive-text', '--sc-destructive-foreground',
-      '--sc-border', '--sc-input', '--sc-ring', '--sc-scrim', '--sc-success', '--sc-warning',
-      '--sc-radius-sm', '--sc-radius', '--sc-radius-lg', '--sc-radius-xl',
-      '--sc-font-sans', '--sc-font-mono',
-      '--sc-shadow-1', '--sc-shadow-2', '--sc-shadow-3',
-      '--sc-control-h',
-    ]));
-  });
+  // The exact alias set used to be hard-coded here as a third copy. `tests/ui-design-tokens.test.js` now
+  // checks the same claim in both directions against `design.md` (every documented alias declared, no alias
+  // undocumented) — a stricter form than a literal list, and the list here drifted twice.
 
   it('aliases every colour to a Stagecraft token — no values of its own', () => {
     // Parsed, not split: a selector list spans lines (`.stagecraft-editor,\n.stagecraft-presentation {`), so a

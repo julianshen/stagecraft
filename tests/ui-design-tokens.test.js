@@ -1,74 +1,57 @@
 // `design.md`'s alias table and `ui/tokens.css` must agree (UI-SHADCN PR-8).
 //
-// The table is the documentation of the single source; the sheet is what ships. Both are hand-authored, so the
-// only thing that keeps them honest is a test that reads both and compares them in each direction.
+// The table documents the single source; the sheet is what ships. Both are hand-authored, so the only thing
+// that keeps them honest is a comparison in **both** directions: no documented alias missing from the sheet, no
+// alias in the sheet missing from the table.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import postcss from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(__dirname, '..');
 const design = readFileSync(path.join(ROOT, 'design.md'), 'utf8');
 const tokens = readFileSync(path.join(ROOT, 'packages/react/src/ui/tokens.css'), 'utf8');
 
-// The shared block only: the dark presentation block overrides values, it does not declare new names.
-const shared = tokens.split('.stagecraft-presentation[data-theme="dark"]')[0];
-// Every `--sc-*` the shared block declares, value-agnostic: an alias with a literal value (the scrim) is still
-// an alias, and collecting only the `var(--x)` ones made it invisible to the "no undocumented alias" direction.
-const declaredNames = [...shared.matchAll(/^\s*(--sc-[a-z0-9-]+)\s*:/gm)].map(m => m[1]);
-// The token each alias resolves to, where it has one.
-const declared = new Map(
-  [...shared.matchAll(/^\s*(--sc-[a-z0-9-]+):\s*[^;]*?var\((--[a-z0-9-]+)/gm)].map(m => [m[1], m[2]]),
-);
+/** name → the Stagecraft token it reads, or null for a literal-valued alias. The shared block only. */
+const declared = new Map();
+postcss.parse(tokens).walkRules(rule => {
+  const isPresentationOnly =
+    rule.selector.includes('.stagecraft-presentation') && !rule.selector.includes('.stagecraft-editor');
+  if (isPresentationOnly) return;
+  for (const decl of rule.nodes ?? []) {
+    if (decl.type !== 'decl' || !decl.prop.startsWith('--sc-')) continue;
+    const token = /var\((--[a-z0-9-]+)/.exec(decl.value);
+    declared.set(decl.prop, token ? token[1] : null);
+  }
+});
 
-// Rows look like `| `--sc-card` / `--sc-popover` | `--panel` | cards |` — one or more aliases, one or more
-// tokens, positionally paired. `--sc-radius-xl` is a calc() over `--radius-l`; the table says so in prose, so it
-// is the one row whose token is not a plain `var(--x)`.
 const LITERAL = 'literal';
-// A Token cell is either backticked tokens (`a / b`) or the word `literal` followed by prose.
+// A row is `| `--sc-a` / `--sc-b` | `--token-a` / `--token-b` | role |`; the Token cell may also be
+// `literal — no Stagecraft token`, and `--sc-radius-xl` reads `--radius-l` through a calc().
 const rows = [...design.matchAll(/^\| ((?:`--sc-[a-z0-9-]+`(?: \/ )?)+) \| (.+?) \|/gm)]
-  .map(m => ({
-    aliases: [...m[1].matchAll(/`(--sc-[a-z0-9-]+)`/g)].map(a => a[1]),
-    tokens: [...m[2].matchAll(/`(--[a-z0-9-]+)`/g)].map(t => t[1]).length
-      ? [...m[2].matchAll(/`(--[a-z0-9-]+)`/g)].map(t => t[1])
-      : (m[2].startsWith('literal') ? [LITERAL] : []),
-  }));
+  .flatMap(match => {
+    const aliases = [...match[1].matchAll(/`(--sc-[a-z0-9-]+)`/g)].map(a => a[1]);
+    const cell = match[2];
+    const tokensInCell = [...cell.matchAll(/`(--[a-z0-9-]+)`/g)].map(t => t[1]);
+    const targets = tokensInCell.length ? tokensInCell : cell.startsWith(LITERAL) ? [LITERAL] : [];
+    return aliases.map((alias, index) => [alias, targets[index] ?? targets[0]]);
+  });
 
 describe('design.md ↔ tokens.css', () => {
   it('parses the table (a broken table would silently pass)', () => {
-    expect(rows.length).toBeGreaterThanOrEqual(15);
-    expect(rows.reduce((n, r) => n + r.aliases.length, 0)).toBeGreaterThanOrEqual(28);
-  });
-
-  it('declares every alias the table documents, against the token it documents', () => {
-    for (const row of rows) {
-      row.aliases.forEach((alias, index) => {
-        const token = row.tokens[index] ?? row.tokens[0];
-        if (token === LITERAL) {
-          expect(declaredNames, `${alias} is documented as a literal but not declared`).toContain(alias);
-          return;
-        }
-        expect(declared.get(alias), `${alias} is documented but not declared in tokens.css`).toBe(token);
-      });
-    }
+    expect(rows.length).toBeGreaterThanOrEqual(28);
   });
 
   it('documents every alias the sheet declares', () => {
-    const documented = new Set(rows.flatMap(row => row.aliases));
-    const undocumented = declaredNames.filter(alias => !documented.has(alias));
-    expect(undocumented, 'aliases in tokens.css with no row in design.md').toEqual([]);
+    const documented = new Set(rows.map(([alias]) => alias));
+    expect([...declared.keys()].filter(alias => !documented.has(alias))).toEqual([]);
   });
 
-  it('only names a Stagecraft token where the alias actually reads one', () => {
-    // The other direction of the same honesty: a row may not claim `--some-token` for an alias that carries a
-    // literal. Those rows say so in the Token cell instead ("literal — no Stagecraft token").
-    for (const row of rows) {
-      row.aliases.forEach((alias, index) => {
-        const token = row.tokens[index] ?? row.tokens[0];
-        if (token === LITERAL) {
-          expect(declaredNames, `${alias} is declared`).toContain(alias);
-          expect(declared.has(alias), `${alias} is documented as literal but resolves a token`).toBe(false);
-        }
-      });
+  it('documents each alias against the token it actually reads', () => {
+    for (const [alias, target] of rows) {
+      expect(declared.has(alias), `${alias} is documented but the sheet does not declare it`).toBe(true);
+      // A literal-valued alias has no token; any other must name exactly the one it resolves.
+      expect(declared.get(alias), alias).toBe(target === LITERAL ? null : target);
     }
   });
 });
