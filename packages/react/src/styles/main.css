@@ -199,7 +199,6 @@
 
 
 /* avatars */
-.stagecraft-editor .avatars { display: flex; align-items: center; }
 .stagecraft-editor .avatars .avatar {
   width: 22px; height: 22px;
   border-radius: 50%;
@@ -345,14 +344,6 @@
 }
 
 /* mini slide scaling — we render at real size and scale */
-.stagecraft-editor .slide-mini-scale {
-  width: 1920px;
-  height: 1080px;
-  transform-origin: top left;
-  position: absolute;
-  inset: 0;
-}
-
 /* ============================================================
    canvas area
    ============================================================ */
@@ -419,14 +410,6 @@
 }
 .stagecraft-editor[data-theme="dark"] .slide-frame, [data-theme="dark"] .stagecraft-editor:not([data-theme]) .slide-frame { background: white; color: #111; }
 
-.stagecraft-editor .slide-scale {
-  width: 1920px;
-  height: 1080px;
-  position: absolute;
-  inset: 0;
-  transform-origin: top left;
-}
-
 /* selection + guide */
 .stagecraft-editor .sel-handle {
   position: absolute;
@@ -435,28 +418,6 @@
   border: 1.5px solid var(--accent);
   border-radius: 1px;
 }
-.stagecraft-editor .sel-rect {
-  position: absolute;
-  border: 1.5px solid var(--accent);
-  pointer-events: none;
-}
-.stagecraft-editor .sel-label {
-  position: absolute;
-  top: -22px; left: -1.5px;
-  background: var(--accent);
-  color: white;
-  font-size: 10.5px;
-  font-family: var(--f-mono);
-  padding: 1px 6px;
-  border-radius: var(--radius-s);
-  white-space: nowrap;
-}
-.stagecraft-editor .guide-line {
-  position: absolute;
-  background: oklch(0.6 0.2 0);
-  pointer-events: none;
-}
-
 /* ============================================================
    collaborator cursors
    ============================================================ */
@@ -1063,147 +1024,6 @@
 }
 
 /* ============================================================
-   presenter mode (fullscreen overlay)
-   ============================================================ */
-.stagecraft-editor .presenter {
-  position: fixed;
-  inset: 0;
-  background: #0a0a0b;
-  color: white;
-  z-index: 200;
-  display: grid;
-  grid-template-columns: 1fr 420px;
-  grid-template-rows: 1fr auto;
-}
-.stagecraft-editor .presenter-main {
-  padding: 32px 16px 20px 32px;
-  display: flex; flex-direction: column;
-  min-height: 0;
-}
-.stagecraft-editor .presenter-main .label {
-  font-family: var(--f-mono);
-  font-size: 11px;
-  color: rgba(255,255,255,0.5);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-.stagecraft-editor .presenter-current {
-  flex: 1;
-  background: white;
-  color: #111;
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  position: relative;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-}
-/* Slide-transition entrances the presenter plays on advance (Animate panel →
-   slide.transition; mapped to a name by lib/transitions.js). These apply to the
-   <ScaledSlide> root, which sizes its content from its own getBoundingClientRect —
-   so an entrance must NOT use `transform: scale` (the measured rect includes the
-   transform, so a scaling root would mis-size the slide). 'morph' has no real web
-   analogue, so it's approximated as a soft blur dissolve (filter doesn't affect
-   the measured rect); slide's translateX shifts position, not width/height. */
-/* Laser: a transparent capture layer over the slide; the dot follows the
-   pointer (positioned in % by LaserPointer). */
-.stagecraft-editor .laser-layer { position: absolute; inset: 0; z-index: 1; }
-.stagecraft-editor .laser-dot {
-  position: absolute;
-  width: 20px; height: 20px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: oklch(0.7 0.25 25);
-  box-shadow: 0 0 30px oklch(0.7 0.25 25 / 0.6);
-}
-/* Blackout overlay: covers the slide (and laser dot) with solid black. A
-   passive visual cover — pointer-events:none so it doesn't swallow the laser
-   layer's pointer tracking beneath it. */
-.stagecraft-editor .presenter-blackout {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  z-index: 2;
-  pointer-events: none;
-}
-.stagecraft-editor .presenter-side {
-  padding: 32px 32px 20px 16px;
-  display: flex; flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-}
-.stagecraft-editor .presenter-side .label {
-  font-family: var(--f-mono);
-  font-size: 11px;
-  color: rgba(255,255,255,0.5);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-.stagecraft-editor .presenter-next {
-  aspect-ratio: 16/9;
-  background: white;
-  color: #111;
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  position: relative;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-}
-.stagecraft-editor .presenter-notes {
-  flex: 1;
-  min-height: 0;
-  background: rgba(255,255,255,0.05);
-  border-radius: var(--radius);
-  padding: 16px;
-  overflow-y: auto;
-  font-size: 15px;
-  line-height: 1.55;
-  color: rgba(255,255,255,0.85);
-  font-family: var(--f-serif);
-}
-.stagecraft-editor .presenter-bar {
-  grid-column: 1 / -1;
-  padding: 10px 28px;
-  display: flex; align-items: center; gap: 20px;
-  border-top: 1px solid rgba(255,255,255,0.1);
-  background: rgba(0,0,0,0.4);
-  font-family: var(--f-mono);
-  font-size: 11.5px;
-  color: rgba(255,255,255,0.6);
-}
-.stagecraft-editor .presenter-bar .clock {
-  font-size: 22px;
-  color: white;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  font-family: var(--f-mono);
-  font-weight: 500;
-}
-.stagecraft-editor .presenter-bar .clock.over { color: var(--warn); }
-.stagecraft-editor .presenter-bar .muted { color: rgba(255,255,255,0.45); }
-.stagecraft-editor .presenter-bar button {
-  padding: 4px 10px;
-  border-radius: var(--radius-s);
-  color: rgba(255,255,255,0.8);
-  font-family: var(--f-mono);
-  font-size: 11px;
-}
-.stagecraft-editor .presenter-bar button:hover { background: rgba(255,255,255,0.1); color: white; }
-.stagecraft-editor .presenter-bar button.active { background: rgba(255,255,255,0.16); color: white; }
-.stagecraft-editor .presenter-bar .spacer { flex: 1; }
-
-.stagecraft-editor .progress-dots {
-  display: flex; gap: 3px; align-items: center;
-}
-.stagecraft-editor .progress-dots .dot {
-  width: 8px; height: 3px;
-  background: rgba(255,255,255,0.2);
-  border-radius: 1.5px;
-  transition: all 0.2s;
-}
-.stagecraft-editor .progress-dots .dot.done { background: rgba(255,255,255,0.6); }
-.stagecraft-editor .progress-dots .dot.current { background: var(--accent); width: 16px; }
-
-/* ============================================================
    modal
    ============================================================ */
 
@@ -1273,27 +1093,15 @@
 }
 
 /* comments */
-.stagecraft-editor .comment-list {
-  display: flex; flex-direction: column; gap: 10px;
-}
 .stagecraft-editor .comment {
   padding: 10px 12px;
   background: var(--bg-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.stagecraft-editor .comment-head {
-  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
-}
 .stagecraft-editor .comment-head .name { font-weight: 550; font-size: 12.5px; }
 .stagecraft-editor .comment-head .at {
   font-family: var(--f-mono); font-size: 10.5px; color: var(--ink-4);
-}
-.stagecraft-editor .comment-body { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
-.stagecraft-editor .comment-reply {
-  margin-top: 10px;
-  padding-left: 12px;
-  border-left: 1.5px solid var(--line);
 }
 .stagecraft-editor .comment .pill {
   margin-left: auto;
@@ -1347,58 +1155,6 @@
   cursor: pointer;
 }
 .stagecraft-editor .tweaks-panel .accent-dot.active { outline: 1.5px solid var(--ink); outline-offset: 1px; }
-
-/* ============================================================
-   SLIDE CONTENT STYLES
-   all rendered inside 1920×1080 canvas; scaled via transform
-   ============================================================ */
-.stagecraft-editor .slide {
-  width: 1920px;
-  height: 1080px;
-  background: white;
-  color: #0a0a0b;
-  font-family: var(--f-sans);
-  position: relative;
-  overflow: hidden;
-}
-.stagecraft-editor .slide.dark { background: #0c0e12; color: #f0f2f5; }
-.stagecraft-editor .slide.cream { background: #f5f1ea; color: #1a1a1a; }
-.stagecraft-editor .slide.ink { background: #15171c; color: #f8f8f6; }
-.stagecraft-editor .slide.accent { background: oklch(0.62 0.17 265); color: white; }
-
-.stagecraft-editor .slide-chrome {
-  position: absolute;
-  top: 40px; left: 60px; right: 60px;
-  display: flex; align-items: center; justify-content: space-between;
-  font-family: var(--f-mono);
-  font-size: 16px;
-  color: rgba(10,10,11,0.45);
-}
-.stagecraft-editor .slide.dark .slide-chrome, .stagecraft-editor .slide.ink .slide-chrome { color: rgba(255,255,255,0.45); }
-.stagecraft-editor .slide.accent .slide-chrome { color: rgba(255,255,255,0.7); }
-
-.stagecraft-editor .slide-foot {
-  position: absolute;
-  bottom: 40px; left: 60px; right: 60px;
-  display: flex; align-items: center; justify-content: space-between;
-  font-family: var(--f-mono);
-  font-size: 14px;
-  color: rgba(10,10,11,0.35);
-}
-.stagecraft-editor .slide.dark .slide-foot, .stagecraft-editor .slide.ink .slide-foot { color: rgba(255,255,255,0.35); }
-.stagecraft-editor .slide.accent .slide-foot { color: rgba(255,255,255,0.55); }
-
-.stagecraft-editor .slide-eyebrow {
-  font-family: var(--f-mono);
-  font-size: 18px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: oklch(0.62 0.17 265);
-  font-weight: 500;
-  margin-bottom: 24px;
-}
-.stagecraft-editor .slide.dark .slide-eyebrow, .stagecraft-editor .slide.ink .slide-eyebrow { color: oklch(0.72 0.16 265); }
-.stagecraft-editor .slide.accent .slide-eyebrow { color: rgba(255,255,255,0.75); }
 
 /* ============================================================
    SETTINGS PAGE
@@ -1644,30 +1400,7 @@
 .stagecraft-editor .switch.on .knob { left: 17px; }
 
 /* usage */
-.stagecraft-editor .usage-bar-wrap { }
-.stagecraft-editor .usage-bar {
-  height: 8px; border-radius: var(--radius-s); background: var(--bg-3); overflow: hidden;
-}
-.stagecraft-editor .usage-fill { height: 100%; background: var(--accent); border-radius: var(--radius-s); }
-.stagecraft-editor .usage-legend {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-top: 8px; font-size: 12px;
-}
-.stagecraft-editor .usage-legend b { font-family: var(--f-mono); }
-
 /* connections */
-.stagecraft-editor .conn-row {
-  display: grid;
-  grid-template-columns: 10px 1fr auto auto;
-  align-items: center; gap: 14px;
-  padding: 12px 0;
-}
-.stagecraft-editor .conn-row + .conn-row { border-top: 1px dashed var(--line); }
-.stagecraft-editor .conn-dot { width: 8px; height: 8px; border-radius: 50%; }
-.stagecraft-editor .conn-n { font-size: 12.5px; font-weight: 550; }
-.stagecraft-editor .conn-s { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
-.stagecraft-editor .conn-state { font-family: var(--f-mono); font-size: 10.5px; }
-
 /* shortcuts */
 .stagecraft-editor .shortcut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; }
 .stagecraft-editor .shortcut-row {
@@ -1677,16 +1410,6 @@
 }
 
 /* plan */
-.stagecraft-editor .plan-card {
-  display: flex; align-items: center; gap: 16px;
-  padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-l);
-  background: var(--panel);
-}
-.stagecraft-editor .plan-name { font-size: 14px; font-weight: 600; }
-.stagecraft-editor .plan-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
-.stagecraft-editor .plan-price { font-family: var(--f-mono); font-size: 20px; font-weight: 600; }
-.stagecraft-editor .plan-price span { font-size: 11px; color: var(--ink-3); font-weight: 400; }
-
 /* footer actions */
 .stagecraft-editor .settings-footer-actions {
   display: flex; align-items: center; gap: 8px;

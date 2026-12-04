@@ -210,6 +210,11 @@ once, in that fallback, and the dark presentation block overrides only the colou
 
 | shadcn variable | Token | Role |
 |---|---|---|
+> **This table is the single source of the mapping.** `packages/react/src/ui/tokens.css` is generated from
+> these aliases; `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, the density scales) and the
+> legacy chrome that still reads them, and `slides.css` holds the slide-content and presenter rules that
+> `main.css` used to carry. Change a mapping here first, then the sheet.
+
 | `--sc-background` | `--bg` | app background |
 | `--sc-foreground` | `--ink` | primary text |
 | `--sc-card` / `--sc-popover` | `--panel` | cards, panels, menus, dialogs |
