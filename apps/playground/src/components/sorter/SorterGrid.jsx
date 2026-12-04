@@ -69,7 +69,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                       // The lift and the big shadow are hover affordances for a *selectable* card; the active
                       // card keeps its accent border and wash ring instead (main.css's `.active` used to win
                       // by order, which a variant cannot be relied on to reproduce).
-                      : 'border-border hover:[transform:translateY(-2px)] hover:border-input hover:shadow-lg'}`}
+                      : 'border-border hover:[transform:translateY(-2px)] hover:border-input hover:shadow-md'}`}
                     onClick={() => setActive(s.id)}
                     onDoubleClick={() => onOpenSlide(idx)}
                     {...(editable ? dragProps(s.id, sec) : {})}

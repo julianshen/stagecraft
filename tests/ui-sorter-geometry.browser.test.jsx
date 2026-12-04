@@ -80,6 +80,11 @@ describe('sorter geometry', () => {
     // The lift lives in the `@media (hover: hover)` block the emitter produces, so assert the emitted rule
     // rather than a hover the harness may not be able to perform (its hover capability is checked here).
     expect(card.className).toContain('hover:[transform:translateY(-2px)]');
+    // D2 promised parity with `.new-card`, whose hover is `--shadow-2`; `--shadow-2` is `shadow-md` in the
+    // theme, not `shadow-lg` (which is `--shadow-3`).
+    expect(card.className).toContain('hover:shadow-md');
+    expect(card.className).not.toContain('hover:shadow-lg');
+    expect(uiCss).toMatch(/shadow-md\b[^}]*--tw-shadow: var\(--sc-shadow-2\)/);
     expect(uiCss).toMatch(/\[transform\\:translateY\\\(-2px\\\)\\\]:hover\s*\{\s*transform: translateY\(-2px\)/);
   });
 

@@ -1458,8 +1458,8 @@
     .stagecraft-editor .hover\:\[transform\:translateY\(-2px\)\]:hover {
       transform: translateY(-2px);
     }
-    .stagecraft-editor .hover\:shadow-lg:hover {
-      --tw-shadow: var(--sc-shadow-3);
+    .stagecraft-editor .hover\:shadow-md:hover {
+      --tw-shadow: var(--sc-shadow-2);
       box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
     }
   }
