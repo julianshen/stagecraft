@@ -319,4 +319,18 @@ describe('theme switching', () => {
       unmount();
     }
   });
+
+  it('keeps speaker-notes textarea at normal font-weight (400) instead of inheriting label weight', async () => {
+    const { container, unmount } = render(<SourceWorkspace />);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'New PPTX' }));
+      await waitFor(() => {
+        expect(container.querySelector('.stagecraft-presentation-notes textarea')).toBeTruthy();
+      });
+      const notesTextarea = container.querySelector('.stagecraft-presentation-notes textarea');
+      expect(styleOf(notesTextarea).fontWeight).toBe('400');
+    } finally {
+      unmount();
+    }
+  });
 });
