@@ -269,4 +269,54 @@ describe('theme switching', () => {
       unmount();
     }
   });
+
+  it('gives dark Konva fallback text and controls >= 4.5:1 contrast under .stagecraft-presentation[data-theme="dark"]', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    const parseRgb = value => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r / 255, g / 255, b / 255];
+    };
+    const luminance = ([r, g, b]) => {
+      const lin = c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const contrast = (a, b) => {
+      const la = luminance(parseRgb(a));
+      const lb = luminance(parseRgb(b));
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+
+    const { container, unmount } = render(
+      <div className="stagecraft-presentation" data-theme="dark" style={{ backgroundColor: 'var(--sc-background)' }}>
+        <div className="stagecraft-presentation-canvas" style={{ backgroundColor: 'var(--sc-background)' }}>
+          <div className="stagecraft-konva-controls">
+            <button type="button">Select</button>
+          </div>
+          <div className="stagecraft-konva-fallback-bar">
+            <p>Fallback notice</p>
+            <button type="button">Switch</button>
+          </div>
+        </div>
+      </div>,
+    );
+    try {
+      const canvasBg = styleOf(container.querySelector('.stagecraft-presentation-canvas')).backgroundColor;
+      const fallbackText = container.querySelector('.stagecraft-konva-fallback-bar p');
+      const controlBtn = container.querySelector('.stagecraft-konva-controls button');
+      const fallbackBtn = container.querySelector('.stagecraft-konva-fallback-bar button');
+
+      expect(contrast(styleOf(fallbackText).color, canvasBg)).toBeGreaterThanOrEqual(4.5);
+      expect(styleOf(controlBtn).backgroundColor).not.toBe('rgb(255, 255, 255)');
+      expect(contrast(styleOf(controlBtn).color, styleOf(controlBtn).backgroundColor)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(styleOf(fallbackBtn).color, styleOf(fallbackBtn).backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    } finally {
+      unmount();
+    }
+  });
 });
