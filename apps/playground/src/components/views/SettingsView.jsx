@@ -67,6 +67,7 @@ const RANGE_CLS = [
   '[&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:rounded-full',
   '[&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-card',
 ].join(' ');
+const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset';
 const SELECT_FOCUS_CLS = 'focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
 
 function SettingsHeader({ title, sub }) {
@@ -342,7 +343,7 @@ function AISettings() {
                 <div className="routing-t text-[12.5px] font-[550]">{task.t}</div>
                 <div className="routing-d text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
               </div>
-              <div className="select routing-select relative inline-flex items-center justify-between h-[var(--ctrl-h-lg)] rounded-md border border-border bg-background px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset">
+              <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-border bg-background`}>
                 <select className={`w-full pr-[18px] ${SELECT_FOCUS_CLS}`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
@@ -428,7 +429,7 @@ function GeneralSettings() {
         <div className={SET_ROW_CLS}>
           <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Language <SoonTag/></div></div>
           <div className="set-row-control">
-            <div className="select is-soon relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset opacity-45">
+            <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input opacity-45`}>
               <select className={`pr-1 ${SELECT_FOCUS_CLS}`} value="en-US" disabled onChange={() => {}}>
                 <option value="en-US">en-US</option>
                 <option value="en-GB">en-GB</option>
@@ -489,7 +490,7 @@ function ExportSettings() {
         <div className={SET_ROW_CLS}>
           <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Default format</div></div>
           <div className="set-row-control">
-            <div className="select relative inline-flex items-center h-[var(--sc-control-h)] rounded-md border border-input px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset">
+            <div className={`${SELECT_CLS} h-[var(--sc-control-h)] border-input`}>
               <select className={`pr-1 ${SELECT_FOCUS_CLS}`} aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
                 <option value="pptx">PowerPoint (.pptx)</option>
                 <option value="pdf">PDF</option>

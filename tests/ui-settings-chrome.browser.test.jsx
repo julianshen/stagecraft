@@ -1,6 +1,7 @@
 // Settings chrome layout & token verification (FU-UI-CHROME-RESTYLE C2).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -98,9 +99,59 @@ describe('SettingsView ported chrome', () => {
     }
   });
 
-  it('emits range slider thumb rules in the shipped ui.css', () => {
-    expect(uiCss).toContain('::-webkit-slider-thumb');
-    expect(uiCss).toContain('::-moz-range-thumb');
-    expect(uiCss).toContain('var(--sc-primary)');
+  it('styles the range slider thumb and rings keyboard-focused Settings selects', async () => {
+    const user = userEvent.setup();
+    const { container, unmount } = render(
+      <div className="stagecraft-editor" data-theme="light" style={{ width: 1200, height: 800 }}>
+        <SettingsView tw={{ theme: 'light', accent: 'indigo', density: 'default', layout: 'default' }} setTw={() => {}} />
+      </div>,
+    );
+    try {
+      const range = container.querySelector('input.range');
+      // Chromium returns the host input's computed style for UA shadow pseudo-elements like
+      // ::-webkit-slider-thumb, so verify the matching CSSOM rules in the loaded stylesheets.
+      const thumbDecls = [];
+      for (const sheet of document.styleSheets) {
+        for (const rule of sheet.cssRules) {
+          if (!rule.selectorText || !rule.selectorText.includes('::-webkit-slider-thumb')) continue;
+          const hostSelector = rule.selectorText.replace(/::-webkit-slider-thumb/g, '');
+          if (range.matches(hostSelector)) thumbDecls.push(rule.style.cssText);
+        }
+      }
+      const combinedThumbCss = thumbDecls.join(' ');
+      expect(combinedThumbCss).toContain('width: 15px');
+      expect(combinedThumbCss).toContain('height: 15px');
+      expect(combinedThumbCss).toContain('var(--sc-primary)');
+      expect(combinedThumbCss).toContain('border-width: 2px');
+
+      const routingSelect = container.querySelector('.routing-select select');
+      const maxTokensRange = container.querySelectorAll('input.range')[2];
+      // Focus the preceding control and Tab onto the first routing select so :focus-visible engages.
+      maxTokensRange.focus();
+      await user.tab(); // Streaming On
+      await user.tab(); // Streaming Off
+      await user.tab(); // Generate slides <select>
+      expect(document.activeElement).toBe(routingSelect);
+      const routingStyle = styleOf(routingSelect);
+      expect(routingStyle.outlineStyle).toBe('solid');
+      expect(routingStyle.outlineWidth).toBe('2px');
+      expect(routingStyle.outlineColor).toBe(probeColor(container, 'var(--accent)'));
+      expect(routingStyle.outlineOffset).toBe('2px');
+
+      const exportBtn = Array.from(container.querySelectorAll('.settings-nav-item')).find(el => el.textContent.includes('Export defaults'));
+      fireEvent.click(exportBtn);
+      const formatSelect = container.querySelector('select[aria-label="Default format"]');
+      exportBtn.focus();
+      await user.tab(); // Shortcuts nav item
+      await user.tab(); // Default format <select>
+      expect(document.activeElement).toBe(formatSelect);
+      const formatStyle = styleOf(formatSelect);
+      expect(formatStyle.outlineStyle).toBe('solid');
+      expect(formatStyle.outlineWidth).toBe('2px');
+      expect(formatStyle.outlineColor).toBe(probeColor(container, 'var(--accent)'));
+      expect(formatStyle.outlineOffset).toBe('2px');
+    } finally {
+      unmount();
+    }
   });
 });
