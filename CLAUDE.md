@@ -81,7 +81,8 @@ Every slide is authored in a **1920×1080 coordinate space** (absolute px, no vi
 - **`SlideEditor.jsx`** is the large, mostly-presentational editor (toolbar, thumbs, canvas, inspector, popover menus, Co-pilot drawer). It receives a `renderSlide` function and `callbacks`; it does not own deck data.
 
 ### Theming: two independent accent systems
-- **App theme** (editor UI) — scoped `.stagecraft-editor` roots carry `data-theme`/`data-density` and `--accent*` tokens. The playground also retains its legacy `<html>` attributes; the reusable wrapper does not modify them. `packages/react/src/styles/main.css` supplies editor styles; `apps/playground/src/host.css` owns the page reset and shell sizing. Tokens are documented in `design.md`.
+- **App theme** (editor UI) — scoped `.stagecraft-editor` roots carry `data-theme`/`data-density` and `--accent*` tokens. The playground also retains its legacy `<html>` attributes; the reusable wrapper does not modify them. `apps/playground/src/host.css` owns the page reset and shell sizing; the editor's own sheets are described below. Tokens are documented in `design.md`.
+  **Stylesheets.** `packages/react/src/styles/index.css` is the entry a consumer imports: `ui.css` (generated Tailwind utilities + `--sc-*` aliases), `main.css` (raw tokens, density, and the legacy chrome that still reads them), `slides.css` (slide content + presenter mode), then the two presentation sheets. New slide or presenter styling goes in `slides.css`; chrome migrated to utilities does not go in `main.css` at all; and `design.md`'s `--sc-*` table is kept in sync with `ui/tokens.css` by a test.
 - **Deck theme** (`deck.theme`) — tints slide *content* and PPTX output; changed via the toolbar Theme menu, unrelated to the app accent.
 
 ### AI Co-pilot

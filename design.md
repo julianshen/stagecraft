@@ -208,6 +208,15 @@ base tokens exist** (so both themes and `[data-density]` keep working unchanged)
 bare `.stagecraft-presentation`, which has no editor ancestor to inherit from. The palette appears exactly
 once, in that fallback, and the dark presentation block overrides only the colours that change.
 
+> **This table is the single source of the mapping, and it is kept in sync by a test**
+> (`tests/ui-design-tokens.test.js`): every alias documented here must be declared in
+> `packages/react/src/ui/tokens.css` — as the `var(--token)` this row maps it to, or, where the Token cell says
+> **literal** (`--sc-scrim`), as a literal value reading no Stagecraft token. The sheet may not declare an alias
+> this table does not list, and a row may not name a token the declaration does not read. Both files are
+> hand-authored — change the table first, then the sheet, and the test will tell you if they disagree.
+> `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, the density scales) and the legacy chrome that
+> still reads them; `slides.css` holds the slide-content and presenter rules `main.css` used to carry.
+
 | shadcn variable | Token | Role |
 |---|---|---|
 | `--sc-background` | `--bg` | app background |
@@ -215,19 +224,26 @@ once, in that fallback, and the dark presentation block overrides only the colou
 | `--sc-card` / `--sc-popover` | `--panel` | cards, panels, menus, dialogs |
 | `--sc-card-foreground` / `--sc-popover-foreground` | `--ink` | text on those surfaces |
 | `--sc-primary` | `--accent` | primary action (Present, confirm) |
+| `--sc-primary-strong` | `--accent-2` | filled controls (white label ≥ 4.5:1; `--sc-primary` stays the ring) |
 | `--sc-primary-foreground` | `--accent-ink` | text on primary |
 | `--sc-secondary` | `--bg-3` | secondary action surface |
 | `--sc-secondary-foreground` | `--ink-2` | text on secondary |
 | `--sc-muted` | `--bg-2` | panes, rails |
 | `--sc-muted-foreground` | `--ink-2` | meta text — measured 3.87:1 for `--ink-3` on `--bg-2` (light), so text uses `--ink-2` (8.32:1) |
 | `--sc-accent` | `--bg-3` | hover surface (shadcn's meaning; **not** our brand accent) |
+| `--sc-accent-wash` | `--accent-wash` | selected rows (checked/selected only) |
 | `--sc-accent-foreground` | `--ink` | text on hover |
-| `--sc-destructive` | `--danger` | destructive action |
+| `--sc-scrim` | literal — no Stagecraft token | dialog scrim: black at 45% in **both** themes, because a foreground-tinted scrim reads as a grey wash in dark |
+| `--sc-destructive` | `--danger` | destructive action (fills) |
+| `--sc-destructive-foreground` | `--accent-ink` | text on a destructive fill |
+| `--sc-destructive-text` | `--danger-text` | destructive *text* — the fill colour is 4.17:1 on `--bg`, this is 5.15:1 |
+| `--sc-success` / `--sc-warning` | `--success` / `--warn` | status tones |
 | `--sc-border` / `--sc-input` | `--line` / `--line-2` | borders |
 | `--sc-ring` | `--accent` | focus ring (2 px, 2 px offset) |
-| `--sc-radius*` | `--radius-s` / `--radius` / `--radius-l` | radii |
+| `--sc-radius-sm` / `--sc-radius` / `--sc-radius-lg` / `--sc-radius-xl` | `--radius-s` / `--radius` / `--radius-l` / `--radius-l` | radii (`xl` is `lg` + 2 px) |
 | `--sc-font-sans` / `--sc-font-mono` | `--f-sans` / `--f-mono` | Inter / JetBrains Mono |
-| `--sc-control-h` | new: 26 px (`compact` 22, `cozy` 30) | density-preserving control height |
+| `--sc-shadow-1` / `--sc-shadow-2` / `--sc-shadow-3` | `--shadow-1` / `--shadow-2` / `--shadow-3` | elevation |
+| `--sc-control-h` | `--ctrl-h` | density-preserving control height (26 px; `compact` 22, `cozy` 30) |
 
 Generated stylesheet: `packages/react/src/styles/ui.css` (`npm run build:ui-css`, CI-checked by
 `npm run check:ui-css`). It contains no preflight and every selector is scoped to `.stagecraft-editor` /

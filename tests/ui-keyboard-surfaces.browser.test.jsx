@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
@@ -13,7 +14,7 @@ import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModa
 import ThumbsPane from '../packages/react/src/components/editor/ThumbsPane.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

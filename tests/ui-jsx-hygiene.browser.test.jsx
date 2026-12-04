@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/react';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
@@ -14,7 +15,7 @@ import TemplatePicker from '../apps/playground/src/components/modals/TemplatePic
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

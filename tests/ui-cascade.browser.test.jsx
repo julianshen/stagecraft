@@ -7,17 +7,19 @@
 //   2. a bare `border-b` must paint, which needs the scoped stand-in for preflight's `border-style`
 //      (and `border-width: 0`, or every element would draw its default 3px border).
 //
-// This test loads the two stylesheets in the documented order (ui.css first, main.css second, exactly
-// what `styles/index.css` imports) and asserts *computed styles*, not that selectors exist.
+// This test loads the two sheets the cascade question is about (ui.css first, main.css second — the same
+// relative order `styles/index.css` imports them in; the slide/presenter sheet is not part of the question) and
+// asserts *computed styles*, not that selectors exist.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
 beforeAll(() => {
   // Same order as packages/react/src/styles/index.css.
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

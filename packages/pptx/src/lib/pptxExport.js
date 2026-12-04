@@ -23,7 +23,7 @@ const THEME_ACCENT = {
 };
 
 // Per-slide colour schemes, keyed by the canvas background class (slideBgClass —
-// shared with SlideRenderer) and matching the `.slide*` CSS in main.css. bg/ink/
+// shared with SlideRenderer) and matching the `.slide*` CSS in styles/slides.css. bg/ink/
 // body/muted/panel/rule are the tokens every builder reads, so a slide exports in
 // the scheme it renders in. A Map so a deck-supplied class can't hit a prototype key.
 const LIGHT = { bg: 'FFFFFF', ink: '0A0A0B', body: '333333', muted: '888888', panel: 'F7F5F0', rule: 'E8E5DF' };
