@@ -68,7 +68,6 @@ const RANGE_CLS = [
   '[&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-card',
 ].join(' ');
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset';
-const SELECT_FOCUS_CLS = 'focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
 
 function SettingsHeader({ title, sub }) {
   return (
@@ -344,7 +343,7 @@ function AISettings() {
                 <div className="routing-d text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
               </div>
               <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-border bg-background`}>
-                <select className={`w-full pr-[18px] ${SELECT_FOCUS_CLS}`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
+                <select className="w-full pr-[18px]" value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
                 <Icon name="chevron-down" size={11} className="chev"/>
@@ -430,7 +429,7 @@ function GeneralSettings() {
           <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Language <SoonTag/></div></div>
           <div className="set-row-control">
             <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input opacity-45`}>
-              <select className={`pr-1 ${SELECT_FOCUS_CLS}`} value="en-US" disabled onChange={() => {}}>
+              <select className="pr-1" value="en-US" disabled onChange={() => {}}>
                 <option value="en-US">en-US</option>
                 <option value="en-GB">en-GB</option>
                 <option value="fr-FR">fr-FR</option>
@@ -491,7 +490,7 @@ function ExportSettings() {
           <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Default format</div></div>
           <div className="set-row-control">
             <div className={`${SELECT_CLS} h-[var(--sc-control-h)] border-input`}>
-              <select className={`pr-1 ${SELECT_FOCUS_CLS}`} aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
+              <select className="pr-1" aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
                 <option value="pptx">PowerPoint (.pptx)</option>
                 <option value="pdf">PDF</option>
                 <option value="key" disabled>Keynote (.key) — soon</option>
