@@ -1,8 +1,9 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { userEvent as browserUserEvent } from 'vitest/browser';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { page, userEvent as browserUserEvent } from 'vitest/browser';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
+import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
@@ -25,7 +26,7 @@ const decks = Array.from({ length: 8 }, (_, index) => ({
   active: index === 0,
 }));
 
-function mountHome(theme = 'light') {
+function mountHome(theme = 'light', props = {}) {
   return render(
     <div className="stagecraft-editor" data-theme={theme} data-density="default" style={{ width: 1440, height: 1000 }}>
       <HomeView
@@ -33,6 +34,7 @@ function mountHome(theme = 'light') {
         onOpenDeck={() => {}}
         onNewDeck={() => {}}
         onOpenTemplates={() => {}}
+        {...props}
       />
     </div>,
   );
@@ -108,6 +110,55 @@ describe('Home utility layout', () => {
     accent.remove();
   });
 
+  it('keeps a pointer click on the grid rename input from opening the deck', async () => {
+    const onOpenDeck = vi.fn();
+    const onRenameDeck = vi.fn();
+    mountHome('light', { onOpenDeck, onRenameDeck });
+    await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    const input = screen.getByRole('textbox');
+    await browserUserEvent.keyboard('{End} draft');
+    // Force sends a real click at the input's center even if CSS retargets the hit.
+    await page.getByRole('textbox').click({ force: true });
+    expect(onOpenDeck).not.toHaveBeenCalled();
+    expect(onRenameDeck).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('Deck 0 draft');
+  });
+
+  it('uses the destructive text token for the grid Delete action', async () => {
+    const { container } = mountHome();
+    await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--sc-destructive-text)';
+    container.querySelector('.stagecraft-editor').append(probe);
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Delete', exact: true })).color)
+      .toBe(getComputedStyle(probe).color);
+    probe.remove();
+  });
+
+  it('preserves the Template picker card geometry and inset focus ring', async () => {
+    render(<div className="stagecraft-editor" data-theme="light"><TemplatePicker onClose={() => {}}/></div>);
+    const card = screen.getByRole('button', { name: 'Use Atlas template' });
+    const [cover, details] = card.children;
+    const style = getComputedStyle(card);
+    expect(style.borderTopWidth).toBe('1px');
+    expect(style.borderTopStyle).toBe('solid');
+    expect(style.borderRadius).toBe('10px');
+    expect(style.padding).toBe('0px');
+    expect(getComputedStyle(cover).aspectRatio).toBe('16 / 9');
+    expect(getComputedStyle(details).padding).toBe('10px 12px');
+    expect(getComputedStyle(details.firstElementChild).display).toBe('flex');
+    expect(getComputedStyle(details.lastElementChild).fontFamily).toContain('monospace');
+
+    await browserUserEvent.keyboard('{Tab}');
+    card.focus();
+    expect(card.matches(':focus-visible')).toBe(true);
+    expect(style.outlineStyle).toBe('solid');
+    expect(style.outlineWidth).toBe('2px');
+    expect(style.outlineOffset).toBe('-2px');
+  });
+
   it('keeps list rows and separators when switching from the grid view', () => {
     const { container } = mountHome();
     fireEvent.click(screen.getByTitle('List view'));
@@ -172,6 +223,15 @@ describe('Home utility layout', () => {
     const colorPixel = color => raster('white', color);
     expect(colorPixel(getComputedStyle(card).backgroundColor)).toEqual(colorPixel(getComputedStyle(expectedForeground).color));
     expect(colorPixel(getComputedStyle(title).color)).toEqual(colorPixel(getComputedStyle(expectedBackground).color));
+
+    const frame = preview.querySelector('svg').parentElement;
+    const expectedFrame = document.createElement('span');
+    expectedFrame.style.color = 'color-mix(in srgb, var(--bg) 30%, transparent)';
+    root.append(expectedFrame);
+    expect(getComputedStyle(frame).borderTopStyle).toBe('dashed');
+    expect(raster(base, getComputedStyle(frame).borderTopColor))
+      .toEqual(raster(base, getComputedStyle(expectedFrame).color));
+    expectedFrame.remove();
 
     const expectedMuted = document.createElement('span');
     expectedMuted.style.color = 'var(--ink-2)';

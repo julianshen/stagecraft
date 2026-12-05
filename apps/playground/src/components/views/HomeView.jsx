@@ -3,6 +3,7 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { deckCardClasses } from '../deckCardClasses.js';
 import { themeTint, initials, relativeTime } from '../../lib/decksApi.js';
 
 // Turn a deck-library metadata record into the card view-model the grid renders.
@@ -41,8 +42,8 @@ function DeckMenu({ confirmingDelete, onRename, onDelete }) {
       <button type="button" className={cn(DECK_MENU_ITEM, 'text-foreground')} onClick={onRename}>Rename</button>
       <button
         type="button"
-        className={cn(DECK_MENU_ITEM, confirmingDelete && 'bg-accent-wash')}
-        style={{ color: 'var(--danger)', fontWeight: confirmingDelete ? 600 : 400 }}
+        className={cn(DECK_MENU_ITEM, 'text-destructive-text', confirmingDelete && 'bg-accent-wash')}
+        style={{ fontWeight: confirmingDelete ? 600 : 400 }}
         onClick={onDelete}
       >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
     </div>
@@ -53,7 +54,7 @@ function RenameInput({ value, onChange, onFinish, grid }) {
   return (
     <input
       autoFocus
-      className="deck-rename"
+      className={cn('deck-rename', grid && 'pointer-events-auto')}
       value={value}
       onClick={event => event.stopPropagation()}
       onChange={event => onChange(event.target.value)}
@@ -193,7 +194,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               <div className={`preview relative mb-3 flex-1 overflow-hidden rounded-md ${c.primary ? 'bg-black/20' : 'bg-muted'}`}>
                 <div className={cn('grid size-full place-items-center', !c.primary && 'text-[var(--ink-3)]')}>
                   {c.primary
-                    ? <div style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px dashed rgba(255,255,255,0.3)', display: 'grid', placeItems: 'center' }}>
+                    ? <div className="grid size-12 place-items-center rounded-xl border-[1.5px] border-dashed border-background/30">
                         <Icon name={c.ico} size={20}/>
                       </div>
                     : <Icon name={c.ico} size={22}/>}
@@ -241,7 +242,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ) : view === 'grid' ? (
           <div className="deck-grid mb-8 grid grid-cols-4 gap-3.5">
             {cards.map((d) => (
-              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card chrome-transition hover:border-input" onClick={() => onOpenDeck(d.id)}>
+              <div key={d.id} className={cn('deck-card', deckCardClasses.card)} onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
                   className="deck-card-open absolute inset-0 z-1 h-full w-full border-0 bg-transparent p-0 rounded-[inherit] cursor-pointer focus-ring-inset"
@@ -249,19 +250,19 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
                   hidden={renaming === d.id}
                 />
-                <div className="pointer-events-none relative aspect-video overflow-hidden border-b border-border bg-muted" aria-hidden="true">
+                <div className={cn('pointer-events-none', deckCardClasses.cover)} aria-hidden="true">
                   <DeckCover deck={d}/>
                 </div>
-                <div className="pointer-events-none p-[10px_12px]" aria-hidden={renaming !== d.id}>
-                  <div className="mb-0.5 flex items-center justify-between text-[12.5px] font-[550]">
+                <div className={deckCardClasses.detail} aria-hidden={renaming !== d.id}>
+                  <div className={deckCardClasses.title}>
                     {renaming === d.id ? (
                       <RenameInput value={renameValue} onChange={setRenameValue} onFinish={commit => endRename(d.id, commit)} grid/>
                     ) : (
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                     )}
-                    {d.active && <span className="rounded-sm px-[5px] py-px font-mono text-[9.5px] font-medium bg-accent-wash text-primary">LIVE</span>}
+                    {d.active && <span className={cn(deckCardClasses.badge, 'bg-accent-wash text-primary')}>LIVE</span>}
                   </div>
-                  <div className="sub flex items-center gap-2 font-mono text-[10.5px] text-muted-foreground">
+                  <div className={cn('sub', deckCardClasses.meta)}>
                     <span>{d.slides} slides</span>
                     <span className="text-[var(--ink-4)]">·</span>
                     <span>{d.edited}</span>

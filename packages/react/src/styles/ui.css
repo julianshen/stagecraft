@@ -1295,6 +1295,9 @@
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
+.stagecraft-editor .pointer-events-auto {
+    pointer-events: auto;
+  }
 .stagecraft-editor .pointer-events-none {
     pointer-events: none;
   }
@@ -1434,6 +1437,10 @@
 .stagecraft-editor .size-1\.5 {
     width: calc(var(--spacing) * 1.5);
     height: calc(var(--spacing) * 1.5);
+  }
+.stagecraft-editor .size-12 {
+    width: calc(var(--spacing) * 12);
+    height: calc(var(--spacing) * 12);
   }
 .stagecraft-editor .size-\[5px\] {
     width: 5px;
@@ -1597,6 +1604,9 @@
 .stagecraft-editor .rounded-\[50\%\] {
     border-radius: 50%;
   }
+.stagecraft-editor .rounded-xl {
+    border-radius: var(--sc-radius-xl);
+  }
 .stagecraft-editor .rounded-t-lg {
     border-top-left-radius: var(--sc-radius-lg);
     border-top-right-radius: var(--sc-radius-lg);
@@ -1612,6 +1622,12 @@
 .stagecraft-editor .border-dashed {
     --tw-border-style: dashed;
     border-style: dashed;
+  }
+.stagecraft-editor .border-background\/30 {
+    border-color: var(--sc-background);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--sc-background) 30%, transparent);
+    }
   }
 .stagecraft-editor .border-foreground {
     border-color: var(--sc-foreground);
@@ -1765,6 +1781,9 @@
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--sc-background) 70%, transparent);
     }
+  }
+.stagecraft-editor .text-destructive-text {
+    color: var(--sc-destructive-text);
   }
 .stagecraft-editor .text-warning {
     color: var(--sc-warning);

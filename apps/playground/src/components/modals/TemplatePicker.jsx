@@ -5,6 +5,8 @@ import { TEMPLATES } from '@stagecraft/core/data/deck.js';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
+import { deckCardClasses } from '../deckCardClasses.js';
 
 function TemplatePreview({ vibe }) {
   const styles = {
@@ -98,18 +100,18 @@ export default function TemplatePicker({ onClose, onPick }) {
           </div>
           <div className="tmpl-grid">
             {shown.map(t => (
-              <button key={t.id} type="button" className="deck-card template-card" onClick={() => onPick && onPick(t)} aria-label={`Use ${t.name} template`}>
-                <div className="cover">
+              <button key={t.id} type="button" className={cn(deckCardClasses.card, 'block w-full p-0 text-left text-foreground [font:inherit] focus-ring-inset')} onClick={() => onPick && onPick(t)} aria-label={`Use ${t.name} template`}>
+                <div className={deckCardClasses.cover}>
                   <TemplatePreview vibe={t.vibe}/>
                 </div>
-                <div className="info">
-                  <div className="title">
+                <div className={deckCardClasses.detail}>
+                  <div className={deckCardClasses.title}>
                     <span>{t.name}</span>
-                    <span className="badge" style={{ background: 'var(--bg-2)', color: 'var(--ink-3)' }}>{t.cat.toUpperCase()}</span>
+                    <span className={cn(deckCardClasses.badge, 'bg-muted text-muted-foreground')}>{t.cat.toUpperCase()}</span>
                   </div>
-                  <div className="sub">
+                  <div className={deckCardClasses.meta}>
                     <span>{8 + ((t.id.charCodeAt(1) || 0) % 12)} slides</span>
-                    <span style={{ color: 'var(--ink-4)' }}>·</span>
+                    <span className="text-[var(--ink-4)]">·</span>
                     <span>Dark + Light</span>
                   </div>
                 </div>
