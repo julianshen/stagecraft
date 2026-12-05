@@ -40,7 +40,7 @@ export function LayoutGrid({ current, onPick, menu = false }) {
           role={menu ? 'menuitemradio' : undefined}
           aria-checked={menu ? current === o.id : undefined}
           tabIndex={menu ? -1 : undefined}
-          className={cn(`layout-opt${current === o.id ? ' on' : ''}`, 'focus-ring-inset')}
+          className={cn('control-reset', `layout-opt${current === o.id ? ' on' : ''}`, 'focus-ring-inset')}
           aria-label={`${o.label} layout`}
           onClick={() => onPick?.(o.id)}
         >

@@ -6,8 +6,8 @@ import { headingPx } from '@stagecraft/core/lib/headingScale.js';
 describe('DesignPanel', () => {
   it('renders the real slide layouts and marks the current slide\'s layout active', () => {
     const { getByLabelText } = render(<DesignPanel deck={{ theme: 'indigo' }} current="chart" onChangeLayout={vi.fn()} onChangeTheme={vi.fn()} onAddComponent={vi.fn()} />);
-    expect(getByLabelText('Chart layout').className).toContain('on');     // current layout highlighted
-    expect(getByLabelText('Cover layout').className).not.toContain('on'); // others are not
+    expect(getByLabelText('Chart layout').classList.contains('on')).toBe(true);     // current layout highlighted
+    expect(getByLabelText('Cover layout').classList.contains('on')).toBe(false); // others are not
   });
 
   it('swaps the slide layout when a layout card is clicked', () => {

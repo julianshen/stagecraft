@@ -187,12 +187,15 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // FormatToolbar controls are verified at computed density sizes in ui-c6b-chrome.browser.test.jsx.
     expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
     // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
-    // component below. The remaining chrome still takes --ctrl-h-lg from main.css.
+    // component below. `.pane-header` and `.pane-section` moved to `@utility` in theme-inline.css (C6a)
+    // and are verified at computed density heights in ui-c6a-chrome.browser.test.jsx.
     expect(readFileSync('packages/react/src/components/editor/inspector/InspectorBody.jsx', 'utf8')).toContain('border-b-2');
-    expectBody('.stagecraft-editor .pane-header', 'var(--ctrl-h-lg)');
-    const paneSection = mainBlocks.find(b => b.selector === '.stagecraft-editor .pane-section');
-    expect(paneSection.body).toContain('padding-block');
-    expect(paneSection.body).toContain('padding-inline: 0');
+    const themeInline = readCss('packages/react/tailwind/theme-inline.css');
+    expect(themeInline).toContain('@utility pane-header');
+    expect(themeInline).toContain('var(--ctrl-h-lg)');
+    expect(themeInline).toContain('@utility pane-section');
+    expect(themeInline).toContain('padding-block: 10px');
+    expect(themeInline).toContain('padding-inline: 0');
   });
 
   it('maps presentation-scope.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {

@@ -23,7 +23,7 @@ describe('InspectorBody', () => {
     const { getByLabelText } = render(
       <InspectorBody labels={LABELS} tab="design" setTab={vi.fn()} deck={{}} />
     );
-    expect(getByLabelText('Cover layout').className).not.toContain('on'); // nothing active, no crash
+    expect(getByLabelText('Cover layout').classList.contains('on')).toBe(false); // nothing active, no crash
   });
 
   it('routes the notes tab to a NotesPanel bound to the slide', () => {

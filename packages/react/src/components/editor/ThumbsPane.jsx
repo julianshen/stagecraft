@@ -47,7 +47,7 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
     <button
       type="button"
       data-sid={slide.id}
-      className={`thumb ${isActive ? 'active' : ''}`}
+      className={`control-reset thumb ${isActive ? 'active' : ''}`}
       aria-label={`Slide ${idx + 1}`}
       aria-current={isActive ? 'true' : undefined}
       tabIndex={tabIndex}
