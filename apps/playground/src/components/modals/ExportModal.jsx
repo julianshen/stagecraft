@@ -136,7 +136,7 @@ export default function ExportModal({ onClose, deck }) {
             })}
           </div>
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-            <div style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 10 }}>Options</div>
+            <div className="text-muted-foreground" style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }}>Options</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <FieldRow label="RANGE">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

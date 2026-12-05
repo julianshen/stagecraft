@@ -23,7 +23,7 @@ afterEach(() => {
 
 function stripLegacyControlStyles() {
   legacySheet.textContent = mainCss
-    .replace(/^  (?:\.chip|textarea),\n/gm, '')
+    .replace(/^  textarea,\n/gm, '')
     .replace(/^\.stagecraft-editor button \{[^}]*\}\n/m, '')
     .replace(/^\.stagecraft-editor input,\n\.stagecraft-editor textarea \{[^}]*\}\n/m, '')
     .replace(/^\.stagecraft-editor \*,\n\.stagecraft-editor \*::before,\n\.stagecraft-editor \*::after \{[^}]*\}\n/m, '');
@@ -48,6 +48,12 @@ describe('C5 chrome', () => {
   });
 
   it('keeps the template category ring without the legacy chip focus entry', async () => {
+    const focusRule = [...legacySheet.sheet.cssRules].find(rule =>
+      rule.selectorText?.startsWith('.stagecraft-editor :is(') &&
+      rule.selectorText.endsWith('):focus-visible'),
+    );
+    expect(focusRule?.selectorText).toBeDefined();
+    expect(focusRule.selectorText).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
     stripLegacyControlStyles();
     mount(<TemplatePicker onClose={() => {}}/>);
     await userEvent.keyboard('{Tab}');
@@ -71,6 +77,8 @@ describe('C5 chrome', () => {
     const pdf = screen.getByRole('radio', { name: /^PDF/ });
     const subtitle = screen.getByText('Editable, preserves type & shapes');
     expect(getComputedStyle(subtitle).color).toBe(tokenColor(subtitle, '--ink-2'));
+    const optionsLabel = screen.getByText('Options', { exact: true });
+    expect(getComputedStyle(optionsLabel).color).toBe(tokenColor(optionsLabel, '--ink-2'));
     expect(getComputedStyle(selected).gridTemplateColumns.split(' ')[0]).toBe('40px');
     await userEvent.hover(disabled);
     expect(getComputedStyle(disabled).cursor).toBe('default');
