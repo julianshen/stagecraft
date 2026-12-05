@@ -132,7 +132,6 @@
 }
 .stagecraft-editor :is(
   .inspector-tabs button,
-  .seg button,
   .sorter-card,
   /* The legacy button pair was dropped from this list when the toolbar moved to the shadcn primitives, which
      left every survivor — the Shapes trigger, Settings' Test connection, the key-reveal — on the browser's

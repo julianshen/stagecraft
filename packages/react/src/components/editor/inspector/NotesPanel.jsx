@@ -1,6 +1,6 @@
 import React from 'react';
 import { resolveNotes } from '@stagecraft/core/data/deck.js';
-import { INSPECTOR_TEXTAREA_CLS } from './classes.js';
+import { inspectorTextareaClass } from './classes.js';
 
 // Per-slide speaker notes. The textarea materializes resolveNotes(slide) — the
 // authored slide.notes, else the bundled SPEAKER_NOTES starter — so what's shown
@@ -14,7 +14,7 @@ export default function NotesPanel({ slide, onApply }) {
     <div className="pane-section">
       <h4>Speaker notes</h4>
       <textarea
-        className={INSPECTOR_TEXTAREA_CLS}
+        className={inspectorTextareaClass}
         rows={8}
         aria-label="Speaker notes"
         placeholder="Add speaker notes for this slide…"

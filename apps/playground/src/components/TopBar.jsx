@@ -1,6 +1,6 @@
 import { useReducer, useEffect, useRef } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { Button } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Button, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { Input } from '@stagecraft/react/ui/input.jsx';
@@ -85,15 +85,15 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
 
       <div className="topbar-title flex flex-1 items-center justify-center gap-2 text-[12.5px] text-secondary-foreground">
         {view === 'home' ? (
-          <div className="input-group relative flex h-[var(--sc-control-h)] w-80 items-center gap-1 rounded-md border border-border bg-background px-1.5 ring-1 ring-border focus-within:border-primary focus-within:bg-card focus-within:outline-2 focus-within:outline-solid focus-within:outline-primary focus-within:outline-offset-1 focus-within:ring-2 focus-within:ring-ring">
-            <span className="ico pl-2 text-[var(--ink-4)]" aria-hidden="true"><Icon name="search" size={12} /></span>
+          <div className={cn(inputGroupClass, 'relative w-80 ring-1 ring-border focus-within:ring-2 focus-within:ring-ring')}>
+            <span className="ico pl-2" aria-hidden="true"><Icon name="search" size={12} /></span>
             <Input
               ref={searchRef}
               placeholder="Search decks and slides…"
               aria-label="Search decks and slides"
               value={searchQuery ?? ''}
               onChange={(e) => onSearchChange?.(e.target.value)}
-              className="h-full flex-1 border-0 bg-transparent pl-1 pr-1 font-mono text-[12px] [line-height:normal] focus-visible:outline-none"
+              className="h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
             />
             <Kbd className="mr-1.5">{searchKeys}</Kbd>
           </div>

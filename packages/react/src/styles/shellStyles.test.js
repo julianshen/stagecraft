@@ -84,7 +84,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(menuParts).toContain('focus-ring');
     const requiredSelectors = [
       '.inspector-tabs button',
-      '.seg button',
       '.sorter-card',
       'input',
       'textarea',

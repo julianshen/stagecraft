@@ -14,6 +14,7 @@ import DesignPanel from '../packages/react/src/components/editor/inspector/Desig
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
 import NumberCell from '../packages/react/src/components/editor/inspector/NumberCell.jsx';
+import RoadmapLanesEditor from '../packages/react/src/components/editor/inspector/RoadmapLanesEditor.jsx';
 import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
@@ -122,32 +123,8 @@ describe('inspector layout geometry (review V1/V2)', () => {
 
   it('scales InputGroup, Seg, and cell-input heights across density tokens and draws inspector focus rings', async () => {
     const user = userEvent.setup();
-    const expected = [
-      ['compact', 22, 20],
-      ['default', 26, 24],
-      ['cozy', 30, 26],
-    ];
-    for (const [density, ctrlH, ctrlHSm] of expected) {
-      const { container } = render(
-        <div className="stagecraft-editor" data-theme="light" data-density={density} style={{ width: 288 }}>
-          <aside className="rightpane" style={{ width: 288 }}>
-            <PropsPanel
-              selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
-              setSelected={() => {}}
-              count={1}
-            />
-            <NumberCell value={42} onCommit={() => {}} title="Metric" />
-          </aside>
-        </div>,
-      );
-      expect(parseFloat(getComputedStyle(container.querySelector('.input-group')).height)).toBe(ctrlH);
-      expect(parseFloat(getComputedStyle(container.querySelector('.seg')).height)).toBe(ctrlH);
-      expect(parseFloat(getComputedStyle(container.querySelector('.cell-input')).height)).toBe(ctrlHSm);
-      cleanup();
-    }
-
-    const { container } = render(
-      <div className="stagecraft-editor" data-theme="light" data-density="default" style={{ width: 288 }}>
+    const mountProps = (density = 'default') => render(
+      <div className="stagecraft-editor" data-theme="light" data-density={density} style={{ width: 288 }}>
         <aside className="rightpane" style={{ width: 288 }}>
           <PropsPanel
             selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
@@ -157,7 +134,21 @@ describe('inspector layout geometry (review V1/V2)', () => {
           <NumberCell value={42} onCommit={() => {}} title="Metric" />
         </aside>
       </div>,
-    );
+    ).container;
+    const expected = [
+      ['compact', 22, 20],
+      ['default', 26, 24],
+      ['cozy', 30, 26],
+    ];
+    for (const [density, ctrlH, ctrlHSm] of expected) {
+      const container = mountProps(density);
+      expect(parseFloat(getComputedStyle(container.querySelector('.input-group')).height)).toBe(ctrlH);
+      expect(parseFloat(getComputedStyle(container.querySelector('.seg')).height)).toBe(ctrlH);
+      expect(parseFloat(getComputedStyle(container.querySelector('.cell-input')).height)).toBe(ctrlHSm);
+      cleanup();
+    }
+
+    const container = mountProps('default');
     const root = container.querySelector('.stagecraft-editor');
     const accentProbe = document.createElement('span');
     accentProbe.style.borderColor = 'var(--accent)';
@@ -210,7 +201,22 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(segStyle.borderTopWidth).toBe('1px');
     expect(segStyle.paddingTop).toBe('1px');
     expect(getComputedStyle(seg.querySelector('button.active')).boxShadow).not.toBe('none');
-    expect(toolbar.getBoundingClientRect().width).toBeGreaterThanOrEqual(200);
+    expect(toolbar.getBoundingClientRect().width).toBe(210);
+  });
+
+  it('keeps RoadmapLanesEditor select font-family matching UA select default (K8)', () => {
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <select aria-label="UA baseline" />
+        <RoadmapLanesEditor
+          lanes={[{ name: 'Core', items: [{ lbl: 'Alpha', state: 'done', when: 'Q1' }] }]}
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    const uaSelect = container.querySelector('select[aria-label="UA baseline"]');
+    const stateSelect = container.querySelector('select[title="State"]');
+    expect(getComputedStyle(stateSelect).fontFamily).toBe(getComputedStyle(uaSelect).fontFamily);
   });
 
   it('paints focused TopBar Files search with panel fill, accent border, and 2px accent outline', async () => {

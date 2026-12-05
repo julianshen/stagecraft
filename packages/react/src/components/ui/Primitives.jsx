@@ -79,22 +79,15 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
 });
 
 // ---------------- Field / Input ----------------
-export const inputGroupClass = [
-  'input-group flex items-center h-[var(--ctrl-h)] rounded-md bg-background border border-border px-1.5 gap-1',
-  'focus-within:border-primary focus-within:bg-card focus-within:outline-2 focus-within:outline-solid focus-within:outline-primary focus-within:outline-offset-1',
-  '[&_.ico]:text-[var(--ink-4)] [&_.ico]:text-[11px] [&_.ico]:[line-height:normal] [&_.ico]:font-mono',
-  '[&_input]:flex-1 [&_input]:h-full [&_input]:text-[12px] [&_input]:[line-height:normal] [&_input]:font-mono [&_input]:min-w-0 [&_input]:w-full',
-  '[&_.unit]:text-[var(--ink-4)] [&_.unit]:font-mono [&_.unit]:text-[10.5px] [&_.unit]:[line-height:normal]',
-].join(' ');
-
-export const segClass = 'seg flex bg-background border border-border rounded-md p-px h-[var(--ctrl-h)]';
-export const segButtonClass = 'flex-1 grid place-items-center p-0 text-[var(--ink-3)] rounded-sm [font-family:inherit] text-[12px] [line-height:normal] cursor-pointer bg-transparent border-0 focus-ring';
-export const segButtonActiveClass = 'active bg-card text-foreground shadow-xs';
+export const inputGroupClass = 'input-group';
+export const segClass = 'seg';
+export const segButtonClass = 'seg-btn';
+export const segButtonActiveClass = 'active';
 
 export function FieldRow({ label, children }) {
   return (
     <div className="field-row grid grid-cols-[60px_1fr] items-center gap-2 mb-1">
-      <label className="text-[11px] [line-height:normal] text-secondary-foreground">{label}</label>
+      <label className="text-[11px] text-secondary-foreground">{label}</label>
       {children}
     </div>
   );
@@ -120,7 +113,7 @@ export function Select({ value, onChange, options, ariaLabel, disabled, classNam
   return (
     <div className={cn(inputGroupClass, 'select-field', className)} style={style}>
       <select
-        className="select-field-control appearance-none [-webkit-appearance:none] bg-transparent border-0 [font-family:inherit] text-[12px] [line-height:normal] text-foreground cursor-pointer flex-1 min-w-0 h-full disabled:cursor-default focus:outline-none"
+        className="select-field-control"
         aria-label={ariaLabel}
         value={value}
         disabled={disabled}
@@ -137,13 +130,13 @@ export function Select({ value, onChange, options, ariaLabel, disabled, classNam
 }
 
 // ---------------- Segmented ----------------
-export function Seg({ value, onChange, options, disabled = false }) {
+export function Seg({ value, onChange, options, disabled = false, className, style }) {
   return (
-    <div className={cn(segClass, disabled && 'is-soon')}>
+    <div className={cn(segClass, disabled && 'is-soon', className)} style={style}>
       {options.map(o => (
         <button
           key={o.v}
-          className={cn(segButtonClass, value === o.v && segButtonActiveClass)}
+          className={cn(segButtonClass, 'focus-ring', value === o.v && segButtonActiveClass)}
           disabled={disabled}
           onClick={() => !disabled && onChange(o.v)}
           title={o.title || o.l}
