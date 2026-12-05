@@ -15,6 +15,7 @@ import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
 import { Toggle } from '../packages/react/src/ui/toggle.jsx';
 import { menuRowClass } from '../packages/react/src/ui/menu-parts.jsx';
+import { inputGroupClass } from '../packages/react/src/components/ui/Primitives.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
@@ -65,7 +66,7 @@ describe('a real Tab paints a real ring', () => {
 describe('input groups', () => {
   it('ring the group and not the input', async () => {
     mount(
-      <div className="input-group">
+      <div className={inputGroupClass}>
         <span className="ico">/</span>
         <Input aria-label="Search templates" />
         <span className="unit">px</span>

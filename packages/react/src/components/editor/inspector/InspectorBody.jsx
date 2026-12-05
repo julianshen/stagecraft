@@ -32,7 +32,7 @@ export default function InspectorBody({ labels, tab, setTab, selection, setSelec
           </button>
         ))}
       </div>
-      <div className="inspector-body" role="tabpanel">
+      <div className="inspector-body flex-1 overflow-y-auto px-3 overflow-x-clip" role="tabpanel">
         {tab === 'design' && <DesignPanel deck={deck} current={slide?.layout} slide={slide} onChangeLayout={onChangeLayout} onChangeTheme={onChangeTheme} onAddComponent={onAddComponent} onChangeHeadingScale={onChangeHeadingScale} />}
         {tab === 'props' && <PropsPanel selected={selection} setSelected={setSelection} count={count} />}
         {tab === 'data' && <DataPanel slide={slide} onApply={onApplyPatch} />}

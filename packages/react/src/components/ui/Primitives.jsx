@@ -79,10 +79,22 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
 });
 
 // ---------------- Field / Input ----------------
+export const inputGroupClass = [
+  'input-group flex items-center h-[var(--ctrl-h)] rounded-md bg-background border border-border px-1.5 gap-1',
+  'focus-within:border-primary focus-within:bg-card focus-within:outline-2 focus-within:outline-solid focus-within:outline-primary focus-within:outline-offset-1',
+  '[&_.ico]:text-[var(--ink-4)] [&_.ico]:text-[11px] [&_.ico]:[line-height:normal] [&_.ico]:font-mono',
+  '[&_input]:flex-1 [&_input]:h-full [&_input]:text-[12px] [&_input]:[line-height:normal] [&_input]:font-mono [&_input]:min-w-0 [&_input]:w-full [&_input:focus-visible]:outline-none!',
+  '[&_.unit]:text-[var(--ink-4)] [&_.unit]:font-mono [&_.unit]:text-[10.5px] [&_.unit]:[line-height:normal]',
+].join(' ');
+
+export const segClass = 'seg flex bg-background border border-border rounded-md p-px h-[var(--ctrl-h)]';
+export const segButtonClass = 'flex-1 grid place-items-center p-0 text-[var(--ink-3)] rounded-sm [font-family:inherit] text-[12px] [line-height:normal] cursor-pointer bg-transparent border-0 focus-ring';
+export const segButtonActiveClass = 'active bg-card text-foreground shadow-xs';
+
 export function FieldRow({ label, children }) {
   return (
-    <div className="field-row">
-      <label>{label}</label>
+    <div className="field-row grid grid-cols-[60px_1fr] items-center gap-2 mb-1">
+      <label className="text-[11px] [line-height:normal] text-secondary-foreground">{label}</label>
       {children}
     </div>
   );
@@ -90,7 +102,7 @@ export function FieldRow({ label, children }) {
 
 export function InputGroup({ icoLeft, unit, value, onChange, placeholder, disabled, ariaLabel, onBlur }) {
   return (
-    <div className="input-group">
+    <div className={inputGroupClass}>
       {icoLeft && <span className="ico">{icoLeft}</span>}
       <input value={value} onChange={e => onChange && onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} />
       {unit && <span className="unit">{unit}</span>}
@@ -106,15 +118,20 @@ export function InputGroup({ icoLeft, unit, value, onChange, placeholder, disabl
 // { value, label, disabled }; onChange receives the chosen value string.
 export function Select({ value, onChange, options, ariaLabel, disabled, className, style }) {
   return (
-    <div className={`input-group select-field${className ? ` ${className}` : ''}`} style={style}>
-      <select className="select-field-control" aria-label={ariaLabel} value={value} disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}>
+    <div className={cn(inputGroupClass, 'select-field', className)} style={style}>
+      <select
+        className="select-field-control appearance-none [-webkit-appearance:none] bg-transparent border-0 [font-family:inherit] text-[12px] [line-height:normal] text-foreground cursor-pointer flex-1 min-w-0 h-full disabled:cursor-default focus:outline-none"
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {options.map((o) => {
           const { value: v, label = String(v), disabled: off } = typeof o === 'object' ? o : { value: o };
           return <option key={v} value={v} disabled={off}>{label}</option>;
         })}
       </select>
-      <Icon name="chevron-down" size={11} className="chev" />
+      <Icon name="chevron-down" size={11} className="chev text-[var(--ink-4)] pointer-events-none shrink-0" />
     </div>
   );
 }
@@ -122,9 +139,15 @@ export function Select({ value, onChange, options, ariaLabel, disabled, classNam
 // ---------------- Segmented ----------------
 export function Seg({ value, onChange, options, disabled = false }) {
   return (
-    <div className={`seg${disabled ? ' is-soon' : ''}`}>
+    <div className={cn(segClass, disabled && 'is-soon')}>
       {options.map(o => (
-        <button key={o.v} className={value === o.v ? 'active' : ''} disabled={disabled} onClick={() => !disabled && onChange(o.v)} title={o.title || o.l}>
+        <button
+          key={o.v}
+          className={cn(segButtonClass, value === o.v && segButtonActiveClass)}
+          disabled={disabled}
+          onClick={() => !disabled && onChange(o.v)}
+          title={o.title || o.l}
+        >
           {o.ico ? <Icon name={o.ico} size={13} /> : o.l}
         </button>
       ))}

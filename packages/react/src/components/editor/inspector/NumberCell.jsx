@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CELL_INPUT_CLS } from './classes.js';
 
 // A numeric grid cell that tolerates incomplete input. Committing a coerced
 // value per keystroke into a controlled number input makes negatives
@@ -12,7 +13,7 @@ export default function NumberCell({ value, onCommit, title }) {
 
   return (
     <input
-      className="cell-input" type="number" value={raw} title={title}
+      className={CELL_INPUT_CLS} type="number" value={raw} title={title}
       onChange={(e) => {
         const v = e.target.value;
         setRaw(v);

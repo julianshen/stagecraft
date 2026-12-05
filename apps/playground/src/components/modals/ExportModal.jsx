@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, FieldRow, Select } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Button, FieldRow, Select, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
@@ -147,7 +147,7 @@ export default function ExportModal({ onClose, deck }) {
                 </div>
               </FieldRow>
               <FieldRow label="QUALITY">
-                <div className="input-group is-soon"><input value="High" disabled aria-label="Quality"/><SoonTag/></div>
+                <div className={`${inputGroupClass} is-soon`}><input value="High" disabled aria-label="Quality"/><SoonTag/></div>
               </FieldRow>
               <FieldRow label="NOTES">
                 {/* PDF is a visual artifact — it carries no speaker notes, so the
@@ -158,7 +158,7 @@ export default function ExportModal({ onClose, deck }) {
                   options={[{ value: 'include', label: 'Include speaker notes' }, { value: 'exclude', label: 'Exclude speaker notes' }]} />
               </FieldRow>
               <FieldRow label="COMMENTS">
-                <div className="input-group is-soon"><input value="Exclude" disabled aria-label="Comments"/><SoonTag/></div>
+                <div className={`${inputGroupClass} is-soon`}><input value="Exclude" disabled aria-label="Comments"/><SoonTag/></div>
               </FieldRow>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { IconButton, segClass, segButtonClass, segButtonActiveClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 
@@ -43,11 +43,11 @@ export default function TweaksPanel({ state, setState }) {
       </h5>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Theme</span>
-        <div className="seg" style={{ width: 110 }}>
-          <button className={state.theme === 'light' ? 'active' : ''} onClick={() => update({ theme: 'light' })}>
+        <div className={segClass} style={{ width: 110 }}>
+          <button className={cn(segButtonClass, state.theme === 'light' && segButtonActiveClass)} onClick={() => update({ theme: 'light' })}>
             <Icon name="sun" size={12}/>
           </button>
-          <button className={state.theme === 'dark' ? 'active' : ''} onClick={() => update({ theme: 'dark' })}>
+          <button className={cn(segButtonClass, state.theme === 'dark' && segButtonActiveClass)} onClick={() => update({ theme: 'dark' })}>
             <Icon name="moon" size={12}/>
           </button>
         </div>
@@ -71,18 +71,18 @@ export default function TweaksPanel({ state, setState }) {
       </div>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Layout</span>
-        <div className="seg" style={{ width: 160 }}>
-          <button className={state.layout === 'default'   ? 'active' : ''} onClick={() => update({ layout: 'default' })}   title="Thumbs + inspector">3-col</button>
-          <button className={state.layout === 'left-only' ? 'active' : ''} onClick={() => update({ layout: 'left-only' })} title="Hide inspector">2-col</button>
-          <button className={state.layout === 'floating'  ? 'active' : ''} onClick={() => update({ layout: 'floating' })}  title="Floating">Float</button>
+        <div className={segClass} style={{ width: 160 }}>
+          <button className={cn(segButtonClass, state.layout === 'default'   && segButtonActiveClass)} onClick={() => update({ layout: 'default' })}   title="Thumbs + inspector">3-col</button>
+          <button className={cn(segButtonClass, state.layout === 'left-only' && segButtonActiveClass)} onClick={() => update({ layout: 'left-only' })} title="Hide inspector">2-col</button>
+          <button className={cn(segButtonClass, state.layout === 'floating'  && segButtonActiveClass)} onClick={() => update({ layout: 'floating' })}  title="Floating">Float</button>
         </div>
       </div>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Density</span>
-        <div className="seg" style={{ width: 160 }}>
-          <button className={state.density === 'compact' ? 'active' : ''} onClick={() => update({ density: 'compact' })}>XS</button>
-          <button className={state.density === 'default' ? 'active' : ''} onClick={() => update({ density: 'default' })}>M</button>
-          <button className={state.density === 'cozy'    ? 'active' : ''} onClick={() => update({ density: 'cozy' })}>L</button>
+        <div className={segClass} style={{ width: 160 }}>
+          <button className={cn(segButtonClass, state.density === 'compact' && segButtonActiveClass)} onClick={() => update({ density: 'compact' })}>XS</button>
+          <button className={cn(segButtonClass, state.density === 'default' && segButtonActiveClass)} onClick={() => update({ density: 'default' })}>M</button>
+          <button className={cn(segButtonClass, state.density === 'cozy'    && segButtonActiveClass)} onClick={() => update({ density: 'cozy' })}>L</button>
         </div>
       </div>
     </div>

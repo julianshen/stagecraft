@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { IconButton, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { editSlide, describeLLMError } from '../../../lib/llmClient.js';
 import { matchesCombo } from '@stagecraft/react/lib/commands.js';
 
@@ -70,7 +70,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
         )}
       </div>
       <div style={{ padding: 10, borderTop: '1px solid var(--line)' }}>
-        <div className="input-group" style={{ height: 36 }}>
+        <div className={inputGroupClass} style={{ height: 36 }}>
           <span className="ico"><Icon name="ai" size={12} /></span>
           <input
             value={prompt}

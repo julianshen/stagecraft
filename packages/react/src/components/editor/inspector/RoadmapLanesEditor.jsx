@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, IconButton } from '../../ui/Primitives.jsx';
 import NumberCell from './NumberCell.jsx';
+import { CELL_INPUT_CLS } from './classes.js';
 import { roadmapModel, ROADMAP_STATES, ROADMAP_LABELS } from '@stagecraft/core/lib/roadmapSpec.js';
 
 // Inspector editor for a roadmap slide's lanes. Renders the same normalized
@@ -27,18 +28,18 @@ export default function RoadmapLanesEditor({ slide, onApply }) {
       {lanes.map((lane, li) => (
         <div key={li} style={{ border: '1px solid var(--line)', borderRadius: 4, padding: 8, marginBottom: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-            <input className="cell-input" value={lane.name ?? ''} title="Lane name" style={{ flex: 1 }}
+            <input className={CELL_INPUT_CLS} value={lane.name ?? ''} title="Lane name" style={{ flex: 1 }}
               onChange={(e) => patchLane(li, (l) => ({ ...l, name: e.target.value }))} />
             <IconButton name="x" size={10} title="Remove lane" disabled={lanes.length <= 1}
               onClick={() => commit(lanes.filter((_, i) => i !== li))} />
           </div>
           {lane.items.map((it, ii) => (
             <div key={ii} style={{ display: 'grid', gridTemplateColumns: '1fr 44px 44px 86px 20px', gap: 4, alignItems: 'center', marginBottom: 4 }}>
-              <input className="cell-input" value={it.lbl ?? ''} title="Milestone label"
+              <input className={CELL_INPUT_CLS} value={it.lbl ?? ''} title="Milestone label"
                 onChange={(e) => patchItem(li, ii, { lbl: e.target.value })} />
               <NumberCell value={it.t} title="Start month" onCommit={(n) => patchItem(li, ii, { t: n })} />
               <NumberCell value={it.d} title="Duration (months)" onCommit={(n) => patchItem(li, ii, { d: n })} />
-              <select className="cell-input" value={it.state} title="State"
+              <select className={CELL_INPUT_CLS} value={it.state} title="State"
                 onChange={(e) => patchItem(li, ii, { state: e.target.value })}>
                 {ROADMAP_STATES.map((s) => <option key={s} value={s}>{ROADMAP_LABELS[s]}</option>)}
               </select>

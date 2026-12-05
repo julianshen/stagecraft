@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Button, IconButton, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { TEMPLATES } from '@stagecraft/core/data/deck.js';
 import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
@@ -85,7 +85,7 @@ export default function TemplatePicker({ onClose, onPick }) {
             <span style={{ fontFamily: 'var(--f-mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>{shown.length} · of {TEMPLATES.length}</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <div className="input-group" style={{ width: 240 }}>
+            <div className={inputGroupClass} style={{ width: 240 }}>
               <span className="ico"><Icon name="search" size={12}/></span>
               <input ref={searchRef} placeholder="Search templates" aria-label="Search templates" value={query} onChange={e => setQuery(e.target.value)}/>
               <Kbd>{searchKeys}</Kbd>

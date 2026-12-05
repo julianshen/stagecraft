@@ -85,7 +85,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
 
       <div className="topbar-title flex flex-1 items-center justify-center gap-2 text-[12.5px] text-secondary-foreground">
         {view === 'home' ? (
-          <div className="input-group relative flex h-[var(--sc-control-h)] w-80 items-center rounded-md bg-background ring-1 ring-border focus-within:ring-2 focus-within:ring-ring">
+          <div className="input-group relative flex h-[var(--sc-control-h)] w-80 items-center gap-1 rounded-md border border-border bg-background px-1.5 ring-1 ring-border focus-within:ring-2 focus-within:ring-ring">
             <span className="ico pl-2 text-muted-foreground" aria-hidden="true"><Icon name="search" size={12} /></span>
             <Input
               ref={searchRef}
@@ -93,7 +93,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               aria-label="Search decks and slides"
               value={searchQuery ?? ''}
               onChange={(e) => onSearchChange?.(e.target.value)}
-              className="h-full border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
+              className="h-full border-0 bg-transparent pl-1 pr-1 font-mono text-[12px] [line-height:normal] focus-visible:outline-none"
             />
             <Kbd className="mr-1.5">{searchKeys}</Kbd>
           </div>

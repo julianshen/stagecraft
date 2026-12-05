@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, IconButton, FieldRow, Select } from '../../ui/Primitives.jsx';
 import NumberCell from './NumberCell.jsx';
+import { CELL_INPUT_CLS } from './classes.js';
 import { chartData, chartTypeOf, CHART_TYPES, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
 
 const CHART_TYPE_OPTIONS = CHART_TYPES.map((t) => ({ value: t, label: CHART_TYPE_LABELS[t] }));
@@ -47,13 +48,13 @@ export default function ChartDataEditor({ slide, onApply }) {
       <div style={{ display: 'grid', gridTemplateColumns: `1.4fr repeat(${shown.length}, 1fr) 20px`, gap: 4, alignItems: 'center' }}>
         <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>CATEGORY</span>
         {shown.map((s, si) => (
-          <input key={`h${si}`} className="cell-input" value={s.name ?? ''} title="Series name"
+          <input key={`h${si}`} className={CELL_INPUT_CLS} value={s.name ?? ''} title="Series name"
             onChange={(e) => setName(si, e.target.value)} />
         ))}
         <span />
         {categories.map((c, ci) => (
           <React.Fragment key={`r${ci}`}>
-            <input className="cell-input" value={c ?? ''} title="Category" onChange={(e) => setCategory(ci, e.target.value)} />
+            <input className={CELL_INPUT_CLS} value={c ?? ''} title="Category" onChange={(e) => setCategory(ci, e.target.value)} />
             {shown.map((s, si) => (
               <NumberCell key={`v${si}`} value={s.values[ci]} title="Value" onCommit={(n) => setValue(si, ci, n)} />
             ))}

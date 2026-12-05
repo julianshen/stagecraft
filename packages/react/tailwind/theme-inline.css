@@ -140,3 +140,12 @@
     outline-color: var(--sc-ring);
   }
 }
+
+/* Shared focus ring across inspector single-line cells and textareas. */
+@utility inspector-cell-focus {
+  &:focus {
+    outline: none;
+    border-color: var(--sc-primary);
+    box-shadow: 0 0 0 2px var(--sc-accent-wash);
+  }
+}

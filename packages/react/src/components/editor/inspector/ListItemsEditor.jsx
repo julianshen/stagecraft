@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, IconButton } from '../../ui/Primitives.jsx';
+import { CELL_INPUT_CLS } from './classes.js';
 import { remapCollectionFmt } from '@stagecraft/core/lib/slideFmt.js';
 
 // Per-layout config: which collection the layout's items live in, and (for object
@@ -69,12 +70,12 @@ export default function ListItemsEditor({ slide, onApply }) {
               ? (
                 // A layout switch can leave object items on a list slide; show them
                 // blank like the canvas (SlideRenderer coerces object→''), not "[object Object]".
-                <input className="cell-input" title="Item text"
+                <input className={CELL_INPUT_CLS} title="Item text"
                   value={typeof it === 'object' && it !== null ? '' : (it ?? '')}
                   onChange={(e) => editItem(i, e.target.value)} />
               )
               : fields.map((f) => (
-                  <input key={f.key} className="cell-input" title={f.title} value={it?.[f.key] ?? ''}
+                  <input key={f.key} className={CELL_INPUT_CLS} title={f.title} value={it?.[f.key] ?? ''}
                     style={f.width ? { width: f.width } : undefined}
                     onChange={(e) => editField(i, f.key, e.target.value)} />
                 ))}

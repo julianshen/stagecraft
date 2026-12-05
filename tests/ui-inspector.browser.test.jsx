@@ -3,14 +3,19 @@
 // The headline case is the dark-mode chip bug: the Design panel's H1 token chip hard-coded
 // `color: 'white'` over `var(--ink)`, which is near-white in the dark theme — white on white. A jsdom
 // test cannot see it (no cascade, no var() resolution), so this is a Chromium test on computed styles.
-import { beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
+import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
+import NumberCell from '../packages/react/src/components/editor/inspector/NumberCell.jsx';
+
+afterEach(cleanup);
 
 beforeAll(() => {
   for (const text of [uiCss, mainCss, slidesCss]) {
@@ -111,5 +116,74 @@ describe('inspector layout geometry (review V1/V2)', () => {
     for (const section of body.querySelectorAll('.pane-section')) {
       expect(getComputedStyle(section).paddingLeft).toBe('0px');
     }
+  });
+
+  it('scales InputGroup, Seg, and cell-input heights across density tokens and draws inspector focus rings', async () => {
+    const user = userEvent.setup();
+    const expected = [
+      ['compact', 22, 20],
+      ['default', 26, 24],
+      ['cozy', 30, 26],
+    ];
+    for (const [density, ctrlH, ctrlHSm] of expected) {
+      const { container } = render(
+        <div className="stagecraft-editor" data-theme="light" data-density={density} style={{ width: 288 }}>
+          <aside className="rightpane" style={{ width: 288 }}>
+            <PropsPanel
+              selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
+              setSelected={() => {}}
+              count={1}
+            />
+            <NumberCell value={42} onCommit={() => {}} title="Metric" />
+          </aside>
+        </div>,
+      );
+      expect(parseFloat(getComputedStyle(container.querySelector('.input-group')).height)).toBe(ctrlH);
+      expect(parseFloat(getComputedStyle(container.querySelector('.seg')).height)).toBe(ctrlH);
+      expect(parseFloat(getComputedStyle(container.querySelector('.cell-input')).height)).toBe(ctrlHSm);
+      cleanup();
+    }
+
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light" data-density="default" style={{ width: 288 }}>
+        <aside className="rightpane" style={{ width: 288 }}>
+          <PropsPanel
+            selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
+            setSelected={() => {}}
+            count={1}
+          />
+          <NumberCell value={42} onCommit={() => {}} title="Metric" />
+        </aside>
+      </div>,
+    );
+    const root = container.querySelector('.stagecraft-editor');
+    const accentProbe = document.createElement('span');
+    accentProbe.style.borderColor = 'var(--accent)';
+    accentProbe.style.borderStyle = 'solid';
+    root.append(accentProbe);
+    const accentColor = getComputedStyle(accentProbe).borderTopColor;
+    accentProbe.remove();
+
+    const fieldRow = container.querySelector('.field-row');
+    expect(getComputedStyle(fieldRow).gridTemplateColumns.split(' ')[0]).toBe('60px');
+    const doubleInput = container.querySelector('.double-input');
+    expect(getComputedStyle(doubleInput).gridTemplateColumns.split(' ')).toHaveLength(2);
+
+    const select = container.querySelector('.select-field-control');
+    expect(getComputedStyle(select).appearance).toBe('none');
+    expect(getComputedStyle(container.querySelector('.select-field .chev')).pointerEvents).toBe('none');
+
+    const activeSeg = container.querySelector('.seg button.active');
+    expect(getComputedStyle(activeSeg).boxShadow).not.toBe('none');
+
+    const textarea = container.querySelector('.inspector-textarea');
+    await user.click(textarea);
+    expect(getComputedStyle(textarea).borderTopColor).toBe(accentColor);
+    expect(getComputedStyle(textarea).boxShadow).toContain('0px 0px 0px 2px');
+
+    const cell = container.querySelector('.cell-input');
+    await user.click(cell);
+    expect(getComputedStyle(cell).borderTopColor).toBe(accentColor);
+    expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
   });
 });
