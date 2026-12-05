@@ -107,10 +107,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-density="compact"] .stagecraft-editor:not([data-density])');
     expect(mainCss).toContain('[data-density="cozy"] .stagecraft-editor:not([data-density])');
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .theme-sw');
-    expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch');
   });
 
-  it('uses theme-aware contrast for accent fills and swatch borders', () => {
+  it('uses theme-aware contrast for accent fills and theme picker borders', () => {
     // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
     // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
     // the ring/underline colour.
@@ -122,7 +121,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(tokens).toMatch(/--sc-primary-foreground: var\(--accent-ink[,)]/);
 
     const darkSwatchRule = mainBlocks.find(
-      b => b.selector.includes('[data-theme="dark"]') && (b.selector.includes('.theme-sw') || b.selector.includes('.swatch')),
+      b => b.selector.includes('[data-theme="dark"]') && b.selector.includes('.theme-sw'),
     );
     const themeSw = mainBlocks.find(b => b.selector === '.stagecraft-editor .theme-sw');
     expect(Boolean(darkSwatchRule) || themeSw.body.includes('var(--line')).toBe(true);

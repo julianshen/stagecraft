@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, legacyReset, renderChrome, stripRules, tokenColor } from './helpers/chromeCss.js';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
@@ -252,30 +252,11 @@ describe('inspector layout geometry (review V1/V2)', () => {
   });
 
   it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
-    const normSel = s => s.replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
-    const isLegacyControlRule = (sel) => {
-      const n = normSel(sel || '');
-      return (
-        n === '.stagecraft-editor button' ||
-        n === '.stagecraft-editor input, .stagecraft-editor textarea' ||
-        n === '.stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after' ||
-        (n.startsWith('.stagecraft-editor :is(') && n.endsWith('):focus-visible'))
-      );
-    };
-    const sheet = legacySheet.sheet;
-    let deleted = 0;
-    for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
-      if (isLegacyControlRule(sheet.cssRules[i].selectorText)) {
-        sheet.deleteRule(i);
-        deleted += 1;
-      }
-    }
-    expect(deleted).toBe(4);
-    expect([...sheet.cssRules].filter(r => isLegacyControlRule(r.selectorText))).toEqual([]);
+    stripRules(legacySheet.sheet, legacyReset, 4);
 
     const user = userEvent.setup();
-    const { container } = render(
-      <div className="stagecraft-editor" data-theme="light" style={{ width: 288 }}>
+    const { container } = renderChrome(
+      <>
         <input aria-label="UA text baseline" />
         <input type="number" aria-label="UA number baseline" />
         <aside className="rightpane" style={{ width: 288 }}>
@@ -290,7 +271,8 @@ describe('inspector layout geometry (review V1/V2)', () => {
           Editable heading
         </div>
         <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
-      </div>,
+      </>,
+      { style: { width: 288 } },
     );
 
     await user.click(container.querySelector('[data-fmt-key="title"]'));

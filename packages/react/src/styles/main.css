@@ -124,11 +124,8 @@
 .stagecraft-editor textarea { font: inherit; color: inherit; background: none; border: 0; }
 .stagecraft-editor input:focus:not(:focus-visible),
 .stagecraft-editor textarea:focus:not(:focus-visible) { outline: none; }
-/* C6c removes this legacy border. The swatch utility already carries its dark state. */
 .stagecraft-editor[data-theme="dark"] .theme-sw,
-[data-theme="dark"] .stagecraft-editor:not([data-theme]) .theme-sw,
-.stagecraft-editor[data-theme="dark"] .swatch,
-[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch {
+[data-theme="dark"] .stagecraft-editor:not([data-theme]) .theme-sw {
   border-color: oklch(1 0 0 / 0.18);
 }
 .stagecraft-editor :is(

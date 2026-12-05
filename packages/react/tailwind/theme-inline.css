@@ -49,6 +49,8 @@
   --shadow-lg: var(--sc-shadow-3);
 }
 
+@custom-variant editor-dark (&:is(.stagecraft-editor[data-theme="dark"] *, [data-theme="dark"] .stagecraft-editor:not([data-theme]) *));
+
 /* Chrome motion, one definition. It lives here because both passes import this file: a utility defined in
  * ui.css alone is never generated for the playground (pass B).
  * The legacy chrome moved on `.12s ease`; Tailwind's default is 150ms on its own curve, so a port that wrote
@@ -196,6 +198,9 @@
     font-size: 12px;
     appearance: auto;
   }
+  & input:focus-visible {
+    outline-style: none;
+  }
   & .unit {
     color: var(--ink-4);
     font-family: var(--sc-font-mono);
@@ -325,7 +330,7 @@
   border-radius: 2px;
   max-height: calc(100% - 32px);
   max-width: calc(100% - 32px);
-  &:is(.stagecraft-editor[data-theme="dark"] *, [data-theme="dark"] .stagecraft-editor:not([data-theme]) *) {
+  @variant editor-dark {
     color: #111;
   }
 }
@@ -345,9 +350,6 @@
   position: absolute;
   pointer-events: none;
   z-index: 30;
-  transition-property: transform;
-  transition-duration: 0.3s;
-  transition-timing-function: cubic-bezier(0.3, 0.8, 0.3, 1);
 }
 
 @utility cursor-arrow {
@@ -397,16 +399,16 @@
     justify-items: center;
     width: var(--ctrl-h-sm);
     height: var(--ctrl-h-sm);
-    padding-top: 0;
-    padding-bottom: 0;
-    padding-left: 0;
-    padding-right: 0;
-    cursor: pointer;
     color: var(--ink-3);
     border-radius: var(--radius-s);
   }
   & > button {
     appearance: auto;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+    cursor: pointer;
   }
   & button:hover {
     color: var(--ink);
@@ -424,7 +426,6 @@
     border-style: solid;
     border-color: var(--line);
     border-radius: var(--radius-s);
-    background-color: transparent;
     cursor: pointer;
   }
 }
@@ -456,9 +457,6 @@
   & .input-group > button {
     appearance: auto;
   }
-  & .input-group input:focus-visible {
-    outline-style: none;
-  }
 }
 
 @utility palette-search {
@@ -473,6 +471,7 @@
   padding-right: 12px;
   color: var(--sc-muted-foreground);
 
+  /* Match focus-ring-inset, with focus on the child input. */
   &:focus-within {
     outline-width: 2px;
     outline-style: solid;
@@ -486,7 +485,6 @@
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0%;
-    outline-style: none;
   }
   /* The attribute keeps the inner outline suppressed while the global focus list still ships. */
   & > input[role="combobox"]:focus-visible {
@@ -503,7 +501,6 @@
 @utility swatch {
   width: 24px;
   height: 24px;
-  aspect-ratio: 1;
   padding-top: 0;
   padding-bottom: 0;
   padding-left: 0;
@@ -513,7 +510,7 @@
   cursor: pointer;
   position: relative;
 
-  &:is(.stagecraft-editor[data-theme="dark"] *, [data-theme="dark"] .stagecraft-editor:not([data-theme]) *) {
+  @variant editor-dark {
     border-color: oklch(1 0 0 / 0.18);
   }
   /* Selection keeps its outline when the selected swatch itself gets focus. */
