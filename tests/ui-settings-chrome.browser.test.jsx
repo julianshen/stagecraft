@@ -110,19 +110,18 @@ describe('SettingsView ported chrome', () => {
       const range = container.querySelector('input.range');
       // Chromium returns the host input's computed style for UA shadow pseudo-elements like
       // ::-webkit-slider-thumb, so verify the matching CSSOM rules in the loaded stylesheets.
-      const thumbDecls = [];
+      const thumbStyles = [];
       for (const sheet of document.styleSheets) {
         for (const rule of sheet.cssRules) {
           if (!rule.selectorText || !rule.selectorText.includes('::-webkit-slider-thumb')) continue;
           const hostSelector = rule.selectorText.replace(/::-webkit-slider-thumb/g, '');
-          if (range.matches(hostSelector)) thumbDecls.push(rule.style.cssText);
+          if (range.matches(hostSelector)) thumbStyles.push(rule.style);
         }
       }
-      const combinedThumbCss = thumbDecls.join(' ');
-      expect(combinedThumbCss).toContain('width: 15px');
-      expect(combinedThumbCss).toContain('height: 15px');
-      expect(combinedThumbCss).toContain('var(--sc-primary)');
-      expect(combinedThumbCss).toContain('border-width: 2px');
+      expect(thumbStyles.some(s => s.width === '15px')).toBe(true);
+      expect(thumbStyles.some(s => s.height === '15px')).toBe(true);
+      expect(thumbStyles.some(s => s.backgroundColor === 'var(--sc-primary)')).toBe(true);
+      expect(thumbStyles.some(s => s.borderWidth === '2px')).toBe(true);
 
       const routingSelect = container.querySelector('.routing-select select');
       const maxTokensRange = container.querySelectorAll('input.range')[2];
