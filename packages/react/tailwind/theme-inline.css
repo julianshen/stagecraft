@@ -74,3 +74,26 @@
     }
   }
 }
+
+/* Range slider thumb styling shared by Settings sliders across both Tailwind passes. */
+@utility range-thumb {
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
+    box-shadow: 0 0 0 1px var(--sc-primary);
+  }
+  &::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
+  }
+}

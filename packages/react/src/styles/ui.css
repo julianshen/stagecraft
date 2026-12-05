@@ -1296,11 +1296,41 @@
 .stagecraft-editor .invisible {
     visibility: hidden;
   }
+.stagecraft-editor .inset-\[3px\] {
+    inset: 3px;
+  }
+.stagecraft-editor .top-0\.5 {
+    top: calc(var(--spacing) * 0.5);
+  }
 .stagecraft-editor .top-\[3px\] {
     top: 3px;
   }
+.stagecraft-editor .top-\[8px\] {
+    top: 8px;
+  }
 .stagecraft-editor .right-\[3px\] {
     right: 3px;
+  }
+.stagecraft-editor .right-\[8px\] {
+    right: 8px;
+  }
+.stagecraft-editor .left-0\.5 {
+    left: calc(var(--spacing) * 0.5);
+  }
+.stagecraft-editor .left-\[17px\] {
+    left: 17px;
+  }
+.stagecraft-editor .mx-auto {
+    margin-inline: auto;
+  }
+.stagecraft-editor .mt-0\.5 {
+    margin-top: calc(var(--spacing) * 0.5);
+  }
+.stagecraft-editor .mt-7 {
+    margin-top: calc(var(--spacing) * 7);
+  }
+.stagecraft-editor .mt-px {
+    margin-top: 1px;
   }
 .stagecraft-editor .mr-1\.5 {
     margin-right: calc(var(--spacing) * 1.5);
@@ -1308,20 +1338,54 @@
 .stagecraft-editor .mb-1 {
     margin-bottom: var(--spacing);
   }
+.stagecraft-editor .mb-1\.5 {
+    margin-bottom: calc(var(--spacing) * 1.5);
+  }
+.stagecraft-editor .mb-2 {
+    margin-bottom: calc(var(--spacing) * 2);
+  }
 .stagecraft-editor .mb-2\.5 {
     margin-bottom: calc(var(--spacing) * 2.5);
   }
 .stagecraft-editor .mb-3\.5 {
     margin-bottom: calc(var(--spacing) * 3.5);
   }
+.stagecraft-editor .mb-4 {
+    margin-bottom: calc(var(--spacing) * 4);
+  }
 .stagecraft-editor .mb-5 {
     margin-bottom: calc(var(--spacing) * 5);
+  }
+.stagecraft-editor .mb-7 {
+    margin-bottom: calc(var(--spacing) * 7);
+  }
+.stagecraft-editor .mb-\[3px\] {
+    margin-bottom: 3px;
   }
 .stagecraft-editor .ml-2 {
     margin-left: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .aspect-video {
     aspect-ratio: var(--aspect-video);
+  }
+.stagecraft-editor .range-thumb::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
+    box-shadow: 0 0 0 1px var(--sc-primary);
+  }
+.stagecraft-editor .range-thumb::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
   }
 .stagecraft-editor .size-1\.5 {
     width: calc(var(--spacing) * 1.5);
@@ -1331,17 +1395,66 @@
     width: 5px;
     height: 5px;
   }
+.stagecraft-editor .size-\[16px\] {
+    width: 16px;
+    height: 16px;
+  }
+.stagecraft-editor .h-1 {
+    height: var(--spacing);
+  }
+.stagecraft-editor .h-2\.5 {
+    height: calc(var(--spacing) * 2.5);
+  }
+.stagecraft-editor .h-9 {
+    height: calc(var(--spacing) * 9);
+  }
+.stagecraft-editor .h-\[15px\] {
+    height: 15px;
+  }
+.stagecraft-editor .h-\[17px\] {
+    height: 17px;
+  }
+.stagecraft-editor .h-\[21px\] {
+    height: 21px;
+  }
+.stagecraft-editor .h-\[34px\] {
+    height: 34px;
+  }
 .stagecraft-editor .h-\[calc\(var\(--topbar-h\)-1px\)\] {
     height: calc(var(--topbar-h) - 1px);
+  }
+.stagecraft-editor .h-\[var\(--ctrl-h-lg\)\] {
+    height: var(--ctrl-h-lg);
   }
 .stagecraft-editor .h-\[var\(--topbar-h\)\] {
     height: var(--topbar-h);
   }
+.stagecraft-editor .w-1 {
+    width: var(--spacing);
+  }
 .stagecraft-editor .w-80 {
     width: calc(var(--spacing) * 80);
   }
+.stagecraft-editor .w-\[15px\] {
+    width: 15px;
+  }
+.stagecraft-editor .w-\[17px\] {
+    width: 17px;
+  }
+.stagecraft-editor .w-\[34px\] {
+    width: 34px;
+  }
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
+  }
+.stagecraft-editor .max-w-\[560px\] {
+    max-width: 560px;
+  }
+.stagecraft-editor .max-w-\[760px\] {
+    max-width: 760px;
+  }
+.stagecraft-editor .min-w-7 {
+    min-width: calc(var(--spacing) * 7);
   }
 @media (hover: hover) {
     .stagecraft-editor .hover-lift:hover {
@@ -1353,11 +1466,29 @@
       transform: none;
     }
   }
+.stagecraft-editor .appearance-none {
+    appearance: none;
+  }
+.stagecraft-editor .grid-cols-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+.stagecraft-editor .grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 .stagecraft-editor .grid-cols-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+.stagecraft-editor .grid-cols-\[18px_1fr_auto_auto_auto_auto\] {
+    grid-template-columns: 18px 1fr auto auto auto auto;
+  }
+.stagecraft-editor .grid-cols-\[36px_1fr_220px\] {
+    grid-template-columns: 36px 1fr 220px;
+  }
 .stagecraft-editor .grid-cols-\[56px_1fr_120px\] {
     grid-template-columns: 56px 1fr 120px;
+  }
+.stagecraft-editor .grid-cols-\[232px_1fr\] {
+    grid-template-columns: 232px 1fr;
   }
 .stagecraft-editor .flex-row {
     flex-direction: row;
@@ -1374,9 +1505,47 @@
 .stagecraft-editor .gap-5 {
     gap: calc(var(--spacing) * 5);
   }
+.stagecraft-editor .gap-6 {
+    gap: calc(var(--spacing) * 6);
+  }
+.stagecraft-editor .gap-x-6 {
+    column-gap: calc(var(--spacing) * 6);
+  }
+.stagecraft-editor .gap-x-7 {
+    column-gap: calc(var(--spacing) * 7);
+  }
+.stagecraft-editor .gap-y-0\.5 {
+    row-gap: calc(var(--spacing) * 0.5);
+  }
+.stagecraft-editor .gap-y-\[18px\] {
+    row-gap: 18px;
+  }
+.stagecraft-editor .rounded-\[1px\] {
+    border-radius: 1px;
+  }
+.stagecraft-editor .rounded-\[2px\] {
+    border-radius: 2px;
+  }
+.stagecraft-editor .rounded-\[11px\] {
+    border-radius: 11px;
+  }
+.stagecraft-editor .rounded-\[50\%\] {
+    border-radius: 50%;
+  }
+.stagecraft-editor .border-\[1\.5px\] {
+    border-style: var(--tw-border-style);
+    border-width: 1.5px;
+  }
 .stagecraft-editor .border-r {
     border-right-style: var(--tw-border-style);
     border-right-width: 1px;
+  }
+.stagecraft-editor .border-dashed {
+    --tw-border-style: dashed;
+    border-style: dashed;
+  }
+.stagecraft-editor .bg-input {
+    background-color: var(--sc-input);
   }
 .stagecraft-editor .bg-muted-foreground {
     background-color: var(--sc-muted-foreground);
@@ -1390,8 +1559,35 @@
 .stagecraft-editor .px-3\.5 {
     padding-inline: calc(var(--spacing) * 3.5);
   }
+.stagecraft-editor .px-10 {
+    padding-inline: calc(var(--spacing) * 10);
+  }
+.stagecraft-editor .px-\[7px\] {
+    padding-inline: 7px;
+  }
+.stagecraft-editor .py-0\.5 {
+    padding-block: calc(var(--spacing) * 0.5);
+  }
+.stagecraft-editor .py-2\.5 {
+    padding-block: calc(var(--spacing) * 2.5);
+  }
 .stagecraft-editor .py-\[3px\] {
     padding-block: 3px;
+  }
+.stagecraft-editor .py-\[7px\] {
+    padding-block: 7px;
+  }
+.stagecraft-editor .py-\[11px\] {
+    padding-block: 11px;
+  }
+.stagecraft-editor .py-\[22px\] {
+    padding-block: 22px;
+  }
+.stagecraft-editor .pt-9 {
+    padding-top: calc(var(--spacing) * 9);
+  }
+.stagecraft-editor .pt-\[18px\] {
+    padding-top: 18px;
   }
 .stagecraft-editor .pr-1 {
     padding-right: var(--spacing);
@@ -1399,22 +1595,57 @@
 .stagecraft-editor .pr-2\.5 {
     padding-right: calc(var(--spacing) * 2.5);
   }
+.stagecraft-editor .pb-2\.5 {
+    padding-bottom: calc(var(--spacing) * 2.5);
+  }
+.stagecraft-editor .pb-20 {
+    padding-bottom: calc(var(--spacing) * 20);
+  }
 .stagecraft-editor .pl-1 {
     padding-left: var(--spacing);
   }
 .stagecraft-editor .pl-2 {
     padding-left: calc(var(--spacing) * 2);
   }
+.stagecraft-editor .text-\[9\.5px\] {
+    font-size: 9.5px;
+  }
+.stagecraft-editor .text-\[13\.5px\] {
+    font-size: 13.5px;
+  }
 .stagecraft-editor .text-\[15px\] {
     font-size: 15px;
+  }
+.stagecraft-editor .text-\[24px\] {
+    font-size: 24px;
   }
 .stagecraft-editor .leading-\[1\.5\] {
     --tw-leading: 1.5;
     line-height: 1.5;
   }
+.stagecraft-editor .leading-\[1\.45\] {
+    --tw-leading: 1.45;
+    line-height: 1.45;
+  }
+.stagecraft-editor .font-\[550\] {
+    --tw-font-weight: 550;
+    font-weight: 550;
+  }
 .stagecraft-editor .tracking-\[-0\.01em\] {
     --tw-tracking: -0.01em;
     letter-spacing: -0.01em;
+  }
+.stagecraft-editor .tracking-\[-0\.02em\] {
+    --tw-tracking: -0.02em;
+    letter-spacing: -0.02em;
+  }
+.stagecraft-editor .tracking-\[0\.1em\] {
+    --tw-tracking: 0.1em;
+    letter-spacing: 0.1em;
+  }
+.stagecraft-editor .tracking-\[0\.03em\] {
+    --tw-tracking: 0.03em;
+    letter-spacing: 0.03em;
   }
 .stagecraft-editor .tracking-\[0\.08em\] {
     --tw-tracking: 0.08em;
@@ -1423,8 +1654,9 @@
 .stagecraft-editor .text-warning {
     color: var(--sc-warning);
   }
-.stagecraft-editor .opacity-45 {
-    opacity: 45%;
+.stagecraft-editor .shadow-\[0_1px_2px_rgba\(0\,0\,0\,0\.2\)\] {
+    --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgba(0,0,0,0.2));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 .stagecraft-editor .shadow-xs {
     --tw-shadow: var(--sc-shadow-1);
@@ -1449,6 +1681,34 @@
     transition-duration: 0.12s;
     transition-timing-function: ease;
   }
+.stagecraft-editor .transition-\[background-color\] {
+    transition-property: background-color;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.stagecraft-editor .transition-\[left\] {
+    transition-property: left;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.stagecraft-editor .duration-150 {
+    --tw-duration: 150ms;
+    transition-duration: 150ms;
+  }
+.stagecraft-editor .\[-webkit-appearance\:none\] {
+    -webkit-appearance: none;
+  }
+.stagecraft-editor .\[font\:inherit\] {
+    font: inherit;
+  }
+.stagecraft-editor .first\:border-t-0:first-child {
+    border-top-style: var(--tw-border-style);
+    border-top-width: 0px;
+  }
+.stagecraft-editor .last\:border-b-0:last-child {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 0px;
+  }
 .stagecraft-editor .focus-within\:ring-2:focus-within {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -1466,6 +1726,10 @@
     --tw-outline-style: none;
     outline-style: none;
   }
+@property --tw-duration {
+  syntax: "*";
+  inherits: false;
+}
 @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
     .stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after, .stagecraft-editor ::backdrop {
       --tw-rotate-x: initial;
@@ -1504,5 +1768,6 @@
       --tw-drop-shadow-color: initial;
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
+      --tw-duration: initial;
     }
   }
