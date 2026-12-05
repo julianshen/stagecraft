@@ -909,99 +909,6 @@
 .stagecraft-editor .deck-table .row .mono { font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); }
 
 /* ============================================================
-   sorter view
-   ============================================================ */
-.stagecraft-editor .sorter {
-  padding: 28px;
-  overflow-y: auto;
-  height: 100%;
-  background: var(--bg-3);
-}
-.stagecraft-editor .sorter-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 20px;
-}
-.stagecraft-editor .sorter-head h2 {
-  font-size: 11px;
-  font-family: var(--f-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin: 0;
-}
-.stagecraft-editor .sorter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
-}
-.stagecraft-editor .sorter-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  position: relative;
-  cursor: pointer;
-}
-.stagecraft-editor .sorter-card { transition: border-color .12s, transform .12s, box-shadow .12s; }
-.stagecraft-editor .sorter-card:hover { border-color: var(--line-2); transform: translateY(-2px); box-shadow: var(--shadow-2); }
-.stagecraft-editor .sorter-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-wash); }
-.stagecraft-editor .sorter-card .cover {
-  aspect-ratio: 16/9;
-  position: relative;
-  overflow: hidden;
-  background: white;
-}
-.stagecraft-editor[data-theme="dark"] .sorter-card .cover, [data-theme="dark"] .stagecraft-editor:not([data-theme]) .sorter-card .cover { background: white; }
-.stagecraft-editor .sorter-card .foot {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 6px 10px;
-  font-family: var(--f-mono);
-  font-size: 10.5px;
-  color: var(--ink-3);
-  border-top: 1px solid var(--line);
-  background: var(--bg-2);
-}
-
-.stagecraft-editor .outline-section {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  margin-bottom: 10px;
-  padding: 12px 14px;
-  display: grid;
-  grid-template-columns: 56px 1fr 120px;
-  gap: 14px;
-  align-items: start;
-  cursor: pointer;
-  transition: border-color .12s;
-}
-.stagecraft-editor .outline-section:hover { border-color: var(--line-2); }
-.stagecraft-editor .outline-section .num {
-  font-family: var(--f-mono);
-  color: var(--ink-3);
-  font-size: 11px;
-}
-.stagecraft-editor .outline-section .ol-title {
-  font-size: 15px; font-weight: 600; margin-bottom: 4px;
-  letter-spacing: -0.01em;
-}
-.stagecraft-editor .outline-section .ol-body {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  line-height: 1.5;
-}
-.stagecraft-editor .outline-section .ol-meta {
-  text-align: right;
-  font-family: var(--f-mono);
-  font-size: 10.5px;
-  color: var(--ink-3);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-end;
-}
-
-/* ============================================================
    modal
    ============================================================ */
 
@@ -1522,6 +1429,5 @@
 
 /* The hover lift is motion; a reader who asked for less gets the shadow and the border, not the movement. */
 @media (prefers-reduced-motion: reduce) {
-  .stagecraft-editor .new-card:hover,
-  .stagecraft-editor .sorter-card:hover { transform: none; }
+  .stagecraft-editor .new-card:hover { transform: none; }
 }

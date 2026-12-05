@@ -3,6 +3,8 @@ import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { useReorderDrag } from '@stagecraft/react/hooks/useReorderDrag.js';
 import { useSectionRename } from '@stagecraft/react/hooks/useSectionRename.js';
+import { cn } from '@stagecraft/react/ui/utils.js';
+import { SECTION_LABEL, SORTER_ROOT } from './classes.js';
 
 export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide, editable, onReorder, onRenameSection, onDeleteSection }) {
   // Drag-to-reorder mechanics shared with the editor's thumbnail rail.
@@ -13,13 +15,13 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
   const { editingId, draft, setDraft, startRename, commitRename } = useSectionRename(onRenameSection);
 
   return (
-    <div className="sorter">
+    <div className={SORTER_ROOT}>
       {deck.sections.map((sec, si) => {
         const slides = sec.slides.map(sid => flat.find(f => f.id === sid)).filter(Boolean);
         return (
           <div key={sec.id} data-section-drop={sec.id} style={{ marginBottom: 36 }} {...(editable ? sectionDropProps(sec) : {})}>
-            <div className="sorter-head">
-              <h2>
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className={SECTION_LABEL}>
                 <Icon name="chevron-down" size={11} style={{ marginRight: 6 }}/>
                 {String(si + 1).padStart(2, '0')} ·{' '}
                 {editingId === sec.id ? (
@@ -57,26 +59,28 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                 Drop slides here
               </div>
             )}
-            <div className="sorter-grid">
+            <div className="sorter-grid grid grid-cols-4 gap-5">
               {slides.map(s => {
                 const idx = flat.findIndex(f => f.id === s.id);
                 return (
                   <div
                     key={s.id}
                     data-sid={s.id}
-                    className={`sorter-card ${active === s.id ? 'active' : ''}`}
+                    // Only an idle card lifts; the active one keeps its accent border and ring under the pointer.
+                    className={cn('sorter-card chrome-transition relative cursor-pointer overflow-hidden rounded-md border bg-card',
+                      active === s.id ? 'active border-primary ring-2 ring-accent-wash' : 'hover-lift border-border hover:border-input hover:shadow-md')}
                     onClick={() => setActive(s.id)}
                     onDoubleClick={() => onOpenSlide(idx)}
                     {...(editable ? dragProps(s.id, sec) : {})}
                   >
-                    <div className="cover">
+                    <div className="cover relative aspect-video overflow-hidden bg-white">
                       <ScaledSlide>
                         <Slide slide={s} deck={deck} sectionName={s.sectionName} num={idx + 1} total={flat.length}/>
                       </ScaledSlide>
                     </div>
-                    <div className="foot">
+                    <div className="foot flex items-center justify-between border-t border-border bg-muted px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">
                       <span>{String(idx + 1).padStart(2, '0')}</span>
-                      <span style={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.layout}</span>
+                      <span className="uppercase tracking-wider">{s.layout}</span>
                     </div>
                   </div>
                 );
