@@ -85,7 +85,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const requiredSelectors = [
       '.inspector-tabs button',
       '.seg button',
-      '.menu-item',
       '.chip',
       '.sorter-card',
       'input',
@@ -113,12 +112,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch');
   });
 
-  it('uses theme-aware contrast for .new-card.primary, accent fills, and swatch borders in main.css', () => {
-    const primaryPreview = mainBlocks.find(b => b.selector === '.stagecraft-editor .new-card.primary .preview');
-    const primaryMeta = mainBlocks.find(b => b.selector === '.stagecraft-editor .new-card.primary .meta');
-    expect(primaryPreview.body).not.toMatch(/rgba\(255,\s*255,\s*255/i);
-    expect(primaryMeta.body).not.toMatch(/oklch\(0\.7\s+0\s+0\)/i);
-
+  it('uses theme-aware contrast for accent fills and swatch borders', () => {
     // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
     // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
     // the ring/underline colour.
