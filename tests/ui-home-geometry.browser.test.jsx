@@ -7,7 +7,7 @@ import mainCss from '../packages/react/src/styles/main.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss]) {
+  for (const text of [uiCss, mainCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -51,12 +51,10 @@ describe('Home utility layout', () => {
     const card = container.querySelector('.deck-card');
     const open = card.querySelector('.deck-card-open');
 
-    expect(home.className).toContain('grid-cols-[220px_1fr]');
     expect(getComputedStyle(home).gridTemplateColumns).toBe('220px 1220px');
     expect(heading.getBoundingClientRect().top - main.getBoundingClientRect().top).toBe(28);
     expect(intro.getBoundingClientRect().top - heading.getBoundingClientRect().bottom).toBe(2);
     expect(actions.getBoundingClientRect().top - intro.getBoundingClientRect().bottom).toBe(24);
-    expect(actions.className).toContain('grid-cols-4');
     expect(getComputedStyle(actions).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(actions).columnGap).toBe('10px');
     expect(newCard.className).toContain('aspect-[4/3]');
@@ -87,6 +85,27 @@ describe('Home utility layout', () => {
     expect(getComputedStyle(newCard).transitionDuration.split(', ')).toEqual(['0.12s']);
     expect(getComputedStyle(newCard).transitionTimingFunction).toBe('ease');
     expect(getComputedStyle(newCard).borderTopColor).toBe(getComputedStyle(newCard).backgroundColor);
+  });
+
+  it.each(['grid', 'list'])('shows the accent ring on a deck menu item focused by keyboard in %s view', async view => {
+    const { container } = mountHome();
+    if (view === 'list') fireEvent.click(screen.getByTitle('List view'));
+    const trigger = screen.getByRole('button', { name: 'Actions: Deck 0' });
+    trigger.focus();
+    await browserUserEvent.keyboard('{Enter}{Tab}');
+    const rename = screen.getByRole('button', { name: 'Rename' });
+    expect(document.activeElement).toBe(rename);
+    expect(rename.matches(':focus-visible')).toBe(true);
+
+    const accent = document.createElement('div');
+    accent.style.color = 'var(--accent)';
+    container.querySelector('.stagecraft-editor').append(accent);
+    const style = getComputedStyle(rename);
+    expect(style.outlineStyle).toBe('solid');
+    expect(style.outlineWidth).toBe('2px');
+    expect(style.outlineOffset).toBe('2px');
+    expect(style.outlineColor).toBe(getComputedStyle(accent).color);
+    accent.remove();
   });
 
   it('keeps list rows and separators when switching from the grid view', () => {

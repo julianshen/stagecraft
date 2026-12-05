@@ -31,6 +31,46 @@ function DeckCover({ deck }) {
   );
 }
 
+const TABLE_ROW = 'row grid grid-cols-[1fr_110px_120px_140px_100px] items-center border-b border-border px-3.5 py-2.5';
+const MONO_CELL = 'font-mono text-[11px] text-muted-foreground';
+const DECK_MENU_ITEM = 'block w-full text-left px-2.5 py-1.5 bg-transparent border-0 cursor-pointer rounded-sm [font:inherit] focus-ring';
+
+function DeckMenu({ confirmingDelete, onRename, onDelete }) {
+  return (
+    <div className="absolute right-0 top-full z-10 min-w-[130px] rounded-[8px] border border-border bg-card p-1 shadow-md">
+      <button type="button" className={cn(DECK_MENU_ITEM, 'text-foreground')} onClick={onRename}>Rename</button>
+      <button
+        type="button"
+        className={cn(DECK_MENU_ITEM, confirmingDelete && 'bg-accent-wash')}
+        style={{ color: 'var(--danger)', fontWeight: confirmingDelete ? 600 : 400 }}
+        onClick={onDelete}
+      >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
+    </div>
+  );
+}
+
+function RenameInput({ value, onChange, onFinish, grid }) {
+  return (
+    <input
+      autoFocus
+      className="deck-rename"
+      value={value}
+      onClick={event => event.stopPropagation()}
+      onChange={event => onChange(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === 'Enter') onFinish(true);
+        else if (event.key === 'Escape') onFinish(false);
+      }}
+      onBlur={() => onFinish(true)}
+      style={{
+        ...(grid ? { flex: 1, minWidth: 0 } : { width: '100%' }),
+        font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4,
+        border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)',
+      }}
+    />
+  );
+}
+
 // Greet by the local time of day: morning 5–11, afternoon 12–17, else evening.
 function greeting(now) {
   const h = now.getHours();
@@ -64,6 +104,16 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   };
 
   const toggleMenu = (id) => { setMenuId(menuId === id ? null : id); setConfirmingDelete(false); };
+
+  const deleteFromMenu = (id) => {
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    setMenuId(null);
+    setConfirmingDelete(false);
+    onDeleteDeck?.(id);
+  };
 
   const q = searchQuery.trim().toLowerCase();
   const filtered = q ? decks.filter((d) => (d.name || '').toLowerCase().includes(q)) : decks;
@@ -106,51 +156,48 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
 
   return (
     <div className="home grid h-full min-h-0 grid-cols-[220px_1fr]">
-      <aside className="home-side flex flex-col gap-[2px] overflow-y-auto border-r border-border bg-muted px-2 py-3">
-        <div className="group-label px-[10px] pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-4)] uppercase">Library</div>
+      <aside className="flex flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted px-2 py-3">
+        <div className="px-2.5 pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-4)] uppercase">Library</div>
         {sections.map(s => (
           <div
             key={s.id}
-            className={cn('side-item flex cursor-pointer items-center gap-[10px] rounded-md px-[10px] py-1.5 text-[12.5px]', s.soon ? 'is-soon text-[var(--ink-2)] hover:bg-secondary hover:text-foreground' : 'active bg-accent-wash text-primary')}
+            className={cn('side-item flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px]', s.soon ? 'is-soon cursor-default text-secondary-foreground hover:bg-secondary hover:text-foreground' : 'active cursor-pointer bg-accent-wash text-primary')}
             aria-disabled={s.soon || undefined}
-            style={s.soon ? { cursor: 'default' } : undefined}
           >
             <Icon name={s.icon} size={14} />
             <span>{s.label}</span>
             {s.soon
-              ? <span style={{ marginLeft: 'auto' }}><SoonTag /></span>
+              ? <span className="ml-auto"><SoonTag /></span>
               : <span className="count ml-auto font-mono text-[10.5px] text-[var(--ink-4)]">{String(s.count).padStart(2, '0')}</span>}
           </div>
         ))}
       </aside>
 
       <main className="home-main overflow-y-auto p-[28px_36px_60px]">
-        <h1 className="m-0 mb-[2px] font-sans text-[22px] font-semibold tracking-[-0.02em]">{greeting(new Date())}</h1>
+        <h1 className="m-0 mb-0.5 font-sans text-[22px] font-semibold tracking-[-0.02em]">{greeting(new Date())}</h1>
         <p className="home-sub mt-0 mb-6 text-[13px] text-muted-foreground">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.</p>
 
         <input
           ref={fileRef} type="file" hidden onChange={onPickFile}
           accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
         />
-        <div className="home-actions mb-9 grid grid-cols-4 gap-[10px]">
+        <div className="home-actions mb-9 grid grid-cols-4 gap-2.5">
           {newCards.map(c => (
             <button
               key={c.id}
               type="button"
-              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-lg border p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md focus-ring', c.primary ? 'primary border-foreground bg-foreground text-background hover:border-foreground' : 'border-border bg-card text-foreground hover:border-input')}
+              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-lg border p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md [font:inherit] focus-ring', c.primary ? 'primary border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-input')}
               onClick={() => onNewCard(c.id)}
               aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
-              <div className={`preview relative mb-3 flex-1 overflow-hidden rounded-md ${c.primary ? 'bg-black/20 text-background' : 'bg-muted'}`}>
-                {c.primary
-                  ? <div style={{ display: 'grid', placeItems: 'center', width: '100%', height: '100%' }}>
-                      <div style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px dashed rgba(255,255,255,0.3)', display: 'grid', placeItems: 'center' }}>
+              <div className={`preview relative mb-3 flex-1 overflow-hidden rounded-md ${c.primary ? 'bg-black/20' : 'bg-muted'}`}>
+                <div className={cn('grid size-full place-items-center', !c.primary && 'text-[var(--ink-3)]')}>
+                  {c.primary
+                    ? <div style={{ width: 48, height: 48, borderRadius: 12, border: '1.5px dashed rgba(255,255,255,0.3)', display: 'grid', placeItems: 'center' }}>
                         <Icon name={c.ico} size={20}/>
                       </div>
-                    </div>
-                  : <div style={{ display: 'grid', placeItems: 'center', width: '100%', height: '100%', color: 'var(--ink-3)' }}>
-                      <Icon name={c.ico} size={22}/>
-                    </div>}
+                    : <Icon name={c.ico} size={22}/>}
+                </div>
               </div>
               <div>
                 <div className="title mb-0.5 text-[13px] font-[550]">{c.title}</div>
@@ -160,9 +207,9 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
           ))}
         </div>
 
-        <div className="section-head mb-[14px] flex items-center justify-between">
-          <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.04em] text-[var(--ink-2)] uppercase">Your decks · {cards.length}</h2>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div className="mb-3.5 flex items-center justify-between">
+          <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">Your decks · {cards.length}</h2>
+          <div className="flex items-center gap-3">
             <Button variant="ghost" icon="filter" soon>Filter</Button>
             <Button
               variant="ghost"
@@ -172,7 +219,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               title={sortDir === 'desc' ? 'Sorted by edited · newest first' : sortDir === 'asc' ? 'Sorted by edited · oldest first' : 'Sort by edited time'}
               onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
             >Edited</Button>
-            <div className="toggles flex gap-0.5">
+            <div className="flex gap-0.5">
               <IconButton name="grid"  active={view === 'grid'} title="Grid view" onClick={() => setView('grid')}/>
               <IconButton name="list"  active={view === 'list'} title="List view" onClick={() => setView('list')}/>
             </div>
@@ -180,7 +227,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         </div>
 
         {cards.length === 0 ? (
-          <div className="deck-empty" style={{ padding: '48px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
+          <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
             <Icon name="frame" size={28}/>
             {q ? (
               <p style={{ marginTop: 12 }}>No decks match &ldquo;{searchQuery}&rdquo;.</p>
@@ -192,68 +239,46 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="deck-grid mb-8 grid grid-cols-4 gap-[14px]">
+          <div className="deck-grid mb-8 grid grid-cols-4 gap-3.5">
             {cards.map((d) => (
               <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card chrome-transition hover:border-input" onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
-                  className="deck-card-open absolute inset-0 z-[1] h-full w-full border-0 bg-transparent p-0 rounded-[inherit] cursor-pointer focus-ring-inset"
+                  className="deck-card-open absolute inset-0 z-1 h-full w-full border-0 bg-transparent p-0 rounded-[inherit] cursor-pointer focus-ring-inset"
                   aria-label={`Open ${d.name}`}
                   onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
                   hidden={renaming === d.id}
                 />
-                <div className="cover pointer-events-none relative aspect-video overflow-hidden border-b border-border bg-muted" aria-hidden="true">
+                <div className="pointer-events-none relative aspect-video overflow-hidden border-b border-border bg-muted" aria-hidden="true">
                   <DeckCover deck={d}/>
                 </div>
-                <div className="info pointer-events-none p-[10px_12px]" aria-hidden={renaming !== d.id}>
-                  <div className="title mb-0.5 flex items-center justify-between text-[12.5px] font-[550]">
+                <div className="pointer-events-none p-[10px_12px]" aria-hidden={renaming !== d.id}>
+                  <div className="mb-0.5 flex items-center justify-between text-[12.5px] font-[550]">
                     {renaming === d.id ? (
-                      <input
-                        autoFocus
-                        className="deck-rename"
-                        value={renameValue}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') endRename(d.id, true);
-                          else if (e.key === 'Escape') endRename(d.id, false);
-                        }}
-                        onBlur={() => endRename(d.id, true)}
-                        style={{ flex: 1, minWidth: 0, font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)' }}
-                      />
+                      <RenameInput value={renameValue} onChange={setRenameValue} onFinish={commit => endRename(d.id, commit)} grid/>
                     ) : (
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                     )}
-                    {d.active && <span className="badge rounded-sm px-[5px] py-px font-mono text-[9.5px] font-medium" style={{ background: 'var(--accent-wash)', color: 'var(--accent)' }}>LIVE</span>}
+                    {d.active && <span className="rounded-sm px-[5px] py-px font-mono text-[9.5px] font-medium bg-accent-wash text-primary">LIVE</span>}
                   </div>
                   <div className="sub flex items-center gap-2 font-mono text-[10.5px] text-muted-foreground">
                     <span>{d.slides} slides</span>
-                    <span style={{ color: 'var(--ink-4)' }}>·</span>
+                    <span className="text-[var(--ink-4)]">·</span>
                     <span>{d.edited}</span>
                   </div>
                 </div>
-                <div className="deck-card-actions pointer-events-auto absolute top-2 right-2 z-[2]" onClick={event => event.stopPropagation()}>
+                <div className="absolute top-2 right-2 z-2" onClick={event => event.stopPropagation()}>
                   <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
                   {menuId === d.id && (
-                    <div className="deck-menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 10, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-2)', padding: 4, minWidth: 130 }}>
-                      <button className="menu-item" style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer', borderRadius: 4 }} onClick={() => startRename(d)}>Rename</button>
-                      <button
-                        className="menu-item"
-                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: confirmingDelete ? 'var(--accent-wash)' : 'none', border: 0, color: 'var(--danger)', cursor: 'pointer', borderRadius: 4, fontWeight: confirmingDelete ? 600 : 400 }}
-                        onClick={() => {
-                          if (confirmingDelete) { setMenuId(null); setConfirmingDelete(false); onDeleteDeck?.(d.id); }
-                          else setConfirmingDelete(true);
-                        }}
-                      >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
-                    </div>
+                    <DeckMenu confirmingDelete={confirmingDelete} onRename={() => startRename(d)} onDelete={() => deleteFromMenu(d.id)}/>
                   )}
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="deck-table overflow-visible rounded-lg border border-border bg-card">
-            <div className="row header grid grid-cols-[1fr_110px_120px_140px_100px] items-center rounded-t-lg border-b border-border bg-muted px-[14px] py-[10px] font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase">
+          <div className="deck-table rounded-lg border border-border bg-card">
+            <div className={cn(TABLE_ROW, 'header rounded-t-lg bg-muted font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase')}>
               <div>Name</div>
               <div>Slides</div>
               <div>Last edited</div>
@@ -261,55 +286,29 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               <div></div>
             </div>
             {cards.map((d) => (
-              <div key={d.id} className="row grid grid-cols-[1fr_110px_120px_140px_100px] items-center border-b border-border px-[14px] py-[10px] text-[12.5px] hover:bg-muted last:border-b-0" style={menuId === d.id ? { position: 'relative', zIndex: 1 } : undefined} onClick={() => onOpenDeck(d.id)}>
-                <div className="name-cell flex items-center gap-[10px]">
-                  <div className="mini aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
+              <div key={d.id} className={cn(TABLE_ROW, 'text-[12.5px] hover:bg-muted last:border-b-0', menuId === d.id && 'relative z-1')} onClick={() => onOpenDeck(d.id)}>
+                <div className="flex items-center gap-2.5">
+                  <div className="aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {renaming === d.id ? (
-                      <input
-                        autoFocus
-                        className="deck-rename"
-                        value={renameValue}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') endRename(d.id, true);
-                          else if (e.key === 'Escape') endRename(d.id, false);
-                        }}
-                        onBlur={() => endRename(d.id, true)}
-                        style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)' }}
-                      />
+                      <RenameInput value={renameValue} onChange={setRenameValue} onFinish={commit => endRename(d.id, commit)}/>
                     ) : (
-                      <button type="button" className="deck-row-open border-0 bg-transparent p-0 font-[family-name:inherit] text-foreground font-[550] text-left cursor-pointer focus-ring" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
+                      <button type="button" className="deck-row-open border-0 bg-transparent p-0 [font:inherit] text-foreground text-left cursor-pointer focus-ring" style={{ fontWeight: 550 }} aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
                     )}
-                    <div className="mono font-mono text-[10px] text-muted-foreground">{d.id}.deck</div>
+                    <div className="font-mono text-[10px] text-muted-foreground">{d.id}.deck</div>
                   </div>
                 </div>
-                <div className="mono font-mono text-[11px] text-muted-foreground">{String(d.slides).padStart(2, '0')}</div>
-                <div className="mono font-mono text-[11px] text-muted-foreground">{d.edited}</div>
+                <div className={MONO_CELL}>{String(d.slides).padStart(2, '0')}</div>
+                <div className={MONO_CELL}>{d.edited}</div>
                 <div>
-                  <span style={{
-                    fontFamily: 'var(--f-mono)', fontSize: 10.5, padding: '2px 8px', borderRadius: 3,
-                    background: d.active ? 'var(--accent-wash)' : 'var(--bg-2)',
-                    color: d.active ? 'var(--accent)' : 'var(--ink-2)',
-                  }}>
+                  <span className={cn('font-mono text-[10.5px] px-2 py-0.5 rounded-[3px]', d.active ? 'bg-accent-wash text-primary' : 'bg-muted text-muted-foreground')}>
                     {d.active ? 'LIVE' : 'READY'}
                   </span>
                 </div>
-                <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
                   <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
                   {menuId === d.id && (
-                    <div className="deck-menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 10, background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-2)', padding: 4, minWidth: 130 }}>
-                      <button className="menu-item" style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer', borderRadius: 4 }} onClick={() => startRename(d)}>Rename</button>
-                      <button
-                        className="menu-item"
-                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', background: confirmingDelete ? 'var(--accent-wash)' : 'none', border: 0, color: 'var(--danger)', cursor: 'pointer', borderRadius: 4, fontWeight: confirmingDelete ? 600 : 400 }}
-                        onClick={() => {
-                          if (confirmingDelete) { setMenuId(null); setConfirmingDelete(false); onDeleteDeck?.(d.id); }
-                          else setConfirmingDelete(true);
-                        }}
-                      >{confirmingDelete ? 'Confirm delete' : 'Delete'}</button>
-                    </div>
+                    <DeckMenu confirmingDelete={confirmingDelete} onRename={() => startRename(d)} onDelete={() => deleteFromMenu(d.id)}/>
                   )}
                 </div>
               </div>

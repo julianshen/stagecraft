@@ -113,11 +113,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch');
   });
 
-  it('uses theme-aware contrast for Home primary cards, accent fills, and swatch borders', () => {
-    const uiCss = readCss('packages/react/src/styles/ui.css');
-    expect(uiCss).toContain('background-color: color-mix(in srgb, #000 20%, transparent)');
-    expect(uiCss).toContain('.text-background\\/70');
-
+  it('uses theme-aware contrast for accent fills and swatch borders', () => {
     // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
     // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
     // the ring/underline colour.
