@@ -253,16 +253,26 @@ describe('inspector layout geometry (review V1/V2)', () => {
   });
 
   it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
-    const stripped = mainCss
-      .replace(/^\.stagecraft-editor button \{[^}]*\}\n/m, '')
-      .replace(/^\.stagecraft-editor input,\n\.stagecraft-editor textarea \{[^}]*\}\n/m, '')
-      .replace(/^\.stagecraft-editor \*,\n\.stagecraft-editor \*::before,\n\.stagecraft-editor \*::after \{[^}]*\}\n/m, '')
-      .replace(/^\.stagecraft-editor :is\([\s\S]*?\):focus-visible \{[^}]*\}\n/m, '');
-    expect(stripped).not.toMatch(/^\.stagecraft-editor button \{/m);
-    expect(stripped).not.toMatch(/^\.stagecraft-editor input,/m);
-    expect(stripped).not.toMatch(/^\.stagecraft-editor \*,/m);
-    expect(stripped).not.toMatch(/^\.stagecraft-editor :is\(/m);
-    legacySheet.textContent = stripped;
+    const normSel = s => s.replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
+    const isLegacyControlRule = (sel) => {
+      const n = normSel(sel || '');
+      return (
+        n === '.stagecraft-editor button' ||
+        n === '.stagecraft-editor input, .stagecraft-editor textarea' ||
+        n === '.stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after' ||
+        (n.startsWith('.stagecraft-editor :is(') && n.endsWith('):focus-visible'))
+      );
+    };
+    const sheet = legacySheet.sheet;
+    let deleted = 0;
+    for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
+      if (isLegacyControlRule(sheet.cssRules[i].selectorText)) {
+        sheet.deleteRule(i);
+        deleted += 1;
+      }
+    }
+    expect(deleted).toBe(4);
+    expect([...sheet.cssRules].filter(r => isLegacyControlRule(r.selectorText))).toEqual([]);
 
     const user = userEvent.setup();
     const { container } = render(
@@ -317,14 +327,14 @@ describe('inspector layout geometry (review V1/V2)', () => {
     cell.focus();
     expectAccentRing(cell);
     expect(getComputedStyle(cell).borderTopColor).toBe(tokenColor(cell, '--accent'));
-    expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
+    expect(getComputedStyle(cell).boxShadow).toBe(`${tokenColor(cell, '--sc-accent-wash')} 0px 0px 0px 2px`);
     expect(getComputedStyle(cell).appearance).toBe(getComputedStyle(uaNumber).appearance);
 
     // 3. Inspector textarea: single >=2px outset accent ring + border + wash
     textarea.focus();
     expectAccentRing(textarea);
     expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
-    expect(getComputedStyle(textarea).boxShadow).toContain('0px 0px 0px 2px');
+    expect(getComputedStyle(textarea).boxShadow).toBe(`${tokenColor(textarea, '--sc-accent-wash')} 0px 0px 0px 2px`);
 
     // 4. Select: single >=2px ring on .select-field, none on inner <select>
     select.focus();
