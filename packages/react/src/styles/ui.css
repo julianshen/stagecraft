@@ -114,6 +114,7 @@
     --tracking-wider: 0.05em;
     --leading-tight: 1.25;
     --radius-md: var(--sc-radius);
+    --aspect-video: 16 / 9;
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
