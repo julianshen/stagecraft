@@ -73,6 +73,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
         <div className={inputGroupClass} style={{ height: 36 }}>
           <span className="ico"><Icon name="ai" size={12} /></span>
           <input
+            className="control-reset"
             value={prompt}
             onChange={e => setPrompt(e.target.value)}
             placeholder="Ask Co-pilot or describe an edit…"

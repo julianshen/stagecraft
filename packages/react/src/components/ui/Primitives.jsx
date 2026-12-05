@@ -81,7 +81,7 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
 // ---------------- Field / Input ----------------
 export const inputGroupClass = 'input-group';
 export const segClass = 'seg';
-export const segButtonClass = 'seg-btn';
+export const segButtonClass = 'control-reset seg-btn';
 export const segButtonActiveClass = 'active';
 
 export function FieldRow({ label, children }) {
@@ -97,7 +97,7 @@ export function InputGroup({ icoLeft, unit, value, onChange, placeholder, disabl
   return (
     <div className={inputGroupClass}>
       {icoLeft && <span className="ico">{icoLeft}</span>}
-      <input value={value} onChange={e => onChange && onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} />
+      <input className="control-reset" value={value} onChange={e => onChange && onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} />
       {unit && <span className="unit">{unit}</span>}
     </div>
   );
@@ -113,7 +113,7 @@ export function Select({ value, onChange, options, ariaLabel, disabled, classNam
   return (
     <div className={cn(inputGroupClass, 'select-field', className)} style={style}>
       <select
-        className="select-field-control"
+        className="control-reset select-field-control"
         aria-label={ariaLabel}
         value={value}
         disabled={disabled}

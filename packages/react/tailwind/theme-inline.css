@@ -158,11 +158,8 @@
   padding: 0;
   color: var(--ink-3);
   border-radius: var(--sc-radius-sm);
-  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
-  background-color: transparent;
-  border-width: 0;
   &.active {
     background-color: var(--sc-card);
     color: var(--sc-foreground);
@@ -197,10 +194,6 @@
     height: 100%;
     font-family: var(--sc-font-mono);
     font-size: 12px;
-    color: inherit;
-    appearance: none;
-    background-color: transparent;
-    border-width: 0;
   }
   & .unit {
     color: var(--ink-4);
@@ -211,10 +204,6 @@
 
 @utility select-field-control {
   -webkit-appearance: none;
-  appearance: none;
-  background-color: transparent;
-  border-width: 0;
-  font-family: inherit;
   font-size: 12px;
   color: var(--sc-foreground);
   cursor: pointer;
@@ -224,7 +213,6 @@
   &:disabled {
     cursor: default;
   }
->>>>>>> fea1dea3 (refactor(ui-chrome): apply pre-rebase C4 simplify utilities and fixes (K2-K8))
   &:focus {
     outline: none;
   }
@@ -234,7 +222,6 @@
   min-width: 0;
   width: 100%;
   height: var(--ctrl-h-sm);
-  font-family: inherit;
   font-size: 11px;
   padding-inline: 6px;
   border: 1px solid var(--sc-border);
@@ -250,7 +237,6 @@
 @utility inspector-textarea {
   width: 100%;
   resize: vertical;
-  font-family: inherit;
   font-size: 12px;
   padding: 6px;
   border: 1px solid var(--sc-border);

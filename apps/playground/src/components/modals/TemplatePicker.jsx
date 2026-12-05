@@ -87,7 +87,7 @@ export default function TemplatePicker({ onClose, onPick }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className={inputGroupClass} style={{ width: 240 }}>
               <span className="ico"><Icon name="search" size={12}/></span>
-              <input ref={searchRef} placeholder="Search templates" aria-label="Search templates" value={query} onChange={e => setQuery(e.target.value)}/>
+              <input ref={searchRef} className="control-reset" placeholder="Search templates" aria-label="Search templates" value={query} onChange={e => setQuery(e.target.value)}/>
               <Kbd>{searchKeys}</Kbd>
             </div>
           </div>

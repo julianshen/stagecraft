@@ -244,6 +244,7 @@ function AISettings() {
               <div className={inputGroupClass} style={{ width: 280 }}>
                 <span className="ico"><Icon name="key" size={12}/></span>
                 <input
+                  className="control-reset"
                   type={keyShown ? 'text' : 'password'}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
@@ -264,6 +265,7 @@ function AISettings() {
               <div className={inputGroupClass} style={{ width: 280 }}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
+                  className="control-reset"
                   value={settings.baseUrl ?? ''}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
                   onChange={e => save({ baseUrl: e.target.value.trim() || undefined })}
@@ -437,6 +439,7 @@ function GeneralSettings() {
         <SetRow title="Talk target" sub="Shown next to the presenter clock, which turns amber once it's passed. Leave empty for none.">
           <div className={inputGroupClass} style={{ width: 120 }}>
             <input
+              className="control-reset"
               type="number" min={0} max={MAX_PRESENT_TARGET} step={1}
               aria-label="Talk target (minutes)"
               placeholder="None"

@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
+import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
@@ -18,14 +18,17 @@ import RoadmapLanesEditor from '../packages/react/src/components/editor/inspecto
 import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
-afterEach(cleanup);
-
+let legacySheet;
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
+  legacySheet = injectChromeSheets();
+  const slidesStyle = document.createElement('style');
+  slidesStyle.textContent = slidesCss;
+  document.head.append(slidesStyle);
+});
+
+afterEach(() => {
+  cleanup();
+  legacySheet.textContent = mainCss;
 });
 
 const panel = (theme) => {
@@ -149,13 +152,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
     }
 
     const container = mountProps('default');
-    const root = container.querySelector('.stagecraft-editor');
-    const accentProbe = document.createElement('span');
-    accentProbe.style.borderColor = 'var(--accent)';
-    accentProbe.style.borderStyle = 'solid';
-    root.append(accentProbe);
-    const accentColor = getComputedStyle(accentProbe).borderTopColor;
-    accentProbe.remove();
+    const accentColor = tokenColor(container.querySelector('.stagecraft-editor'), '--accent');
 
     const fieldRow = container.querySelector('.field-row');
     expect(getComputedStyle(fieldRow).gridTemplateColumns.split(' ')[0]).toBe('60px');
@@ -235,25 +232,94 @@ describe('inspector layout geometry (review V1/V2)', () => {
     );
     const root = container.querySelector('.stagecraft-editor');
     const rootStyle = getComputedStyle(root);
-    const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--panel)';
-    probe.style.borderColor = 'var(--accent)';
-    probe.style.borderStyle = 'solid';
-    root.append(probe);
-    const panelBg = getComputedStyle(probe).backgroundColor;
-    const accentColor = getComputedStyle(probe).borderTopColor;
-    probe.remove();
 
     const group = container.querySelector('.topbar-title .input-group');
     const input = group.querySelector('input');
     await user.click(input);
 
     const style = getComputedStyle(group);
-    expect(style.backgroundColor).toBe(panelBg);
-    expect(style.borderTopColor).toBe(accentColor);
+    expect(style.backgroundColor).toBe(tokenColor(group, '--panel'));
+    expect(style.borderTopColor).toBe(tokenColor(group, '--accent'));
     expect(style.outlineStyle).toBe('solid');
     expect(style.outlineWidth).toBe('2px');
-    expect(style.outlineColor).toBe(accentColor);
+    expect(style.outlineColor).toBe(tokenColor(group, '--accent'));
     expect(rootStyle.getPropertyValue('--panel').trim()).not.toBe('');
+  });
+
+  it('keeps inner input reset and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
+    legacySheet.textContent = mainCss
+      .replace(/^\.stagecraft-editor button \{[^}]*\}\n/m, '')
+      .replace(/^\.stagecraft-editor input,\n\.stagecraft-editor textarea \{[^}]*\}\n/m, '')
+      .replace(/^\.stagecraft-editor \*,\n\.stagecraft-editor \*::before,\n\.stagecraft-editor \*::after \{[^}]*\}\n/m, '')
+      .replace(/^\.stagecraft-editor :is\([\s\S]*?\):focus-visible \{[^}]*\}\n/m, '');
+
+    const user = userEvent.setup();
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light" style={{ width: 288 }}>
+        <aside className="rightpane" style={{ width: 288 }}>
+          <PropsPanel
+            selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
+            setSelected={() => {}}
+            count={1}
+          />
+          <NumberCell value={42} onCommit={() => {}} title="Metric" />
+        </aside>
+        <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
+          Editable heading
+        </div>
+        <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+      </div>,
+    );
+
+    await user.click(container.querySelector('[data-fmt-key="title"]'));
+    const fmtBtn = container.querySelector('.format-toolbar .seg button');
+    expect(fmtBtn).toBeTruthy();
+
+    const rawInput = container.querySelector('.input-group input');
+    const rawGroup = rawInput.closest('.input-group');
+    const cell = container.querySelector('.cell-input');
+    const textarea = container.querySelector('.inspector-textarea');
+    const select = container.querySelector('.select-field-control');
+    const selectGroup = select.closest('.select-field');
+    const segBtn = container.querySelector('.rightpane .seg button');
+
+    await user.keyboard('{Tab}');
+
+    // 1. InputGroup raw input: transparent/border-0 + single >=2px ring on .input-group
+    rawInput.focus();
+    const rawInputStyle = getComputedStyle(rawInput);
+    expect(rawInputStyle.borderTopWidth).toBe('0px');
+    expect(rawInputStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(rawInputStyle.outlineStyle).toBe('none');
+    const rawGroupStyle = getComputedStyle(rawGroup);
+    expect(rawGroupStyle.outlineStyle).toBe('solid');
+    expect(parseFloat(rawGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
+    expect(rawGroupStyle.outlineColor).toBe(tokenColor(rawGroup, '--accent'));
+
+    // 2. Data cell: single >=2px outset accent ring + border
+    cell.focus();
+    expectAccentRing(cell);
+    expect(getComputedStyle(cell).borderTopColor).toBe(tokenColor(cell, '--accent'));
+
+    // 3. Inspector textarea: single >=2px outset accent ring + border
+    textarea.focus();
+    expectAccentRing(textarea);
+    expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
+
+    // 4. Select: single >=2px ring on .select-field, none on inner <select>
+    select.focus();
+    expect(getComputedStyle(select).outlineStyle).toBe('none');
+    const selectGroupStyle = getComputedStyle(selectGroup);
+    expect(selectGroupStyle.outlineStyle).toBe('solid');
+    expect(parseFloat(selectGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
+    expect(selectGroupStyle.outlineColor).toBe(tokenColor(selectGroup, '--accent'));
+
+    // 5. Seg button: single >=2px outset accent ring
+    segBtn.focus();
+    expectAccentRing(segBtn);
+
+    // 6. FormatToolbar button: single >=2px outset accent ring
+    fmtBtn.focus();
+    expectAccentRing(fmtBtn);
   });
 });
