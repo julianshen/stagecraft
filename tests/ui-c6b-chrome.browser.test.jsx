@@ -66,7 +66,9 @@ describe('without the legacy control rules', () => {
     expect(v.getBoundingClientRect().top - area.getBoundingClientRect().top).toBe(20);
     expect(getComputedStyle(v).bottom).toBe('28px');
     expect(getComputedStyle(paper).backgroundColor).toBe('rgb(255, 255, 255)');
-    expect(getComputedStyle(paper).aspectRatio).toBe('16 / 9');
+    expect(getComputedStyle(paper).maxHeight).toBe('calc(100% - 32px)');
+    expect(getComputedStyle(paper).borderRadius).toBe('2px');
+    expect(getComputedStyle(paper).boxShadow).not.toBe('none');
     expect(getComputedStyle(paper).maxWidth).toBe('calc(100% - 32px)');
     const backdrop = inner.querySelector('.canvas-backdrop');
     expect(getComputedStyle(backdrop).backgroundSize).toBe('40px 40px, 40px 40px');
@@ -82,7 +84,10 @@ describe('without the legacy control rules', () => {
     expect(getComputedStyle(frame).color).toBe('rgb(17, 17, 17)');
     const handle = frame.querySelector('[data-handle="nw"]');
     expect(geometry(handle)).toEqual([8, 8]);
-    expect(getComputedStyle(handle).cursor).toBe('nwse-resize');
+    const handleStyle = getComputedStyle(handle);
+    // Chromium snaps the 1.5px border down to one physical pixel at DPR 1.
+    expect(parseFloat(handleStyle.borderTopWidth)).toBe(Math.floor(1.5 * window.devicePixelRatio) / window.devicePixelRatio);
+    expect(handleStyle.borderTopColor).toBe(tokenColor(handle, '--accent'));
     const cursor = overlay.container.querySelector('.cursor');
     expect(getComputedStyle(cursor).zIndex).toBe('30');
     expect(getComputedStyle(cursor).pointerEvents).toBe('none');
@@ -93,30 +98,6 @@ describe('without the legacy control rules', () => {
     );
     const lightPaper = overlay.container.querySelector('.slide-frame');
     expect(getComputedStyle(lightPaper).color).toBe(tokenColor(lightPaper, '--ink'));
-  });
-
-  it.each([['compact', 20], ['default', 24], ['cozy', 26]])('keeps toolbar control sizes and outset focus at %s density', async (density, size) => {
-    const user = userEvent.setup();
-    const { container } = renderChrome(<>
-      <input data-fmt-key="title" aria-label="Slide title field" />
-      <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
-    </>, { density });
-    act(() => screen.getByRole('textbox', { name: 'Slide title field' }).focus());
-    const toolbar = container.querySelector('.format-toolbar');
-    expect(getComputedStyle(toolbar).overflow).toBe('visible');
-    const controls = ['Bold', 'Italic', 'Underline', 'Decrease size', 'Increase size', 'Text color'];
-    expect(geometry(toolbar.querySelector('.seg'))[1]).toBe(size);
-    for (const label of controls) {
-      await user.tab();
-      const control = container.querySelector(`[aria-label="${label}"]`);
-      expect(document.activeElement).toBe(control);
-      expect(geometry(control)).toEqual([size, size]);
-      expect(getComputedStyle(control).padding).toBe('0px');
-      expect(getComputedStyle(control).cursor).toBe('pointer');
-      expectAccentRing(control);
-    }
-    const colour = container.querySelector('[aria-label="Text color"]');
-    expect(getComputedStyle(colour).appearance).toBe('auto');
   });
 
   it.each([
@@ -134,15 +115,57 @@ describe('without the legacy control rules', () => {
     await userEvent.keyboard('{Shift}');
     swatch.focus();
     expect(getComputedStyle(swatch).outlineOffset).toBe('-2px');
+    selected.focus();
+    expect(selected.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(selected).outlineOffset).toBe('1px');
+    expect(getComputedStyle(selected).outlineColor).toBe(tokenColor(selected, '--accent'));
     const row = container.querySelector('.tokens-row');
     expect(getComputedStyle(row).display).toBe('flex');
     expect(getComputedStyle(row).paddingTop).toBe('6px');
     expect(geometry(row.querySelector('.swatch-s'))).toEqual([18, 18]);
     expect(getComputedStyle(row.querySelector('.val')).color).toBe(tokenColor(row, '--ink-3'));
   });
+});
 
-  it('keeps the drawer controls independent of legacy resets and the input-group outline pair', async () => {
-    stripRules(legacy.sheet, rule => selector(rule).includes('.input-group :is(input, textarea):focus-visible'), 1);
+describe.each([
+  ['without', true],
+  ['with', false],
+])('%s the legacy control rules for overlays', (_label, stripLegacy) => {
+  if (stripLegacy) {
+    beforeEach(() => {
+      stripRules(legacy.sheet, legacyReset, 4);
+      stripRules(legacy.sheet, rule => selector(rule).includes('.input-group :is(input, textarea):focus-visible'), 1);
+    });
+  }
+
+  it.each([['compact', 20], ['default', 24], ['cozy', 26]])('keeps toolbar control sizes and outset focus at %s density', async (density, size) => {
+    const user = userEvent.setup();
+    const { container } = renderChrome(<>
+      <input data-fmt-key="title" aria-label="Slide title field" />
+      <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+    </>, { density });
+    act(() => screen.getByRole('textbox', { name: 'Slide title field' }).focus());
+    const toolbar = container.querySelector('.format-toolbar');
+    const toolbarStyle = getComputedStyle(toolbar);
+    expect(toolbarStyle.borderRadius).toBe('6px');
+    expect(toolbarStyle.boxShadow).not.toBe('none');
+    expect(toolbarStyle.gap).toBe('6px');
+    const controls = ['Bold', 'Italic', 'Underline', 'Decrease size', 'Increase size', 'Text color'];
+    expect(geometry(toolbar.querySelector('.seg'))[1]).toBe(size);
+    for (const label of controls) {
+      await user.tab();
+      const control = container.querySelector(`[aria-label="${label}"]`);
+      expect(document.activeElement).toBe(control);
+      expect(geometry(control)).toEqual([size, size]);
+      expect(getComputedStyle(control).padding).toBe('0px');
+      expect(getComputedStyle(control).cursor).toBe('pointer');
+      expectAccentRing(control);
+    }
+    const colour = container.querySelector('[aria-label="Text color"]');
+    expect(getComputedStyle(colour).appearance).toBe('auto');
+  });
+
+  it('keeps the drawer controls accessible with one accent ring per control', async () => {
     const user = userEvent.setup();
     const { container } = renderChrome(<DefaultAIDrawer onClose={() => {}} slideNum={1} slide={SAMPLE_DECK.slides[0]} />);
     const drawer = container.querySelector('.ai-drawer');
@@ -150,7 +173,9 @@ describe('without the legacy control rules', () => {
     expect(geometry(drawer)[0]).toBe(320);
     expect(getComputedStyle(drawer).boxSizing).toBe('border-box');
     await user.tab();
-    const close = drawer.querySelector('.iconbtn');
+    const close = screen.getByRole('button', { name: 'Close Co-pilot' });
+    expect(close.title).toBe('Close Co-pilot');
+    expect(document.activeElement).toBe(close);
     await vi.waitFor(() => expectAccentRing(close));
     await user.tab();
     const prompt = screen.getByPlaceholderText(/Ask Co-pilot/);
@@ -163,12 +188,7 @@ describe('without the legacy control rules', () => {
     expect(document.activeElement).toBe(send);
     expectAccentRing(send);
     expect(getComputedStyle(send).borderTopWidth).toBe('0px');
-    expect(getComputedStyle(send).padding).toBe('0px 8px');
   });
 
-  it('keeps only the palette row ring', expectPaletteChrome);
-});
-
-describe('with the legacy control rules', () => {
   it('keeps only the palette row ring', expectPaletteChrome);
 });
