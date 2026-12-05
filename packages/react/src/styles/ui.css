@@ -590,6 +590,9 @@
 .stagecraft-editor .resize, .stagecraft-presentation .resize {
     resize: both;
   }
+.stagecraft-editor .\[appearance\:auto\], .stagecraft-presentation .\[appearance\:auto\] {
+    appearance: auto;
+  }
 .stagecraft-editor .grid-cols-2, .stagecraft-presentation .grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

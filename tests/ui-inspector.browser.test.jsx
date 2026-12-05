@@ -214,6 +214,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
     const uaSelect = container.querySelector('select[aria-label="UA baseline"]');
     const stateSelect = container.querySelector('select[title="State"]');
     expect(getComputedStyle(stateSelect).fontFamily).toBe(getComputedStyle(uaSelect).fontFamily);
+    expect(getComputedStyle(stateSelect).appearance).toBe(getComputedStyle(uaSelect).appearance);
   });
 
   it('paints focused TopBar Files search with panel fill, accent border, and 2px accent outline', async () => {

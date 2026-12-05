@@ -40,7 +40,7 @@ export default function RoadmapLanesEditor({ slide, onApply }) {
                 onChange={(e) => patchItem(li, ii, { lbl: e.target.value })} />
               <NumberCell value={it.t} title="Start month" onCommit={(n) => patchItem(li, ii, { t: n })} />
               <NumberCell value={it.d} title="Duration (months)" onCommit={(n) => patchItem(li, ii, { d: n })} />
-              <select className={cn(cellInputClass, '[font-family:revert]')} value={it.state} title="State"
+              <select className={cn(cellInputClass, '[font-family:revert] [appearance:auto]')} value={it.state} title="State"
                 onChange={(e) => patchItem(li, ii, { state: e.target.value })}>
                 {ROADMAP_STATES.map((s) => <option key={s} value={s}>{ROADMAP_LABELS[s]}</option>)}
               </select>
