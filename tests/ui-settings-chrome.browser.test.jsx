@@ -17,10 +17,10 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function renderSettings() {
+function renderSettings(density = 'default') {
   return render(
-    <div className="stagecraft-editor" data-theme="light" style={{ width: 1200, height: 800 }}>
-      <SettingsView tw={{ theme: 'light', accent: 'indigo', density: 'default', layout: 'default' }} setTw={() => {}} />
+    <div className="stagecraft-editor" data-theme="light" data-density={density} style={{ width: 1200, height: 800 }}>
+      <SettingsView tw={{ theme: 'light', accent: 'indigo', density, layout: 'default' }} setTw={() => {}} />
     </div>,
   );
 }
@@ -75,6 +75,11 @@ describe('SettingsView ported chrome', () => {
 
     const routingSelect = container.querySelector('.routing-select');
     expect(getComputedStyle(routingSelect).height).toBe('32px');
+
+    for (const [density, expectedHeight] of [['compact', '28px'], ['cozy', '36px']]) {
+      const { container: denseContainer } = renderSettings(density);
+      expect(getComputedStyle(denseContainer.querySelector('.routing-select')).height).toBe(expectedHeight);
+    }
   });
 
   it('renders dashed dividers only between rows, animates switches, and lays out 2-column shortcuts', () => {
