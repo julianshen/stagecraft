@@ -31,7 +31,7 @@ function TransformHandles({ w, h, onResize, onRotate }) {
       {Object.entries(HANDLE_POS).map(([hk, [fx, fy]]) => (
         <div
           key={hk}
-          className="sel-handle"
+          className="sel-handle box-border"
           data-handle={hk}
           style={{ position: 'absolute', left: w * fx - 4, top: h * fy - 4, cursor: HANDLE_CURSOR[hk], pointerEvents: 'auto' }}
           onPointerDown={(e) => onResize(hk, e)}

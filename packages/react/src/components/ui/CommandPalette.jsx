@@ -41,11 +41,11 @@ export function CommandPalette({ getCommands, onClose }) {
       <DialogContent showClose={false} placement="top" aria-label="Command palette" className="w-[560px] gap-0 p-0">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         {/* One ring on the row (focus-within), none on the input — the input keeps focus, the row shows it. */}
-        <div className="palette-search flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground outline-none focus-within:outline-2 focus-within:outline-solid focus-within:-outline-offset-2 focus-within:outline-ring">
+        <div className="palette-search box-border">
           <Icon name="search" size={13} />
           <input
             ref={inputRef}
-            className="h-full min-w-0 flex-1 bg-transparent outline-none"
+            className="control-reset"
             role="combobox"
             aria-expanded="true"
             aria-controls={listId}

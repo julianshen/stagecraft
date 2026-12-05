@@ -47,10 +47,10 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
             <button
               key={o.id}
               type="button"
-              className={`swatch size-6 rounded-md focus-ring-inset ${theme === o.id ? 'active' : ''}`}
+              className={`swatch control-reset border focus-ring-inset ${theme === o.id ? 'active' : ''}`}
               title={o.label}
               aria-label={`${o.id} theme`}
-              style={{ background: accentColor(o), padding: 0, appearance: 'none', WebkitAppearance: 'none' }}
+              style={{ background: accentColor(o) }}
               onClick={() => onChangeTheme?.(o.id)}
             />
           ))}
@@ -58,13 +58,13 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
       </div>
       <div className="pane-section">
         <h4 className="pb-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">Tokens</h4>
-        <div className="tokens-row grid grid-cols-[16px_1fr_auto] items-center gap-2"><div className="swatch-s size-4 rounded-sm" style={{ background: SLIDE_INK }} /><div className="name text-[11.5px] text-muted-foreground">ink</div><div className="val font-mono text-[10.5px] text-muted-foreground">{SLIDE_INK}</div></div>
-        <div className="tokens-row grid grid-cols-[16px_1fr_auto] items-center gap-2"><div className="swatch-s size-4 rounded-sm" style={{ background: accentCss }} /><div className="name text-[11.5px] text-muted-foreground">accent</div><div className="val font-mono text-[10.5px] text-muted-foreground">{accentVal}</div></div>
+        <div className="tokens-row"><div className="swatch-s" style={{ background: SLIDE_INK }} /><div className="name">ink</div><div className="val">{SLIDE_INK}</div></div>
+        <div className="tokens-row"><div className="swatch-s" style={{ background: accentCss }} /><div className="name">accent</div><div className="val">{accentVal}</div></div>
         {/* H1 token: a real editable heading scale (deck-wide) + a live readout of the
             current slide's resulting title px — the size the canvas/export render. */}
-        <div className="tokens-row grid grid-cols-[16px_1fr_auto] items-center gap-2">
-          <div className="swatch-s size-4 rounded-sm grid place-items-center bg-foreground text-[9px] font-semibold text-background">Aa</div>
-          <div className="name text-[11.5px] text-muted-foreground">H1 · {effectiveTitlePx(slide, deck)}px</div>
+        <div className="tokens-row">
+          <div className="swatch-s grid place-items-center bg-foreground text-[9px] font-semibold text-background">Aa</div>
+          <div className="name">H1 · {effectiveTitlePx(slide, deck)}px</div>
           {/* A gate-bypassing write can set an in-range non-preset scale; surface it
               so the control reflects what the slide actually renders (resolveHeadingScale
               clamps a range, not a preset set) rather than snapping to a preset. */}
