@@ -8,7 +8,7 @@ import uiCss from '../packages/react/src/styles/ui.css?raw';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 
 beforeAll(() => {
-  for (const text of [mainCss, uiCss]) {
+  for (const text of [uiCss, mainCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

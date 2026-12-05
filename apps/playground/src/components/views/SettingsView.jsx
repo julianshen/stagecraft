@@ -59,9 +59,9 @@ const SETTINGS_NAV = [
 // ---- reusable settings primitives ----
 const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
 const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
-const RANGE_CLS = 'range appearance-none w-full h-1 rounded-[2px] bg-secondary outline-none range-thumb';
+const RANGE_CLS = 'range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary outline-none range-thumb';
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
-const SELECT_CONTROL_CLS = 'appearance-none bg-transparent border-0 [font:inherit] text-[12px] text-foreground cursor-pointer focus-ring';
+const SELECT_CONTROL_CLS = 'appearance-none [-webkit-appearance:none] bg-transparent border-0 [font:inherit] text-[12px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
 const PARAM_HINT_CLS = 'text-[11px] text-muted-foreground mt-1.5 font-mono';
 
@@ -415,7 +415,7 @@ function GeneralSettings() {
           <Seg value="16:9" disabled onChange={() => {}} options={[{ v: '16:9', l: '16:9' }, { v: '4:3', l: '4:3' }, { v: '1:1', l: '1:1' }]}/>
         </SetRow>
         <SetRow title={<>Language <SoonTag/></>}>
-          <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input opacity-45`}>
+          <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input`}>
             <select className={`${SELECT_CONTROL_CLS} pr-1`} value="en-US" disabled onChange={() => {}}>
               <option value="en-US">en-US</option>
               <option value="en-GB">en-GB</option>

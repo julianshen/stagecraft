@@ -78,6 +78,7 @@
 /* Range slider thumb styling shared by Settings sliders across both Tailwind passes. */
 @utility range-thumb {
   &::-webkit-slider-thumb {
+    -webkit-appearance: none;
     appearance: none;
     width: 15px;
     height: 15px;
