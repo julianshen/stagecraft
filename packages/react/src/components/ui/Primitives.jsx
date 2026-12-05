@@ -139,7 +139,7 @@ export function Seg({ value, onChange, options, disabled = false, className, sty
           className={cn(segButtonClass, 'focus-ring', value === o.v && segButtonActiveClass)}
           disabled={disabled}
           onClick={() => !disabled && onChange(o.v)}
-          title={'title' in o ? o.title : o.l}
+          title={o.title === false ? undefined : (o.title || o.l)}
         >
           {o.ico ? <Icon name={o.ico} size={13} /> : o.l}
         </button>

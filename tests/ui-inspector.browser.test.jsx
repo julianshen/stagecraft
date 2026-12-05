@@ -175,11 +175,12 @@ describe('inspector layout geometry (review V1/V2)', () => {
 
     const cell = container.querySelector('.cell-input');
     await user.click(cell);
+    expect(getComputedStyle(cell).paddingTop).toBe('0px');
     expect(getComputedStyle(cell).borderTopColor).toBe(accentColor);
     expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
   });
 
-  it('renders FormatToolbar .seg with flex, 1px border/padding, active shadow, and full toolbar width', async () => {
+  it('renders FormatToolbar .seg with flex, 1px border/padding, active shadow, and structural button width', async () => {
     const user = userEvent.setup();
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light">
@@ -199,8 +200,10 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(segStyle.display).toBe('flex');
     expect(segStyle.borderTopWidth).toBe('1px');
     expect(segStyle.paddingTop).toBe('1px');
+    const segBtnWidth = parseFloat(getComputedStyle(toolbar).getPropertyValue('--ctrl-h-sm'));
+    expect(seg.querySelector('button').getBoundingClientRect().width).toBe(segBtnWidth);
     expect(getComputedStyle(seg.querySelector('button.active')).boxShadow).not.toBe('none');
-    expect(toolbar.getBoundingClientRect().width).toBe(210);
+    expect(toolbar.getBoundingClientRect().width).toBeGreaterThanOrEqual(200);
   });
 
   it('keeps RoadmapLanesEditor select font-family matching UA select default (K8)', () => {
@@ -208,8 +211,8 @@ describe('inspector layout geometry (review V1/V2)', () => {
       <div className="stagecraft-editor" data-theme="light">
         <select aria-label="UA baseline" />
         <RoadmapLanesEditor
-          lanes={[{ name: 'Core', items: [{ lbl: 'Alpha', state: 'done', when: 'Q1' }] }]}
-          onChange={() => {}}
+          slide={{ layout: 'roadmap', lanes: [{ name: 'Core', items: [{ lbl: 'Alpha', state: 'done', when: 'Q1' }] }] }}
+          onApply={() => {}}
         />
       </div>,
     );
@@ -249,16 +252,23 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(rootStyle.getPropertyValue('--panel').trim()).not.toBe('');
   });
 
-  it('keeps inner input reset and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
-    legacySheet.textContent = mainCss
+  it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
+    const stripped = mainCss
       .replace(/^\.stagecraft-editor button \{[^}]*\}\n/m, '')
       .replace(/^\.stagecraft-editor input,\n\.stagecraft-editor textarea \{[^}]*\}\n/m, '')
       .replace(/^\.stagecraft-editor \*,\n\.stagecraft-editor \*::before,\n\.stagecraft-editor \*::after \{[^}]*\}\n/m, '')
       .replace(/^\.stagecraft-editor :is\([\s\S]*?\):focus-visible \{[^}]*\}\n/m, '');
+    expect(stripped).not.toMatch(/^\.stagecraft-editor button \{/m);
+    expect(stripped).not.toMatch(/^\.stagecraft-editor input,/m);
+    expect(stripped).not.toMatch(/^\.stagecraft-editor \*,/m);
+    expect(stripped).not.toMatch(/^\.stagecraft-editor :is\(/m);
+    legacySheet.textContent = stripped;
 
     const user = userEvent.setup();
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light" style={{ width: 288 }}>
+        <input aria-label="UA text baseline" />
+        <input type="number" aria-label="UA number baseline" />
         <aside className="rightpane" style={{ width: 288 }}>
           <PropsPanel
             selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
@@ -288,26 +298,33 @@ describe('inspector layout geometry (review V1/V2)', () => {
 
     await user.keyboard('{Tab}');
 
-    // 1. InputGroup raw input: transparent/border-0 + single >=2px ring on .input-group
+    const uaText = container.querySelector('input[aria-label="UA text baseline"]');
+    const uaNumber = container.querySelector('input[aria-label="UA number baseline"]');
+
+    // 1. InputGroup raw input: transparent/border-0, UA appearance + single >=2px ring on .input-group
     rawInput.focus();
     const rawInputStyle = getComputedStyle(rawInput);
     expect(rawInputStyle.borderTopWidth).toBe('0px');
     expect(rawInputStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(rawInputStyle.outlineStyle).toBe('none');
+    expect(rawInputStyle.appearance).toBe(getComputedStyle(uaText).appearance);
     const rawGroupStyle = getComputedStyle(rawGroup);
     expect(rawGroupStyle.outlineStyle).toBe('solid');
     expect(parseFloat(rawGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
     expect(rawGroupStyle.outlineColor).toBe(tokenColor(rawGroup, '--accent'));
 
-    // 2. Data cell: single >=2px outset accent ring + border
+    // 2. Data cell: single >=2px outset accent ring + border + wash + UA appearance
     cell.focus();
     expectAccentRing(cell);
     expect(getComputedStyle(cell).borderTopColor).toBe(tokenColor(cell, '--accent'));
+    expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
+    expect(getComputedStyle(cell).appearance).toBe(getComputedStyle(uaNumber).appearance);
 
-    // 3. Inspector textarea: single >=2px outset accent ring + border
+    // 3. Inspector textarea: single >=2px outset accent ring + border + wash
     textarea.focus();
     expectAccentRing(textarea);
     expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
+    expect(getComputedStyle(textarea).boxShadow).toContain('0px 0px 0px 2px');
 
     // 4. Select: single >=2px ring on .select-field, none on inner <select>
     select.focus();
@@ -339,6 +356,13 @@ describe('inspector layout geometry (review V1/V2)', () => {
         />
       </div>,
     );
+    await user.click(settingsRender.getByRole('button', { name: 'General' }));
+    const talkTarget = settingsRender.getByLabelText('Talk target (minutes)');
+    const uaNum = document.createElement('input');
+    uaNum.type = 'number';
+    settingsRender.container.querySelector('.stagecraft-editor').append(uaNum);
+    expect(getComputedStyle(talkTarget).appearance).toBe(getComputedStyle(uaNum).appearance);
+    uaNum.remove();
     await user.click(settingsRender.getByRole('button', { name: 'Appearance' }));
     const settingsCompact = settingsRender.getByRole('button', { name: 'Compact' });
     expect(settingsCompact.getAttribute('title')).toBe('Compact');

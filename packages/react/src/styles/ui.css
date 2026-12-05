@@ -284,7 +284,7 @@
     border-radius: var(--sc-radius);
     background-color: var(--sc-background);
     border: 1px solid var(--sc-border);
-    padding-inline: 6px;
+    padding: 0 6px;
     gap: 4px;
     &:focus-within {
       border-color: var(--sc-primary);
@@ -304,6 +304,7 @@
       height: 100%;
       font-family: var(--sc-font-mono);
       font-size: 12px;
+      appearance: auto;
     }
     & .unit {
       color: var(--ink-4);
@@ -363,7 +364,8 @@
     width: 100%;
     height: var(--ctrl-h-sm);
     font-size: 11px;
-    padding-inline: 6px;
+    padding: 0 6px;
+    appearance: auto;
     border: 1px solid var(--sc-border);
     border-radius: var(--sc-radius-sm);
     background-color: var(--sc-background);
