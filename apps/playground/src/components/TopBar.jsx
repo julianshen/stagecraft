@@ -86,7 +86,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
       <div className="topbar-title flex flex-1 items-center justify-center gap-2 text-[12.5px] text-secondary-foreground">
         {view === 'home' ? (
           <div className="input-group relative flex h-[var(--sc-control-h)] w-80 items-center gap-1 rounded-md border border-border bg-background px-1.5 ring-1 ring-border focus-within:ring-2 focus-within:ring-ring">
-            <span className="ico pl-2 text-muted-foreground" aria-hidden="true"><Icon name="search" size={12} /></span>
+            <span className="ico pl-2 text-[var(--ink-4)]" aria-hidden="true"><Icon name="search" size={12} /></span>
             <Input
               ref={searchRef}
               placeholder="Search decks and slides…"

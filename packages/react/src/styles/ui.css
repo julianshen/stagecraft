@@ -1204,10 +1204,6 @@
 .stagecraft-editor .\[\&_input\]\:\[line-height\:normal\] input, .stagecraft-presentation .\[\&_input\]\:\[line-height\:normal\] input {
     line-height: normal;
   }
-.stagecraft-editor .\[\&_input\:focus-visible\]\:outline-none\! input:focus-visible, .stagecraft-presentation .\[\&_input\:focus-visible\]\:outline-none\! input:focus-visible {
-    --tw-outline-style: none !important;
-    outline-style: none !important;
-  }
 .stagecraft-editor .\[\&_svg\]\:pointer-events-none svg, .stagecraft-presentation .\[\&_svg\]\:pointer-events-none svg {
     pointer-events: none;
   }

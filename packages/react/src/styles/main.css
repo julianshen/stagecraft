@@ -423,6 +423,8 @@
    status bar (canvas bottom)
    ============================================================ */
 
+/* Counterpart to the global :is(..., input, textarea):focus-visible rule (0,3,1); C6 deletes both together. */
+.stagecraft-editor .input-group :is(input, textarea):focus-visible { outline: none; }
 /* The palette's search row shows the ring; the input inside it must not draw a second one (C6). */
 .stagecraft-editor .palette-search input:focus-visible { outline: none; }
 

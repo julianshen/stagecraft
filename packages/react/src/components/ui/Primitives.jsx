@@ -83,7 +83,7 @@ export const inputGroupClass = [
   'input-group flex items-center h-[var(--ctrl-h)] rounded-md bg-background border border-border px-1.5 gap-1',
   'focus-within:border-primary focus-within:bg-card focus-within:outline-2 focus-within:outline-solid focus-within:outline-primary focus-within:outline-offset-1',
   '[&_.ico]:text-[var(--ink-4)] [&_.ico]:text-[11px] [&_.ico]:[line-height:normal] [&_.ico]:font-mono',
-  '[&_input]:flex-1 [&_input]:h-full [&_input]:text-[12px] [&_input]:[line-height:normal] [&_input]:font-mono [&_input]:min-w-0 [&_input]:w-full [&_input:focus-visible]:outline-none!',
+  '[&_input]:flex-1 [&_input]:h-full [&_input]:text-[12px] [&_input]:[line-height:normal] [&_input]:font-mono [&_input]:min-w-0 [&_input]:w-full',
   '[&_.unit]:text-[var(--ink-4)] [&_.unit]:font-mono [&_.unit]:text-[10.5px] [&_.unit]:[line-height:normal]',
 ].join(' ');
 
