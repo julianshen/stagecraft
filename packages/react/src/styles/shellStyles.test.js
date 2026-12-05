@@ -201,7 +201,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
     // component below. The remaining chrome still takes --ctrl-h-lg from main.css.
     expect(readFileSync('packages/react/src/components/editor/inspector/InspectorBody.jsx', 'utf8')).toContain('border-b-2');
-    expect(readFileSync('apps/playground/src/components/views/SettingsView.jsx', 'utf8')).toContain('h-[var(--ctrl-h-lg)]');
     expectBody('.stagecraft-editor .pane-header', 'var(--ctrl-h-lg)');
     const paneSection = mainBlocks.find(b => b.selector === '.stagecraft-editor .pane-section');
     expect(paneSection.body).toContain('padding-block');

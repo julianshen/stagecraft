@@ -57,21 +57,17 @@ const SETTINGS_NAV = [
 ];
 
 // ---- reusable settings primitives ----
-const SCROLL_CLS = 'settings-scroll max-w-[760px] mx-auto px-10 pt-9 pb-20';
-const SET_ROW_CLS = 'set-row flex items-center justify-between py-2.5 gap-6 border-0 border-t border-dashed border-border first:border-t-0';
-const RANGE_CLS = [
-  'range appearance-none w-full h-1 rounded-[2px] bg-secondary outline-none',
-  '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-[15px] [&::-webkit-slider-thumb]:h-[15px]',
-  '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:cursor-pointer',
-  '[&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-card [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_var(--sc-primary)]',
-  '[&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:rounded-full',
-  '[&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-card',
-].join(' ');
-const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground outline-none transition-colors focus-ring-inset';
+const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
+const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
+const RANGE_CLS = 'range appearance-none w-full h-1 rounded-[2px] bg-secondary outline-none range-thumb';
+const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
+const SELECT_CONTROL_CLS = 'appearance-none bg-transparent border-0 [font:inherit] text-[12px] text-foreground cursor-pointer focus-ring';
+const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
+const PARAM_HINT_CLS = 'text-[11px] text-muted-foreground mt-1.5 font-mono';
 
 function SettingsHeader({ title, sub }) {
   return (
-    <div className="settings-hd mb-7">
+    <div className="mb-7">
       <h1 className="text-[24px] font-semibold tracking-[-0.02em] m-0 mb-1.5">{title}</h1>
       <p className="text-[13.5px] text-muted-foreground m-0 leading-[1.5] max-w-[560px]">{sub}</p>
     </div>
@@ -80,25 +76,37 @@ function SettingsHeader({ title, sub }) {
 
 function Section({ label, desc, children }) {
   return (
-    <section className="set-section grid grid-cols-1 py-[22px] border-0 border-t border-border">
-      <div className="set-section-head mb-4">
+    <section className="grid grid-cols-1 py-[22px] border-0 border-t border-border">
+      <div className="mb-4">
         <h3 className="text-[13px] font-semibold m-0 mb-[3px] tracking-[-0.01em]">{label}</h3>
         {desc && <p className="text-[12px] text-muted-foreground m-0 leading-[1.45] max-w-[560px]">{desc}</p>}
       </div>
-      <div className="set-section-body">{children}</div>
+      <div>{children}</div>
     </section>
   );
 }
 
-function ParamSlider({ label, value, min, max, step, onChange, hint }) {
+function SetRow({ title, sub, children }) {
   return (
-    <div className="param-cell">
-      <div className="param-head flex items-center justify-between text-[12px] font-medium mb-2">
+    <div className={`set-row flex items-center justify-between py-2.5 gap-6 ${DASHED_DIVIDER_CLS}`}>
+      <div>
+        <div className="text-[12.5px] font-medium">{title}</div>
+        {sub && <div className="text-[11.5px] text-muted-foreground mt-0.5">{sub}</div>}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function ParamSlider({ label, value, min, max, step, onChange, hint, format = v => Number(v).toFixed(2) }) {
+  return (
+    <div>
+      <div className={PARAM_HEAD_CLS}>
         <span>{label}</span>
-        <span className="param-val font-mono text-[11.5px] text-primary">{Number(value).toFixed(2)}</span>
+        <span className="font-mono text-[11.5px] text-primary">{format(value)}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(+e.target.value)} className={RANGE_CLS}/>
-      <div className="param-hint text-[11px] text-muted-foreground mt-1.5 font-mono">{hint}</div>
+      <div className={PARAM_HINT_CLS}>{hint}</div>
     </div>
   );
 }
@@ -108,13 +116,13 @@ function ToggleRow({ title, sub, on, onChange, disabled = false, tag = null }) {
   const toggle = () => { if (disabled) return; const next = !v; setV(next); onChange?.(next); };
   return (
     <div
-      className={`toggle-row${disabled ? ' is-soon' : ''} flex items-center justify-between py-[11px] gap-5 cursor-pointer border-0 border-t border-dashed border-border first:border-t-0`}
+      className={`toggle-row${disabled ? ' is-soon' : ''} flex items-center justify-between py-[11px] gap-5 cursor-pointer ${DASHED_DIVIDER_CLS}`}
       onClick={toggle}
       aria-disabled={disabled || undefined}
     >
-      <div className="toggle-meta">
-        <div className="toggle-t text-[12.5px] font-medium">{title}{tag}</div>
-        <div className="toggle-s text-[11.5px] text-muted-foreground mt-0.5">{sub}</div>
+      <div>
+        <div className="text-[12.5px] font-medium">{title}{tag}</div>
+        <div className="text-[11.5px] text-muted-foreground mt-0.5">{sub}</div>
       </div>
       <div className={`switch${v ? ' on bg-primary' : ' bg-input'} w-9 h-[21px] rounded-[11px] relative shrink-0 transition-[background-color] duration-150`}>
         <div className={`knob${v ? ' left-[17px]' : ' left-0.5'} absolute top-0.5 w-[17px] h-[17px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[left] duration-150`}/>
@@ -214,15 +222,15 @@ function AISettings() {
             return (
               <button
                 key={p.id}
-                className={`provider-card focus-ring-inset flex items-center gap-2.5 p-3 border rounded-[var(--sc-radius-lg)] text-left relative transition-[border-color,background-color] duration-[120ms] ease-[ease] ${active ? 'active border-primary bg-accent-wash' : 'border-border bg-card hover:border-input'}`}
+                className={`provider-card focus-ring-inset flex items-center gap-2.5 p-3 border rounded-lg text-left relative chrome-transition ${active ? 'active border-primary bg-accent-wash' : 'border-border bg-card hover:border-input'}`}
                 onClick={() => pickProvider(p.id)}
               >
-                <div className={`provider-mark w-[34px] h-[34px] shrink-0 rounded-[var(--sc-radius-lg)] grid place-items-center font-mono text-[14px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}>{p.mark}</div>
-                <div className="provider-meta">
-                  <div className="provider-name text-[12.5px] font-semibold">{p.name}</div>
-                  <div className="provider-hint text-[11px] text-muted-foreground mt-px">{p.hint}</div>
+                <div className={`w-[34px] h-[34px] shrink-0 rounded-lg grid place-items-center font-mono text-[14px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}>{p.mark}</div>
+                <div>
+                  <div className="text-[12.5px] font-semibold">{p.name}</div>
+                  <div className="text-[11px] text-muted-foreground mt-px">{p.hint}</div>
                 </div>
-                {active && <div className="provider-check absolute top-2 right-2 size-4 rounded-full bg-primary text-primary-foreground grid place-items-center"><Icon name="check" size={12}/></div>}
+                {active && <div className="absolute top-2 right-2 size-4 rounded-full bg-primary text-primary-foreground grid place-items-center"><Icon name="check" size={12}/></div>}
               </button>
             );
           })}
@@ -231,12 +239,8 @@ function AISettings() {
 
       <Section label="Connection" desc={`Endpoint · ${prov?.endpoint}`}>
         {prov?.needsKey && (
-          <div className={SET_ROW_CLS}>
-            <div className="set-row-label">
-              <div className="srl-title text-[12.5px] font-medium">API key</div>
-              <div className="srl-sub text-[11.5px] text-muted-foreground mt-0.5">Stored locally in your browser, never sent to Stagecraft servers.</div>
-            </div>
-            <div className="set-row-control" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <SetRow title="API key" sub="Stored locally in your browser, never sent to Stagecraft servers.">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div className="input-group" style={{ width: 280 }}>
                 <span className="ico"><Icon name="key" size={12}/></span>
                 <input
@@ -252,15 +256,11 @@ function AISettings() {
               </div>
               {testButton}
             </div>
-          </div>
+          </SetRow>
         )}
         {prov?.hasBaseUrl && (
-          <div className={SET_ROW_CLS}>
-            <div className="set-row-label">
-              <div className="srl-title text-[12.5px] font-medium">Base URL</div>
-              <div className="srl-sub text-[11.5px] text-muted-foreground mt-0.5">{prov?.needsKey ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}</div>
-            </div>
-            <div className="set-row-control" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <SetRow title="Base URL" sub={prov?.needsKey ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div className="input-group" style={{ width: 280 }}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
@@ -273,32 +273,32 @@ function AISettings() {
               {/* Keyed providers (Custom) already have the button on the key row. */}
               {!prov?.needsKey && testButton}
             </div>
-          </div>
+          </SetRow>
         )}
         {/* Always mounted so the role="status" live region announces changes. */}
         <div role="status" style={{ padding: test.error ? '8px 0 0' : 0, fontSize: 12, color: 'var(--warn)' }}>{test.error || ''}</div>
       </Section>
 
       <Section label="Default model" desc="Used unless a task below overrides it.">
-        <div className="model-list border border-border rounded-[var(--sc-radius-lg)] overflow-hidden">
+        <div className="model-list border border-border rounded-lg overflow-hidden">
           {models.map(m => {
             const active = model === m.id;
             return (
               <button
                 key={m.id}
-                className={`model-row focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'active bg-accent-wash' : 'bg-card hover:bg-muted'}`}
+                className={`focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
                 onClick={() => save({ model: m.id })}
               >
-                <div className={`model-radio w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
+                <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
                   {active && <span className="absolute inset-[3px] rounded-full bg-primary"/>}
                 </div>
-                <div className="model-name text-[12.5px] font-[550]">{m.name}</div>
-                <span className="model-tier font-mono text-[9.5px] px-[7px] py-0.5 rounded-[var(--sc-radius-sm)] bg-secondary text-secondary-foreground tracking-[0.03em]">{m.tier}</span>
-                <span className="model-ctx font-mono text-[11px] text-muted-foreground">{m.ctx} ctx</span>
-                <span className="model-speed flex gap-0.5 items-center" title="Relative speed">
-                  {Array.from({ length: 5 }).map((_, i) => <span key={i} className={`spd w-1 h-2.5 rounded-[1px] ${i < m.speed ? 'on bg-primary' : 'bg-input'}`}/>)}
+                <div className="text-[12.5px] font-[550]">{m.name}</div>
+                <span className="font-mono text-[9.5px] px-[7px] py-0.5 rounded-sm bg-secondary text-secondary-foreground tracking-[0.03em]">{m.tier}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{m.ctx} ctx</span>
+                <span className="flex gap-0.5 items-center" title="Relative speed">
+                  {Array.from({ length: 5 }).map((_, i) => <span key={i} className={`w-1 h-2.5 rounded-[1px] ${i < m.speed ? 'bg-primary' : 'bg-input'}`}/>)}
                 </span>
-                <span className="model-cost font-mono text-[11px] text-muted-foreground min-w-7 text-right">{m.cost}</span>
+                <span className="font-mono text-[11px] text-muted-foreground min-w-7 text-right">{m.cost}</span>
               </button>
             );
           })}
@@ -310,40 +310,32 @@ function AISettings() {
           <ParamSlider label="Temperature" value={temp} min={0} max={1} step={0.05} onChange={v => save({ temperature: v })}
             hint={topP !== 1 ? 'Overridden by Top-p' : temp <= 0.3 ? 'Precise' : temp >= 0.8 ? 'Creative' : 'Balanced'}/>
           <ParamSlider label="Top-p" value={topP} min={0} max={1} step={0.05} onChange={v => save({ topP: v === 1 ? undefined : v })} hint="Nucleus"/>
-          <div className="param-cell">
-            <div className="param-head flex items-center justify-between text-[12px] font-medium mb-2">
-              <span>Max tokens</span>
-              <span className="param-val font-mono text-[11.5px] text-primary">{maxTok}</span>
-            </div>
-            <input type="range" min="512" max="16384" step="512" value={maxTok}
-              onChange={e => save({ maxTokens: +e.target.value })}
-              className={RANGE_CLS}/>
-            <div className="param-hint text-[11px] text-muted-foreground mt-1.5 font-mono">Per response ceiling</div>
-          </div>
-          <div className="param-cell">
-            <div className="param-head flex items-center justify-between text-[12px] font-medium mb-2"><span>Streaming</span></div>
+          <ParamSlider label="Max tokens" value={maxTok} min={512} max={16384} step={512} onChange={v => save({ maxTokens: v })}
+            hint="Per response ceiling" format={v => v}/>
+          <div>
+            <div className={PARAM_HEAD_CLS}><span>Streaming</span></div>
             <Seg value="on" onChange={() => {}} options={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]}/>
-            <div className="param-hint text-[11px] text-muted-foreground mt-1.5 font-mono">Token-by-token rendering</div>
+            <div className={PARAM_HINT_CLS}>Token-by-token rendering</div>
           </div>
         </div>
       </Section>
 
       <Section label="Task routing" desc="Send each Co-pilot job to the model that fits it best.">
-        <div className="routing-list flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           {[
             { id: 'generate', icon: 'magic',     t: 'Generate slides',   d: 'Full deck & layout synthesis' },
             { id: 'rewrite',  icon: 'text',      t: 'Rewrite & shorten', d: 'Tighten copy, adjust tone' },
             { id: 'notes',    icon: 'document',  t: 'Speaker notes',     d: 'Per-slide talk track' },
             { id: 'data',     icon: 'chart-bar', t: 'Data → chart',      d: 'Turn a dataset into a visual' },
           ].map(task => (
-            <div key={task.id} className="routing-row grid grid-cols-[36px_1fr_220px] items-center gap-3 px-3 py-2.5 border border-border rounded-[var(--sc-radius)] bg-card">
-              <div className="routing-ic w-9 h-9 rounded-[var(--sc-radius-lg)] bg-secondary text-secondary-foreground grid place-items-center"><Icon name={task.icon} size={14}/></div>
-              <div className="routing-meta">
-                <div className="routing-t text-[12.5px] font-[550]">{task.t}</div>
-                <div className="routing-d text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
+            <div key={task.id} className="grid grid-cols-[36px_1fr_220px] items-center gap-3 px-3 py-2.5 border border-border rounded-md bg-card">
+              <div className="w-9 h-9 rounded-lg bg-secondary text-secondary-foreground grid place-items-center"><Icon name={task.icon} size={14}/></div>
+              <div>
+                <div className="text-[12.5px] font-[550]">{task.t}</div>
+                <div className="text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
               </div>
               <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-border bg-background`}>
-                <select className="w-full pr-[18px]" value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
+                <select className={`${SELECT_CONTROL_CLS} w-full pr-[18px]`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
                 <Icon name="chevron-down" size={11} className="chev"/>
@@ -360,7 +352,7 @@ function AISettings() {
         <ToggleRow title="Log prompts locally" sub="Keep a 30-day history for debugging." on/>
       </Section>
 
-      <div className="settings-footer-actions flex items-center gap-2 mt-7 pt-[18px] border-t border-border">
+      <div className="flex items-center gap-2 mt-7 pt-[18px] border-t border-border">
         <span className="font-mono text-[11px] text-muted-foreground">Changes save automatically</span>
         <div style={{ flex: 1 }}/>
         <Button variant="ghost" onClick={() => save({ provider: 'anthropic', model: 'claude-sonnet-4', temperature: 0.6, maxTokens: 4096, apiKey: '', baseUrl: undefined, topP: undefined })}>Reset to defaults</Button>
@@ -419,27 +411,21 @@ function GeneralSettings() {
     <div className={SCROLL_CLS}>
       <SettingsHeader title="General" sub="Deck defaults and editing behavior."/>
       <Section label="Defaults">
-        <div className={SET_ROW_CLS}>
-          <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Default slide size <SoonTag/></div></div>
-          <div className="set-row-control">
-            <Seg value="16:9" disabled onChange={() => {}} options={[{ v: '16:9', l: '16:9' }, { v: '4:3', l: '4:3' }, { v: '1:1', l: '1:1' }]}/>
+        <SetRow title={<>Default slide size <SoonTag/></>}>
+          <Seg value="16:9" disabled onChange={() => {}} options={[{ v: '16:9', l: '16:9' }, { v: '4:3', l: '4:3' }, { v: '1:1', l: '1:1' }]}/>
+        </SetRow>
+        <SetRow title={<>Language <SoonTag/></>}>
+          <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input opacity-45`}>
+            <select className={`${SELECT_CONTROL_CLS} pr-1`} value="en-US" disabled onChange={() => {}}>
+              <option value="en-US">en-US</option>
+              <option value="en-GB">en-GB</option>
+              <option value="fr-FR">fr-FR</option>
+              <option value="de-DE">de-DE</option>
+              <option value="ja-JP">ja-JP</option>
+            </select>
+            <Icon name="chevron-down" size={11} className="chev"/>
           </div>
-        </div>
-        <div className={SET_ROW_CLS}>
-          <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Language <SoonTag/></div></div>
-          <div className="set-row-control">
-            <div className={`${SELECT_CLS} is-soon h-[var(--sc-control-h)] border-input opacity-45`}>
-              <select className="pr-1" value="en-US" disabled onChange={() => {}}>
-                <option value="en-US">en-US</option>
-                <option value="en-GB">en-GB</option>
-                <option value="fr-FR">fr-FR</option>
-                <option value="de-DE">de-DE</option>
-                <option value="ja-JP">ja-JP</option>
-              </select>
-              <Icon name="chevron-down" size={11} className="chev"/>
-            </div>
-          </div>
-        </div>
+        </SetRow>
       </Section>
       <Section label="Editing">
         <ToggleRow title="Autosave" sub="Changes save continuously — always on." on disabled tag={<SoonTag label="Always on"/>}/>
@@ -448,24 +434,18 @@ function GeneralSettings() {
         <ToggleRow title="Spell check" sub="Underline misspellings while typing." disabled tag={<SoonTag/>}/>
       </Section>
       <Section label="Presenting">
-        <div className={SET_ROW_CLS}>
-          <div className="set-row-label">
-            <div className="srl-title text-[12.5px] font-medium">Talk target</div>
-            <div className="srl-sub text-[11.5px] text-muted-foreground mt-0.5">Shown next to the presenter clock, which turns amber once it's passed. Leave empty for none.</div>
+        <SetRow title="Talk target" sub="Shown next to the presenter clock, which turns amber once it's passed. Leave empty for none.">
+          <div className="input-group" style={{ width: 120 }}>
+            <input
+              type="number" min={0} max={MAX_PRESENT_TARGET} step={1}
+              aria-label="Talk target (minutes)"
+              placeholder="None"
+              value={settings.presentTarget || ''}
+              onChange={e => save({ presentTarget: toTargetMinutes(e.target.value) })}
+            />
+            <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>min</span>
           </div>
-          <div className="set-row-control">
-            <div className="input-group" style={{ width: 120 }}>
-              <input
-                type="number" min={0} max={MAX_PRESENT_TARGET} step={1}
-                aria-label="Talk target (minutes)"
-                placeholder="None"
-                value={settings.presentTarget || ''}
-                onChange={e => save({ presentTarget: toTargetMinutes(e.target.value) })}
-              />
-              <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>min</span>
-            </div>
-          </div>
-        </div>
+        </SetRow>
       </Section>
     </div>
   );
@@ -486,26 +466,20 @@ function ExportSettings() {
     <div className={SCROLL_CLS}>
       <SettingsHeader title="Export defaults" sub="Preselected options in the export dialog."/>
       <Section label="Format">
-        <div className={SET_ROW_CLS}>
-          <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Default format</div></div>
-          <div className="set-row-control">
-            <div className={`${SELECT_CLS} h-[var(--sc-control-h)] border-input`}>
-              <select className="pr-1" aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
-                <option value="pptx">PowerPoint (.pptx)</option>
-                <option value="pdf">PDF</option>
-                <option value="key" disabled>Keynote (.key) — soon</option>
-                <option value="png" disabled>PNG sequence — soon</option>
-              </select>
-              <Icon name="chevron-down" size={11} className="chev"/>
-            </div>
+        <SetRow title="Default format">
+          <div className={`${SELECT_CLS} h-[var(--sc-control-h)] border-input`}>
+            <select className={`${SELECT_CONTROL_CLS} pr-1`} aria-label="Default format" value={settings.format} onChange={e => save({ format: e.target.value })}>
+              <option value="pptx">PowerPoint (.pptx)</option>
+              <option value="pdf">PDF</option>
+              <option value="key" disabled>Keynote (.key) — soon</option>
+              <option value="png" disabled>PNG sequence — soon</option>
+            </select>
+            <Icon name="chevron-down" size={11} className="chev"/>
           </div>
-        </div>
-        <div className={SET_ROW_CLS}>
-          <div className="set-row-label"><div className="srl-title text-[12.5px] font-medium">Quality <SoonTag/></div></div>
-          <div className="set-row-control">
-            <Seg value="high" disabled onChange={() => {}} options={[{ v: 'std', l: 'Standard' }, { v: 'high', l: 'High' }, { v: 'max', l: 'Max' }]}/>
-          </div>
-        </div>
+        </SetRow>
+        <SetRow title={<>Quality <SoonTag/></>}>
+          <Seg value="high" disabled onChange={() => {}} options={[{ v: 'std', l: 'Standard' }, { v: 'high', l: 'High' }, { v: 'max', l: 'Max' }]}/>
+        </SetRow>
       </Section>
       <Section label="Include">
         <ToggleRow title="Speaker notes" sub="Attach notes to each slide (PowerPoint)." on={settings.includeNotes} onChange={v => save({ includeNotes: v })}/>
@@ -543,13 +517,13 @@ export default function SettingsView({ tw, setTw }) {
   return (
     <div className="settings grid grid-cols-[232px_1fr] h-full min-h-0 bg-background">
       <aside className="settings-nav border-r border-border bg-muted flex flex-col px-2.5 py-3.5 gap-0.5">
-        <div className="settings-nav-title font-mono text-[10px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5">Settings</div>
+        <div className="font-mono text-[10px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5">Settings</div>
         {SETTINGS_NAV.map(n => {
           const active = section === n.id;
           return (
             <button
               key={n.id}
-              className={`settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-[var(--sc-radius)] text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
+              className={`settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
               onClick={() => setSection(n.id)}
             >
               <Icon name={n.icon} size={14}/> <span>{n.label}</span>
@@ -557,11 +531,11 @@ export default function SettingsView({ tw, setTw }) {
           );
         })}
         <div style={{ flex: 1 }}/>
-        <div className="settings-nav-foot p-2.5 text-muted-foreground border-t border-border">
+        <div className="p-2.5 text-muted-foreground border-t border-border">
           <span className="font-mono text-[10px]">Stagecraft 2.4.0</span>
         </div>
       </aside>
-      <main className="settings-main overflow-y-auto min-h-0">
+      <main className="overflow-y-auto min-h-0">
         {section === 'ai'         && <AISettings/>}
         {section === 'appearance' && <AppearanceSettings tw={tw} setTw={setTw}/>}
         {section === 'general'    && <GeneralSettings/>}

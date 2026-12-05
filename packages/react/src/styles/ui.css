@@ -314,9 +314,6 @@
 .stagecraft-editor .h-\[calc\(var\(--sc-control-h\)\+6px\)\], .stagecraft-presentation .h-\[calc\(var\(--sc-control-h\)\+6px\)\] {
     height: calc(var(--sc-control-h) + 6px);
   }
-.stagecraft-editor .h-\[var\(--ctrl-h-lg\)\], .stagecraft-presentation .h-\[var\(--ctrl-h-lg\)\] {
-    height: var(--ctrl-h-lg);
-  }
 .stagecraft-editor .h-\[var\(--sc-control-h\)\], .stagecraft-presentation .h-\[var\(--sc-control-h\)\] {
     height: var(--sc-control-h);
   }
@@ -1371,6 +1368,24 @@
 .stagecraft-editor .aspect-video {
     aspect-ratio: var(--aspect-video);
   }
+.stagecraft-editor .range-thumb::-webkit-slider-thumb {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
+    box-shadow: 0 0 0 1px var(--sc-primary);
+  }
+.stagecraft-editor .range-thumb::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background-color: var(--sc-primary);
+    cursor: pointer;
+    border: 2px solid var(--sc-card);
+  }
 .stagecraft-editor .size-1\.5 {
     width: calc(var(--spacing) * 1.5);
     height: calc(var(--spacing) * 1.5);
@@ -1402,6 +1417,9 @@
   }
 .stagecraft-editor .h-\[calc\(var\(--topbar-h\)-1px\)\] {
     height: calc(var(--topbar-h) - 1px);
+  }
+.stagecraft-editor .h-\[var\(--ctrl-h-lg\)\] {
+    height: var(--ctrl-h-lg);
   }
 .stagecraft-editor .h-\[var\(--topbar-h\)\] {
     height: var(--topbar-h);
@@ -1505,15 +1523,6 @@
   }
 .stagecraft-editor .rounded-\[11px\] {
     border-radius: 11px;
-  }
-.stagecraft-editor .rounded-\[var\(--sc-radius\)\] {
-    border-radius: var(--sc-radius);
-  }
-.stagecraft-editor .rounded-\[var\(--sc-radius-lg\)\] {
-    border-radius: var(--sc-radius-lg);
-  }
-.stagecraft-editor .rounded-\[var\(--sc-radius-sm\)\] {
-    border-radius: var(--sc-radius-sm);
   }
 .stagecraft-editor .border-\[1\.5px\] {
     border-style: var(--tw-border-style);
@@ -1675,11 +1684,6 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
-.stagecraft-editor .transition-\[border-color\,background-color\] {
-    transition-property: border-color,background-color;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
 .stagecraft-editor .transition-\[left\] {
     transition-property: left;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -1689,13 +1693,8 @@
     --tw-duration: 150ms;
     transition-duration: 150ms;
   }
-.stagecraft-editor .duration-\[120ms\] {
-    --tw-duration: 120ms;
-    transition-duration: 120ms;
-  }
-.stagecraft-editor .ease-\[ease\] {
-    --tw-ease: ease;
-    transition-timing-function: ease;
+.stagecraft-editor .\[font\:inherit\] {
+    font: inherit;
   }
 .stagecraft-editor .first\:border-t-0:first-child {
     border-top-style: var(--tw-border-style);
@@ -1722,62 +1721,7 @@
     --tw-outline-style: none;
     outline-style: none;
   }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:h-\[15px\]::-moz-range-thumb {
-    height: 15px;
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:w-\[15px\]::-moz-range-thumb {
-    width: 15px;
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:cursor-pointer::-moz-range-thumb {
-    cursor: pointer;
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:rounded-full::-moz-range-thumb {
-    border-radius: calc(infinity * 1px);
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:border-2::-moz-range-thumb {
-    border-style: var(--tw-border-style);
-    border-width: 2px;
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:border-card::-moz-range-thumb {
-    border-color: var(--sc-card);
-  }
-.stagecraft-editor .\[\&\:\:-moz-range-thumb\]\:bg-primary::-moz-range-thumb {
-    background-color: var(--sc-primary);
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:h-\[15px\]::-webkit-slider-thumb {
-    height: 15px;
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:w-\[15px\]::-webkit-slider-thumb {
-    width: 15px;
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:cursor-pointer::-webkit-slider-thumb {
-    cursor: pointer;
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:appearance-none::-webkit-slider-thumb {
-    appearance: none;
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:rounded-full::-webkit-slider-thumb {
-    border-radius: calc(infinity * 1px);
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:border-2::-webkit-slider-thumb {
-    border-style: var(--tw-border-style);
-    border-width: 2px;
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:border-card::-webkit-slider-thumb {
-    border-color: var(--sc-card);
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:bg-primary::-webkit-slider-thumb {
-    background-color: var(--sc-primary);
-  }
-.stagecraft-editor .\[\&\:\:-webkit-slider-thumb\]\:shadow-\[0_0_0_1px_var\(--sc-primary\)\]::-webkit-slider-thumb {
-    --tw-shadow: 0 0 0 1px var(--tw-shadow-color, var(--sc-primary));
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
 @property --tw-duration {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-ease {
   syntax: "*";
   inherits: false;
 }
@@ -1820,6 +1764,5 @@
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
       --tw-duration: initial;
-      --tw-ease: initial;
     }
   }
