@@ -1946,6 +1946,11 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
+.stagecraft-editor .transition-\[border-color\] {
+    transition-property: border-color;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
 .stagecraft-editor .transition-\[left\] {
     transition-property: left;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -1954,6 +1959,14 @@
 .stagecraft-editor .duration-150 {
     --tw-duration: 150ms;
     transition-duration: 150ms;
+  }
+.stagecraft-editor .duration-\[\.12s\] {
+    --tw-duration: .12s;
+    transition-duration: .12s;
+  }
+.stagecraft-editor .ease-\[ease\] {
+    --tw-ease: ease;
+    transition-timing-function: ease;
   }
 .stagecraft-editor .outline-solid {
     --tw-outline-style: solid;
@@ -2013,6 +2026,10 @@
   syntax: "*";
   inherits: false;
 }
+@property --tw-ease {
+  syntax: "*";
+  inherits: false;
+}
 @property --tw-content {
   syntax: "*";
   initial-value: "";
@@ -2058,6 +2075,7 @@
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
       --tw-duration: initial;
+      --tw-ease: initial;
       --tw-content: "";
     }
   }

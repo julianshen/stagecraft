@@ -113,7 +113,7 @@ export default function ExportModal({ onClose, deck }) {
                   aria-checked={on}
                   tabIndex={on ? 0 : -1}
                   className={cn(
-                    'export-opt mb-2.5 box-border grid grid-cols-[40px_1fr_auto] items-center gap-3.5 rounded-md border p-3.5 chrome-transition focus-ring',
+                    'export-opt mb-2.5 box-border grid grid-cols-[40px_1fr_auto] items-center gap-3.5 rounded-md border p-3.5 transition-[border-color] duration-[.12s] ease-[ease] focus-ring',
                     on ? 'selected border-primary bg-accent-wash' : 'border-border',
                     o.soon ? 'is-soon cursor-default' : 'cursor-pointer',
                     !o.soon && !on && 'hover:border-input',

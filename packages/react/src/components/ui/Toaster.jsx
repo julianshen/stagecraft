@@ -17,7 +17,7 @@ export default function Toaster({ toasts = [], onDismiss }) {
       {toasts.map((t) => (
         <div key={t.id} className={`toast toast-${t.tone || 'info'} pointer-events-auto box-border flex items-start gap-2.5 rounded-md border border-border border-l-3 bg-muted px-3 py-2.5 text-[13px] leading-[1.4] text-foreground shadow-md ${toneBorder[t.tone] ?? 'border-l-primary'}`}>
           <span className="toast-msg min-w-0 flex-1">{t.message}</span>
-          <button type="button" className="control-reset -mt-0.5 -mr-1 grid size-5 flex-none cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-ring" aria-label="Dismiss" onClick={() => onDismiss?.(t.id)}>
+          <button type="button" className="control-reset -mt-0.5 -mr-1 grid size-5 flex-none cursor-pointer place-items-center rounded-sm p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-ring" aria-label="Dismiss" onClick={() => onDismiss?.(t.id)}>
             <Icon name="x" />
           </button>
         </div>

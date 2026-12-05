@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
@@ -67,6 +67,11 @@ describe('C5 chrome', () => {
     const grid = editor.querySelector('.tmpl-grid');
     expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(3);
     expect(getComputedStyle(grid).columnGap).toBe('14px');
+
+    const basic = screen.getByRole('button', { name: 'Basic', exact: true });
+    await act(async () => { await userEvent.click(basic); });
+    expect(getComputedStyle(basic).backgroundColor).toBe(tokenColor(basic, '--ink'));
+    expect(getComputedStyle(basic).color).toBe(tokenColor(basic, '--bg'));
   });
 
   it('preserves export options and separates disabled hover from enabled hover', async () => {
@@ -91,6 +96,9 @@ describe('C5 chrome', () => {
     expectAccentRing(selected);
     const exportStyle = expectControlStyle(selected, '13px');
     expect(exportStyle.padding).toBe('14px');
+    expect(exportStyle.transitionProperty).toBe('border-color');
+    expect(exportStyle.transitionDuration).toBe('0.12s');
+    expect(exportStyle.transitionTimingFunction).toBe('ease');
     expect(exportStyle.borderTopWidth).toBe('1px');
     expect(selected.firstElementChild.getBoundingClientRect().width).toBe(40);
     // The percentage radius preserves the radio's antialiasing at fractional zoom.
@@ -136,6 +144,17 @@ describe('C5 chrome', () => {
     expect(getComputedStyle(list).paddingLeft).toBe('20px');
     const brief = screen.getByText('Overview');
     expect(getComputedStyle(brief).color).toBe(tokenColor(brief, '--ink-2'));
+  });
+
+  it('paints the AI draft error with the danger text token', async () => {
+    draftOutline.mockRejectedValue(new Error('Outline failed'));
+    mount(<AiDeckModal onClose={() => {}} onCreate={() => {}}/>);
+    await page.getByRole('textbox', { name: 'Deck topic' }).fill('Roadmap');
+    await page.getByRole('button', { name: 'Draft outline' }).click();
+    const alert = await screen.findByRole('alert');
+    expect(getComputedStyle(alert).color).toBe(tokenColor(alert, '--sc-destructive-text'));
+    alert.closest('.stagecraft-editor').style.setProperty('--danger-text', 'rgb(173, 31, 45)');
+    expect(getComputedStyle(alert).color).toBe(tokenColor(alert, '--danger-text'));
   });
 
   it.each(['light', 'dark'])('keeps runtime toast tone hooks and stripes, and focuses dismiss in %s', async theme => {
