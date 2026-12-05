@@ -758,13 +758,17 @@
 }
 
 @utility lib-chip {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  padding: 0;
   aspect-ratio: 4/3;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
   position: relative;
   overflow: hidden;
-  cursor: grab;
+  cursor: pointer;
   transition: border-color 0.12s;
   &:hover {
     border-color: var(--accent);

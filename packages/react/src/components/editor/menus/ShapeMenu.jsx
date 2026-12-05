@@ -30,7 +30,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
         <button
           // The ring stands on its own: main.css still covers `.iconbtn` as a backstop, but PR-8 deletes that
           // sheet and the utility has to survive it.
-          className={`control-reset iconbtn shape-trigger inline-flex items-center gap-1 focus-ring-inset${active ? ' active' : ''}`}
+          className={`control-reset iconbtn shape-trigger inline-flex items-center gap-1 focus-ring${active ? ' active' : ''}`}
           title="Shapes"
           aria-haspopup="menu"
           aria-expanded={open}

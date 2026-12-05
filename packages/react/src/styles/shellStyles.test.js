@@ -191,11 +191,11 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // and are verified at computed density heights in ui-c6a-chrome.browser.test.jsx.
     expect(readFileSync('packages/react/src/components/editor/inspector/InspectorBody.jsx', 'utf8')).toContain('border-b-2');
     const themeInline = readCss('packages/react/tailwind/theme-inline.css');
-    expect(themeInline).toContain('@utility pane-header');
-    expect(themeInline).toContain('var(--ctrl-h-lg)');
-    expect(themeInline).toContain('@utility pane-section');
-    expect(themeInline).toContain('padding-block: 10px');
-    expect(themeInline).toContain('padding-inline: 0');
+    const paneHeaderMatch = themeInline.match(/@utility pane-header\s*\{[\s\S]*?\n\}/);
+    expect(paneHeaderMatch?.[0]).toContain('var(--ctrl-h-lg)');
+    const paneSectionMatch = themeInline.match(/@utility pane-section\s*\{[\s\S]*?\n\}/);
+    expect(paneSectionMatch?.[0]).toContain('padding-block: 10px');
+    expect(paneSectionMatch?.[0]).toContain('padding-inline: 0');
   });
 
   it('maps presentation-scope.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {

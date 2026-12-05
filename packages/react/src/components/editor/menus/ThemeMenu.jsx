@@ -46,7 +46,7 @@ export default function ThemeMenu({ current, onPick }) {
             className={menuRowClass(current === option.id) + ' theme-opt'}
             onClick={() => { onPick && onPick(option.id); setOpen(false); }}
           >
-            <span className="theme-sw size-4 rounded-md" style={{ background: accentColor(option) }} />
+            <span className="theme-sw" style={{ background: accentColor(option) }} />
             <span className="theme-name">{option.label}</span>
             {current === option.id && <Icon name="check" size={13} className="ml-auto text-primary" />}
           </button>

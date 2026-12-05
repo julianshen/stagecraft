@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, screen } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
-import LayoutGrid from '../packages/react/src/components/editor/menus/LayoutGrid.jsx';
+import { LayoutGrid } from '../packages/react/src/components/editor/menus/LayoutGrid.jsx';
 import LayoutMenu from '../packages/react/src/components/editor/menus/LayoutMenu.jsx';
 import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.jsx';
 import ShapeMenu from '../packages/react/src/components/editor/menus/ShapeMenu.jsx';
@@ -18,6 +18,7 @@ let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
 afterEach(() => {
   cleanup();
+  legacySheet.textContent = '';
   legacySheet.textContent = mainCss;
 });
 
@@ -136,50 +137,58 @@ describe('C6a chrome', () => {
     await user.tab();
     const themeTrigger = document.activeElement;
     expect(themeTrigger.classList.contains('select')).toBe(true);
-    expect(getComputedStyle(themeTrigger).borderTopWidth).toBe('0px');
+    expect(getComputedStyle(themeTrigger).appearance).toBe('none');
+    expect(getComputedStyle(themeTrigger).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(themeTrigger).borderTopWidth).toBe('1px');
+    expect(getComputedStyle(themeTrigger).borderTopColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(themeTrigger).outlineStyle).toBe('solid');
     expect(getComputedStyle(themeTrigger).outlineWidth).toBe('2px');
     expect(getComputedStyle(themeTrigger).outlineOffset).toBe('-2px');
     expect(getComputedStyle(themeTrigger.querySelector('.tb-select-value')).fontWeight).toBe('550');
     expect(getComputedStyle(themeTrigger.querySelector('.chev')).color).toBe(tokenColor(themeTrigger, '--ink-3'));
 
-    // Shape trigger
+    // Shape trigger (outset 2px focus-ring matching pinned base)
     await user.tab();
     const shapeTrigger = document.activeElement;
     expect(shapeTrigger.classList.contains('shape-trigger')).toBe(true);
     expect(getComputedStyle(shapeTrigger).width).toBe('30px');
-    expect(getComputedStyle(shapeTrigger).outlineStyle).toBe('solid');
-    expect(getComputedStyle(shapeTrigger).outlineWidth).toBe('2px');
+    expectAccentRing(shapeTrigger);
 
     // SoonTag & IconButton soon
-    const soonBtn = screen.getByRole('button', { name: /Outline view/ });
+    const soonBtn = screen.getAllByRole('button', { name: /Outline view/ })[0];
     expect(soonBtn.classList.contains('is-soon')).toBe(true);
     expect(getComputedStyle(soonBtn).opacity).toBe('0.55');
     expect(getComputedStyle(soonBtn).cursor).toBe('default');
+    const soonBgBefore = getComputedStyle(soonBtn).backgroundColor;
+    await user.hover(soonBtn);
+    expect(getComputedStyle(soonBtn).backgroundColor).toBe(soonBgBefore);
     const soonTag = container.querySelector('.soon-tag');
     expect(getComputedStyle(soonTag).textTransform).toBe('uppercase');
 
-    // Thumbs + comments badge + thumb focus-visible
+    // Thumbs + comments badge + thumb focus-visible (tab from the section toggle directly before the first thumb)
     const activeThumb = container.querySelector('.thumb.active');
     expect(getComputedStyle(activeThumb).backgroundColor).toBe(tokenColor(activeThumb, '--accent-wash'));
     expect(getComputedStyle(activeThumb.querySelector('.thumb-num')).color).toBe(tokenColor(activeThumb, '--accent'));
     expect(container.querySelector('.thumb-comments')?.textContent).toBe('1');
-    const plusBtn = container.querySelector('.leftpane .pane-header button');
-    plusBtn.focus();
+    const focusables = [...container.querySelectorAll('button:not([disabled])')].filter(b => b.tabIndex >= 0);
+    focusables[focusables.indexOf(activeThumb) - 1].focus();
     await user.tab();
-    // Skip any header buttons to reach .thumb
-    for (let i = 0; i < 4 && !document.activeElement.classList.contains('thumb'); i += 1) {
-      await user.tab();
-    }
-    expect(document.activeElement.classList.contains('thumb')).toBe(true);
-    expectAccentRing(document.activeElement);
+    expect(document.activeElement).toBe(activeThumb);
+    expectAccentRing(activeThumb);
 
-    // LayoutGrid inside DesignPanel
+    // LayoutGrid inside DesignPanel (inset -2px focus-ring-inset)
     const layoutGrid = container.querySelector('.layout-grid');
     expect(getComputedStyle(layoutGrid).gridTemplateColumns.split(' ')).toHaveLength(3);
     expect(getComputedStyle(layoutGrid).gap).toBe('5px');
     const activeOpt = container.querySelector('.layout-opt.on');
     expect(getComputedStyle(activeOpt).color).toBe(tokenColor(activeOpt, '--accent'));
+    const tabButtons = container.querySelectorAll('.rightpane .pane-section button');
+    const firstOpt = container.querySelector('.rightpane .layout-opt');
+    firstOpt.focus();
+    expect(getComputedStyle(firstOpt).outlineStyle).toBe('solid');
+    expect(getComputedStyle(firstOpt).outlineWidth).toBe('2px');
+    expect(getComputedStyle(firstOpt).outlineOffset).toBe('-2px');
+    expect(tabButtons.length).toBeGreaterThan(0);
 
     // DesignPanel Select .chev stays --ink-4 (not overridden by .select .chev)
     const designChev = container.querySelector('.tokens-row .chev');
