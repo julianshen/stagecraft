@@ -14,6 +14,8 @@ import DesignPanel from '../packages/react/src/components/editor/inspector/Desig
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
 import NumberCell from '../packages/react/src/components/editor/inspector/NumberCell.jsx';
+import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
+import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
 afterEach(cleanup);
 
@@ -185,5 +187,67 @@ describe('inspector layout geometry (review V1/V2)', () => {
     await user.click(cell);
     expect(getComputedStyle(cell).borderTopColor).toBe(accentColor);
     expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
+  });
+
+  it('renders FormatToolbar .seg with flex, 1px border/padding, active shadow, and full toolbar width', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
+          Editable heading
+        </div>
+        <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+      </div>,
+    );
+    await user.click(container.querySelector('[data-fmt-key="title"]'));
+
+    const toolbar = container.querySelector('.format-toolbar');
+    expect(toolbar).toBeTruthy();
+    const seg = toolbar.querySelector('.seg');
+    expect(seg).toBeTruthy();
+    const segStyle = getComputedStyle(seg);
+    expect(segStyle.display).toBe('flex');
+    expect(segStyle.borderTopWidth).toBe('1px');
+    expect(segStyle.paddingTop).toBe('1px');
+    expect(getComputedStyle(seg.querySelector('button.active')).boxShadow).not.toBe('none');
+    expect(toolbar.getBoundingClientRect().width).toBeGreaterThanOrEqual(200);
+  });
+
+  it('paints focused TopBar Files search with panel fill, accent border, and 2px accent outline', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <TopBar
+          view="home"
+          setView={() => {}}
+          searchQuery=""
+          onSearchChange={() => {}}
+          theme="light"
+          onToggleTheme={() => {}}
+        />
+      </div>,
+    );
+    const root = container.querySelector('.stagecraft-editor');
+    const rootStyle = getComputedStyle(root);
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--panel)';
+    probe.style.borderColor = 'var(--accent)';
+    probe.style.borderStyle = 'solid';
+    root.append(probe);
+    const panelBg = getComputedStyle(probe).backgroundColor;
+    const accentColor = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+
+    const group = container.querySelector('.topbar-title .input-group');
+    const input = group.querySelector('input');
+    await user.click(input);
+
+    const style = getComputedStyle(group);
+    expect(style.backgroundColor).toBe(panelBg);
+    expect(style.borderTopColor).toBe(accentColor);
+    expect(style.outlineStyle).toBe('solid');
+    expect(style.outlineWidth).toBe('2px');
+    expect(style.outlineColor).toBe(accentColor);
+    expect(rootStyle.getPropertyValue('--panel').trim()).not.toBe('');
   });
 });
