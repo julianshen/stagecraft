@@ -89,9 +89,9 @@ export default function TweaksPanel({ state, setState }) {
           value={state.density}
           onChange={v => update({ density: v })}
           options={[
-            { v: 'compact', l: 'XS' },
-            { v: 'default', l: 'M' },
-            { v: 'cozy', l: 'L' },
+            { v: 'compact', l: 'XS', title: undefined },
+            { v: 'default', l: 'M', title: undefined },
+            { v: 'cozy', l: 'L', title: undefined },
           ]}
         />
       </div>

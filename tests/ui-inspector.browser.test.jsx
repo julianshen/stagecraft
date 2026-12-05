@@ -17,6 +17,8 @@ import NumberCell from '../packages/react/src/components/editor/inspector/Number
 import RoadmapLanesEditor from '../packages/react/src/components/editor/inspector/RoadmapLanesEditor.jsx';
 import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
+import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
+import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
 
 let legacySheet;
 beforeAll(() => {
@@ -322,5 +324,34 @@ describe('inspector layout geometry (review V1/V2)', () => {
     // 6. FormatToolbar button: single >=2px outset accent ring
     fmtBtn.focus();
     expectAccentRing(fmtBtn);
+  });
+
+  it('keeps Seg label fallback titles in Settings while omitting them on Tweaks Density (P3)', async () => {
+    const user = userEvent.setup();
+    const settingsRender = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <SettingsView
+          settings={{ provider: 'anthropic', model: 'claude-sonnet-4-6' }}
+          onSaveSettings={() => {}}
+          tw={TWEAK_DEFAULTS}
+          setTw={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+    await user.click(settingsRender.getByRole('button', { name: 'Appearance' }));
+    const settingsCompact = settingsRender.getByRole('button', { name: 'Compact' });
+    expect(settingsCompact.getAttribute('title')).toBe('Compact');
+    cleanup();
+
+    const tweaksRender = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <TweaksPanel state={TWEAK_DEFAULTS} setState={() => {}} />
+      </div>,
+    );
+    window.postMessage({ type: '__activate_edit_mode' }, '*');
+    const xsBtn = await tweaksRender.findByRole('button', { name: 'XS' });
+    expect(xsBtn.hasAttribute('title')).toBe(false);
+    expect(tweaksRender.getByRole('button', { name: '3-col' }).getAttribute('title')).toBe('Thumbs + inspector');
   });
 });
