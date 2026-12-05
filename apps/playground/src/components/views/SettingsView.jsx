@@ -230,7 +230,7 @@ function AISettings() {
                   <div className="text-[12.5px] font-semibold">{p.name}</div>
                   <div className="text-[11px] text-muted-foreground mt-px">{p.hint}</div>
                 </div>
-                {active && <div className="absolute top-2 right-2 size-4 rounded-full bg-primary text-primary-foreground grid place-items-center"><Icon name="check" size={12}/></div>}
+                {active && <div className="absolute top-[8px] right-[8px] size-[16px] rounded-[50%] bg-primary text-primary-foreground grid place-items-center"><Icon name="check" size={12}/></div>}
               </button>
             );
           })}
@@ -335,7 +335,7 @@ function AISettings() {
                 <div className="text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
               </div>
               <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-border bg-background`}>
-                <select className={`${SELECT_CONTROL_CLS} w-full pr-[18px]`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
+                <select className={`${SELECT_CONTROL_CLS} w-full pr-1`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
                 <Icon name="chevron-down" size={11} className="chev"/>

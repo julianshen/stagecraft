@@ -1302,17 +1302,17 @@
 .stagecraft-editor .top-0\.5 {
     top: calc(var(--spacing) * 0.5);
   }
-.stagecraft-editor .top-2 {
-    top: calc(var(--spacing) * 2);
-  }
 .stagecraft-editor .top-\[3px\] {
     top: 3px;
   }
-.stagecraft-editor .right-2 {
-    right: calc(var(--spacing) * 2);
+.stagecraft-editor .top-\[8px\] {
+    top: 8px;
   }
 .stagecraft-editor .right-\[3px\] {
     right: 3px;
+  }
+.stagecraft-editor .right-\[8px\] {
+    right: 8px;
   }
 .stagecraft-editor .left-0\.5 {
     left: calc(var(--spacing) * 0.5);
@@ -1394,6 +1394,10 @@
 .stagecraft-editor .size-\[5px\] {
     width: 5px;
     height: 5px;
+  }
+.stagecraft-editor .size-\[16px\] {
+    width: 16px;
+    height: 16px;
   }
 .stagecraft-editor .h-1 {
     height: var(--spacing);
@@ -1525,6 +1529,9 @@
 .stagecraft-editor .rounded-\[11px\] {
     border-radius: 11px;
   }
+.stagecraft-editor .rounded-\[50\%\] {
+    border-radius: 50%;
+  }
 .stagecraft-editor .border-\[1\.5px\] {
     border-style: var(--tw-border-style);
     border-width: 1.5px;
@@ -1587,9 +1594,6 @@
   }
 .stagecraft-editor .pr-2\.5 {
     padding-right: calc(var(--spacing) * 2.5);
-  }
-.stagecraft-editor .pr-\[18px\] {
-    padding-right: 18px;
   }
 .stagecraft-editor .pb-2\.5 {
     padding-bottom: calc(var(--spacing) * 2.5);
