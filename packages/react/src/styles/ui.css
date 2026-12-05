@@ -247,6 +247,9 @@
 .stagecraft-editor .-mb-px, .stagecraft-presentation .-mb-px {
     margin-bottom: -1px;
   }
+.stagecraft-editor .mb-1, .stagecraft-presentation .mb-1 {
+    margin-bottom: var(--spacing);
+  }
 .stagecraft-editor .ml-1, .stagecraft-presentation .ml-1 {
     margin-left: var(--spacing);
   }
@@ -274,6 +277,64 @@
 .stagecraft-editor .box-border, .stagecraft-presentation .box-border {
     box-sizing: border-box;
   }
+.stagecraft-editor .input-group, .stagecraft-presentation .input-group {
+    display: flex;
+    align-items: center;
+    height: var(--sc-control-h);
+    border-radius: var(--sc-radius);
+    background-color: var(--sc-background);
+    border: 1px solid var(--sc-border);
+    padding: 0 6px;
+    gap: 4px;
+    &:focus-within {
+      border-color: var(--sc-primary);
+      background-color: var(--sc-card);
+      outline: 2px solid var(--sc-primary);
+      outline-offset: 1px;
+    }
+    & .ico {
+      color: var(--ink-4);
+      font-size: 11px;
+      font-family: var(--sc-font-mono);
+    }
+    & input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      height: 100%;
+      font-family: var(--sc-font-mono);
+      font-size: 12px;
+      appearance: auto;
+    }
+    & .unit {
+      color: var(--ink-4);
+      font-family: var(--sc-font-mono);
+      font-size: 10.5px;
+    }
+  }
+.stagecraft-editor .seg, .stagecraft-presentation .seg {
+    display: flex;
+    background-color: var(--sc-background);
+    border: 1px solid var(--sc-border);
+    border-radius: var(--sc-radius);
+    padding: 1px;
+    height: var(--sc-control-h);
+  }
+.stagecraft-editor .seg-btn, .stagecraft-presentation .seg-btn {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--ink-3);
+    border-radius: var(--sc-radius-sm);
+    font-size: 12px;
+    cursor: pointer;
+    &.active {
+      background-color: var(--sc-card);
+      color: var(--sc-foreground);
+      box-shadow: var(--sc-shadow-1);
+    }
+  }
 .stagecraft-editor .block, .stagecraft-presentation .block {
     display: block;
   }
@@ -297,6 +358,22 @@
   }
 .stagecraft-editor .table-cell, .stagecraft-presentation .table-cell {
     display: table-cell;
+  }
+.stagecraft-editor .cell-input, .stagecraft-presentation .cell-input {
+    min-width: 0;
+    width: 100%;
+    height: var(--ctrl-h-sm);
+    font-size: 11px;
+    padding: 0 6px;
+    appearance: auto;
+    border: 1px solid var(--sc-border);
+    border-radius: var(--sc-radius-sm);
+    background-color: var(--sc-background);
+    color: var(--sc-foreground);
+    &:focus {
+      border-color: var(--sc-primary);
+      box-shadow: 0 0 0 2px var(--sc-accent-wash);
+    }
   }
 .stagecraft-editor .size-4, .stagecraft-presentation .size-4 {
     width: calc(var(--spacing) * 4);
@@ -329,6 +406,21 @@
 .stagecraft-editor .size-full, .stagecraft-presentation .size-full {
     width: 100%;
     height: 100%;
+  }
+.stagecraft-editor .select-field-control, .stagecraft-presentation .select-field-control {
+    -webkit-appearance: none;
+    font-size: 12px;
+    color: var(--sc-foreground);
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    &:disabled {
+      cursor: default;
+    }
+    &:focus {
+      outline: none;
+    }
   }
 .stagecraft-editor .h-1\.5, .stagecraft-presentation .h-1\.5 {
     height: calc(var(--spacing) * 1.5);
@@ -386,6 +478,20 @@
   }
 .stagecraft-editor .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\], .stagecraft-presentation .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\] {
     min-height: calc(var(--sc-control-h) + 10px);
+  }
+.stagecraft-editor .inspector-textarea, .stagecraft-presentation .inspector-textarea {
+    width: 100%;
+    resize: vertical;
+    font-size: 12px;
+    padding: 6px;
+    border: 1px solid var(--sc-border);
+    border-radius: var(--sc-radius);
+    background-color: var(--sc-background);
+    color: var(--sc-foreground);
+    &:focus {
+      border-color: var(--sc-primary);
+      box-shadow: 0 0 0 2px var(--sc-accent-wash);
+    }
   }
 .stagecraft-editor .w-1\.5, .stagecraft-presentation .w-1\.5 {
     width: calc(var(--spacing) * 1.5);
@@ -486,6 +592,9 @@
 .stagecraft-editor .resize, .stagecraft-presentation .resize {
     resize: both;
   }
+.stagecraft-editor .\[appearance\:auto\], .stagecraft-presentation .\[appearance\:auto\] {
+    appearance: auto;
+  }
 .stagecraft-editor .grid-cols-2, .stagecraft-presentation .grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -500,6 +609,9 @@
   }
 .stagecraft-editor .grid-cols-\[16px_1fr_auto\], .stagecraft-presentation .grid-cols-\[16px_1fr_auto\] {
     grid-template-columns: 16px 1fr auto;
+  }
+.stagecraft-editor .grid-cols-\[60px_1fr\], .stagecraft-presentation .grid-cols-\[60px_1fr\] {
+    grid-template-columns: 60px 1fr;
   }
 .stagecraft-editor .flex-col, .stagecraft-presentation .flex-col {
     flex-direction: column;
@@ -559,6 +671,9 @@
   }
 .stagecraft-editor .overflow-hidden, .stagecraft-presentation .overflow-hidden {
     overflow: hidden;
+  }
+.stagecraft-editor .overflow-x-clip, .stagecraft-presentation .overflow-x-clip {
+    overflow-x: clip;
   }
 .stagecraft-editor .overflow-y-auto, .stagecraft-presentation .overflow-y-auto {
     overflow-y: auto;
@@ -795,6 +910,9 @@
 .stagecraft-editor .align-top, .stagecraft-presentation .align-top {
     vertical-align: top;
   }
+.stagecraft-editor .\[font-family\:revert\], .stagecraft-presentation .\[font-family\:revert\] {
+    font-family: revert;
+  }
 .stagecraft-editor .font-mono, .stagecraft-presentation .font-mono {
     font-family: var(--sc-font-mono);
   }
@@ -874,6 +992,9 @@
   }
 .stagecraft-editor .whitespace-nowrap, .stagecraft-presentation .whitespace-nowrap {
     white-space: nowrap;
+  }
+.stagecraft-editor .text-\[var\(--ink-4\)\], .stagecraft-presentation .text-\[var\(--ink-4\)\] {
+    color: var(--ink-4);
   }
 .stagecraft-editor .text-background, .stagecraft-presentation .text-background {
     color: var(--sc-background);
@@ -1438,9 +1559,6 @@
 .stagecraft-editor .mb-0\.5 {
     margin-bottom: calc(var(--spacing) * 0.5);
   }
-.stagecraft-editor .mb-1 {
-    margin-bottom: var(--spacing);
-  }
 .stagecraft-editor .mb-1\.5 {
     margin-bottom: calc(var(--spacing) * 1.5);
   }
@@ -1881,9 +1999,6 @@
   }
 .stagecraft-editor .text-\[var\(--ink-3\)\] {
     color: var(--ink-3);
-  }
-.stagecraft-editor .text-\[var\(--ink-4\)\] {
-    color: var(--ink-4);
   }
 .stagecraft-editor .text-background\/70 {
     color: var(--sc-background);

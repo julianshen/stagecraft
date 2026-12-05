@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, IconButton } from '../../ui/Primitives.jsx';
+import { cellInputClass } from './classes.js';
 import { remapTableFmt } from '@stagecraft/core/lib/slideFmt.js';
 
 // Inspector editor for a table slide's `columns` (header row) + `rows` (2D grid):
@@ -96,14 +97,14 @@ export default function TableDataEditor({ slide, onApply }) {
         ))}
         {columns.length > 0 && <span />}{/* corner above the row-delete column */}
         {columns.map((h, ci) => (
-          <input key={`h${ci}`} className="cell-input" title={`Column ${ci + 1} header`} value={h}
+          <input key={`h${ci}`} className={cellInputClass} title={`Column ${ci + 1} header`} value={h}
             style={{ fontWeight: 600 }} onChange={(e) => editColumn(ci, e.target.value)} />
         ))}
         {columns.length > 0 && <span />}
         {rows.map((row, ri) => (
           <React.Fragment key={`r${ri}`}>
             {row.map((cell, ci) => (
-              <input key={ci} className="cell-input" title={`Row ${ri + 1} column ${ci + 1}`} value={cell}
+              <input key={ci} className={cellInputClass} title={`Row ${ri + 1} column ${ci + 1}`} value={cell}
                 onChange={(e) => editCell(ri, ci, e.target.value)} />
             ))}
             <IconButton name="trash" size={11} title="Delete row" disabled={rows.length <= 1} onClick={() => deleteRow(ri)} />

@@ -140,3 +140,113 @@
     outline-color: var(--sc-ring);
   }
 }
+
+/* Shared segmented control, input-group, select-field, and inspector cell utilities. */
+@utility seg {
+  display: flex;
+  background-color: var(--sc-background);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  padding: 1px;
+  height: var(--sc-control-h);
+}
+
+@utility seg-btn {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink-3);
+  border-radius: var(--sc-radius-sm);
+  font-size: 12px;
+  cursor: pointer;
+  &.active {
+    background-color: var(--sc-card);
+    color: var(--sc-foreground);
+    box-shadow: var(--sc-shadow-1);
+  }
+}
+
+@utility input-group {
+  display: flex;
+  align-items: center;
+  height: var(--sc-control-h);
+  border-radius: var(--sc-radius);
+  background-color: var(--sc-background);
+  border: 1px solid var(--sc-border);
+  padding: 0 6px;
+  gap: 4px;
+  &:focus-within {
+    border-color: var(--sc-primary);
+    background-color: var(--sc-card);
+    outline: 2px solid var(--sc-primary);
+    outline-offset: 1px;
+  }
+  & .ico {
+    color: var(--ink-4);
+    font-size: 11px;
+    font-family: var(--sc-font-mono);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    font-family: var(--sc-font-mono);
+    font-size: 12px;
+    appearance: auto;
+  }
+  & .unit {
+    color: var(--ink-4);
+    font-family: var(--sc-font-mono);
+    font-size: 10.5px;
+  }
+}
+
+@utility select-field-control {
+  -webkit-appearance: none;
+  font-size: 12px;
+  color: var(--sc-foreground);
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  &:disabled {
+    cursor: default;
+  }
+  &:focus {
+    outline: none;
+  }
+}
+
+@utility cell-input {
+  min-width: 0;
+  width: 100%;
+  height: var(--ctrl-h-sm);
+  font-size: 11px;
+  padding: 0 6px;
+  appearance: auto;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-background);
+  color: var(--sc-foreground);
+  &:focus {
+    border-color: var(--sc-primary);
+    box-shadow: 0 0 0 2px var(--sc-accent-wash);
+  }
+}
+
+@utility inspector-textarea {
+  width: 100%;
+  resize: vertical;
+  font-size: 12px;
+  padding: 6px;
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+  background-color: var(--sc-background);
+  color: var(--sc-foreground);
+  &:focus {
+    border-color: var(--sc-primary);
+    box-shadow: 0 0 0 2px var(--sc-accent-wash);
+  }
+}

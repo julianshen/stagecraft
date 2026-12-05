@@ -132,7 +132,6 @@
 }
 .stagecraft-editor :is(
   .inspector-tabs button,
-  .seg button,
   .sorter-card,
   /* The legacy button pair was dropped from this list when the toolbar moved to the shadcn primitives, which
      left every survivor — the Shapes trigger, Settings' Test connection, the key-reveal — on the browser's
@@ -423,96 +422,10 @@
    status bar (canvas bottom)
    ============================================================ */
 
-/* ============================================================
-   inspector (right pane)
-   ============================================================ */
-.stagecraft-editor .inspector-body {
-  flex: 1;
-  overflow-y: auto;
-  /* One inset for all five panels: the body owns it, sections own only the vertical rhythm, so a panel
-     cannot end up flush against the edge because it renders its own wrapper. */
-  padding-inline: 12px;
-  overflow-x: clip;
-}
-
-.stagecraft-editor .field-row {
-  display: grid;
-  grid-template-columns: 60px 1fr;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-.stagecraft-editor .field-row label {
-  font-size: 11px;
-  color: var(--ink-2);
-}
-.stagecraft-editor .input-group {
-  display: flex;
-  align-items: center;
-  height: var(--ctrl-h);
-  border-radius: var(--radius);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 0 6px;
-  gap: 4px;
-}
-.stagecraft-editor .input-group:focus-within {
-  border-color: var(--accent);
-  background: var(--panel);
-  /* V5: ONE ring, on the group. The inputs inside keep their own focus utility for standalone use, so
-     without this the icon/suffix groups drew two boxes — the group's border and the input's ring. */
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
+/* Counterpart to the global :is(..., input, textarea):focus-visible rule (0,3,1); C6 deletes both together. */
 .stagecraft-editor .input-group :is(input, textarea):focus-visible { outline: none; }
-/* Same for the palette's search row: the row shows the ring, the input inside it must not draw a second one. */
+/* The palette's search row shows the ring; the input inside it must not draw a second one (C6). */
 .stagecraft-editor .palette-search input:focus-visible { outline: none; }
-.stagecraft-editor .input-group .ico { color: var(--ink-4); font-size: 11px; font-family: var(--f-mono); }
-.stagecraft-editor .input-group input {
-  flex: 1;
-  height: 100%;
-  font-size: 12px;
-  font-family: var(--f-mono);
-  min-width: 0;
-  width: 100%;
-}
-.stagecraft-editor .input-group .unit { color: var(--ink-4); font-family: var(--f-mono); font-size: 10.5px; }
-/* <Select>'s native control hides the native arrow under our own chevron. */
-.stagecraft-editor .select-field-control {
-  appearance: none; -webkit-appearance: none;
-  background: none; border: 0; outline: 0;
-  font: inherit; font-size: 12px; color: var(--ink); cursor: pointer;
-}
-.stagecraft-editor .select-field-control { flex: 1; min-width: 0; height: 100%; }
-.stagecraft-editor .select-field-control:disabled { cursor: default; }
-.stagecraft-editor .select-field .chev { color: var(--ink-4); pointer-events: none; flex-shrink: 0; }
-
-.stagecraft-editor .double-input {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-}
-
-.stagecraft-editor .seg {
-  display: flex;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 1px;
-  height: var(--ctrl-h);
-}
-.stagecraft-editor .seg button {
-  flex: 1;
-  display: grid; place-items: center;
-  color: var(--ink-3);
-  border-radius: var(--radius-s);
-  font-size: 12px;
-}
-.stagecraft-editor .seg button.active {
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: var(--shadow-1);
-}
 
 /* Floating formatting bar shown while inline-editing a template text field. */
 .stagecraft-editor .format-toolbar {
@@ -662,39 +575,6 @@
 .stagecraft-editor .is-soon { opacity: 0.55; }
 .stagecraft-editor .iconbtn.is-soon { cursor: default; }
 .stagecraft-editor .iconbtn.is-soon:hover { background: none; color: inherit; }
-
-/* ---- inspector Data tab cells ---- */
-.stagecraft-editor .cell-input {
-  min-width: 0;
-  width: 100%;
-  height: var(--ctrl-h-sm);
-  font-size: 11px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  color: var(--ink);
-}
-
-/* Shared multi-line text field for inspector panels (Notes, the Properties
-   Content field). `font` is inherited via the global input/textarea reset. */
-.stagecraft-editor .inspector-textarea {
-  width: 100%;
-  resize: vertical;
-  font-size: 12px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-}
-/* Shared focus ring across the inspector's single-line cells and textareas. */
-.stagecraft-editor .cell-input:focus,
-.stagecraft-editor .inspector-textarea:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-wash);
-}
 
 /* Konva opt-in canvas view */
 .stagecraft-konva-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -79,10 +79,15 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
 });
 
 // ---------------- Field / Input ----------------
+export const inputGroupClass = 'input-group';
+export const segClass = 'seg';
+export const segButtonClass = 'control-reset seg-btn';
+export const segButtonActiveClass = 'active';
+
 export function FieldRow({ label, children }) {
   return (
-    <div className="field-row">
-      <label>{label}</label>
+    <div className="field-row grid grid-cols-[60px_1fr] items-center gap-2 mb-1">
+      <label className="text-[11px] text-secondary-foreground">{label}</label>
       {children}
     </div>
   );
@@ -90,9 +95,9 @@ export function FieldRow({ label, children }) {
 
 export function InputGroup({ icoLeft, unit, value, onChange, placeholder, disabled, ariaLabel, onBlur }) {
   return (
-    <div className="input-group">
+    <div className={inputGroupClass}>
       {icoLeft && <span className="ico">{icoLeft}</span>}
-      <input value={value} onChange={e => onChange && onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} />
+      <input className="control-reset" value={value} onChange={e => onChange && onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} />
       {unit && <span className="unit">{unit}</span>}
     </div>
   );
@@ -106,25 +111,36 @@ export function InputGroup({ icoLeft, unit, value, onChange, placeholder, disabl
 // { value, label, disabled }; onChange receives the chosen value string.
 export function Select({ value, onChange, options, ariaLabel, disabled, className, style }) {
   return (
-    <div className={`input-group select-field${className ? ` ${className}` : ''}`} style={style}>
-      <select className="select-field-control" aria-label={ariaLabel} value={value} disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}>
+    <div className={cn(inputGroupClass, 'select-field', className)} style={style}>
+      <select
+        className="control-reset select-field-control"
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {options.map((o) => {
           const { value: v, label = String(v), disabled: off } = typeof o === 'object' ? o : { value: o };
           return <option key={v} value={v} disabled={off}>{label}</option>;
         })}
       </select>
-      <Icon name="chevron-down" size={11} className="chev" />
+      <Icon name="chevron-down" size={11} className="chev text-[var(--ink-4)] pointer-events-none shrink-0" />
     </div>
   );
 }
 
 // ---------------- Segmented ----------------
-export function Seg({ value, onChange, options, disabled = false }) {
+export function Seg({ value, onChange, options, disabled = false, className, style }) {
   return (
-    <div className={`seg${disabled ? ' is-soon' : ''}`}>
+    <div className={cn(segClass, disabled && 'is-soon', className)} style={style}>
       {options.map(o => (
-        <button key={o.v} className={value === o.v ? 'active' : ''} disabled={disabled} onClick={() => !disabled && onChange(o.v)} title={o.title || o.l}>
+        <button
+          key={o.v}
+          className={cn(segButtonClass, 'focus-ring', value === o.v && segButtonActiveClass)}
+          disabled={disabled}
+          onClick={() => !disabled && onChange(o.v)}
+          title={o.title === false ? undefined : (o.title || o.l)}
+        >
           {o.ico ? <Icon name={o.ico} size={13} /> : o.l}
         </button>
       ))}

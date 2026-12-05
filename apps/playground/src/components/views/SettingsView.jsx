@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
-import { Button, Seg, FieldRow } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
@@ -241,9 +241,10 @@ function AISettings() {
         {prov?.needsKey && (
           <SetRow title="API key" sub="Stored locally in your browser, never sent to Stagecraft servers.">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className="input-group" style={{ width: 280 }}>
+              <div className={inputGroupClass} style={{ width: 280 }}>
                 <span className="ico"><Icon name="key" size={12}/></span>
                 <input
+                  className="control-reset"
                   type={keyShown ? 'text' : 'password'}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
@@ -261,9 +262,10 @@ function AISettings() {
         {prov?.hasBaseUrl && (
           <SetRow title="Base URL" sub={prov?.needsKey ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className="input-group" style={{ width: 280 }}>
+              <div className={inputGroupClass} style={{ width: 280 }}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
+                  className="control-reset"
                   value={settings.baseUrl ?? ''}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
                   onChange={e => save({ baseUrl: e.target.value.trim() || undefined })}
@@ -435,8 +437,9 @@ function GeneralSettings() {
       </Section>
       <Section label="Presenting">
         <SetRow title="Talk target" sub="Shown next to the presenter clock, which turns amber once it's passed. Leave empty for none.">
-          <div className="input-group" style={{ width: 120 }}>
+          <div className={inputGroupClass} style={{ width: 120 }}>
             <input
+              className="control-reset"
               type="number" min={0} max={MAX_PRESENT_TARGET} step={1}
               aria-label="Talk target (minutes)"
               placeholder="None"

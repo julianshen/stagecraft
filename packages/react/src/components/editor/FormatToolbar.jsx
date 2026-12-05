@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from '../ui/Icon.jsx';
+import { segClass, segButtonClass, segButtonActiveClass } from '../ui/Primitives.jsx';
+import { cn } from '../../ui/utils.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 
 const SIZE_STEP = 2;
@@ -74,9 +76,9 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
       className="format-toolbar"
       style={{ position: 'fixed', top: Math.max(4, (active.rect?.top || 0) - 44), left: active.rect?.left || 0, zIndex: 50 }}
     >
-      <div className="seg">
+      <div className={segClass}>
         {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
-          <button key={k} className={`focus-ring-inset ${fmt[k] ? 'active' : ''}`} aria-label={label} onMouseDown={keep} onClick={() => toggle(k)}>
+          <button key={k} className={cn(segButtonClass, 'focus-ring', fmt[k] && segButtonActiveClass)} aria-label={label} onMouseDown={keep} onClick={() => toggle(k)}>
             <Icon name={k} size={12} />
           </button>
         ))}

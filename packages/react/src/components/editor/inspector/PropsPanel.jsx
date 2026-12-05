@@ -1,6 +1,8 @@
 import React from 'react';
 import Icon from '../../ui/Icon.jsx';
-import { FieldRow, InputGroup, Seg, Select } from '../../ui/Primitives.jsx';
+import { FieldRow, InputGroup, Seg, Select, segClass, segButtonClass, segButtonActiveClass } from '../../ui/Primitives.jsx';
+import { cn } from '../../../ui/utils.js';
+import { inspectorTextareaClass } from './classes.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf } from '@stagecraft/core/lib/elements.js';
@@ -47,13 +49,13 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       <div className="pane-section">
         <h4>{selected.label || (selected.type ? `${selected.type[0].toUpperCase()}${selected.type.slice(1)} element` : 'Element')}</h4>
         <FieldRow label="POS">
-          <div className="double-input">
+          <div className="double-input grid grid-cols-2 gap-1">
             <InputGroup icoLeft="X" value={selected.x} onChange={v => setSelected({ ...selected, x: +v || 0 })} unit="px" />
             <InputGroup icoLeft="Y" value={selected.y} onChange={v => setSelected({ ...selected, y: +v || 0 })} unit="px" />
           </div>
         </FieldRow>
         <FieldRow label="SIZE">
-          <div className="double-input">
+          <div className="double-input grid grid-cols-2 gap-1">
             <InputGroup icoLeft="W" value={selected.w} onChange={v => setSelected({ ...selected, w: +v || 0 })} unit="px" />
             <InputGroup icoLeft="H" value={selected.h} onChange={v => setSelected({ ...selected, h: +v || 0 })} unit="px" />
           </div>
@@ -70,7 +72,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
         <div className="pane-section">
           <h4>Content</h4>
           <textarea
-            className="inspector-textarea"
+            className={inspectorTextareaClass}
             rows={3}
             value={selected.content ?? ''}
             onChange={e => setSelected({ ...selected, content: e.target.value })}
@@ -215,9 +217,9 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               options={[{ v: 'top', ico: 'align-top', title: 'Anchor top' }, { v: 'middle', ico: 'align-middle', title: 'Anchor middle' }, { v: 'bottom', ico: 'align-bottom', title: 'Anchor bottom' }]} />
           </FieldRow>
           <FieldRow label="STYLE">
-            <div className="seg">
+            <div className={segClass}>
               {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
-                <button key={k} className={selected[k] ? 'active' : ''} aria-label={label} onClick={() => setSelected({ ...selected, [k]: !selected[k] })}>
+                <button key={k} className={cn(segButtonClass, 'focus-ring', selected[k] && segButtonActiveClass)} aria-label={label} onClick={() => setSelected({ ...selected, [k]: !selected[k] })}>
                   <Icon name={k} size={12} />
                 </button>
               ))}

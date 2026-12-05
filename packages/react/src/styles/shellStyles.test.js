@@ -84,7 +84,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(menuParts).toContain('focus-ring');
     const requiredSelectors = [
       '.inspector-tabs button',
-      '.seg button',
       '.sorter-card',
       'input',
       'textarea',
@@ -184,10 +183,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     for (const file of ['button.jsx', 'input.jsx', 'toggle.jsx']) {
       expect(readFileSync(`packages/react/src/ui/${file}`, 'utf8'), `${file} must use the density token`).toContain('var(--sc-control-h)');
     }
-    for (const sel of ['.stagecraft-editor .input-group', '.stagecraft-editor .seg']) {
-      expectBody(sel, 'var(--ctrl-h)');
-    }
-    for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]', '.stagecraft-editor .cell-input']) {
+    // `.input-group`, `.seg`, `.cell-input`, and `.inspector-body` moved to utilities in Primitives /
+    // inspector/classes.js / InspectorBody and are verified at computed density heights in ui-inspector.browser.test.jsx.
+    for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]']) {
       expectBody(sel, 'var(--ctrl-h-sm)');
     }
     expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
@@ -198,8 +196,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const paneSection = mainBlocks.find(b => b.selector === '.stagecraft-editor .pane-section');
     expect(paneSection.body).toContain('padding-block');
     expect(paneSection.body).toContain('padding-inline: 0');
-    const inspectorBody = mainBlocks.find(b => b.selector === '.stagecraft-editor .inspector-body');
-    expect(inspectorBody.body).toContain('padding-inline: 12px');
   });
 
   it('maps presentation-scope.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {
