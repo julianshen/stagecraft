@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import { themeTint, initials, relativeTime } from '../../lib/decksApi.js';
 
 // Turn a deck-library metadata record into the card view-model the grid renders.
@@ -110,7 +111,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         {sections.map(s => (
           <div
             key={s.id}
-            className={`side-item flex cursor-pointer items-center gap-[10px] rounded-md px-[10px] py-1.5 text-[12.5px] ${s.soon ? 'is-soon text-[var(--ink-2)] hover:bg-secondary hover:text-foreground' : 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary'}`}
+            className={cn('side-item flex cursor-pointer items-center gap-[10px] rounded-md px-[10px] py-1.5 text-[12.5px]', s.soon ? 'is-soon text-[var(--ink-2)] hover:bg-secondary hover:text-foreground' : 'active bg-accent-wash text-primary')}
             aria-disabled={s.soon || undefined}
             style={s.soon ? { cursor: 'default' } : undefined}
           >
@@ -136,7 +137,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             <button
               key={c.id}
               type="button"
-              className={`new-card relative flex w-full flex-col justify-between overflow-hidden rounded-xl !border !p-4 text-left aspect-[4/3] cursor-pointer transition-[border-color,transform,box-shadow] duration-[120ms] ease-[ease] hover:[transform:translateY(-2px)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2 motion-reduce:hover:[transform:none] ${c.primary ? 'primary !border-foreground !bg-foreground !text-background hover:!border-foreground' : '!border-border !bg-card !text-foreground hover:!border-[var(--line-2)]'}`}
+              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-xl !border !p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2', c.primary ? 'primary !border-foreground !bg-foreground !text-background hover:!border-foreground' : '!border-border !bg-card !text-foreground hover:!border-[var(--line-2)]')}
               onClick={() => onNewCard(c.id)}
               aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
@@ -193,7 +194,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ) : view === 'grid' ? (
           <div className="deck-grid mb-8 grid grid-cols-4 gap-[14px]">
             {cards.map((d) => (
-              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card transition-[border-color] duration-[120ms] hover:border-[var(--line-2)]" onClick={() => onOpenDeck(d.id)}>
+              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card chrome-transition hover:border-[var(--line-2)]" onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
                   className="deck-card-open absolute inset-0 z-[1] h-full w-full !border-0 !bg-transparent !p-0 rounded-[inherit] cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-[-2px]"

@@ -60,9 +60,6 @@ describe('Home utility layout', () => {
     expect(getComputedStyle(actions).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(actions).columnGap).toBe('10px');
     expect(newCard.className).toContain('aspect-[4/3]');
-    expect(newCard.className).toContain('hover:[transform:translateY(-2px)]');
-    expect(newCard.className).toContain('hover:shadow-md');
-    expect(newCard.className).toContain('motion-reduce:hover:[transform:none]');
     expect(getComputedStyle(newCard).aspectRatio).toBe('4 / 3');
     expect(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(grid).columnGap).toBe('14px');
@@ -80,8 +77,8 @@ describe('Home utility layout', () => {
 
     await browserUserEvent.hover(newCard);
     await waitFor(() => expect(getComputedStyle(newCard).transform).toBe('matrix(1, 0, 0, 1, 0, -2)'));
-    expect(getComputedStyle(newCard).boxShadow).not.toBe('none');
-    expect(getComputedStyle(newCard).transitionDuration).toBe('0.12s');
+    expect(getComputedStyle(newCard).boxShadow).toContain('0px 8px 24px');
+    expect(getComputedStyle(newCard).transitionDuration.split(', ')).toEqual(['0.12s']);
     expect(getComputedStyle(newCard).transitionTimingFunction).toBe('ease');
     expect(getComputedStyle(newCard).borderTopColor).toBe(getComputedStyle(newCard).backgroundColor);
   });
@@ -101,9 +98,10 @@ describe('Home utility layout', () => {
   });
 
   it('ships the Home hover, reduced-motion, spacing and primary contrast utilities', () => {
-    expect(uiCss.includes('translateY(-2px)')).toBe(true);
+    expect(uiCss).toMatch(/@media \(hover: hover\)\s*\{\s*\.stagecraft-editor \.hover-lift:hover\s*\{\s*transform: translateY\(-2px\)/);
+    expect(uiCss).toMatch(/@media \(hover: hover\) and \(prefers-reduced-motion: reduce\)\s*\{\s*\.stagecraft-editor \.hover-lift:hover\s*\{\s*transform: none/);
+
     expect(/\.hover\\:shadow-md:hover\s*\{[^}]*var\(--sc-shadow-2\)/s.test(uiCss)).toBe(true);
-    expect(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.motion-reduce\\:hover\\:\\\[transform\\:none\\\]:hover\s*\{\s*transform: none/s.test(uiCss)).toBe(true);
 
     const { container } = mountHome('dark');
     const primary = container.querySelector('.new-card.primary');

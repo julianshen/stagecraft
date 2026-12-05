@@ -1848,16 +1848,6 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
-.stagecraft-editor .transition-\[border-color\,transform\,box-shadow\] {
-    transition-property: border-color,transform,box-shadow;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
-.stagecraft-editor .transition-\[border-color\] {
-    transition-property: border-color;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
 .stagecraft-editor .transition-\[left\] {
     transition-property: left;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -1866,14 +1856,6 @@
 .stagecraft-editor .duration-150 {
     --tw-duration: 150ms;
     transition-duration: 150ms;
-  }
-.stagecraft-editor .duration-\[120ms\] {
-    --tw-duration: 120ms;
-    transition-duration: 120ms;
-  }
-.stagecraft-editor .ease-\[ease\] {
-    --tw-ease: ease;
-    transition-timing-function: ease;
   }
 .stagecraft-editor .\[-webkit-appearance\:none\] {
     -webkit-appearance: none;
@@ -1897,9 +1879,6 @@
     --tw-ring-color: var(--sc-ring);
   }
 @media (hover: hover) {
-    .stagecraft-editor .hover\:\[transform\:translateY\(-2px\)\]:hover {
-      transform: translateY(-2px);
-    }
     .stagecraft-editor .hover\:\!border-\[var\(--line-2\)\]:hover {
       border-color: var(--line-2) !important;
     }
@@ -1924,18 +1903,7 @@
     --tw-outline-style: none;
     outline-style: none;
   }
-@media (prefers-reduced-motion: reduce) {
-    @media (hover: hover) {
-      .stagecraft-editor .motion-reduce\:hover\:\[transform\:none\]:hover {
-        transform: none;
-      }
-    }
-  }
 @property --tw-duration {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-ease {
   syntax: "*";
   inherits: false;
 }
@@ -1978,7 +1946,6 @@
       --tw-drop-shadow-alpha: 100%;
       --tw-drop-shadow-size: initial;
       --tw-duration: initial;
-      --tw-ease: initial;
       --tw-outline-style: solid;
     }
   }
