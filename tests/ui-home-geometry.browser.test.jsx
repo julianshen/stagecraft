@@ -60,6 +60,8 @@ describe('Home utility layout', () => {
     expect(getComputedStyle(actions).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(actions).columnGap).toBe('10px');
     expect(newCard.className).toContain('aspect-[4/3]');
+    expect(getComputedStyle(newCard).borderRadius).toBe('10px');
+    expect(getComputedStyle(card).borderRadius).toBe('10px');
     expect(getComputedStyle(newCard).aspectRatio).toBe('4 / 3');
     expect(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/)).toHaveLength(4);
     expect(getComputedStyle(grid).columnGap).toBe('14px');
@@ -70,8 +72,12 @@ describe('Home utility layout', () => {
     expect(openRect.y).toBe(cardRect.y + 1);
     expect(openRect.width).toBe(cardRect.width - 2);
     expect(openRect.height).toBe(cardRect.height - 2);
-    expect(open.className).toContain('focus-visible:outline-offset-[-2px]');
-    expect(uiCss.includes('outline-offset: -2px')).toBe(true);
+    await browserUserEvent.keyboard('{Tab}');
+    open.focus();
+    expect(open.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(open).outlineStyle).toBe('solid');
+    expect(getComputedStyle(open).outlineWidth).toBe('2px');
+    expect(getComputedStyle(open).outlineOffset).toBe('-2px');
     expect(screen.getByRole('button', { name: 'Blank deck, 16:9 · 1920×1080' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Deck 0' })).toBeTruthy();
 
@@ -90,6 +96,9 @@ describe('Home utility layout', () => {
     const table = container.querySelector('.deck-table');
     const rows = [...table.querySelectorAll('.row')];
     expect(rows).toHaveLength(9);
+    expect(getComputedStyle(table).borderRadius).toBe('10px');
+    expect(getComputedStyle(rows[0]).borderTopLeftRadius).toBe('10px');
+    expect(getComputedStyle(rows[0]).borderTopRightRadius).toBe('10px');
     expect(getComputedStyle(rows[1]).gridTemplateColumns).toMatch(/^\d+px 110px 120px 140px 100px$/);
     expect(getComputedStyle(rows[1]).paddingTop).toBe('10px');
     expect(getComputedStyle(rows[1]).borderBottomWidth).toBe('1px');
@@ -97,18 +106,11 @@ describe('Home utility layout', () => {
     expect(rows[1].querySelector('.deck-row-open')).toBeTruthy();
   });
 
-  it('ships the Home hover, reduced-motion, spacing and primary contrast utilities', () => {
+  it('ships the Home hover and reduced-motion rules', () => {
     expect(uiCss).toMatch(/@media \(hover: hover\)\s*\{\s*\.stagecraft-editor \.hover-lift:hover\s*\{\s*transform: translateY\(-2px\)/);
     expect(uiCss).toMatch(/@media \(hover: hover\) and \(prefers-reduced-motion: reduce\)\s*\{\s*\.stagecraft-editor \.hover-lift:hover\s*\{\s*transform: none/);
 
     expect(/\.hover\\:shadow-md:hover\s*\{[^}]*var\(--sc-shadow-2\)/s.test(uiCss)).toBe(true);
-
-    const { container } = mountHome('dark');
-    const primary = container.querySelector('.new-card.primary');
-    expect(primary.className).toContain('bg-foreground');
-    expect(primary.className).toContain('text-background');
-    expect(primary.querySelector('.preview').className).toContain('bg-black/20');
-    expect(primary.querySelector('.meta').className).toContain('text-background/70');
   });
 
   it.each(['light', 'dark'])('keeps the primary preview and meta colours in the %s theme', theme => {

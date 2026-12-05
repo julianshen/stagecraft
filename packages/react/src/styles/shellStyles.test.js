@@ -114,11 +114,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   });
 
   it('uses theme-aware contrast for Home primary cards, accent fills, and swatch borders', () => {
-    const homeSource = readFileSync(resolve(root, 'apps/playground/src/components/views/HomeView.jsx'), 'utf8');
     const uiCss = readCss('packages/react/src/styles/ui.css');
-    expect(homeSource).toContain("'primary !border-foreground !bg-foreground !text-background hover:!border-foreground'");
-    expect(homeSource).toContain("'bg-black/20 text-background'");
-    expect(homeSource).toContain("'text-background/70'");
     expect(uiCss).toContain('background-color: color-mix(in srgb, #000 20%, transparent)');
     expect(uiCss).toContain('.text-background\\/70');
 

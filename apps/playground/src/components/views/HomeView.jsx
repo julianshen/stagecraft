@@ -137,7 +137,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             <button
               key={c.id}
               type="button"
-              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-xl !border !p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2', c.primary ? 'primary !border-foreground !bg-foreground !text-background hover:!border-foreground' : '!border-border !bg-card !text-foreground hover:!border-[var(--line-2)]')}
+              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-lg border p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md focus-ring', c.primary ? 'primary border-foreground bg-foreground text-background hover:border-foreground' : 'border-border bg-card text-foreground hover:border-input')}
               onClick={() => onNewCard(c.id)}
               aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
@@ -194,10 +194,10 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ) : view === 'grid' ? (
           <div className="deck-grid mb-8 grid grid-cols-4 gap-[14px]">
             {cards.map((d) => (
-              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card chrome-transition hover:border-[var(--line-2)]" onClick={() => onOpenDeck(d.id)}>
+              <div key={d.id} className="deck-card relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card chrome-transition hover:border-input" onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
-                  className="deck-card-open absolute inset-0 z-[1] h-full w-full !border-0 !bg-transparent !p-0 rounded-[inherit] cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-[-2px]"
+                  className="deck-card-open absolute inset-0 z-[1] h-full w-full border-0 bg-transparent p-0 rounded-[inherit] cursor-pointer focus-ring-inset"
                   aria-label={`Open ${d.name}`}
                   onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
                   hidden={renaming === d.id}
@@ -252,8 +252,8 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             ))}
           </div>
         ) : (
-          <div className="deck-table overflow-visible rounded-xl border border-border bg-card">
-            <div className="row header grid grid-cols-[1fr_110px_120px_140px_100px] items-center rounded-t-xl border-b border-border bg-muted px-[14px] py-[10px] font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase">
+          <div className="deck-table overflow-visible rounded-lg border border-border bg-card">
+            <div className="row header grid grid-cols-[1fr_110px_120px_140px_100px] items-center rounded-t-lg border-b border-border bg-muted px-[14px] py-[10px] font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase">
               <div>Name</div>
               <div>Slides</div>
               <div>Last edited</div>
@@ -280,7 +280,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                         style={{ width: '100%', font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)' }}
                       />
                     ) : (
-                      <button type="button" className="deck-row-open !border-0 !bg-transparent !p-0 !font-[inherit] !text-foreground font-[550] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:outline-offset-2" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
+                      <button type="button" className="deck-row-open border-0 bg-transparent p-0 font-[family-name:inherit] text-foreground font-[550] text-left cursor-pointer focus-ring" aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
                     )}
                     <div className="mono font-mono text-[10px] text-muted-foreground">{d.id}.deck</div>
                   </div>
