@@ -17,12 +17,14 @@ import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
+let utilitySheet;
 beforeAll(() => {
   // Same order as packages/react/src/styles/index.css.
   for (const text of [uiCss, mainCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
+    if (text === uiCss) utilitySheet = style.sheet;
   }
 });
 
@@ -73,4 +75,30 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
   it('ships no @layer at all, so nothing of ours is beaten by an unlayered rule', () => {
     expect(uiCss).not.toMatch(/@layer\b/);
   });
+});
+
+it.each(['before', 'after'])('lets an ordinary utility win when the control reset is emitted %s it', order => {
+  const rules = [...utilitySheet.cssRules];
+  const originalIndex = rules.findIndex(rule => rule.selectorText?.includes('.control-reset'));
+  expect(originalIndex).toBeGreaterThanOrEqual(0);
+  const reset = rules[originalIndex].cssText;
+  utilitySheet.deleteRule(originalIndex);
+  const movedIndex = order === 'before' ? 0 : utilitySheet.cssRules.length;
+  utilitySheet.insertRule(reset, movedIndex);
+  try {
+    const { getByRole } = render(
+      <div className="stagecraft-editor" data-theme="light">
+        <button className="control-reset bg-primary border">With reset</button>
+        <button className="bg-primary border">Without reset</button>
+      </div>,
+    );
+    const button = styleOf(getByRole('button', { name: 'With reset' }));
+    const baseline = styleOf(getByRole('button', { name: 'Without reset' }));
+    expect(button.backgroundColor).toBe(baseline.backgroundColor);
+    expect(button.borderTopWidth).toBe('1px');
+    expect(button.appearance).toBe('none');
+  } finally {
+    utilitySheet.deleteRule(movedIndex);
+    utilitySheet.insertRule(reset, originalIndex);
+  }
 });

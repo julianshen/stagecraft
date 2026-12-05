@@ -54,8 +54,10 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
       for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
       continue;
     }
+    // The control reset supplies defaults regardless of Tailwind's utility sort order.
+    const scopedPart = part === '.control-reset' ? ':where(.control-reset)' : part;
     for (const scope of scopes) {
-      const scoped = `${scope} ${part}`;
+      const scoped = `${scope} ${scopedPart}`;
       if (!out.includes(scoped)) out.push(scoped);
     }
   }
