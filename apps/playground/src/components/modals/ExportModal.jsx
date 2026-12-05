@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, FieldRow, Select } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { exportToPPTX } from '@stagecraft/pptx/lib/pptxExport.js';
 import { exportToPDF } from '../../lib/pdfExport.js';
@@ -102,29 +103,40 @@ export default function ExportModal({ onClose, deck }) {
         </DialogHeader>
         <DialogBody>
           <div role="radiogroup" aria-label="Export format">
-            {opts.map(o => (
-              <div
-                key={o.id}
-                ref={el => { optionRefs.current[o.id] = el; }}
-                role="radio"
-                aria-checked={fmt === o.id}
-                tabIndex={fmt === o.id ? 0 : -1}
-                className={`export-opt ${fmt === o.id ? 'selected' : ''} ${o.soon ? 'is-soon' : ''}`}
-                aria-disabled={o.soon || undefined}
-                onClick={o.soon ? undefined : () => setFmt(o.id)}
-                onKeyDown={e => onOptionKeyDown(e, o)}
-              >
-                <div className="icon-box">{o.ext}</div>
-                <div>
-                  <div className="et">{o.title}</div>
-                  <div className="es">{o.sub}</div>
+            {opts.map(o => {
+              const on = fmt === o.id;
+              return (
+                <div
+                  key={o.id}
+                  ref={el => { optionRefs.current[o.id] = el; }}
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  className={cn(
+                    'export-opt mb-2.5 box-border grid grid-cols-[40px_1fr_auto] items-center gap-3.5 rounded-md border p-3.5 transition-[border-color] duration-[.12s] ease-[ease] focus-ring',
+                    on ? 'selected border-primary bg-accent-wash' : 'border-border',
+                    o.soon ? 'is-soon cursor-default' : 'cursor-pointer',
+                    !o.soon && !on && 'hover:border-input',
+                  )}
+                  aria-disabled={o.soon || undefined}
+                  onClick={o.soon ? undefined : () => setFmt(o.id)}
+                  onKeyDown={e => onOptionKeyDown(e, o)}
+                >
+                  <div className="grid box-border size-10 place-items-center rounded-md border border-border bg-muted font-mono text-[11px] font-semibold text-muted-foreground">{o.ext}</div>
+                  <div>
+                    <div className="text-[13px] font-[550]">{o.title}</div>
+                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">{o.sub}</div>
+                  </div>
+                  {o.soon ? <SoonTag/> : <div className={cn(
+                    'relative box-border size-4 rounded-[50%] border-[1.5px]',
+                    on ? 'border-primary after:absolute after:inset-0.5 after:rounded-[50%] after:bg-primary' : 'border-input',
+                  )}/>}
                 </div>
-                {o.soon ? <SoonTag/> : <div className="radio"/>}
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-            <div style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 10 }}>Options</div>
+            <div className="text-muted-foreground" style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }}>Options</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <FieldRow label="RANGE">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

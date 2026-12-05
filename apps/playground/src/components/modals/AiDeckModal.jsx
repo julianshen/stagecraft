@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import { draftOutline, buildDeck } from '../../lib/aiDeck.js';
 import { describeLLMError } from '../../lib/llmClient.js';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
@@ -127,7 +128,7 @@ export function AiDeckModal({ onClose, onCreate }) {
           {editingTopic && (
             <textarea
               aria-label="Deck topic"
-              className="ai-deck-topic"
+              className="control-reset w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-[13px] text-foreground focus-ring"
               autoFocus
               rows={4}
               placeholder="Make a deck about… e.g. “Q3 results for the leadership team: revenue, churn, and next quarter's bets”"
@@ -138,15 +139,15 @@ export function AiDeckModal({ onClose, onCreate }) {
           )}
           {!editingTopic && (
             <>
-              <h4 className="ai-deck-title">{outline.title}</h4>
-              <ol className="ai-deck-outline">
+              <h4 className="m-0 mb-2.5 text-[15px]">{outline.title}</h4>
+              <ol className="m-0 grid gap-1.5 pl-5">
                 {outline.slides.map((s, i) => (
-                  <li key={`${i}-${s.title}`}>
-                    <span className="layout">{s.layout}</span>
-                    <span className="t">{s.title}</span>
-                    {s.brief && <span className="b">{s.brief}</span>}
+                  <li key={`${i}-${s.title}`} className="flex items-baseline gap-2 text-[12.5px]">
+                    <span className="min-w-14 font-mono text-[10px] text-muted-foreground uppercase">{s.layout}</span>
+                    <span className="font-medium">{s.title}</span>
+                    {s.brief && <span className="flex-1 text-muted-foreground">{s.brief}</span>}
                     {editable && count > 1 && (
-                      <IconButton name="x" size={11} title={`Remove ${s.title}`} onClick={() => remove(i)}/>
+                      <IconButton name="x" size={11} style={{ marginLeft: 'auto' }} title={`Remove ${s.title}`} onClick={() => remove(i)}/>
                     )}
                   </li>
                 ))}
@@ -155,7 +156,7 @@ export function AiDeckModal({ onClose, onCreate }) {
           )}
         </DialogBody>
         <DialogFooter>
-          <span className="ai-deck-status" role={error ? 'alert' : 'status'}>
+          <span className={cn('flex-1 font-mono text-[12px]', error ? 'text-destructive-text' : 'text-muted-foreground')} role={error ? 'alert' : 'status'}>
             {error || (step === 'building' ? (done >= count ? 'Saving…' : `Generating slide ${done + 1} of ${count}…`) : '')}
           </span>
           {editingTopic && (

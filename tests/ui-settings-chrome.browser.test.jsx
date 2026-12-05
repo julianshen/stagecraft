@@ -3,17 +3,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
+import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 
-beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => { injectChromeSheets(); });
 
 afterEach(cleanup);
 
@@ -25,23 +18,10 @@ function renderSettings(density = 'default') {
   );
 }
 
-function probeColor(container, expr) {
-  const probe = document.createElement('span');
-  probe.style.backgroundColor = expr;
-  container.querySelector('.stagecraft-editor').append(probe);
-  const value = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  return value;
-}
-
-function expectAccentFocusRing(container, element) {
+function expectSelectRing(element) {
   expect(element.classList.contains('focus-ring')).toBe(true);
-  const style = getComputedStyle(element);
-  expect(style.appearance).toBe('none');
-  expect(style.outlineStyle).toBe('solid');
-  expect(style.outlineWidth).toBe('2px');
-  expect(style.outlineColor).toBe(probeColor(container, 'var(--accent)'));
-  expect(style.outlineOffset).toBe('2px');
+  expect(getComputedStyle(element).appearance).toBe('none');
+  expectAccentRing(element);
 }
 
 describe('SettingsView ported chrome', () => {
@@ -54,18 +34,18 @@ describe('SettingsView ported chrome', () => {
 
     const nav = container.querySelector('.settings-nav');
     expect(getComputedStyle(nav).borderRightWidth).toBe('1px');
-    expect(getComputedStyle(nav).backgroundColor).toBe(probeColor(container, 'var(--bg-2)'));
+    expect(getComputedStyle(nav).backgroundColor).toBe(tokenColor(nav, '--bg-2'));
 
     const activeNav = container.querySelector('.settings-nav-item.active');
-    expect(getComputedStyle(activeNav).backgroundColor).toBe(probeColor(container, 'var(--accent-wash)'));
+    expect(getComputedStyle(activeNav).backgroundColor).toBe(tokenColor(activeNav, '--accent-wash'));
     expect(getComputedStyle(activeNav).fontWeight).toBe('500');
 
     const providerGrid = container.querySelector('.provider-grid');
     expect(getComputedStyle(providerGrid).gridTemplateColumns.split(' ')).toHaveLength(3);
 
     const activeCard = container.querySelector('.provider-card.active');
-    expect(getComputedStyle(activeCard).borderTopColor).toBe(probeColor(container, 'var(--accent)'));
-    expect(getComputedStyle(activeCard).backgroundColor).toBe(probeColor(container, 'var(--accent-wash)'));
+    expect(getComputedStyle(activeCard).borderTopColor).toBe(tokenColor(activeCard, '--accent'));
+    expect(getComputedStyle(activeCard).backgroundColor).toBe(tokenColor(activeCard, '--accent-wash'));
 
     const paramGrid = container.querySelector('.param-grid');
     expect(getComputedStyle(paramGrid).gridTemplateColumns.split(' ')).toHaveLength(2);
@@ -133,7 +113,7 @@ describe('SettingsView ported chrome', () => {
     await user.tab(); // Streaming Off
     await user.tab(); // Generate slides <select>
     expect(document.activeElement).toBe(routingSelect);
-    expectAccentFocusRing(container, routingSelect);
+    expectSelectRing(routingSelect);
 
     const exportBtn = Array.from(container.querySelectorAll('.settings-nav-item')).find(el => el.textContent.includes('Export defaults'));
     fireEvent.click(exportBtn);
@@ -142,6 +122,6 @@ describe('SettingsView ported chrome', () => {
     await user.tab(); // Shortcuts nav item
     await user.tab(); // Default format <select>
     expect(document.activeElement).toBe(formatSelect);
-    expectAccentFocusRing(container, formatSelect);
+    expectSelectRing(formatSelect);
   });
 });

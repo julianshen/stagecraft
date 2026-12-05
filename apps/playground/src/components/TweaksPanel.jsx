@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
+
+const TWEAK_ROW = 'flex items-center justify-between border-0 border-b border-dashed border-border py-1.5 last:border-b-0';
 
 export const TWEAK_DEFAULTS = {
   theme:   'light',
@@ -33,13 +36,13 @@ export default function TweaksPanel({ state, setState }) {
   if (!open) return null;
 
   return (
-    <div className="tweaks-panel">
-      <h5>
+    <div className="fixed right-4 bottom-4 z-500 box-border w-65 rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg">
+      <h5 className="m-0 mb-2.5 flex items-center justify-between font-mono text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
         Tweaks
         <IconButton name="x" onClick={() => setOpen(false)}/>
       </h5>
-      <div className="row">
-        <span className="lbl">Theme</span>
+      <div className={TWEAK_ROW}>
+        <span className="text-muted-foreground">Theme</span>
         <div className="seg" style={{ width: 110 }}>
           <button className={state.theme === 'light' ? 'active' : ''} onClick={() => update({ theme: 'light' })}>
             <Icon name="sun" size={12}/>
@@ -49,13 +52,16 @@ export default function TweaksPanel({ state, setState }) {
           </button>
         </div>
       </div>
-      <div className="row">
-        <span className="lbl">Accent</span>
-        <div className="accents">
+      <div className={TWEAK_ROW}>
+        <span className="text-muted-foreground">Accent</span>
+        <div className="flex gap-1.5">
           {Object.entries(ACCENTS).map(([k, v]) => (
             <div
               key={k}
-              className={`accent-dot${state.accent === k ? ' active' : ''}`}
+              className={cn(
+                'box-border size-4.5 cursor-pointer rounded-full border-[1.5px] border-muted outline-solid',
+                state.accent === k ? 'outline-[1.5px] outline-offset-1 outline-foreground' : 'outline-1 outline-border',
+              )}
               style={{ background: `oklch(0.62 ${v.chroma} ${v.hue})` }}
               title={v.name}
               onClick={() => update({ accent: k })}
@@ -63,16 +69,16 @@ export default function TweaksPanel({ state, setState }) {
           ))}
         </div>
       </div>
-      <div className="row">
-        <span className="lbl">Layout</span>
+      <div className={TWEAK_ROW}>
+        <span className="text-muted-foreground">Layout</span>
         <div className="seg" style={{ width: 160 }}>
           <button className={state.layout === 'default'   ? 'active' : ''} onClick={() => update({ layout: 'default' })}   title="Thumbs + inspector">3-col</button>
           <button className={state.layout === 'left-only' ? 'active' : ''} onClick={() => update({ layout: 'left-only' })} title="Hide inspector">2-col</button>
           <button className={state.layout === 'floating'  ? 'active' : ''} onClick={() => update({ layout: 'floating' })}  title="Floating">Float</button>
         </div>
       </div>
-      <div className="row">
-        <span className="lbl">Density</span>
+      <div className={TWEAK_ROW}>
+        <span className="text-muted-foreground">Density</span>
         <div className="seg" style={{ width: 160 }}>
           <button className={state.density === 'compact' ? 'active' : ''} onClick={() => update({ density: 'compact' })}>XS</button>
           <button className={state.density === 'default' ? 'active' : ''} onClick={() => update({ density: 'default' })}>M</button>

@@ -36,33 +36,3 @@
 @source inline("bg-primary text-primary-foreground border border-border border-b border-primary inline-flex items-center h-[var(--sc-control-h)]");
 
 @import "./theme-inline.css";
-
-
-/* The keyboard focus ring, as one utility.
- *
- * It used to be four utilities typed out at every call site, and it drifted: the chrome carried
- * `focus-visible:outline-2` with `outline-none`, and because v4's `outline-none` sets
- * `--tw-outline-style: none`, the ring resolved to *nothing* — the three primitives got `outline-solid` in
- * PR-1, the chrome never did, which is how most of the app lost its visible focus. One utility, one fix.
- *
- * `focus-ring` sits outside the element; `focus-ring-inset` pulls it inside, for controls in a clipped row.
- */
-@utility focus-ring {
-  outline: none;
-  &:focus-visible {
-    outline-style: solid;
-    outline-width: 2px;
-    outline-offset: 2px;
-    outline-color: var(--sc-ring);
-  }
-}
-
-@utility focus-ring-inset {
-  outline: none;
-  &:focus-visible {
-    outline-style: solid;
-    outline-width: 2px;
-    outline-offset: -2px;
-    outline-color: var(--sc-ring);
-  }
-}

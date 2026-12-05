@@ -68,7 +68,14 @@ describe('generated UI stylesheet', () => {
 
   it('emits no global :root/:host block and no preflight', () => {
     expect(selectors.filter(selector => /(^|\s):(root|host)\b/.test(selector))).toEqual([]);
-    expect(css).not.toMatch(/box-sizing:\s*border-box/);
+    const boxSizingSelectors = [];
+    root.walkDecls('box-sizing', declaration => {
+      boxSizingSelectors.push(...splitTopLevel(declaration.parent.selector));
+    });
+    // Explicit utilities are opt-in. A root or descendant-wide reset would be preflight.
+    expect(boxSizingSelectors.filter(selector =>
+      !/^\.stagecraft-(?:editor|presentation) \.(?:box-border|control-reset)$/.test(selector)
+    )).toEqual([]);
     expect(css).not.toMatch(/\*\s*,\s*::?before/);
   });
 
