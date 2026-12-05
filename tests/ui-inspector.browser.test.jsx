@@ -116,9 +116,8 @@ describe('inspector layout geometry (review V1/V2)', () => {
     // The body owns the inset (one rule, so a panel cannot end up flush against the edge).
     const body = container.querySelector('.inspector-body');
     const bodyStyle = getComputedStyle(body);
-    expect(parseFloat(bodyStyle.paddingLeft)).toBeGreaterThanOrEqual(10);
-    expect(parseFloat(bodyStyle.paddingLeft)).toBeLessThanOrEqual(16);
-    expect(bodyStyle.paddingLeft).toBe(bodyStyle.paddingRight);
+    expect(bodyStyle.paddingLeft).toBe('12px');
+    expect(bodyStyle.paddingRight).toBe('12px');
     expect(Math.abs(parseFloat(bodyStyle.paddingLeft) - tabInset)).toBeLessThanOrEqual(8);
     // Sections do not add their own horizontal padding on top of it.
     for (const section of body.querySelectorAll('.pane-section')) {
@@ -344,13 +343,25 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(parseFloat(selectGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
     expect(selectGroupStyle.outlineColor).toBe(tokenColor(selectGroup, '--accent'));
 
-    // 5. Seg button: single >=2px outset accent ring
-    segBtn.focus();
-    expectAccentRing(segBtn);
+    // 5. Seg button (inactive): reset + single >=2px outset accent ring
+    const inactiveSegBtn = container.querySelector('.rightpane .seg button:not(.active)');
+    inactiveSegBtn.focus();
+    const segBtnStyle = getComputedStyle(inactiveSegBtn);
+    expect(segBtnStyle.borderTopWidth).toBe('0px');
+    expect(segBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(segBtnStyle.fontFamily).toBe(getComputedStyle(inactiveSegBtn.parentElement).fontFamily);
+    expect(segBtnStyle.fontSize).toBe('12px');
+    expectAccentRing(inactiveSegBtn);
 
-    // 6. FormatToolbar button: single >=2px outset accent ring
-    fmtBtn.focus();
-    expectAccentRing(fmtBtn);
+    // 6. FormatToolbar button (inactive): reset + single >=2px outset accent ring
+    const inactiveFmtBtn = container.querySelector('.format-toolbar .seg button:not(.active)');
+    inactiveFmtBtn.focus();
+    const fmtBtnStyle = getComputedStyle(inactiveFmtBtn);
+    expect(fmtBtnStyle.borderTopWidth).toBe('0px');
+    expect(fmtBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(fmtBtnStyle.fontFamily).toBe(getComputedStyle(inactiveFmtBtn.parentElement).fontFamily);
+    expect(fmtBtnStyle.fontSize).toBe('12px');
+    expectAccentRing(inactiveFmtBtn);
   });
 
   it('keeps Seg label fallback titles in Settings while omitting them on Tweaks Density (P3)', async () => {
