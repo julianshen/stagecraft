@@ -4,7 +4,7 @@ import { IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 
-const TWEAK_ROW = 'flex items-center justify-between border-0 border-b border-dashed border-border py-[6px] last:border-b-0';
+const TWEAK_ROW = 'flex items-center justify-between border-0 border-b border-dashed border-border py-1.5 last:border-b-0';
 
 export const TWEAK_DEFAULTS = {
   theme:   'light',
@@ -36,8 +36,8 @@ export default function TweaksPanel({ state, setState }) {
   if (!open) return null;
 
   return (
-    <div className="tweaks-panel fixed right-[16px] bottom-[16px] z-[500] w-[260px] rounded-lg border border-border bg-card p-[12px] text-[12px] shadow-lg">
-      <h5 className="m-0 mb-[10px] flex items-center justify-between font-mono text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+    <div className="fixed right-4 bottom-4 z-500 box-border w-65 rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg">
+      <h5 className="m-0 mb-2.5 flex items-center justify-between font-mono text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
         Tweaks
         <IconButton name="x" onClick={() => setOpen(false)}/>
       </h5>
@@ -54,13 +54,13 @@ export default function TweaksPanel({ state, setState }) {
       </div>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Accent</span>
-        <div className="flex gap-[6px]">
+        <div className="flex gap-1.5">
           {Object.entries(ACCENTS).map(([k, v]) => (
             <div
               key={k}
               className={cn(
-                'size-[18px] cursor-pointer rounded-[50%] border-[1.5px] border-muted outline-solid',
-                state.accent === k ? 'outline-[1.5px] outline-offset-[1px] outline-foreground' : 'outline-1 outline-border',
+                'box-border size-4.5 cursor-pointer rounded-full border-[1.5px] border-muted outline-solid',
+                state.accent === k ? 'outline-[1.5px] outline-offset-1 outline-foreground' : 'outline-1 outline-border',
               )}
               style={{ background: `oklch(0.62 ${v.chroma} ${v.hue})` }}
               title={v.name}

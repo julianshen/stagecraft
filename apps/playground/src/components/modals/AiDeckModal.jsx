@@ -128,8 +128,7 @@ export function AiDeckModal({ onClose, onCreate }) {
           {editingTopic && (
             <textarea
               aria-label="Deck topic"
-              className="w-full resize-y rounded-md border border-border bg-background px-[12px] py-[10px] text-foreground [font:inherit] focus-ring"
-              style={{ fontSize: 13 }}
+              className="control-reset w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-[13px] text-foreground focus-ring"
               autoFocus
               rows={4}
               placeholder="Make a deck about… e.g. “Q3 results for the leadership team: revenue, churn, and next quarter's bets”"
@@ -140,11 +139,11 @@ export function AiDeckModal({ onClose, onCreate }) {
           )}
           {!editingTopic && (
             <>
-              <h4 className="m-0 mb-[10px] text-[15px]">{outline.title}</h4>
-              <ol className="m-0 grid gap-[6px] pl-[20px]">
+              <h4 className="m-0 mb-2.5 text-[15px]">{outline.title}</h4>
+              <ol className="m-0 grid gap-1.5 pl-5">
                 {outline.slides.map((s, i) => (
-                  <li key={`${i}-${s.title}`} className="flex items-baseline gap-[8px] text-[12.5px]">
-                    <span className="min-w-[56px] font-mono text-[10px] text-muted-foreground uppercase">{s.layout}</span>
+                  <li key={`${i}-${s.title}`} className="flex items-baseline gap-2 text-[12.5px]">
+                    <span className="min-w-14 font-mono text-[10px] text-muted-foreground uppercase">{s.layout}</span>
                     <span className="font-medium">{s.title}</span>
                     {s.brief && <span className="flex-1 text-muted-foreground">{s.brief}</span>}
                     {editable && count > 1 && (

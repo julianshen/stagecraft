@@ -93,10 +93,10 @@ export default function TemplatePicker({ onClose, onPick }) {
           </div>
         </DialogHeader>
         <DialogBody>
-          <div className="mb-[20px] flex flex-wrap gap-[4px] text-[12px]">
+          <div className="mb-5 flex flex-wrap gap-1 text-[12px]">
             {cats.map(c => (
               <button key={c} className={cn(
-                'h-[var(--sc-control-h)] cursor-pointer rounded-[999px] border px-[12px] [font:inherit] focus-ring',
+                'control-reset h-(--sc-control-h) cursor-pointer rounded-full border px-3 py-0 text-[12px] focus-ring',
                 cat === c ? 'border-foreground bg-foreground text-background' : 'border-border bg-transparent text-muted-foreground',
               )} onClick={() => setCat(c)}>{c}</button>
             ))}
