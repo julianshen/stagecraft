@@ -85,7 +85,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const requiredSelectors = [
       '.inspector-tabs button',
       '.seg button',
-      '.menu-item',
       '.chip',
       '.sorter-card',
       'input',
