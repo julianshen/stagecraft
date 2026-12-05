@@ -107,10 +107,9 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-density="compact"] .stagecraft-editor:not([data-density])');
     expect(mainCss).toContain('[data-density="cozy"] .stagecraft-editor:not([data-density])');
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .theme-sw');
-    expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .swatch');
   });
 
-  it('uses theme-aware contrast for accent fills and swatch borders', () => {
+  it('uses theme-aware contrast for accent fills and theme picker borders', () => {
     // The accent fill moved to the shadcn Button's primary variant, which uses the darker filled-control
     // accent (bg-primary-strong) with a white label so the pairing clears 4.5:1; --sc-primary itself stays
     // the ring/underline colour.
@@ -122,7 +121,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(tokens).toMatch(/--sc-primary-foreground: var\(--accent-ink[,)]/);
 
     const darkSwatchRule = mainBlocks.find(
-      b => b.selector.includes('[data-theme="dark"]') && (b.selector.includes('.theme-sw') || b.selector.includes('.swatch')),
+      b => b.selector.includes('[data-theme="dark"]') && b.selector.includes('.theme-sw'),
     );
     const themeSw = mainBlocks.find(b => b.selector === '.stagecraft-editor .theme-sw');
     expect(Boolean(darkSwatchRule) || themeSw.body.includes('var(--line')).toBe(true);
@@ -185,9 +184,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
     // `.input-group`, `.seg`, `.cell-input`, and `.inspector-body` moved to utilities in Primitives /
     // inspector/classes.js / InspectorBody and are verified at computed density heights in ui-inspector.browser.test.jsx.
-    for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]']) {
-      expectBody(sel, 'var(--ctrl-h-sm)');
-    }
+    // FormatToolbar controls are verified at computed density sizes in ui-c6b-chrome.browser.test.jsx.
     expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
     // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
     // component below. The remaining chrome still takes --ctrl-h-lg from main.css.
@@ -216,13 +213,10 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(sourceCss).not.toContain('color-mix(');
   });
 
-  it('replaces shell border-radius literals (3/4/5/6/8/10/12px) with --radius tokens in main.css and aligns .format-toolbar .seg button', () => {
+  it('replaces shell border-radius literals (3/4/5/6/8/10/12px) with --radius tokens in main.css', () => {
     const disallowed = /\bborder-radius\s*:\s*(3|4|5|6|8|10|12)px\b/;
     for (const { selector, body } of mainBlocks) {
       expect(body, `hardcoded border-radius in ${selector}`).not.toMatch(disallowed);
     }
-    const fmtSegBtn = mainBlocks.find(b => b.selector === '.stagecraft-editor .format-toolbar .seg button');
-    expect(fmtSegBtn).toBeTruthy();
-    expect(fmtSegBtn.body).toContain('var(--ctrl-h-sm)');
   });
 });
