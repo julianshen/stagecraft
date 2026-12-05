@@ -85,7 +85,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const requiredSelectors = [
       '.inspector-tabs button',
       '.seg button',
-      '.chip',
       '.sorter-card',
       'input',
       'textarea',
@@ -185,7 +184,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     for (const file of ['button.jsx', 'input.jsx', 'toggle.jsx']) {
       expect(readFileSync(`packages/react/src/ui/${file}`, 'utf8'), `${file} must use the density token`).toContain('var(--sc-control-h)');
     }
-    for (const sel of ['.stagecraft-editor .input-group', '.stagecraft-editor .seg', '.stagecraft-editor .tmpl-filter .chip']) {
+    for (const sel of ['.stagecraft-editor .input-group', '.stagecraft-editor .seg']) {
       expectBody(sel, 'var(--ctrl-h)');
     }
     for (const sel of ['.stagecraft-editor .format-toolbar .seg', '.stagecraft-editor .format-toolbar button', '.stagecraft-editor .format-toolbar input[type="color"]', '.stagecraft-editor .cell-input']) {

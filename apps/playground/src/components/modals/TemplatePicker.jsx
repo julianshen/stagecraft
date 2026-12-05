@@ -93,12 +93,15 @@ export default function TemplatePicker({ onClose, onPick }) {
           </div>
         </DialogHeader>
         <DialogBody>
-          <div className="tmpl-filter">
+          <div className="mb-[20px] flex flex-wrap gap-[4px] text-[12px]">
             {cats.map(c => (
-              <button key={c} className={`chip ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>{c}</button>
+              <button key={c} className={cn(
+                'h-[var(--sc-control-h)] cursor-pointer rounded-[999px] border px-[12px] [font:inherit] focus-ring',
+                cat === c ? 'border-foreground bg-foreground text-background' : 'border-border bg-transparent text-muted-foreground',
+              )} onClick={() => setCat(c)}>{c}</button>
             ))}
           </div>
-          <div className="tmpl-grid">
+          <div className="tmpl-grid grid grid-cols-[repeat(3,1fr)] gap-[14px]">
             {shown.map(t => (
               <button key={t.id} type="button" className={cn(deckCardClasses.card, 'block w-full p-0 text-left text-foreground [font:inherit] focus-ring-inset')} onClick={() => onPick && onPick(t)} aria-label={`Use ${t.name} template`}>
                 <div className={deckCardClasses.cover}>

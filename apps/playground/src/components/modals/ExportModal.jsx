@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, FieldRow, Select } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { exportToPPTX } from '@stagecraft/pptx/lib/pptxExport.js';
 import { exportToPDF } from '../../lib/pdfExport.js';
@@ -109,17 +110,25 @@ export default function ExportModal({ onClose, deck }) {
                 role="radio"
                 aria-checked={fmt === o.id}
                 tabIndex={fmt === o.id ? 0 : -1}
-                className={`export-opt ${fmt === o.id ? 'selected' : ''} ${o.soon ? 'is-soon' : ''}`}
+                className={cn(
+                  'export-opt mb-[10px] grid grid-cols-[40px_1fr_auto] items-center gap-[14px] rounded-md border p-[14px] chrome-transition focus-ring',
+                  fmt === o.id ? 'selected border-primary bg-accent-wash' : 'border-border',
+                  o.soon ? 'is-soon cursor-default' : 'cursor-pointer',
+                  !o.soon && fmt !== o.id && 'hover:border-input',
+                )}
                 aria-disabled={o.soon || undefined}
                 onClick={o.soon ? undefined : () => setFmt(o.id)}
                 onKeyDown={e => onOptionKeyDown(e, o)}
               >
-                <div className="icon-box">{o.ext}</div>
+                <div className="grid size-[40px] place-items-center rounded-md border border-border bg-muted font-mono text-[11px] font-semibold text-muted-foreground">{o.ext}</div>
                 <div>
-                  <div className="et">{o.title}</div>
-                  <div className="es">{o.sub}</div>
+                  <div className="text-[13px] font-[550]">{o.title}</div>
+                  <div className="mt-[2px] text-[11.5px] text-muted-foreground">{o.sub}</div>
                 </div>
-                {o.soon ? <SoonTag/> : <div className="radio"/>}
+                {o.soon ? <SoonTag/> : <div className={cn(
+                  'relative size-[16px] rounded-[50%] border-[1.5px]',
+                  fmt === o.id ? 'border-primary after:absolute after:inset-[2px] after:rounded-[50%] after:bg-primary' : 'border-input',
+                )}/>}
               </div>
             ))}
           </div>

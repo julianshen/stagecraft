@@ -9,8 +9,7 @@
 // "current", "dark" — satisfies it. Those rules still need a human to look, and a stricter matcher (className
 // strings, template literals and `cn()` arguments only) is a recorded follow-up, not something this test
 // pretends to do.
-//
-// Dynamic names are the one honest exception, listed by prefix and reviewed when that list grows.
+
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
@@ -20,11 +19,6 @@ const ROOT = path.resolve(__dirname, '..');
 const SHEETS = ['packages/react/src/styles/main.css', 'packages/react/src/styles/slides.css'];
 // Classes the app is scoped by, not styled by: they identify a root, so no className needs to say them.
 const SCOPE = new Set(['stagecraft-editor', 'stagecraft-presentation', 'app']);
-// Prefixes assembled at runtime. Exactly one is needed today: `Toaster` builds `toast-${tone}`, so the four
-// toast rules are the only classes with no literal in any source. A second case below fails if a prefix here
-// stops exempting anything, so this list cannot quietly become a place to hide dead classes — `slide-` alone
-// would have let `slide-mini-scale` and `slide-scale` through.
-const DYNAMIC_PREFIXES = ['toast-'];
 
 const walk = dir => {
   const out = [];
@@ -40,7 +34,6 @@ const sources = ['packages', 'apps'].flatMap(dir => walk(path.join(ROOT, dir)));
 const haystack = sources.map(file => readFileSync(file, 'utf8')).join('\n');
 
 const literal = name => new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`).test(haystack);
-const referenced = name => literal(name) || DYNAMIC_PREFIXES.some(prefix => name.startsWith(prefix));
 
 const selectorsOf = file => {
   const classes = new Set();
@@ -50,16 +43,9 @@ const selectorsOf = file => {
   return [...classes];
 };
 
-describe('the dynamic-prefix allowlist', () => {
-  it.each(DYNAMIC_PREFIXES)('%s still exempts a class that needs it', prefix => {
-    const exempted = SHEETS.flatMap(selectorsOf).filter(name => name.startsWith(prefix) && !literal(name));
-    expect(exempted, `${prefix} no longer exempts anything — remove it from DYNAMIC_PREFIXES`).not.toEqual([]);
-  });
-});
-
 describe('class selectors in the shipped sheets', () => {
   it.each(SHEETS)('%s: every class is referenced by a source file', file => {
-    const orphans = selectorsOf(file).filter(name => !referenced(name));
+    const orphans = selectorsOf(file).filter(name => !literal(name));
     expect(orphans, `unreferenced classes in ${file} — delete the rule or add the source that uses it`).toEqual([]);
   });
 });
