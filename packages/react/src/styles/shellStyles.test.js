@@ -194,8 +194,10 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const paneHeaderMatch = themeInline.match(/@utility pane-header\s*\{[\s\S]*?\n\}/);
     expect(paneHeaderMatch?.[0]).toContain('var(--ctrl-h-lg)');
     const paneSectionMatch = themeInline.match(/@utility pane-section\s*\{[\s\S]*?\n\}/);
-    expect(paneSectionMatch?.[0]).toContain('padding-block: 10px');
-    expect(paneSectionMatch?.[0]).toContain('padding-inline: 0');
+    expect(paneSectionMatch?.[0]).toContain('padding-block-start: 10px');
+    expect(paneSectionMatch?.[0]).toContain('padding-block-end: 10px');
+    expect(paneSectionMatch?.[0]).toContain('padding-inline-start: 0');
+    expect(paneSectionMatch?.[0]).toContain('padding-inline-end: 0');
   });
 
   it('maps presentation-scope.css, canonical.css, and SourceWorkspace.css to design.md tokens with light fallbacks', () => {

@@ -105,27 +105,49 @@ describe('C6a chrome', () => {
       </div>,
     );
 
-    // Toolbar triggers: control-reset + focus-ring-inset + tb-select-value + .select .chev
+    // Toolbar triggers: control-reset + cursor/padding/height + focus-ring-inset + tb-select-value + .select .chev
     const layoutTrigger = container.querySelector('button.select');
+    const layoutStyle = getComputedStyle(layoutTrigger);
+    expect(layoutStyle.cursor).toBe('pointer');
+    expect(layoutStyle.paddingTop).toBe('0px');
+    expect(layoutStyle.paddingRight).toBe('6px');
+    expect(layoutStyle.paddingBottom).toBe('0px');
+    expect(layoutStyle.paddingLeft).toBe('6px');
+    expect(layoutStyle.height).toBe('26px');
+
     layoutTrigger.focus();
     await user.tab();
     const themeTrigger = document.activeElement;
     expect(themeTrigger.classList.contains('select')).toBe(true);
-    expect(getComputedStyle(themeTrigger).appearance).toBe('none');
-    expect(getComputedStyle(themeTrigger).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(themeTrigger).borderTopWidth).toBe('1px');
-    expect(getComputedStyle(themeTrigger).borderTopColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(themeTrigger).outlineStyle).toBe('solid');
-    expect(getComputedStyle(themeTrigger).outlineWidth).toBe('2px');
-    expect(getComputedStyle(themeTrigger).outlineOffset).toBe('-2px');
+    const themeStyle = getComputedStyle(themeTrigger);
+    expect(themeStyle.appearance).toBe('none');
+    expect(themeStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(themeStyle.borderTopWidth).toBe('1px');
+    expect(themeStyle.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+    expect(themeStyle.cursor).toBe('pointer');
+    expect(themeStyle.paddingTop).toBe('0px');
+    expect(themeStyle.paddingRight).toBe('6px');
+    expect(themeStyle.paddingBottom).toBe('0px');
+    expect(themeStyle.paddingLeft).toBe('6px');
+    expect(themeStyle.height).toBe('26px');
+    expect(themeStyle.outlineStyle).toBe('solid');
+    expect(themeStyle.outlineWidth).toBe('2px');
+    expect(themeStyle.outlineOffset).toBe('-2px');
     expect(getComputedStyle(themeTrigger.querySelector('.tb-select-value')).fontWeight).toBe('550');
     expect(getComputedStyle(themeTrigger.querySelector('.chev')).color).toBe(tokenColor(themeTrigger, '--ink-3'));
 
-    // Shape trigger (outset 2px focus-ring matching pinned base)
+    // Shape trigger (outset 2px focus-ring + cursor/padding/height matching pinned base)
     await user.tab();
     const shapeTrigger = document.activeElement;
     expect(shapeTrigger.classList.contains('shape-trigger')).toBe(true);
-    expect(getComputedStyle(shapeTrigger).width).toBe('30px');
+    const shapeStyle = getComputedStyle(shapeTrigger);
+    expect(shapeStyle.width).toBe('30px');
+    expect(shapeStyle.height).toBe('16px');
+    expect(shapeStyle.cursor).toBe('pointer');
+    expect(shapeStyle.paddingTop).toBe('0px');
+    expect(shapeStyle.paddingRight).toBe('0px');
+    expect(shapeStyle.paddingBottom).toBe('0px');
+    expect(shapeStyle.paddingLeft).toBe('0px');
     expectAccentRing(shapeTrigger);
 
     // SoonTag & IconButton soon
@@ -156,6 +178,13 @@ describe('C6a chrome', () => {
     const activeOpt = container.querySelector('.layout-opt.on');
     expect(getComputedStyle(activeOpt).color).toBe(tokenColor(activeOpt, '--accent'));
     const firstOpt = container.querySelector('.rightpane .layout-opt');
+    const optStyle = getComputedStyle(firstOpt);
+    expect(optStyle.cursor).toBe('pointer');
+    expect(optStyle.paddingTop).toBe('11px');
+    expect(optStyle.paddingRight).toBe('4px');
+    expect(optStyle.paddingBottom).toBe('8px');
+    expect(optStyle.paddingLeft).toBe('4px');
+    expect(parseFloat(optStyle.height)).toBeGreaterThan(40);
     firstOpt.focus();
     expect(getComputedStyle(firstOpt).outlineStyle).toBe('solid');
     expect(getComputedStyle(firstOpt).outlineWidth).toBe('2px');
@@ -197,6 +226,13 @@ describe('C6a chrome', () => {
       expect(getComputedStyle(chev).color).toBe(tokenColor(chev, '--ink-3'));
     }
     const keyReveal = container.querySelector('button.iconbtn[style*="20px"]');
+    const keyStyle = getComputedStyle(keyReveal);
+    expect(keyStyle.cursor).toBe('pointer');
+    expect(keyStyle.paddingTop).toBe('0px');
+    expect(keyStyle.paddingRight).toBe('0px');
+    expect(keyStyle.paddingBottom).toBe('0px');
+    expect(keyStyle.paddingLeft).toBe('0px');
+    expect(keyStyle.height).toBe('20px');
     const keyInput = keyReveal.parentElement.querySelector('input');
     keyInput.focus();
     await user.tab();

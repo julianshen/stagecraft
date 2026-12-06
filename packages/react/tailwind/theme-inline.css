@@ -576,6 +576,7 @@
   background-color: var(--bg);
   color: var(--ink-2);
   font-size: 10.5px;
+  cursor: pointer;
   &:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -601,6 +602,11 @@
 @utility shape-trigger {
   position: relative;
   width: 30px;
+  cursor: pointer;
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
 }
 
 @utility tb-select-value {
@@ -609,6 +615,9 @@
 }
 
 @utility select {
+  cursor: pointer;
+  padding-top: 0;
+  padding-bottom: 0;
   & .chev {
     color: var(--ink-3);
   }
@@ -682,8 +691,10 @@
 }
 
 @utility pane-section {
-  padding-block: 10px;
-  padding-inline: 0;
+  padding-block-start: 10px;
+  padding-block-end: 10px;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
   border-bottom-width: 1px;
   border-bottom-style: solid;
   border-bottom-color: var(--line);
@@ -873,6 +884,11 @@
 }
 
 @utility iconbtn {
+  cursor: pointer;
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
   &.is-soon {
     cursor: default;
     &:hover {
