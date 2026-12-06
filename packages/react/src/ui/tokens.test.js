@@ -79,6 +79,11 @@ describe('generated UI stylesheet', () => {
     expect(css).not.toMatch(/\*\s*,\s*::?before/);
   });
 
+  it('emits one low-specificity control reset for both roots', () => {
+    const resetSelectors = rules.filter(rule => rule.selector.includes('.control-reset')).map(rule => rule.selector);
+    expect(resetSelectors).toEqual([SCOPES.map(scope => `${scope} :where(.control-reset)`).join(', ')]);
+  });
+
   it('carries the utilities the components depend on (a broken @source would drop them)', () => {
     // A curated set, not a parse of the components: these are the classes whose absence would mean the
     // build stopped seeing `src/ui` at all. Arbitrary values included, because the dense control height

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
 
-import { buildUiCss } from './build-ui-css.mjs';
 import { scopePlugin, scopeSelector, splitSelectors } from './ui-css-scope.mjs';
 
 describe('splitSelectors', () => {
@@ -68,14 +67,4 @@ describe('scopePlugin', () => {
     const out = await run('@media (min-width: 40em) { .flex { display: flex } }');
     expect(out).toContain('.stagecraft-editor .flex');
   });
-});
-
-it('emits one reset rule across the two Tailwind passes', async () => {
-  const selectors = [];
-  postcss.parse(await buildUiCss()).walkRules(rule => {
-    if (rule.selector.includes('.control-reset')) selectors.push(rule.selector);
-  });
-  expect(selectors).toEqual([
-    '.stagecraft-editor :where(.control-reset), .stagecraft-presentation :where(.control-reset)',
-  ]);
 });

@@ -8,6 +8,11 @@
 
 export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'];
 
+// The control reset supplies defaults regardless of Tailwind's utility sort order.
+const LOW_SPECIFICITY_SELECTORS = new Map([
+  ['.control-reset', ':where(.control-reset)'],
+]);
+
 // The vendor prefix is stripped before the lookup, so only the unprefixed names belong here.
 const AT_RULES_WITHOUT_SELECTORS = new Set(['keyframes', 'font-face', 'property', 'counter-style', 'page']);
 
@@ -54,8 +59,7 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
       for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
       continue;
     }
-    // The control reset supplies defaults regardless of Tailwind's utility sort order.
-    const scopedPart = part === '.control-reset' ? ':where(.control-reset)' : part;
+    const scopedPart = LOW_SPECIFICITY_SELECTORS.get(part) ?? part;
     for (const scope of scopes) {
       const scoped = `${scope} ${scopedPart}`;
       if (!out.includes(scoped)) out.push(scoped);
