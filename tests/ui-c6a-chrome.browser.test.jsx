@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, screen } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -22,15 +22,14 @@ import {
 
 let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
+beforeEach(() => { stripRules(legacySheet.sheet, legacyReset, 4); });
 afterEach(() => {
   cleanup();
-  legacySheet.textContent = '';
-  legacySheet.textContent = mainCss;
+  legacySheet.replaceChildren(mainCss);
 });
 
 describe('C6a chrome', () => {
   it.each([['compact', '28px'], ['default', '32px'], ['cozy', '36px']])('keeps pane-header height and pane-section padding at %s density', (density, height) => {
-    stripRules(legacySheet.sheet, legacyReset, 4);
     const { container } = renderChrome(
       <aside className="leftpane" style={{ width: 220 }}>
         <div className="pane-header"><span>Slides · 1</span></div>
@@ -46,7 +45,6 @@ describe('C6a chrome', () => {
   });
 
   it('computes body grid-template-columns across default, layout-floating, and layout-left', () => {
-    stripRules(legacySheet.sheet, legacyReset, 4);
     const { container } = renderChrome(
       <div style={{ width: 1000, height: 600, display: 'flex', flexDirection: 'column', '--left-w': '200px', '--right-w': '280px' }}>
         <div className="body" data-testid="default">
@@ -68,7 +66,6 @@ describe('C6a chrome', () => {
   });
 
   it('keeps toolbar menu, thumbs, lib-chip (D1), and soon styles + keyboard focus rings after stripping base rules', async () => {
-    stripRules(legacySheet.sheet, legacyReset, 4);
     const user = userEvent.setup();
     const { container } = renderChrome(
       <div style={{ width: 900 }}>
@@ -109,10 +106,7 @@ describe('C6a chrome', () => {
     const layoutTrigger = container.querySelector('button.select');
     const layoutStyle = getComputedStyle(layoutTrigger);
     expect(layoutStyle.cursor).toBe('pointer');
-    expect(layoutStyle.paddingTop).toBe('0px');
-    expect(layoutStyle.paddingRight).toBe('6px');
-    expect(layoutStyle.paddingBottom).toBe('0px');
-    expect(layoutStyle.paddingLeft).toBe('6px');
+    expect(layoutStyle.padding).toBe('0px 6px');
     expect(layoutStyle.height).toBe('26px');
 
     layoutTrigger.focus();
@@ -125,10 +119,7 @@ describe('C6a chrome', () => {
     expect(themeStyle.borderTopWidth).toBe('1px');
     expect(themeStyle.borderTopColor).toBe('rgba(0, 0, 0, 0)');
     expect(themeStyle.cursor).toBe('pointer');
-    expect(themeStyle.paddingTop).toBe('0px');
-    expect(themeStyle.paddingRight).toBe('6px');
-    expect(themeStyle.paddingBottom).toBe('0px');
-    expect(themeStyle.paddingLeft).toBe('6px');
+    expect(themeStyle.padding).toBe('0px 6px');
     expect(themeStyle.height).toBe('26px');
     expect(themeStyle.outlineStyle).toBe('solid');
     expect(themeStyle.outlineWidth).toBe('2px');
@@ -136,7 +127,7 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(themeTrigger.querySelector('.tb-select-value')).fontWeight).toBe('550');
     expect(getComputedStyle(themeTrigger.querySelector('.chev')).color).toBe(tokenColor(themeTrigger, '--ink-3'));
 
-    // Shape trigger (outset 2px focus-ring + cursor/padding/height matching pinned base)
+    // Shape trigger (outset 2px focus-ring + cursor/padding/height via iconbtn + width via shape-trigger)
     await user.tab();
     const shapeTrigger = document.activeElement;
     expect(shapeTrigger.classList.contains('shape-trigger')).toBe(true);
@@ -144,10 +135,7 @@ describe('C6a chrome', () => {
     expect(shapeStyle.width).toBe('30px');
     expect(shapeStyle.height).toBe('16px');
     expect(shapeStyle.cursor).toBe('pointer');
-    expect(shapeStyle.paddingTop).toBe('0px');
-    expect(shapeStyle.paddingRight).toBe('0px');
-    expect(shapeStyle.paddingBottom).toBe('0px');
-    expect(shapeStyle.paddingLeft).toBe('0px');
+    expect(shapeStyle.padding).toBe('0px');
     expectAccentRing(shapeTrigger);
 
     // SoonTag & IconButton soon
@@ -160,7 +148,11 @@ describe('C6a chrome', () => {
     const soonTag = container.querySelector('.soon-tag');
     expect(getComputedStyle(soonTag).textTransform).toBe('uppercase');
 
-    // Thumbs + comments badge + thumb focus-visible
+    // Thumbs: resting reset from control-reset (bg transparent, border 0) + active/comments + thumb focus-visible
+    const restingThumb = container.querySelector('.thumb:not(.active)');
+    const restingThumbStyle = getComputedStyle(restingThumb);
+    expect(restingThumbStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(restingThumbStyle.borderTopWidth).toBe('0px');
     const activeThumb = container.querySelector('.thumb.active');
     expect(getComputedStyle(activeThumb).backgroundColor).toBe(tokenColor(activeThumb, '--accent-wash'));
     expect(getComputedStyle(activeThumb.querySelector('.thumb-num')).color).toBe(tokenColor(activeThumb, '--accent'));
@@ -180,10 +172,7 @@ describe('C6a chrome', () => {
     const firstOpt = container.querySelector('.rightpane .layout-opt');
     const optStyle = getComputedStyle(firstOpt);
     expect(optStyle.cursor).toBe('pointer');
-    expect(optStyle.paddingTop).toBe('11px');
-    expect(optStyle.paddingRight).toBe('4px');
-    expect(optStyle.paddingBottom).toBe('8px');
-    expect(optStyle.paddingLeft).toBe('4px');
+    expect(optStyle.padding).toBe('11px 4px 8px');
     expect(parseFloat(optStyle.height)).toBeGreaterThan(40);
     firstOpt.focus();
     expect(getComputedStyle(firstOpt).outlineStyle).toBe('solid');
@@ -198,7 +187,7 @@ describe('C6a chrome', () => {
     const libRail = container.querySelector('.lib-rail');
     expect(getComputedStyle(libRail).gridTemplateColumns.split(' ')).toHaveLength(4);
     const chip = container.querySelector('.lib-chip');
-    expect(getComputedStyle(chip).paddingTop).toBe('0px');
+    expect(getComputedStyle(chip).padding).toBe('0px');
     expect(getComputedStyle(chip).appearance).toBe('none');
     expect(getComputedStyle(chip).cursor).toBe('pointer');
     expect(getComputedStyle(chip).borderTopWidth).toBe('1px');
@@ -211,7 +200,6 @@ describe('C6a chrome', () => {
   });
 
   it('keeps SettingsView .chev tint and key-reveal focus ring without base rules', async () => {
-    stripRules(legacySheet.sheet, legacyReset, 4);
     const user = userEvent.setup();
     const { container } = renderChrome(
       <SettingsView
@@ -231,10 +219,7 @@ describe('C6a chrome', () => {
     const keyReveal = container.querySelector('button.iconbtn[style*="20px"]');
     const keyStyle = getComputedStyle(keyReveal);
     expect(keyStyle.cursor).toBe('pointer');
-    expect(keyStyle.paddingTop).toBe('0px');
-    expect(keyStyle.paddingRight).toBe('0px');
-    expect(keyStyle.paddingBottom).toBe('0px');
-    expect(keyStyle.paddingLeft).toBe('0px');
+    expect(keyStyle.padding).toBe('0px');
     expect(keyStyle.height).toBe('20px');
     const keyInput = keyReveal.parentElement.querySelector('input');
     keyInput.focus();

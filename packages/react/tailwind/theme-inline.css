@@ -602,11 +602,6 @@
 @utility shape-trigger {
   position: relative;
   width: 30px;
-  cursor: pointer;
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
 }
 
 @utility tb-select-value {
@@ -641,7 +636,6 @@
 }
 
 @utility leftpane {
-  border-color: var(--line);
   background-color: var(--bg-2);
   display: flex;
   flex-direction: column;
@@ -654,7 +648,6 @@
 }
 
 @utility rightpane {
-  border-color: var(--line);
   background-color: var(--bg-2);
   display: flex;
   flex-direction: column;
@@ -746,9 +739,6 @@
   cursor: pointer;
   width: 100%;
   text-align: left;
-  color: inherit;
-  background-color: transparent;
-  border-width: 0;
   &:hover {
     background-color: var(--bg-3);
   }
