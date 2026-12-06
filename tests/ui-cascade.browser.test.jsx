@@ -11,31 +11,37 @@
 // relative order `styles/index.css` imports them in; the slide/presenter sheet is not part of the question) and
 // asserts *computed styles*, not that selectors exist.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { renderChrome, selector } from './helpers/chromeCss.js';
 
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
+function appendSheet(css) {
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.append(style);
+  return style.sheet;
+}
+
+let utilitySheet;
 beforeAll(() => {
   // Same order as packages/react/src/styles/index.css.
-  for (const text of [uiCss, mainCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
+  utilitySheet = appendSheet(uiCss);
+  appendSheet(mainCss);
+  appendSheet(slidesCss);
 });
 
 const styleOf = element => getComputedStyle(element);
 
 const canvas = () => {
-  const { container } = render(
-    <div className="stagecraft-editor" data-theme="light">
+  const { container } = renderChrome(
+    <>
       <button data-testid="bare-button" className="bg-primary text-primary-foreground">Present</button>
       <button data-testid="bordered" className="border border-border">Tab</button>
       <button data-testid="underlined" className="border-b border-primary">Underlined</button>
       <div data-testid="plain">plain</div>
-    </div>,
+    </>,
   );
   return container;
 };
@@ -72,5 +78,31 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
 
   it('ships no @layer at all, so nothing of ours is beaten by an unlayered rule', () => {
     expect(uiCss).not.toMatch(/@layer\b/);
+  });
+
+  it.each(['before', 'after'])('lets an ordinary utility win when the control reset is emitted %s it', order => {
+    const rules = [...utilitySheet.cssRules];
+    const originalIndex = rules.findIndex(rule => selector(rule).includes('.control-reset'));
+    expect(originalIndex).toBeGreaterThanOrEqual(0);
+    const reset = rules[originalIndex].cssText;
+    utilitySheet.deleteRule(originalIndex);
+    const movedIndex = order === 'before' ? 0 : utilitySheet.cssRules.length;
+    utilitySheet.insertRule(reset, movedIndex);
+    try {
+      const { getByRole } = renderChrome(
+        <>
+          <button className="control-reset bg-primary border">With reset</button>
+          <button className="bg-primary border">Without reset</button>
+        </>,
+      );
+      const button = styleOf(getByRole('button', { name: 'With reset' }));
+      const baseline = styleOf(getByRole('button', { name: 'Without reset' }));
+      expect(button.backgroundColor).toBe(baseline.backgroundColor);
+      expect(button.borderTopWidth).toBe('1px');
+      expect(button.appearance).toBe('none');
+    } finally {
+      utilitySheet.deleteRule(movedIndex);
+      utilitySheet.insertRule(reset, originalIndex);
+    }
   });
 });

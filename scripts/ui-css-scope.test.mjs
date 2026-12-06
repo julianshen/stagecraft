@@ -29,6 +29,14 @@ describe('scopeSelector', () => {
     expect(scopeSelector('.flex')).toBe('.stagecraft-editor .flex, .stagecraft-presentation .flex');
   });
 
+  it('lowers only the standalone control reset within each scope', () => {
+    expect(scopeSelector('.control-reset, .seg-btn, .control-reset:focus')).toBe(
+      '.stagecraft-editor :where(.control-reset), .stagecraft-presentation :where(.control-reset), ' +
+      '.stagecraft-editor .seg-btn, .stagecraft-presentation .seg-btn, ' +
+      '.stagecraft-editor .control-reset:focus, .stagecraft-presentation .control-reset:focus',
+    );
+  });
+
   it('rewrites :root and :host to the scopes', () => {
     expect(scopeSelector(':root, :host')).toBe('.stagecraft-editor, .stagecraft-presentation');
   });

@@ -373,7 +373,7 @@
 .stagecraft-editor .ml-auto, .stagecraft-presentation .ml-auto {
     margin-left: auto;
   }
-.stagecraft-editor .control-reset, .stagecraft-presentation .control-reset {
+.stagecraft-editor :where(.control-reset), .stagecraft-presentation :where(.control-reset) {
     box-sizing: border-box;
     font-family: inherit;
     font-size: inherit;

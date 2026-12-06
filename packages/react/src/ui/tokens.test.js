@@ -74,9 +74,14 @@ describe('generated UI stylesheet', () => {
     });
     // Explicit utilities are opt-in. A root or descendant-wide reset would be preflight.
     expect(boxSizingSelectors.filter(selector =>
-      !/^\.stagecraft-(?:editor|presentation) \.(?:box-border|control-reset)$/.test(selector)
+      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector)
     )).toEqual([]);
     expect(css).not.toMatch(/\*\s*,\s*::?before/);
+  });
+
+  it('emits one low-specificity control reset for both roots', () => {
+    const resetSelectors = rules.filter(rule => rule.selector.includes('.control-reset')).map(rule => rule.selector);
+    expect(resetSelectors).toEqual([SCOPES.map(scope => `${scope} :where(.control-reset)`).join(', ')]);
   });
 
   it('carries the utilities the components depend on (a broken @source would drop them)', () => {
