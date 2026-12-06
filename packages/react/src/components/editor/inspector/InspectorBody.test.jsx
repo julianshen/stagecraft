@@ -14,7 +14,7 @@ describe('InspectorBody', () => {
         onChangeTheme={vi.fn()} onAddComponent={vi.fn()} onChangeLayout={onChangeLayout}
       />
     );
-    expect(getByLabelText('KPI grid layout').className).toContain('on'); // current = slide.layout
+    expect(getByLabelText('KPI grid layout').classList.contains('on')).toBe(true); // current = slide.layout
     fireEvent.click(getByLabelText('Table layout'));
     expect(onChangeLayout).toHaveBeenCalledWith('table');
   });

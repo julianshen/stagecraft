@@ -73,6 +73,7 @@ describe('C6a chrome', () => {
           <LayoutMenu current="cover" onPick={vi.fn()} />
           <ThemeMenu current="indigo" onPick={vi.fn()} />
           <ShapeMenu tool="select" setTool={vi.fn()} onPick={vi.fn()} />
+          <IconButton name="plus" title="Live icon" />
           <IconButton name="outline" title="Outline view" soon />
           <SoonTag />
         </div>
@@ -138,12 +139,17 @@ describe('C6a chrome', () => {
     expect(shapeStyle.padding).toBe('0px');
     expectAccentRing(shapeTrigger);
 
-    // SoonTag & IconButton soon
+    // SoonTag & IconButton soon vs live IconButton hover
+    const liveBtn = screen.getByRole('button', { name: 'Live icon' });
+    await user.hover(liveBtn);
+    expect(liveBtn.matches(':hover')).toBe(true);
+    await expect.poll(() => getComputedStyle(liveBtn).backgroundColor).toBe(tokenColor(liveBtn, '--sc-accent'));
     const soonBtn = screen.getAllByRole('button', { name: /Outline view/ })[0];
     expect(soonBtn.classList.contains('is-soon')).toBe(true);
     expect(getComputedStyle(soonBtn).opacity).toBe('0.55');
     expect(getComputedStyle(soonBtn).cursor).toBe('default');
     await user.hover(soonBtn);
+    expect(soonBtn.matches(':hover')).toBe(true);
     await expect.poll(() => getComputedStyle(soonBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     const soonTag = container.querySelector('.soon-tag');
     expect(getComputedStyle(soonTag).textTransform).toBe('uppercase');
@@ -156,7 +162,16 @@ describe('C6a chrome', () => {
     const activeThumb = container.querySelector('.thumb.active');
     expect(getComputedStyle(activeThumb).backgroundColor).toBe(tokenColor(activeThumb, '--accent-wash'));
     expect(getComputedStyle(activeThumb.querySelector('.thumb-num')).color).toBe(tokenColor(activeThumb, '--accent'));
-    expect(container.querySelector('.thumb-comments')?.textContent).toBe('1');
+    const badge = container.querySelector('.thumb-comments');
+    expect(badge?.textContent).toBe('1');
+    const badgeStyle = getComputedStyle(badge);
+    expect(badgeStyle.position).toBe('absolute');
+    expect(badgeStyle.top).toBe('2px');
+    expect(badgeStyle.right).toBe('2px');
+    expect(badgeStyle.color).toBe(tokenColor(badge, '--warn'));
+    expect(badgeStyle.backgroundColor).toBe(tokenColor(badge, '--bg'));
+    expect(badgeStyle.borderTopWidth).toBe('1px');
+    expect(badgeStyle.borderTopColor).toBe(tokenColor(badge, '--line'));
     const focusables = [...container.querySelectorAll('button:not([disabled])')].filter(b => b.tabIndex >= 0);
     focusables[focusables.indexOf(activeThumb) - 1].focus();
     await user.tab();

@@ -20,8 +20,8 @@ export function Avatar({ name, color, size = 22, initials }) {
 // ---------------- Button / IconButton ----------------
 // Both delegate to the vendored shadcn Button (packages/react/src/ui/button.jsx): one button system
 // for every surface, styled from tokens. The legacy class names (`btn`, `iconbtn`, the variant name,
-// `active`, `is-soon`) stay on the element — they are structural hooks that tests and host CSS rely on
-// — but they no longer carry any styling of their own.
+// `active`, `is-soon`) stay on the element as structural hooks that tests and host CSS rely on;
+// `iconbtn` and `is-soon` also carry `@utility` rules in `theme-inline.css` (reset/soon cursor & hover).
 //
 // `soon` marks a visible-but-unbuilt control (honest UI) on both buttons: inert and dimmed via
 // `.is-soon`; a Button also shows the Soon pill, an IconButton (no room for it) says so in its
