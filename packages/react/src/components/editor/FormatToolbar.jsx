@@ -73,22 +73,22 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
   return (
     <div
       ref={ref}
-      className="format-toolbar"
+      className="format-toolbar box-border"
       style={{ position: 'fixed', top: Math.max(4, (active.rect?.top || 0) - 44), left: active.rect?.left || 0, zIndex: 50 }}
     >
-      <div className={segClass}>
+      <div className={cn(segClass, 'box-border')}>
         {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
           <button key={k} className={cn(segButtonClass, 'focus-ring', fmt[k] && segButtonActiveClass)} aria-label={label} onMouseDown={keep} onClick={() => toggle(k)}>
             <Icon name={k} size={12} />
           </button>
         ))}
       </div>
-      <button aria-label="Decrease size" onMouseDown={keep} onClick={() => step(-SIZE_STEP)}><Icon name="minus" size={12} /></button>
+      <button aria-label="Decrease size" className="control-reset focus-ring" onMouseDown={keep} onClick={() => step(-SIZE_STEP)}><Icon name="minus" size={12} /></button>
       <span className="fmt-size">{size ?? '—'}</span>
-      <button aria-label="Increase size" className="focus-ring-inset" onMouseDown={keep} onClick={() => step(SIZE_STEP)}><Icon name="plus" size={12} /></button>
+      <button aria-label="Increase size" className="control-reset focus-ring" onMouseDown={keep} onClick={() => step(SIZE_STEP)}><Icon name="plus" size={12} /></button>
       {/* onChange (not onInput): commit once when the pick is settled, so the
           whole editor doesn't re-render on every picker-drag frame. */}
-      <input type="color" aria-label="Text color" value={toHex(fmt.color)} onChange={(e) => onFormat(active.key, 'color', e.target.value)} />
+      <input type="color" className="control-reset focus-ring" aria-label="Text color" value={toHex(fmt.color)} onChange={(e) => onFormat(active.key, 'color', e.target.value)} />
     </div>
   );
 }

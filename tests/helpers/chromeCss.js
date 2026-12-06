@@ -1,3 +1,5 @@
+import { render } from '@testing-library/react';
+import { createElement } from 'react';
 import { expect } from 'vitest';
 import mainCss from '../../packages/react/src/styles/main.css?raw';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
@@ -9,6 +11,40 @@ export function injectChromeSheets() {
   legacySheet.textContent = mainCss;
   document.head.append(utilitySheet, legacySheet);
   return legacySheet;
+}
+
+export const selector = rule => (rule.selectorText || '').replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
+const baseRules = new Set([
+  '.stagecraft-editor button',
+  '.stagecraft-editor input, .stagecraft-editor textarea',
+  '.stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after',
+]);
+export function legacyReset(rule) {
+  const normalized = selector(rule);
+  return baseRules.has(normalized) ||
+    (normalized.startsWith('.stagecraft-editor :is(') && normalized.endsWith('):focus-visible'));
+}
+
+export function stripRules(sheet, matches, count) {
+  let removed = 0;
+  for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
+    if (!matches(sheet.cssRules[i])) continue;
+    sheet.deleteRule(i);
+    removed += 1;
+  }
+  expect(removed).toBe(count);
+  expect([...sheet.cssRules].filter(matches)).toEqual([]);
+}
+
+export function renderChrome(child, { theme = 'light', density = 'default', hostTheme, style } = {}) {
+  return render(createElement('div', { 'data-theme': hostTheme },
+    createElement('div', {
+      className: 'stagecraft-editor',
+      'data-theme': theme,
+      'data-density': density,
+      style,
+    }, child),
+  ));
 }
 
 export function tokenColor(element, name) {

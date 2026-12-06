@@ -40,12 +40,12 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
   }
 
   return (
-    <div className="ai-drawer">
+    <div className="ai-drawer box-border">
       <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 8 }}>
         <Icon name="ai" size={14} style={{ color: 'var(--accent)' }} />
         <span style={{ fontWeight: 600, fontSize: 13 }}>Co-pilot</span>
         <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, color: 'var(--ink-4)', marginLeft: 'auto' }}>slide {String(slideNum).padStart(2, '0')}</span>
-        <IconButton name="x" onClick={onClose} />
+        <IconButton name="x" title="Close Co-pilot" className="iconbtn control-reset cursor-pointer p-0" onClick={onClose} />
       </div>
       <div style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!response && suggestions.map((s, i) => (
@@ -70,7 +70,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
         )}
       </div>
       <div style={{ padding: 10, borderTop: '1px solid var(--line)' }}>
-        <div className={inputGroupClass} style={{ height: 36 }}>
+        <div className={`${inputGroupClass} box-border`} style={{ height: 36 }}>
           <span className="ico"><Icon name="ai" size={12} /></span>
           <input
             className="control-reset"
@@ -79,7 +79,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
             placeholder="Ask Co-pilot or describe an edit…"
             onKeyDown={e => { if (matchesCombo(e, 'Mod+Enter')) handleSend(); }}
           />
-          <button
+          <button className="control-reset cursor-pointer focus-ring"
             style={{ padding: '0 8px', background: 'var(--accent)', color: 'white', borderRadius: 3, fontSize: 11, height: 24 }}
             onClick={() => handleSend()}
             disabled={loading}
