@@ -615,9 +615,11 @@
 }
 
 @utility select {
-  cursor: pointer;
-  padding-top: 0;
-  padding-bottom: 0;
+  &:where(button) {
+    cursor: pointer;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
   & .chev {
     color: var(--ink-3);
   }

@@ -1113,13 +1113,13 @@
       }
     }
   }
-.stagecraft-editor .select, .stagecraft-presentation .select {
+.stagecraft-editor .select:where(button), .stagecraft-presentation .select:where(button) {
     cursor: pointer;
     padding-top: 0;
     padding-bottom: 0;
-    & .chev {
-      color: var(--ink-3);
-    }
+  }
+.stagecraft-editor .select .chev, .stagecraft-presentation .select .chev {
+    color: var(--ink-3);
   }
 .stagecraft-editor .cursor-pointer, .stagecraft-presentation .cursor-pointer {
     cursor: pointer;

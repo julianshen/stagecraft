@@ -225,6 +225,9 @@ describe('C6a chrome', () => {
     for (const chev of chevs) {
       expect(getComputedStyle(chev).color).toBe(tokenColor(chev, '--ink-3'));
     }
+    const routingSelect = container.querySelector('.select.routing-select');
+    expect(getComputedStyle(routingSelect).cursor).toBe('auto');
+    expect(getComputedStyle(routingSelect.querySelector('.chev')).cursor).toBe('auto');
     const keyReveal = container.querySelector('button.iconbtn[style*="20px"]');
     const keyStyle = getComputedStyle(keyReveal);
     expect(keyStyle.cursor).toBe('pointer');
@@ -238,5 +241,9 @@ describe('C6a chrome', () => {
     await user.tab();
     expect(document.activeElement).toBe(keyReveal);
     expectAccentRing(keyReveal);
+    await user.click(screen.getByRole('button', { name: /General/i }));
+    const disabledLangSelect = container.querySelector('.select.is-soon');
+    expect(getComputedStyle(disabledLangSelect).cursor).toBe('auto');
+    expect(getComputedStyle(disabledLangSelect.querySelector('.chev')).cursor).toBe('auto');
   });
 });
