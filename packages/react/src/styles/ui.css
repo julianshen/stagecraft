@@ -1392,6 +1392,9 @@
 .stagecraft-editor .px-\[5px\], .stagecraft-presentation .px-\[5px\] {
     padding-inline: 5px;
   }
+.stagecraft-editor .py-0, .stagecraft-presentation .py-0 {
+    padding-block: 0px;
+  }
 .stagecraft-editor .py-1, .stagecraft-presentation .py-1 {
     padding-block: var(--spacing);
   }
@@ -2451,9 +2454,6 @@
   }
 .stagecraft-editor .px-\[7px\] {
     padding-inline: 7px;
-  }
-.stagecraft-editor .py-0 {
-    padding-block: 0px;
   }
 .stagecraft-editor .py-0\.5 {
     padding-block: calc(var(--spacing) * 0.5);

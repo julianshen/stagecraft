@@ -106,6 +106,8 @@ describe('C6a chrome', () => {
     // Toolbar triggers: control-reset + cursor/padding/height + focus-ring-inset + tb-select-value + .select .chev
     const layoutTrigger = container.querySelector('button.select');
     const layoutStyle = getComputedStyle(layoutTrigger);
+    expect(layoutStyle.appearance).toBe('none');
+    expect(layoutStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(layoutStyle.cursor).toBe('pointer');
     expect(layoutStyle.padding).toBe('0px 6px');
     expect(layoutStyle.height).toBe('26px');
@@ -141,6 +143,7 @@ describe('C6a chrome', () => {
 
     // SoonTag & IconButton soon vs live IconButton hover
     const liveBtn = screen.getByRole('button', { name: 'Live icon' });
+    // V3 (C6c sweep item): resting backgroundColor after strip is rgb(239, 239, 239) because button.jsx lacks control-reset.
     await user.hover(liveBtn);
     expect(liveBtn.matches(':hover')).toBe(true);
     await expect.poll(() => getComputedStyle(liveBtn).backgroundColor).toBe(tokenColor(liveBtn, '--sc-accent'));
@@ -178,6 +181,54 @@ describe('C6a chrome', () => {
     expect(document.activeElement).toBe(activeThumb);
     expectAccentRing(activeThumb);
 
+    // ThumbsPane V1: section disclosure toggle, New section button, and section rename input
+    const thumbsEl = container.querySelector('.thumbs');
+    const thumbsFont = getComputedStyle(thumbsEl).fontFamily;
+    const secToggle = container.querySelector('button[data-section-id="s1"]');
+    const secToggleStyle = getComputedStyle(secToggle);
+    expect(secToggleStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(secToggleStyle.borderTopWidth).toBe('0px');
+    expect(secToggleStyle.fontFamily).toBe(thumbsFont);
+    expect(secToggleStyle.padding).toBe('0px 4px');
+    expect(secToggleStyle.cursor).toBe('pointer');
+    focusables[focusables.indexOf(secToggle) - 1].focus();
+    await user.tab();
+    expect(document.activeElement).toBe(secToggle);
+    expect(secToggleStyle.outlineStyle).toBe('solid');
+    expect(secToggleStyle.outlineWidth).toBe('2px');
+    expect(secToggleStyle.outlineOffset).toBe('-2px');
+    expect(secToggleStyle.outlineColor).toBe(tokenColor(secToggle, '--accent'));
+
+    const newSecBtn = screen.getByRole('button', { name: 'New section' });
+    const newSecStyle = getComputedStyle(newSecBtn);
+    expect(newSecStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(newSecStyle.borderTopWidth).toBe('0px');
+    expect(newSecStyle.fontFamily).toBe(thumbsFont);
+    expect(newSecStyle.padding).toBe('8px 6px');
+    expect(newSecStyle.cursor).toBe('pointer');
+    focusables[focusables.indexOf(newSecBtn) - 1].focus();
+    await user.tab();
+    expect(document.activeElement).toBe(newSecBtn);
+    expect(newSecStyle.outlineStyle).toBe('solid');
+    expect(newSecStyle.outlineWidth).toBe('2px');
+    expect(newSecStyle.outlineOffset).toBe('-2px');
+    expect(newSecStyle.outlineColor).toBe(tokenColor(newSecBtn, '--accent'));
+
+    await user.click(screen.getByRole('button', { name: 'Rename: Main' }));
+    const renameInput = container.querySelector('input.deck-rename');
+    const renameStyle = getComputedStyle(renameInput);
+    expect(renameStyle.appearance).toBe('none');
+    expect(renameStyle.backgroundColor).toBe(tokenColor(renameInput, '--bg'));
+    expect(renameStyle.borderTopWidth).toBe('1px');
+    expect(renameStyle.borderTopColor).toBe(tokenColor(renameInput, '--accent'));
+    expect(renameStyle.fontFamily).toBe(thumbsFont);
+    expect(renameStyle.fontSize).toBe('10px');
+    expect(renameStyle.padding).toBe('2px 4px');
+    expect(renameStyle.cursor).toBe('text');
+    expect(document.activeElement).toBe(renameInput);
+    expectAccentRing(renameInput);
+    await user.keyboard('{Escape}');
+
     // LayoutGrid inside DesignPanel (inset -2px focus-ring-inset)
     const layoutGrid = container.querySelector('.layout-grid');
     expect(getComputedStyle(layoutGrid).gridTemplateColumns.split(' ')).toHaveLength(3);
@@ -186,10 +237,13 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(activeOpt).color).toBe(tokenColor(activeOpt, '--accent'));
     const firstOpt = container.querySelector('.rightpane .layout-opt');
     const optStyle = getComputedStyle(firstOpt);
+    expect(optStyle.fontFamily).toBe(getComputedStyle(layoutGrid).fontFamily);
     expect(optStyle.cursor).toBe('pointer');
     expect(optStyle.padding).toBe('11px 4px 8px');
     expect(parseFloat(optStyle.height)).toBeGreaterThan(40);
-    firstOpt.focus();
+    newSecBtn.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(firstOpt);
     expect(getComputedStyle(firstOpt).outlineStyle).toBe('solid');
     expect(getComputedStyle(firstOpt).outlineWidth).toBe('2px');
     expect(getComputedStyle(firstOpt).outlineOffset).toBe('-2px');
@@ -233,6 +287,8 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(routingSelect.querySelector('.chev')).cursor).toBe('auto');
     const keyReveal = container.querySelector('button.iconbtn[style*="20px"]');
     const keyStyle = getComputedStyle(keyReveal);
+    expect(keyStyle.appearance).toBe('none');
+    expect(keyStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(keyStyle.cursor).toBe('pointer');
     expect(keyStyle.padding).toBe('0px');
     expect(keyStyle.height).toBe('20px');

@@ -28,7 +28,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
     <Popover open={open} onOpenChange={setOpen} mode="menu" label="Shapes">
       <PopoverTrigger asChild>
         <button
-          // The ring stands on its own: main.css still covers `.iconbtn` as a backstop, but PR-8 deletes that
+          // The ring stands on its own: main.css still covers `.iconbtn` as a backstop, but C6c deletes that
           // sheet and the utility has to survive it.
           className={`control-reset iconbtn shape-trigger inline-flex items-center gap-1 focus-ring${active ? ' active' : ''}`}
           title="Shapes"
