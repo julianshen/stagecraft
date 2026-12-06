@@ -77,7 +77,7 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
         <h4 className="pb-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">Components</h4>
         <div className="lib-rail">
           {COMPONENTS.map(({ label, id }) => (
-            <button className="control-reset lib-chip border border-border bg-background p-0 cursor-pointer focus-ring" key={id} type="button" title={`Add ${label}`} onClick={() => onAddComponent?.(id)}>
+            <button className="control-reset lib-chip p-0 cursor-pointer focus-ring" key={id} type="button" title={`Add ${label}`} onClick={() => onAddComponent?.(id)}>
               <div className="lib-chip-inner"><span style={{ fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-3)' }}>{label[0]}</span></div>
               <div className="lib-chip-name">{label}</div>
             </button>

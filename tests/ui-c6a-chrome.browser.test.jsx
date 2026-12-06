@@ -1,18 +1,24 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
-import { LayoutGrid } from '../packages/react/src/components/editor/menus/LayoutGrid.jsx';
 import LayoutMenu from '../packages/react/src/components/editor/menus/LayoutMenu.jsx';
 import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.jsx';
 import ShapeMenu from '../packages/react/src/components/editor/menus/ShapeMenu.jsx';
 import ThumbsPane from '../packages/react/src/components/editor/ThumbsPane.jsx';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
-import { IconButton, Select } from '../packages/react/src/components/ui/Primitives.jsx';
+import { IconButton } from '../packages/react/src/components/ui/Primitives.jsx';
 import SoonTag from '../packages/react/src/components/ui/SoonTag.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 import mainCss from '../packages/react/src/styles/main.css?raw';
-import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
+import {
+  expectAccentRing,
+  injectChromeSheets,
+  legacyReset,
+  renderChrome,
+  stripRules,
+  tokenColor,
+} from './helpers/chromeCss.js';
 
 let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
@@ -22,42 +28,10 @@ afterEach(() => {
   legacySheet.textContent = mainCss;
 });
 
-const normSel = s => s.replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
-const isLegacyControlRule = (sel) => {
-  const n = normSel(sel || '');
-  return (
-    n === '.stagecraft-editor button' ||
-    n === '.stagecraft-editor input, .stagecraft-editor textarea' ||
-    n === '.stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after' ||
-    (n.startsWith('.stagecraft-editor :is(') && n.endsWith('):focus-visible'))
-  );
-};
-
-function stripLegacyBaseViaCssom() {
-  const sheet = legacySheet.sheet;
-  let deleted = 0;
-  for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
-    if (isLegacyControlRule(sheet.cssRules[i].selectorText)) {
-      sheet.deleteRule(i);
-      deleted += 1;
-    }
-  }
-  expect(deleted).toBe(4);
-  expect([...sheet.cssRules].filter(r => isLegacyControlRule(r.selectorText))).toEqual([]);
-}
-
-function mount(child, { density = 'default', theme = 'light' } = {}) {
-  return render(
-    <div className="stagecraft-editor" data-theme={theme} data-density={density}>
-      {child}
-    </div>,
-  );
-}
-
 describe('C6a chrome', () => {
   it.each([['compact', '28px'], ['default', '32px'], ['cozy', '36px']])('keeps pane-header height and pane-section padding at %s density', (density, height) => {
-    stripLegacyBaseViaCssom();
-    const { container } = mount(
+    stripRules(legacySheet.sheet, legacyReset, 4);
+    const { container } = renderChrome(
       <aside className="leftpane" style={{ width: 220 }}>
         <div className="pane-header"><span>Slides · 1</span></div>
         <div className="pane-section"><h4>Section</h4></div>
@@ -72,8 +46,8 @@ describe('C6a chrome', () => {
   });
 
   it('computes body grid-template-columns across default, layout-floating, and layout-left', () => {
-    stripLegacyBaseViaCssom();
-    const { container } = mount(
+    stripRules(legacySheet.sheet, legacyReset, 4);
+    const { container } = renderChrome(
       <div style={{ width: 1000, height: 600, display: 'flex', flexDirection: 'column', '--left-w': '200px', '--right-w': '280px' }}>
         <div className="body" data-testid="default">
           <aside className="leftpane" /><main /><aside className="rightpane" />
@@ -94,9 +68,9 @@ describe('C6a chrome', () => {
   });
 
   it('keeps toolbar menu, thumbs, lib-chip (D1), and soon styles + keyboard focus rings after stripping base rules', async () => {
-    stripLegacyBaseViaCssom();
+    stripRules(legacySheet.sheet, legacyReset, 4);
     const user = userEvent.setup();
-    const { container } = mount(
+    const { container } = renderChrome(
       <div style={{ width: 900 }}>
         <div className="topbar">
           <LayoutMenu current="cover" onPick={vi.fn()} />
@@ -108,7 +82,7 @@ describe('C6a chrome', () => {
         <div style={{ display: 'flex' }}>
           <div style={{ width: 210, height: 400, display: 'flex' }}>
             <ThumbsPane
-              flat={SAMPLE_DECK.slides.slice(0, 2).map((s, i) => ({ ...s, sectionName: 'Main' }))}
+              flat={SAMPLE_DECK.slides.slice(0, 2).map(s => ({ ...s, sectionName: 'Main' }))}
               sections={[{ id: 's1', name: 'Main', slides: SAMPLE_DECK.slides.slice(0, 2).map(s => s.id) }]}
               curId={SAMPLE_DECK.slides[0].id}
               onPick={vi.fn()}
@@ -159,13 +133,12 @@ describe('C6a chrome', () => {
     expect(soonBtn.classList.contains('is-soon')).toBe(true);
     expect(getComputedStyle(soonBtn).opacity).toBe('0.55');
     expect(getComputedStyle(soonBtn).cursor).toBe('default');
-    const soonBgBefore = getComputedStyle(soonBtn).backgroundColor;
     await user.hover(soonBtn);
-    expect(getComputedStyle(soonBtn).backgroundColor).toBe(soonBgBefore);
+    await expect.poll(() => getComputedStyle(soonBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     const soonTag = container.querySelector('.soon-tag');
     expect(getComputedStyle(soonTag).textTransform).toBe('uppercase');
 
-    // Thumbs + comments badge + thumb focus-visible (tab from the section toggle directly before the first thumb)
+    // Thumbs + comments badge + thumb focus-visible
     const activeThumb = container.querySelector('.thumb.active');
     expect(getComputedStyle(activeThumb).backgroundColor).toBe(tokenColor(activeThumb, '--accent-wash'));
     expect(getComputedStyle(activeThumb.querySelector('.thumb-num')).color).toBe(tokenColor(activeThumb, '--accent'));
@@ -182,25 +155,25 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(layoutGrid).gap).toBe('5px');
     const activeOpt = container.querySelector('.layout-opt.on');
     expect(getComputedStyle(activeOpt).color).toBe(tokenColor(activeOpt, '--accent'));
-    const tabButtons = container.querySelectorAll('.rightpane .pane-section button');
     const firstOpt = container.querySelector('.rightpane .layout-opt');
     firstOpt.focus();
     expect(getComputedStyle(firstOpt).outlineStyle).toBe('solid');
     expect(getComputedStyle(firstOpt).outlineWidth).toBe('2px');
     expect(getComputedStyle(firstOpt).outlineOffset).toBe('-2px');
-    expect(tabButtons.length).toBeGreaterThan(0);
 
     // DesignPanel Select .chev stays --ink-4 (not overridden by .select .chev)
     const designChev = container.querySelector('.tokens-row .chev');
     expect(getComputedStyle(designChev).color).toBe(tokenColor(designChev, '--ink-4'));
 
-    // D1: .lib-chip keeps reset + gains 2px focus-ring
+    // D1: .lib-chip keeps :where(.control-reset), beats it for border/bg via @utility lib-chip, and gains 2px focus-ring
     const libRail = container.querySelector('.lib-rail');
     expect(getComputedStyle(libRail).gridTemplateColumns.split(' ')).toHaveLength(4);
     const chip = container.querySelector('.lib-chip');
     expect(getComputedStyle(chip).paddingTop).toBe('0px');
     expect(getComputedStyle(chip).appearance).toBe('none');
     expect(getComputedStyle(chip).cursor).toBe('pointer');
+    expect(getComputedStyle(chip).borderTopWidth).toBe('1px');
+    expect(getComputedStyle(chip).backgroundColor).toBe(tokenColor(chip, '--bg'));
     const selectEl = container.querySelector('.tokens-row select');
     selectEl.focus();
     await user.tab();
@@ -209,9 +182,9 @@ describe('C6a chrome', () => {
   });
 
   it('keeps SettingsView .chev tint and key-reveal focus ring without base rules', async () => {
-    stripLegacyBaseViaCssom();
+    stripRules(legacySheet.sheet, legacyReset, 4);
     const user = userEvent.setup();
-    const { container } = mount(
+    const { container } = renderChrome(
       <SettingsView
         settings={{ provider: 'anthropic', apiKey: 'sk-test', model: 'claude-sonnet-4-20250514' }}
         onSave={vi.fn()}
