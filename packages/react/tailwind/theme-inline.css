@@ -814,7 +814,6 @@
   position: relative;
   overflow-x: hidden;
   overflow-y: hidden;
-  cursor: grab;
   transition-property: border-color;
   transition-duration: 0.12s;
   transition-timing-function: ease;
