@@ -64,6 +64,11 @@ describe('scopePlugin', () => {
     expect(out).not.toContain('.stagecraft-editor from');
   });
 
+  it('leaves a nested hover selector inside a media query relative to its style rule', async () => {
+    const out = await run('.zoom { @media (hover: hover) { &:hover { color: red } } }');
+    expect(out).toBe('.stagecraft-editor .zoom, .stagecraft-presentation .zoom { @media (hover: hover) { &:hover { color: red } } }');
+  });
+
   it('scopes rules inside @media', async () => {
     const out = await run('@media (min-width: 40em) { .flex { display: flex } }');
     expect(out).toContain('.stagecraft-editor .flex');

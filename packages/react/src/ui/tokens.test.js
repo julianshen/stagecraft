@@ -48,8 +48,10 @@ const splitTopLevel = selector => {
 root.walkRules(rule => {
   const parent = rule.parent;
   if (parent?.type === 'atrule' && /keyframes|font-face|property|counter-style|page/.test(parent.name)) return;
-  // A nested rule (`&:focus-visible`, from an `@utility`) is scoped by its parent, not by itself.
-  if (parent?.type === 'rule') return;
+  // A nested selector is scoped by its enclosing style rule, even through an at-rule.
+  for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+    if (ancestor.type === 'rule') return;
+  }
   rules.push(rule);
 });
 
@@ -65,6 +67,16 @@ describe('generated UI stylesheet', () => {
     // `[data-density="compact"] .stagecraft-editor:not([data-density])`.
     const unscoped = selectors.filter(selector => !SCOPES.some(scope => selector.includes(scope)));
     expect(unscoped).toEqual([]);
+  });
+
+  it('leaves nested selectors relative to their scoped style rule', () => {
+    const doubleScoped = [];
+    root.walkRules(rule => {
+      for (const selector of splitTopLevel(rule.selector)) {
+        if (SCOPES.some(scope => selector.startsWith(`${scope} &`))) doubleScoped.push(selector);
+      }
+    });
+    expect(doubleScoped).toEqual([]);
   });
 
   it('ships no @layer, so no unlayered legacy rule can outrank a utility', () => {

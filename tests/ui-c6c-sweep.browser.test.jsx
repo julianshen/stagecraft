@@ -26,14 +26,21 @@ import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.j
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
 import { Button } from '../packages/react/src/components/ui/Primitives.jsx';
 import { Button as SharedButton, buttonVariants } from '../packages/react/src/ui/button.jsx';
-import { injectChromeSheets, parkPointer, renderChrome, withoutLegacyReset } from './helpers/chromeCss.js';
+import { injectChromeSheets, parkPointer, renderChrome, tokenColor, withoutLegacyReset } from './helpers/chromeCss.js';
 
-const properties = ['appearance', 'backgroundColor', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth',
-  'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontFeatureSettings', 'fontVariationSettings',
+const properties = ['appearance', 'backgroundColor', 'backgroundImage', 'boxSizing', 'borderTopColor',
+  'borderTopStyle', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontFeatureSettings', 'fontVariationSettings',
   'fontVariant', 'fontStretch', 'fontKerning', 'fontOpticalSizing', 'lineHeight', 'padding', 'cursor', 'color'];
 const visualStyles = control => {
   const style = getComputedStyle(control);
-  return Object.fromEntries(properties.map(property => [property, style[property]]));
+  const values = Object.fromEntries(properties.map(property => [property, style[property]]));
+  // The browser may supply a color and style for a border that paints nothing.
+  if (values.borderTopWidth === '0px') {
+    values.borderTopColor = null;
+    values.borderTopStyle = null;
+  }
+  return values;
 };
 
 let legacySheet;
@@ -91,6 +98,7 @@ async function expectOutlineParity(root, surface, verifyStripped) {
         expect(after.outline, context).toMatchObject({ style: 'none', width: '0px', offset: '0px' });
       } else if (wrapper && control.matches('input') && outline.offset === '2px' && after.outline.offset === '0px') {
         // P3: the legacy rule supplies the offset on an unpainted input outline.
+        expect(wrapper, context).toMatchObject({ style: 'solid', width: '2px' });
         expect(outline, context).toMatchObject({ style: 'none', width: '0px' });
         expect(after.outline, context).toEqual({ ...outline, offset: '0px' });
       } else {
@@ -99,6 +107,28 @@ async function expectOutlineParity(root, surface, verifyStripped) {
     }
   });
 }
+
+it.skipIf(!matchMedia('(hover: hover)').matches)('paints the hovered zoom button in a standalone editor', async () => {
+  await parkPointer();
+  const { container, getByRole } = renderChrome(<StatusBar zoom={100} setZoom={vi.fn()} />);
+  const zoom = getByRole('button', { name: 'Zoom in' });
+  expect(container.querySelectorAll('.stagecraft-editor')).toHaveLength(1);
+  expect(getComputedStyle(zoom).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  await userEvent.hover(zoom);
+  expect(zoom.matches(':hover')).toBe(true);
+  expect(getComputedStyle(zoom).backgroundColor).toBe(tokenColor(zoom, '--sc-accent'));
+  expect(getComputedStyle(zoom).color).toBe(tokenColor(zoom, '--sc-foreground'));
+
+  // An equal-specificity host override must still win by source order.
+  const hostStyle = document.createElement('style');
+  hostStyle.textContent = '.stagecraft-editor .status-zoom:hover { background-color: var(--sc-background); }';
+  document.head.append(hostStyle);
+  try {
+    expect(getComputedStyle(zoom).backgroundColor).toBe(tokenColor(zoom, '--sc-background'));
+  } finally {
+    hostStyle.remove();
+  }
+});
 
 it.each(['light', 'dark'])('keeps swept editor controls styled without the legacy reset in %s', async theme => {
   await parkPointer();
