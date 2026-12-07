@@ -37,6 +37,16 @@ export function stripRules(sheet, matches, count) {
   expect([...sheet.cssRules].filter(matches)).toEqual([]);
 }
 
+export async function withoutLegacyReset(styleElement, fn) {
+  const original = styleElement.textContent;
+  try {
+    stripRules(styleElement.sheet, legacyReset, 4);
+    return await fn();
+  } finally {
+    styleElement.replaceChildren(original);
+  }
+}
+
 export function renderChrome(child, { theme = 'light', density = 'default', hostTheme, style } = {}) {
   return render(createElement('div', { 'data-theme': hostTheme },
     createElement('div', {
@@ -58,12 +68,12 @@ export function tokenColor(element, name) {
   return color;
 }
 
-export function expectAccentRing(element) {
+export function expectAccentRing(element, offset = '2px') {
   expect(element.matches(':focus-visible')).toBe(true);
   const style = getComputedStyle(element);
   expect(style.outlineStyle).toBe('solid');
   expect(style.outlineWidth).toBe('2px');
-  expect(style.outlineOffset).toBe('2px');
+  expect(style.outlineOffset).toBe(offset);
   expect(style.outlineColor).toBe(tokenColor(element, '--accent'));
 }
 

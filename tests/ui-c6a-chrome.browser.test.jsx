@@ -74,6 +74,7 @@ describe('C6a chrome', () => {
           <ThemeMenu current="indigo" onPick={vi.fn()} />
           <ShapeMenu tool="select" setTool={vi.fn()} onPick={vi.fn()} />
           <IconButton name="plus" title="Live icon" />
+          <IconButton name="plus" title="Disabled icon" disabled />
           <IconButton name="outline" title="Outline view" soon />
           <SoonTag />
         </div>
@@ -114,10 +115,8 @@ describe('C6a chrome', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(layoutTrigger);
-    expect(layoutStyle.outlineStyle).toBe('solid');
-    expect(layoutStyle.outlineWidth).toBe('2px');
-    expect(layoutStyle.outlineOffset).toBe('-2px');
     await expect.poll(() => layoutStyle.outlineColor).toBe(tokenColor(layoutTrigger, '--accent'));
+    expectAccentRing(layoutTrigger, '-2px');
     await user.tab();
     const themeTrigger = document.activeElement;
     expect(themeTrigger.classList.contains('select')).toBe(true);
@@ -146,6 +145,8 @@ describe('C6a chrome', () => {
     expectAccentRing(shapeTrigger);
 
     // SoonTag & IconButton soon vs live IconButton hover
+    const disabledBtn = screen.getByRole('button', { name: 'Disabled icon' });
+    expect(getComputedStyle(disabledBtn).pointerEvents).toBe('none');
     const liveBtn = screen.getByRole('button', { name: 'Live icon' });
     expect(getComputedStyle(liveBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(liveBtn).padding).toBe('0px');

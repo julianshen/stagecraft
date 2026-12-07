@@ -59,7 +59,7 @@ const SETTINGS_NAV = [
 // ---- reusable settings primitives ----
 const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
 const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
-const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary outline-none range-thumb';
+const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary range-thumb';
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
 const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';

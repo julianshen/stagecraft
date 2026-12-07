@@ -17,6 +17,11 @@ const UI_CSS = path.join(ROOT, 'packages/react/src/styles/ui.css');
 const TOKENS_CSS = path.join(ROOT, 'packages/react/src/ui/tokens.css');
 const UI_DIR = path.join(ROOT, 'packages/react/src/ui');
 
+const walk = dir => readdirSync(dir).flatMap(entry => {
+  const full = path.join(dir, entry);
+  return statSync(full).isDirectory() ? walk(full) : [full];
+});
+
 const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
 const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
 const SCOPES = ['.stagecraft-editor', '.stagecraft-presentation'];
@@ -96,9 +101,8 @@ describe('generated UI stylesheet', () => {
 
   it('never uses a control-reset variant in source, even if Tailwind would drop it', () => {
     const offenders = ['packages/react/src', 'apps/playground/src'].flatMap(directory =>
-      readdirSync(path.join(ROOT, directory), { recursive: true, withFileTypes: true })
-        .filter(entry => entry.isFile() && /\.[jt]sx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name))
-        .map(entry => path.join(entry.parentPath, entry.name))
+      walk(path.join(ROOT, directory))
+        .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file))
         .filter(file => controlResetVariant.test(readFileSync(file, 'utf8'))),
     );
     expect(offenders).toEqual([]);
@@ -184,10 +188,6 @@ describe('token-only rule', () => {
 
   it('has no hard-coded colour in the vendored component directory tree', () => {
     // Same rule, recursively, so a future `ui/` subdirectory cannot escape it.
-    const walk = dir => readdirSync(dir).flatMap(entry => {
-      const full = path.join(dir, entry);
-      return statSync(full).isDirectory() ? walk(full) : [full];
-    });
     const offenders = walk(UI_DIR)
       .filter(full => /\.(jsx|js)$/.test(full))
       .flatMap(full => [...readFileSync(full, 'utf8').matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)]

@@ -121,15 +121,6 @@
   }
 }
 
-/* Preserve the browser's focus indicator on controls without an accent ring. */
-@utility native-focus {
-  &:focus-visible {
-    outline-style: auto;
-    outline-width: 1px;
-    outline-color: -webkit-focus-ring-color;
-  }
-}
-
 @utility status-zoom {
   display: grid;
   width: 20px;
@@ -141,7 +132,6 @@
   border-bottom-right-radius: var(--sc-radius-sm);
   border-bottom-left-radius: var(--sc-radius-sm);
   color: var(--sc-muted-foreground);
-  outline-style: none;
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
   transition-duration: var(--default-transition-duration);
   transition-timing-function: var(--default-transition-timing-function);

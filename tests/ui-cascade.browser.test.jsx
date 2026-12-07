@@ -85,19 +85,14 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
     const rules = [...utilitySheet.cssRules];
     const originals = rules.flatMap((rule, index) => selector(rule).includes('.control-reset')
       ? [{ index, cssText: rule.cssText }] : []);
-    expect(originals.length).toBeGreaterThanOrEqual(1);
-    const removed = [];
-    const inserted = [];
+    expect(originals).toHaveLength(1);
+    const [{ index, cssText }] = originals;
+    let removed = false;
+    let movedIndex;
     try {
-      for (const rule of [...originals].reverse()) {
-        utilitySheet.deleteRule(rule.index);
-        removed.unshift(rule);
-      }
-      for (const rule of originals) {
-        const index = order === 'before' ? inserted.length : utilitySheet.cssRules.length;
-        utilitySheet.insertRule(rule.cssText, index);
-        inserted.unshift(index);
-      }
+      utilitySheet.deleteRule(index);
+      removed = true;
+      movedIndex = utilitySheet.insertRule(cssText, order === 'before' ? 0 : utilitySheet.cssRules.length);
       const { container } = render(
         <>
           <section className="stagecraft-presentation">
@@ -125,8 +120,8 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
       expect(button.cursor).toBe('pointer');
       expect(button.appearance).toBe('none');
     } finally {
-      for (const index of inserted) utilitySheet.deleteRule(index);
-      for (const { index, cssText } of removed) utilitySheet.insertRule(cssText, index);
+      if (movedIndex !== undefined) utilitySheet.deleteRule(movedIndex);
+      if (removed) utilitySheet.insertRule(cssText, index);
     }
   });
 });

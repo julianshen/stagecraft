@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx
 const TSP_MAX_C = 8;
 const TSP_MAX_R = 8;
 
-const CELL = 'control-reset native-focus size-4 rounded-sm border border-border transition-colors';
+const CELL = 'control-reset size-4 rounded-sm border border-border transition-colors';
 
 export default function TableSizePicker({ onPick }) {
   const [open, setOpen] = useState(false);

@@ -10,7 +10,11 @@ export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'
 
 // The control reset supplies defaults regardless of Tailwind's utility sort order.
 const LOW_SPECIFICITY_SELECTORS = new Map([
-  ['.control-reset', ':where(.control-reset)'],
+  ['.control-reset', {
+    selector: ':where(.control-reset)',
+    // Drop the alias once control-reset stops being emitted under .stagecraft-presentation.
+    aliases: { '.stagecraft-editor': [':where(.editor-button-reset)'] },
+  }],
 ]);
 
 // The vendor prefix is stripped before the lookup, so only the unprefixed names belong here.
@@ -59,14 +63,11 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
       for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
       continue;
     }
-    const scopedPart = LOW_SPECIFICITY_SELECTORS.get(part) ?? part;
+    const lowered = LOW_SPECIFICITY_SELECTORS.get(part);
     for (const scope of scopes) {
-      const scoped = `${scope} ${scopedPart}`;
-      if (!out.includes(scoped)) out.push(scoped);
-      // Shared Button also renders on presentation surfaces with their own defaults.
-      if (part === '.control-reset' && scope === '.stagecraft-editor') {
-        const editorButton = `${scope} :where(.editor-button-reset)`;
-        if (!out.includes(editorButton)) out.push(editorButton);
+      for (const scopedPart of [lowered?.selector ?? part, ...(lowered?.aliases[scope] ?? [])]) {
+        const scoped = `${scope} ${scopedPart}`;
+        if (!out.includes(scoped)) out.push(scoped);
       }
     }
   }

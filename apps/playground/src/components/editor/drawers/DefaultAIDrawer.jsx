@@ -45,7 +45,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
         <Icon name="ai" size={14} style={{ color: 'var(--accent)' }} />
         <span style={{ fontWeight: 600, fontSize: 13 }}>Co-pilot</span>
         <span style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, color: 'var(--ink-4)', marginLeft: 'auto' }}>slide {String(slideNum).padStart(2, '0')}</span>
-        <IconButton name="x" title="Close Co-pilot" className="iconbtn" onClick={onClose} />
+        <IconButton name="x" title="Close Co-pilot" onClick={onClose} />
       </div>
       <div style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!response && suggestions.map((s, i) => (
