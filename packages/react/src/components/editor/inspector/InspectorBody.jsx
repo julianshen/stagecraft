@@ -23,7 +23,7 @@ export default function InspectorBody({ labels, tab, setTab, selection, setSelec
             aria-selected={tab === t}
             className={cn(
               'control-reset -mb-px h-8 shrink-0 border-b-2 border-transparent px-1 text-[12px] outline-none transition-colors',
-              'focus-ring-inset',
+              'focus-ring',
               tab === t ? 'active border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
             onClick={() => setTab(t)}
