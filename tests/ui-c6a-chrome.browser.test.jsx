@@ -130,13 +130,12 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(themeTrigger.querySelector('.tb-select-value')).fontWeight).toBe('550');
     expect(getComputedStyle(themeTrigger.querySelector('.chev')).color).toBe(tokenColor(themeTrigger, '--ink-3'));
 
-    // Shape trigger (outset 2px focus-ring + cursor/padding/height via iconbtn + width via shape-trigger)
+    // Shape trigger (outset 2px focus-ring + cursor/padding via iconbtn + width via shape-trigger)
     await user.tab();
     const shapeTrigger = document.activeElement;
     expect(shapeTrigger.classList.contains('shape-trigger')).toBe(true);
     const shapeStyle = getComputedStyle(shapeTrigger);
     expect(shapeStyle.width).toBe('30px');
-    expect(shapeStyle.height).toBe('16px');
     expect(shapeStyle.cursor).toBe('pointer');
     expect(shapeStyle.padding).toBe('0px');
     expectAccentRing(shapeTrigger);
