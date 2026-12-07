@@ -116,6 +116,7 @@ describe('C5 chrome', () => {
       const style = expectControlStyle(range, '12px');
       expect(style.appearance).toBe('auto');
       expect(style.paddingInline).toBe('8px');
+      await expect.poll(() => style.outlineColor).toBe(tokenColor(range, '--accent'));
       expectAccentRing(range);
     }
   });
