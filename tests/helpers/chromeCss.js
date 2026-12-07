@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
 import { expect } from 'vitest';
+import { userEvent as browserUserEvent } from 'vitest/browser';
 import mainCss from '../../packages/react/src/styles/main.css?raw';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
 
@@ -64,4 +65,13 @@ export function expectAccentRing(element) {
   expect(style.outlineWidth).toBe('2px');
   expect(style.outlineOffset).toBe('2px');
   expect(style.outlineColor).toBe(tokenColor(element, '--accent'));
+}
+
+// Chromium replays a mouse move at the pointer's last position after a layout change, so a pointer
+// left by an earlier test can hover whatever opens beneath it.
+export async function parkPointer() {
+  await browserUserEvent.hover(document.documentElement, {
+    position: { x: window.innerWidth - 2, y: window.innerHeight - 2 },
+    force: true,
+  });
 }

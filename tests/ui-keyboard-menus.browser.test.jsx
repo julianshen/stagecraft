@@ -1,8 +1,9 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
+import { parkPointer } from './helpers/chromeCss.js';
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -178,6 +179,8 @@ it('keeps the last component choice reachable in a short viewport', async () => 
 });
 
 describe('table size picker keyboard grid', () => {
+  beforeEach(parkPointer);
+
   it('scrolls the grid to keep keyboard-focused cells visible in a short viewport', async () => {
     const user = userEvent.setup();
     const width = window.innerWidth;
