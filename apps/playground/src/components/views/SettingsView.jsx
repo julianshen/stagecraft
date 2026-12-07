@@ -251,7 +251,7 @@ function AISettings() {
                   onChange={e => save({ apiKey: e.target.value })}
                   style={{ fontFamily: 'var(--f-mono)', fontSize: 11.5 }}
                 />
-                <button className="iconbtn" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
+                <button className="control-reset iconbtn focus-ring" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
                   <Icon name={keyShown ? 'eye-off' : 'eye'} size={12}/>
                 </button>
               </div>

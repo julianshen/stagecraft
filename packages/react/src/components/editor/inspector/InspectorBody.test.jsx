@@ -14,7 +14,7 @@ describe('InspectorBody', () => {
         onChangeTheme={vi.fn()} onAddComponent={vi.fn()} onChangeLayout={onChangeLayout}
       />
     );
-    expect(getByLabelText('KPI grid layout').className).toContain('on'); // current = slide.layout
+    expect(getByLabelText('KPI grid layout').classList.contains('on')).toBe(true); // current = slide.layout
     fireEvent.click(getByLabelText('Table layout'));
     expect(onChangeLayout).toHaveBeenCalledWith('table');
   });
@@ -23,7 +23,7 @@ describe('InspectorBody', () => {
     const { getByLabelText } = render(
       <InspectorBody labels={LABELS} tab="design" setTab={vi.fn()} deck={{}} />
     );
-    expect(getByLabelText('Cover layout').className).not.toContain('on'); // nothing active, no crash
+    expect(getByLabelText('Cover layout').classList.contains('on')).toBe(false); // nothing active, no crash
   });
 
   it('routes the notes tab to a NotesPanel bound to the slide', () => {

@@ -12,8 +12,8 @@ describe('LayoutGrid', () => {
   it('renders a card per layout and marks the current one active', () => {
     const { getByLabelText, container } = render(<LayoutGrid current="chart" onPick={vi.fn()} />);
     expect(container.querySelectorAll('.layout-opt')).toHaveLength(LAYOUT_OPTIONS.length);
-    expect(getByLabelText('Chart layout').className).toContain('on');     // current highlighted
-    expect(getByLabelText('Cover layout').className).not.toContain('on'); // others are not
+    expect(getByLabelText('Chart layout').classList.contains('on')).toBe(true);     // current highlighted
+    expect(getByLabelText('Cover layout').classList.contains('on')).toBe(false); // others are not
   });
 
   it('calls onPick with the layout id when a card is clicked', () => {

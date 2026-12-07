@@ -47,7 +47,7 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
     <button
       type="button"
       data-sid={slide.id}
-      className={`thumb ${isActive ? 'active' : ''}`}
+      className={`control-reset thumb ${isActive ? 'active' : ''}`}
       aria-label={`Slide ${idx + 1}`}
       aria-current={isActive ? 'true' : undefined}
       tabIndex={tabIndex}
@@ -126,7 +126,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
               {editingId === sec.id ? (
                 <input
                   autoFocus
-                  className="deck-rename"
+                  className="control-reset deck-rename focus-ring"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commitRename(true)}
@@ -142,7 +142,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   data-section-id={sec.id}
                   onClick={() => toggleSection(sec.id)}
                   aria-expanded={!isCollapsed}
-                  className="flex flex-1 cursor-pointer items-center justify-between px-1 text-left focus-ring-inset"
+                  className="control-reset flex flex-1 cursor-pointer items-center justify-between px-1 py-0 text-left focus-ring-inset"
                 >
                   <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />
@@ -187,7 +187,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           );
         })}
         <button
-          className="focus-ring-inset"
+          className="control-reset cursor-pointer focus-ring-inset"
           style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12, width: '100%' }}
           onClick={() => onAddSection?.()}
         >
