@@ -8,7 +8,7 @@ import ExportModal from '../apps/playground/src/components/modals/ExportModal.js
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
 import mainCss from '../packages/react/src/styles/main.css?raw';
-import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, legacyReset, stripRules, tokenColor } from './helpers/chromeCss.js';
 
 const draftOutline = vi.hoisted(() => vi.fn());
 vi.mock('../apps/playground/src/lib/aiDeck.js', () => ({ draftOutline, buildDeck: vi.fn() }));
@@ -104,6 +104,20 @@ describe('C5 chrome', () => {
     // The percentage radius preserves the radio's antialiasing at fractional zoom.
     expect(getComputedStyle(selected.lastElementChild).borderRadius).toBe('50%');
     expect(getComputedStyle(selected.lastElementChild, '::after').borderRadius).toBe('50%');
+  });
+
+  it('keeps the native export range controls and their outset keyboard rings without the legacy rules', async () => {
+    stripRules(legacySheet.sheet, legacyReset, 4);
+    mount(<ExportModal deck={SAMPLE_DECK} onClose={() => {}}/>);
+    await userEvent.keyboard('{Tab}');
+    for (const name of ['Range from', 'Range to']) {
+      const range = screen.getByRole('spinbutton', { name });
+      range.focus();
+      const style = expectControlStyle(range, '12px');
+      expect(style.appearance).toBe('auto');
+      expect(style.paddingInline).toBe('8px');
+      expectAccentRing(range);
+    }
   });
 
   it('preserves Tweaks placement and dividers when edit mode opens', async () => {
