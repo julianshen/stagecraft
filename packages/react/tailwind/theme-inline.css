@@ -107,6 +107,8 @@
   font-size: inherit;
   font-weight: inherit;
   font-style: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
   line-height: inherit;
   color: inherit;
   appearance: none;
@@ -135,9 +137,11 @@
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
   transition-duration: var(--default-transition-duration);
   transition-timing-function: var(--default-transition-timing-function);
-  &:hover {
-    background-color: var(--sc-accent);
-    color: var(--sc-foreground);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--sc-accent);
+      color: var(--sc-foreground);
+    }
   }
 }
 

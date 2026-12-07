@@ -29,7 +29,8 @@ import { Button as SharedButton, buttonVariants } from '../packages/react/src/ui
 import { injectChromeSheets, parkPointer, renderChrome, withoutLegacyReset } from './helpers/chromeCss.js';
 
 const properties = ['appearance', 'backgroundColor', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth',
-  'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'padding', 'cursor', 'color'];
+  'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontFeatureSettings', 'fontVariationSettings',
+  'fontVariant', 'fontStretch', 'fontKerning', 'fontOpticalSizing', 'lineHeight', 'padding', 'cursor', 'color'];
 const visualStyles = control => {
   const style = getComputedStyle(control);
   return Object.fromEntries(properties.map(property => [property, style[property]]));
@@ -49,13 +50,13 @@ const outlineOf = element => {
   return { style: outlineStyle, width: outlineWidth, offset: outlineOffset, color: outlineColor };
 };
 
-function keyboardOutline(control, context) {
+function keyboardStyles(control, context) {
   expect(control.isConnected, context).toBe(true);
   act(() => control.focus({ preventScroll: true }));
   expect(control, context).toHaveFocus();
   expect(control.matches(':focus-visible'), context).toBe(true);
   const group = control.closest('.input-group');
-  return { outline: outlineOf(control), wrapper: group && outlineOf(group) };
+  return { visual: visualStyles(control), outline: outlineOf(control), wrapper: group && outlineOf(group) };
 }
 
 async function expectOutlineParity(root, surface, verifyStripped) {
@@ -73,13 +74,14 @@ async function expectOutlineParity(root, surface, verifyStripped) {
     const label = control.getAttribute('aria-label') || control.title || control.placeholder ||
       control.textContent.trim() || [fieldLabel, inputPrefix].filter(Boolean).join(' ') || control.value || control.tagName;
     const context = `${surface} / ${label}`;
-    return { control, context, ...keyboardOutline(control, context) };
+    return { control, context, ...keyboardStyles(control, context) };
   });
 
   await withoutLegacyReset(legacySheet, () => {
     verifyStripped?.();
-    for (const { control, context, outline, wrapper } of before) {
-      const after = keyboardOutline(control, context);
+    for (const { control, context, visual, outline, wrapper } of before) {
+      const after = keyboardStyles(control, context);
+      expect(after.visual, context).toEqual(visual);
       expect(after.wrapper, context).toEqual(wrapper);
       if (control.matches('select.select-field-control')) {
         // P2: the legacy select rule adds a visible inner ring. The local wrapper ring
@@ -113,7 +115,7 @@ it.each(['light', 'dark'])('keeps swept editor controls styled without the legac
       }} />
       <PropsPanel selected={{ type: 'text', color: '#112233' }} />
     </>,
-    { theme },
+    { theme, style: { fontVariationSettings: '"wght" 475' } },
   );
   const controls = [...container.querySelectorAll('button, input, select, textarea')];
   const before = controls.map(visualStyles);
@@ -123,6 +125,8 @@ it.each(['light', 'dark'])('keeps swept editor controls styled without the legac
     for (const [index, control] of controls.entries()) {
       expect(visualStyles(control), control.getAttribute('aria-label') || control.title || control.textContent).toEqual(before[index]);
     }
+    const outlineAction = getByRole('button', { name: 'Outline action' });
+    expect(getComputedStyle(outlineAction).fontVariationSettings).toBe('"wght" 475');
     const search = getByRole('textbox', { name: 'Search decks and slides' });
     expect(getComputedStyle(search).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(search).borderWidth).toBe('0px');
@@ -165,6 +169,22 @@ it.each(['light', 'dark'])('compares keyboard outlines on popovers and the remai
     });
   }
 
+  const fixtureSlide = SAMPLE_DECK.slides[0];
+  const dataPanels = ['chart', 'list', 'roadmap', 'table'].map(layout =>
+    [`Data (${layout})`, 'data', SAMPLE_DECK.slides.find(slide => slide.layout === layout)]);
+  const inspectorPanels = [
+    ['Design', 'design', fixtureSlide],
+    ...dataPanels,
+    ['Notes', 'notes', fixtureSlide],
+    ['Animate', 'anim', { ...fixtureSlide, builds: [{ type: 'fadeIn' }] }],
+  ];
+  for (const [label, tab, slide] of inspectorPanels) {
+    await visit(
+      <InspectorBody labels={{ [tab]: label }} tab={tab} deck={SAMPLE_DECK} slide={slide} onApplyPatch={vi.fn()} />,
+      () => expectOutlineParity(screen.getByRole('tabpanel'), `Inspector: ${label}`),
+    );
+  }
+
   const decks = [{ id: 'review', name: 'Quarterly review', slides: 1, theme: 'indigo', updatedAt: 0 }];
   for (const mode of ['Grid', 'List']) {
     await visit(<HomeView decks={decks} onRenameDeck={vi.fn()} />, async root => {
@@ -194,6 +214,11 @@ it.each(['light', 'dark'])('compares keyboard outlines on popovers and the remai
   await visit(<SettingsView tw={{ theme, accent: 'indigo', density: 'default' }} setTw={vi.fn()} />, async root => {
     for (const label of ['AI & Co-pilot', 'Appearance', 'General', 'Export defaults', 'Shortcuts']) {
       fireEvent.click(screen.getByRole('button', { name: label }));
+      if (label === 'Export defaults') {
+        const select = screen.getByRole('combobox', { name: 'Default format' });
+        expect(getComputedStyle(select).fontFeatureSettings)
+          .toBe(getComputedStyle(select.closest('.stagecraft-editor')).fontFeatureSettings);
+      }
       await expectOutlineParity(root, `Settings: ${label}`);
     }
   });
