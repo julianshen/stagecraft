@@ -72,7 +72,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
             className={cn(
               // `focus-ring-inset`: the shell clips its overflow, and an outset ring on a full-height tab was cut off
               // at the top and bottom.
-              'tab -mb-px flex h-[calc(var(--topbar-h)-1px)] items-center gap-1.5 border-b border-transparent px-3 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-ring-inset',
+              'control-reset tab -mb-px flex h-[calc(var(--topbar-h)-1px)] items-center gap-1.5 border-b border-transparent px-3 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-ring-inset',
               view === id && 'active border-primary font-medium text-foreground',
             )}
             aria-current={view === id ? 'page' : undefined}
@@ -93,7 +93,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               aria-label="Search decks and slides"
               value={searchQuery ?? ''}
               onChange={(e) => onSearchChange?.(e.target.value)}
-              className="h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
+              className="control-reset h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
             />
             <Kbd className="mr-1.5">{searchKeys}</Kbd>
           </div>

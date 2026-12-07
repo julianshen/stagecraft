@@ -31,7 +31,8 @@ describe('scopeSelector', () => {
 
   it('lowers only the standalone control reset within each scope', () => {
     expect(scopeSelector('.control-reset, .seg-btn, .control-reset:focus')).toBe(
-      '.stagecraft-editor :where(.control-reset), .stagecraft-presentation :where(.control-reset), ' +
+      '.stagecraft-editor :where(.control-reset), .stagecraft-editor :where(.editor-button-reset), ' +
+      '.stagecraft-presentation :where(.control-reset), ' +
       '.stagecraft-editor .seg-btn, .stagecraft-presentation .seg-btn, ' +
       '.stagecraft-editor .control-reset:focus, .stagecraft-presentation .control-reset:focus',
     );

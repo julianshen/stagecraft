@@ -17,6 +17,8 @@ const UI_CSS = path.join(ROOT, 'packages/react/src/styles/ui.css');
 const TOKENS_CSS = path.join(ROOT, 'packages/react/src/ui/tokens.css');
 const UI_DIR = path.join(ROOT, 'packages/react/src/ui');
 
+const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
+const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
 const SCOPES = ['.stagecraft-editor', '.stagecraft-presentation'];
 const css = readFileSync(UI_CSS, 'utf8');
 const root = postcss.parse(css);
@@ -74,14 +76,32 @@ describe('generated UI stylesheet', () => {
     });
     // Explicit utilities are opt-in. A root or descendant-wide reset would be preflight.
     expect(boxSizingSelectors.filter(selector =>
-      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector)
+      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector) &&
+      selector !== '.stagecraft-editor :where(.editor-button-reset)'
     )).toEqual([]);
     expect(css).not.toMatch(/\*\s*,\s*::?before/);
   });
 
   it('emits one low-specificity control reset for both roots', () => {
-    const resetSelectors = rules.filter(rule => rule.selector.includes('.control-reset')).map(rule => rule.selector);
-    expect(resetSelectors).toEqual([SCOPES.map(scope => `${scope} :where(.control-reset)`).join(', ')]);
+    const resetSelectors = [];
+    root.walkRules(rule => {
+      if (controlResetToken.test(rule.selector)) resetSelectors.push(rule.selector);
+    });
+    expect(resetSelectors).toEqual([[
+      '.stagecraft-editor :where(.control-reset)',
+      '.stagecraft-editor :where(.editor-button-reset)',
+      '.stagecraft-presentation :where(.control-reset)',
+    ].join(', ')]);
+  });
+
+  it('never uses a control-reset variant in source, even if Tailwind would drop it', () => {
+    const offenders = ['packages/react/src', 'apps/playground/src'].flatMap(directory =>
+      readdirSync(path.join(ROOT, directory), { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile() && /\.[jt]sx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name))
+        .map(entry => path.join(entry.parentPath, entry.name))
+        .filter(file => controlResetVariant.test(readFileSync(file, 'utf8'))),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it('carries the utilities the components depend on (a broken @source would drop them)', () => {

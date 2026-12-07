@@ -112,7 +112,12 @@ describe('C6a chrome', () => {
     expect(layoutStyle.padding).toBe('0px 6px');
     expect(layoutStyle.height).toBe('26px');
 
-    layoutTrigger.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(layoutTrigger);
+    expect(layoutStyle.outlineStyle).toBe('solid');
+    expect(layoutStyle.outlineWidth).toBe('2px');
+    expect(layoutStyle.outlineOffset).toBe('-2px');
+    await expect.poll(() => layoutStyle.outlineColor).toBe(tokenColor(layoutTrigger, '--accent'));
     await user.tab();
     const themeTrigger = document.activeElement;
     expect(themeTrigger.classList.contains('select')).toBe(true);
@@ -142,7 +147,9 @@ describe('C6a chrome', () => {
 
     // SoonTag & IconButton soon vs live IconButton hover
     const liveBtn = screen.getByRole('button', { name: 'Live icon' });
-    // V3 (C6c sweep item): resting backgroundColor after strip is rgb(239, 239, 239) because button.jsx lacks control-reset.
+    expect(getComputedStyle(liveBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(liveBtn).padding).toBe('0px');
+    expect(getComputedStyle(liveBtn).cursor).toBe('pointer');
     await user.hover(liveBtn);
     expect(liveBtn.matches(':hover')).toBe(true);
     await expect.poll(() => getComputedStyle(liveBtn).backgroundColor).toBe(tokenColor(liveBtn, '--sc-accent'));

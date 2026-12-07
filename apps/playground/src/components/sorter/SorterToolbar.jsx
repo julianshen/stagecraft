@@ -19,7 +19,7 @@ export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onR
             <button
               key={id}
               className={cn(
-                'mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12px] leading-none outline-none transition-colors focus-ring-inset',
+                'control-reset mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12px] leading-none outline-none transition-colors focus-ring-inset',
                 mode === id ? 'active bg-popover font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
               )}
               aria-pressed={mode === id}

@@ -11,6 +11,7 @@ import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
 // Line-spacing presets for the dropdown (the field itself is a continuous
 // multiplier — the gate accepts any positive, a non-preset value is shown too).
 const LINE_SPACINGS = Object.freeze([1, 1.15, 1.2, 1.5, 2, 2.5, 3]);
+const NATIVE_FIELD = 'control-reset [appearance:auto] focus-ring';
 const FONT_FAMILIES = Object.freeze(['Inter', 'Georgia', 'JetBrains Mono', 'Courier New', 'Arial', 'Calibri']);
 // PowerPoint's picture fit names for the model's IMAGE_FITS (elements.js).
 const IMAGE_FIT_OPTIONS = Object.freeze([
@@ -26,7 +27,7 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
     <div className="pane-section">
       <h4>{title}</h4>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
-        <input type="color" aria-label={ariaLabel} value={hex} onChange={e => onChange(e.target.value)}
+        <input className={NATIVE_FIELD} type="color" aria-label={ariaLabel} value={hex} onChange={e => onChange(e.target.value)}
           style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
         <div style={{ fontFamily: 'var(--f-mono)', fontSize: 12 }}>{hex}</div>
       </div>
@@ -112,21 +113,21 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               rather than toggling-on overwriting their other valid stop with the
               default. The canvas/export still paint the solid fill until it's
               renderable; the inputs below fall back so none mount as undefined. */}
-          <input type="checkbox" aria-label="Gradient" checked={!!selected.gradient}
+          <input className={NATIVE_FIELD} type="checkbox" aria-label="Gradient" checked={!!selected.gradient}
             onChange={e => setSelected({ ...selected, gradient: e.target.checked ? DEFAULT_GRADIENT : undefined })} />
           Gradient fill
         </label>
         {selected.gradient && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 0' }}>
-            <input type="color" aria-label="Gradient from" value={toHex(selected.gradient.from)}
+            <input className={NATIVE_FIELD} type="color" aria-label="Gradient from" value={toHex(selected.gradient.from)}
               onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, from: e.target.value } })}
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
-            <input type="color" aria-label="Gradient to" value={toHex(selected.gradient.to)}
+            <input className={NATIVE_FIELD} type="color" aria-label="Gradient to" value={toHex(selected.gradient.to)}
               onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, to: e.target.value } })}
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-4)' }}>
               °
-              <input type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
+              <input className={NATIVE_FIELD} type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
                 onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, angle: +e.target.value || 0 } })}
                 style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
             </label>
@@ -143,14 +144,14 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
           {/* The outline needs BOTH a colour and a positive width to render, so
               setting either seeds the other: picking a colour seeds a 1px width,
               and a positive width seeds black — otherwise a single edit shows nothing. */}
-          <input
+          <input className={NATIVE_FIELD}
             type="color"
             aria-label="Stroke color"
             value={toHex(selected.stroke || '#000000')}
             onChange={e => setSelected({ ...selected, stroke: e.target.value, strokeWidth: selected.strokeWidth || 1 })}
             style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }}
           />
-          <input
+          <input className={NATIVE_FIELD}
             type="number"
             aria-label="Stroke width"
             min={0}
@@ -176,19 +177,19 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       <div className="pane-section">
         <h4>Shadow</h4>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
-          <input type="checkbox" aria-label="Shadow" checked={!!selected.shadow}
+          <input className={NATIVE_FIELD} type="checkbox" aria-label="Shadow" checked={!!selected.shadow}
             onChange={e => setSelected({ ...selected, shadow: e.target.checked ? DEFAULT_SHADOW : undefined })} />
           Drop shadow
         </label>
         {selected.shadow && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 0' }}>
-            <input type="color" aria-label="Shadow color" value={toHex(selected.shadow.color)}
+            <input className={NATIVE_FIELD} type="color" aria-label="Shadow color" value={toHex(selected.shadow.color)}
               onChange={e => setSelected({ ...selected, shadow: { ...selected.shadow, color: e.target.value } })}
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
             {[['blur', 'Shadow blur', 'B'], ['x', 'Shadow X', 'X'], ['y', 'Shadow Y', 'Y']].map(([k, label, ico]) => (
               <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-4)' }}>
                 {ico}
-                <input type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
+                <input className={NATIVE_FIELD} type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
                   onChange={e => { const n = k === 'blur' ? Math.max(0, +e.target.value || 0) : (+e.target.value || 0); setSelected({ ...selected, shadow: { ...selected.shadow, [k]: n } }); }}
                   style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
               </label>

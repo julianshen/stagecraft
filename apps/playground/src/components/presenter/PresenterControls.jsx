@@ -32,7 +32,7 @@ export default function PresenterControls({
           elapsed{target > 0 && ` · target ${formatClock(target * 60)}`}
         </div>
       </div>
-      <button onClick={onResetClock} title="Reset the clock" aria-label="Reset clock">
+      <button className="control-reset native-focus" onClick={onResetClock} title="Reset the clock" aria-label="Reset clock">
         <Icon name="refresh" size={13}/>
       </button>
       <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.15)' }}/>
@@ -48,19 +48,19 @@ export default function PresenterControls({
           <div key={i} className={`dot ${i < idx ? 'done' : i === idx ? 'current' : ''}`}/>
         ))}
       </div>
-      <button onClick={onPrev}>
+      <button className="control-reset native-focus" onClick={onPrev}>
         <Icon name="chevron-left" size={13}/> Prev
       </button>
-      <button onClick={onNext}>
+      <button className="control-reset native-focus" onClick={onNext}>
         Next <Icon name="chevron-right" size={13}/>
       </button>
-      <button className={laser ? 'active' : ''} onClick={() => setLaser(l => !l)}>
+      <button className={`control-reset native-focus${laser ? ' active' : ''}`} onClick={() => setLaser(l => !l)}>
         <Icon name="dot" size={13}/> Laser
       </button>
-      <button className={blackout ? 'active' : ''} onClick={() => setBlackout(b => !b)} title={BLACKOUT_TIP}>
+      <button className={`control-reset native-focus${blackout ? ' active' : ''}`} onClick={() => setBlackout(b => !b)} title={BLACKOUT_TIP}>
         <Icon name="eye" size={13}/> Blackout
       </button>
-      <button onClick={onExit}><Icon name="x" size={13}/> End · {EXIT_KEYS}</button>
+      <button className="control-reset native-focus" onClick={onExit}><Icon name="x" size={13}/> End · {EXIT_KEYS}</button>
     </div>
   );
 }

@@ -112,6 +112,39 @@
   appearance: none;
   background-color: transparent;
   border-width: 0;
+  &:where(button) {
+    padding-top: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    cursor: pointer;
+  }
+}
+
+/* Preserve the browser's focus indicator on controls without an accent ring. */
+@utility native-focus {
+  &:focus-visible {
+    outline-style: auto;
+    outline-width: 1px;
+    outline-color: -webkit-focus-ring-color;
+  }
+}
+
+@utility status-zoom {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: var(--sc-radius-sm);
+  color: var(--sc-muted-foreground);
+  outline-style: none;
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
+  transition-duration: var(--default-transition-duration);
+  transition-timing-function: var(--default-transition-timing-function);
+  &:hover {
+    background-color: var(--sc-accent);
+    color: var(--sc-foreground);
+  }
 }
 
 /* The keyboard focus ring, as one utility.
@@ -576,7 +609,6 @@
   background-color: var(--bg);
   color: var(--ink-2);
   font-size: 10.5px;
-  cursor: pointer;
   &:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -610,11 +642,6 @@
 }
 
 @utility select {
-  &:where(button) {
-    cursor: pointer;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
   & .chev {
     color: var(--ink-3);
   }
@@ -876,11 +903,6 @@
 }
 
 @utility iconbtn {
-  cursor: pointer;
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
   &.is-soon {
     cursor: default;
     &:hover {

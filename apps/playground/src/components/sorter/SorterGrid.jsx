@@ -26,7 +26,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                 {String(si + 1).padStart(2, '0')} ·{' '}
                 {editingId === sec.id ? (
                   <input
-                    className="sorter-rename"
+                    className="control-reset sorter-rename focus-ring"
                     autoFocus
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}

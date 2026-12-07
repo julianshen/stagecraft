@@ -106,7 +106,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme])');
     expect(mainCss).toContain('[data-density="compact"] .stagecraft-editor:not([data-density])');
     expect(mainCss).toContain('[data-density="cozy"] .stagecraft-editor:not([data-density])');
-    expect(mainCss).toContain('[data-theme="dark"] .stagecraft-editor:not([data-theme]) .theme-sw');
   });
 
   it('uses theme-aware contrast for accent fills and theme picker borders', () => {
@@ -120,11 +119,10 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // A3: the alias carries the palette as a fallback; the token is what matters.
     expect(tokens).toMatch(/--sc-primary-foreground: var\(--accent-ink[,)]/);
 
-    const darkSwatchRule = mainBlocks.find(
-      b => b.selector.includes('[data-theme="dark"]') && b.selector.includes('.theme-sw'),
-    );
-    const themeSw = mainBlocks.find(b => b.selector === '.stagecraft-editor .theme-sw');
-    expect(Boolean(darkSwatchRule) || themeSw.body.includes('var(--line')).toBe(true);
+    const themeSw = extractBlocks(readCss('packages/react/src/styles/ui.css'))
+      .find(b => b.selector.includes('.stagecraft-editor .theme-sw'));
+    expect(themeSw?.body).toMatch(/border-width:\s*1px/);
+    expect(themeSw?.body).toMatch(/border-color:\s*oklch\(1 0 0 \/ 0\.18\)/);
   });
 
   it('provides :focus-visible outlines in presentation-scope.css, presentation-slides.css, canonical.css, and SourceWorkspace.css', () => {

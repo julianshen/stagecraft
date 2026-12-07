@@ -63,6 +63,11 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
     for (const scope of scopes) {
       const scoped = `${scope} ${scopedPart}`;
       if (!out.includes(scoped)) out.push(scoped);
+      // Shared Button also renders on presentation surfaces with their own defaults.
+      if (part === '.control-reset' && scope === '.stagecraft-editor') {
+        const editorButton = `${scope} :where(.editor-button-reset)`;
+        if (!out.includes(editorButton)) out.push(editorButton);
+      }
     }
   }
   return out.join(', ');
