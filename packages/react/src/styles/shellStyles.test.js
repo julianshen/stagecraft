@@ -72,13 +72,27 @@ function startsWithBareControl(selector) {
   return false;
 }
 
+function expandedSelectors(rule) {
+  const selector = stripComments(rule.selector).replace(/\s+/g, ' ').trim();
+  const parts = splitTopLevelCommas(selector);
+  let parent = rule.parent;
+  while (parent && parent.type !== 'rule') parent = parent.parent;
+  if (!parent) return parts;
+  return expandedSelectors(parent).flatMap(prefix =>
+    parts.map(part => part.includes('&') ? part.replaceAll('&', prefix) : `${prefix} ${part}`),
+  );
+}
+
 function hasRetiredControlSelector(selector) {
-  if (selector.replace(/\s+/g, ' ').replace(/,\s*/g, ', ') ===
-      '.stagecraft-editor .input-group :is(input, textarea):focus-visible') return true;
   const scoped = selector.split(/\.stagecraft-editor(?![\w-])/).slice(1);
   return scoped.some(part => {
     const descendant = /^(?:\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?)*(?:\s*>\s*|\s+)(.+)$/.exec(part);
-    return descendant ? startsWithBareControl(descendant[1]) : false;
+    if (!descendant) return false;
+    const subject = descendant[1].replace(/^(?:\*(?:\s*>\s*|\s+))+/, '');
+    if (/^\.input-group :is\(\s*(?:input\s*,\s*textarea|textarea\s*,\s*input)\s*\):focus-visible$/.test(subject)) {
+      return true;
+    }
+    return startsWithBareControl(subject);
   });
 }
 
@@ -113,7 +127,8 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       const css = readCss(resolve(root, 'packages/react/src/styles', sheet));
       const regressions = [];
       postcss.parse(css).walkRules(rule => {
-        regressions.push(...splitTopLevelCommas(rule.selector).filter(hasRetiredControlSelector));
+        const selectors = expandedSelectors(rule);
+        if (selectors.some(hasRetiredControlSelector)) regressions.push(selectors.join(', '));
       });
       expect(regressions, sheet).toEqual([]);
     }
