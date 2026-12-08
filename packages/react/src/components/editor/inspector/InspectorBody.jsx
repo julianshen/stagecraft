@@ -11,7 +11,7 @@ import NotesPanel from './NotesPanel.jsx';
 // floating (FloatingInspector) shells. `labels` supplies the per-shell button
 // copy and its key order is the tab order — so a new tab is wired here (the
 // panel switch) plus a label entry in each shell.
-export default function InspectorBody({ labels, tab, setTab, selection, setSelection, count, extras, slide, onApplyPatch, deck, onChangeTheme, onChangeLayout, onAddComponent, onChangeHeadingScale }) {
+export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', tab, setTab, selection, setSelection, count, extras, slide, onApplyPatch, deck, onChangeTheme, onChangeLayout, onAddComponent, onChangeHeadingScale }) {
   return (
     <>
       {/* One selection language with the top bar's view tabs: an accent underline, not a filled tab. */}
@@ -23,7 +23,7 @@ export default function InspectorBody({ labels, tab, setTab, selection, setSelec
             aria-selected={tab === t}
             className={cn(
               'control-reset -mb-px h-8 shrink-0 border-b-2 border-transparent px-1 text-[12px] transition-colors',
-              'focus-ring',
+              tabFocusClass,
               tab === t ? 'active border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
             onClick={() => setTab(t)}

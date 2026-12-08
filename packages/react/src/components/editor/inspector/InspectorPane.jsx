@@ -6,7 +6,7 @@ const LABELS = Object.freeze({ design: 'Design', props: 'Properties', data: 'Dat
 export default function InspectorPane(props) {
   return (
     <aside className="rightpane">
-      <InspectorBody labels={LABELS} {...props} />
+      <InspectorBody labels={LABELS} {...props} tabFocusClass="focus-ring-inset" />
     </aside>
   );
 }

@@ -323,13 +323,16 @@ describe('Editor chrome style sweep', () => {
     }
   });
 
-  it.each([['docked', InspectorPane], ['floating', FloatingInspector]])('keeps the shipped outset ring on %s tabs', async (_layout, Inspector) => {
+  it.each([
+    ['docked', InspectorPane, '-2px'],
+    ['floating', FloatingInspector, '2px'],
+  ])('keeps the keyboard outline visible on %s tabs', async (_layout, Inspector, offset) => {
     await parkPointer();
     const { getByRole } = renderChrome(<Inspector tab="design" deck={SAMPLE_DECK} />);
     await userEvent.tab();
     const tab = getByRole('tab', { name: 'Design' });
     expect(tab).toHaveFocus();
-    expectAccentRing(tab);
+    expectAccentRing(tab, offset);
   });
 
   it('keeps native pointer focus on the inspector checkbox and a single ring on the Co-pilot field', async () => {
