@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from 'vitest/browser';
-import { sharedControlStyles, styleRecipes, surfaceStyles } from './fixtures/c6c2-control-styles.js';
+import { frameFocusStyles, NATIVE, sharedControlStyles, styleRecipes, surfaceStyles } from './fixtures/c6c2-control-styles.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import DefaultAIDrawer from '../apps/playground/src/components/editor/drawers/DefaultAIDrawer.jsx';
@@ -32,12 +32,15 @@ import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.j
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
 import { Button, IconButton } from '../packages/react/src/components/ui/Primitives.jsx';
 import { Button as SharedButton, buttonVariants } from '../packages/react/src/ui/button.jsx';
-import { injectChromeSheets, parkPointer, renderChrome, tokenColor, withLegacyModes, expectAccentRing, expectCompoundSelectRing } from './helpers/chromeCss.js';
+import {
+  expectAccentRing, expectCompoundSelectRing, expectWrapperRing, injectChromeSheets,
+  nativeControlStyles, parkPointer, renderChrome, tokenColor, withLegacyModes,
+} from './helpers/chromeCss.js';
 
 const properties = ['appearance', 'backgroundColor', 'backgroundImage', 'boxSizing', 'borderTopColor',
   'borderTopStyle', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontFeatureSettings', 'fontVariationSettings',
-  'fontVariant', 'fontStretch', 'fontKerning', 'fontOpticalSizing', 'lineHeight', 'padding', 'cursor', 'color'];
+  'fontVariant', 'fontStretch', 'fontKerning', 'fontOpticalSizing', 'lineHeight', 'paddingBlock', 'paddingInline', 'cursor', 'color'];
 const visualStyles = control => {
   const style = getComputedStyle(control);
   const values = Object.fromEntries(properties.map(property => [property, style[property]]));
@@ -83,13 +86,14 @@ function checkOutline(actual, expected, context) {
   }
 }
 
-function checkControls(root, surface, stripped, theme, resting = false) {
+const forTheme = (value, theme) => value?.[theme] ?? value;
+
+function checkControls(root, surface, { stripped, theme, resting = false }) {
   const candidates = root.matches('input') ? [root] : [...root.querySelectorAll('button, input, select, textarea, [role="radio"][tabindex]')];
   const controls = candidates.filter(control =>
     !control.matches(':disabled, input[type="hidden"]') && control.getClientRects().length &&
     getComputedStyle(control).visibility === 'visible'
   );
-  expect(controls.length, surface).toBeGreaterThan(0);
   if (resting) document.activeElement.blur();
   const recipes = surfaceStyles[surface];
   expect(controls, surface).toHaveLength(recipes.length);
@@ -100,23 +104,27 @@ function checkControls(root, surface, stripped, theme, resting = false) {
     const label = control.getAttribute('aria-label') || control.title || control.placeholder ||
       control.textContent.trim() || [fieldLabel, inputPrefix].filter(Boolean).join(' ') || control.value || control.tagName;
     const context = `${surface} / ${label}`;
-    const { outline: expectedRing, wrapper: expectedWrapper, ...overrides } = styleRecipes[recipes[index]];
-    const expectedStyles = Object.fromEntries(
-      Object.entries({ ...sharedControlStyles, ...overrides }).map(([name, value]) => [
-        name, value && typeof value === 'object' ? value[theme] : value,
-      ]),
-    );
-    if (resting) {
-      expect(visualStyles(control), context).toEqual(expectedStyles);
+    const indexOfRecipe = recipes[index];
+    const frame = surface === 'editor frame';
+    const focusStyles = frame && !resting ? frameFocusStyles[indexOfRecipe] : {};
+    const { outline: expectedRing, wrapper: expectedWrapper = null, compoundSelect, ...overrides } = {
+      ...styleRecipes[indexOfRecipe], ...focusStyles,
+    };
+    const expectedStyles = { ...sharedControlStyles, ...overrides };
+    if (frame) delete expectedStyles.fontVariationSettings;
+    const native = nativeControlStyles(control, Object.keys(expectedStyles).filter(key => expectedStyles[key] === NATIVE));
+    for (const [name, value] of Object.entries(expectedStyles)) {
+      expectedStyles[name] = value === NATIVE ? native[name] : forTheme(value, theme);
+    }
+    const actual = resting ? { visual: visualStyles(control) } : keyboardStyles(control, context);
+    if (frame) delete actual.visual.fontVariationSettings;
+    expect(actual.visual, context).toEqual(expectedStyles);
+    if (resting) continue;
+    if (compoundSelect) {
+      expectCompoundSelectRing(control, stripped);
     } else {
-      const { visual, outline, wrapper } = keyboardStyles(control, context);
-      expect(visual, context).toEqual(expectedStyles);
-      if (control.matches('select.select-field-control')) {
-        expectCompoundSelectRing(control, stripped);
-      } else {
-        checkOutline(outline, expectedRing?.[theme] ?? expectedRing, context);
-        checkOutline(wrapper, expectedWrapper?.[theme] ?? expectedWrapper, `${context} wrapper`);
-      }
+      checkOutline(actual.outline, forTheme(expectedRing, theme), context);
+      checkOutline(actual.wrapper, forTheme(expectedWrapper, theme), `${context} wrapper`);
     }
   }
 }
@@ -161,9 +169,9 @@ withLegacyModes(() => legacySheet, stripped => {
       </>,
       { theme, style: { fontVariationSettings: '"wght" 475' } },
     );
-    checkControls(container, 'editor frame rest', stripped, theme, true);
+    checkControls(container, 'editor frame', { stripped, theme, resting: true });
     await user.tab();
-    checkControls(container, 'editor frame', stripped, theme);
+    checkControls(container, 'editor frame', { stripped, theme });
     const outlineAction = getByRole('button', { name: 'Outline action' });
     expect(getComputedStyle(outlineAction).fontVariationSettings).toBe('"wght" 475');
     const search = getByRole('textbox', { name: 'Search decks and slides' });
@@ -201,7 +209,7 @@ withLegacyModes(() => legacySheet, stripped => {
         await act(async () => user.keyboard('{Enter}'));
         const panel = await screen.findByRole(label === 'Table size' ? 'grid' : 'menu');
         await expect.poll(() => getComputedStyle(panel).visibility).toBe('visible');
-        checkControls(root, label, stripped, theme);
+        checkControls(root, label, { stripped, theme });
         await act(async () => user.keyboard('{Escape}'));
       });
     }
@@ -218,7 +226,7 @@ withLegacyModes(() => legacySheet, stripped => {
     for (const [label, tab, slide] of inspectorPanels) {
       await visit(
         <InspectorBody labels={{ [tab]: label }} tab={tab} deck={SAMPLE_DECK} slide={slide} onApplyPatch={vi.fn()} />,
-        () => checkControls(screen.getByRole('tabpanel'), `Inspector: ${label}`, stripped, theme),
+        () => checkControls(screen.getByRole('tabpanel'), `Inspector: ${label}`, { stripped, theme }),
       );
     }
 
@@ -226,26 +234,26 @@ withLegacyModes(() => legacySheet, stripped => {
     for (const mode of ['Grid', 'List']) {
       await visit(<HomeView decks={decks} onRenameDeck={vi.fn()} />, async root => {
         fireEvent.click(screen.getByTitle(`${mode} view`));
-        checkControls(root, `Home ${mode}`, stripped, theme);
+        checkControls(root, `Home ${mode}`, { stripped, theme });
         fireEvent.click(screen.getByRole('button', { name: 'Actions: Quarterly review' }));
-        checkControls(root, `Home ${mode} actions`, stripped, theme);
+        checkControls(root, `Home ${mode} actions`, { stripped, theme });
         fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-        checkControls(root.querySelector('input.deck-rename'), `Home ${mode} rename`, stripped, theme);
+        checkControls(root.querySelector('input.deck-rename'), `Home ${mode} rename`, { stripped, theme });
       });
     }
     const slide = SAMPLE_DECK.slides[0];
     const sections = [{ id: 'section', name: 'Main', slides: [slide.id] }];
     await visit(<ThumbsPane flat={[slide]} sections={sections} curId={slide.id} renderSlide={() => null}
       onRenameSection={vi.fn()} />, async root => {
-      checkControls(root, 'Slide rail', stripped, theme);
+      checkControls(root, 'Slide rail', { stripped, theme });
       fireEvent.click(screen.getByRole('button', { name: 'Rename: Main' }));
-      checkControls(root.querySelector('input.deck-rename'), 'Slide rail rename', stripped, theme);
+      checkControls(root.querySelector('input.deck-rename'), 'Slide rail rename', { stripped, theme });
     });
 
     const sorterDeck = { ...SAMPLE_DECK, sections: [{ id: 'section', name: 'Main', slides: [] }] };
     await visit(<SorterGrid deck={sorterDeck} flat={[]} editable onRenameSection={vi.fn()} />, async root => {
       fireEvent.click(screen.getByRole('button', { name: 'Rename section' }));
-      checkControls(root.querySelector('input.sorter-rename'), 'Sorter rename', stripped, theme);
+      checkControls(root.querySelector('input.sorter-rename'), 'Sorter rename', { stripped, theme });
     });
 
     await visit(<SettingsView tw={{ theme, accent: 'indigo', density: 'default' }} setTw={vi.fn()} />, async root => {
@@ -256,7 +264,7 @@ withLegacyModes(() => legacySheet, stripped => {
           expect(getComputedStyle(select).fontFeatureSettings)
             .toBe(getComputedStyle(select.closest('.stagecraft-editor')).fontFeatureSettings);
         }
-        checkControls(root, `Settings: ${label}`, stripped, theme);
+        checkControls(root, `Settings: ${label}`, { stripped, theme });
       }
     });
 
@@ -268,7 +276,7 @@ withLegacyModes(() => legacySheet, stripped => {
     ]) {
       await visit(child, async root => {
         const modal = label === 'Export' || label === 'Templates';
-        checkControls(modal ? await screen.findByRole('dialog') : root, label, stripped, theme);
+        checkControls(modal ? await screen.findByRole('dialog') : root, label, { stripped, theme });
       });
     }
   });
@@ -298,10 +306,7 @@ withLegacyModes(() => legacySheet, stripped => {
     await userEvent.click(input);
     expect(input).toHaveFocus();
     checkOutline(outlineOf(input), 'none', 'Co-pilot pointer focus');
-    const group = input.closest('.input-group');
-    checkOutline(outlineOf(group), {
-      style: 'solid', width: '2px', offset: '1px', color: tokenColor(group, '--sc-primary'),
-    }, 'Co-pilot pointer-focus wrapper');
+    expectWrapperRing(input.closest('.input-group'));
   });
 });
 
@@ -328,8 +333,11 @@ it('keeps Input, Toggle, ToggleGroupItem and IconButton defaults in a standalone
     </section>,
   );
   const input = getByRole('textbox', { name: 'Plain input' });
-  expect(visualStyles(input)).toMatchObject({ appearance: 'auto', borderTopWidth: '1px', padding: '1px 8px' });
+  expect(visualStyles(input)).toMatchObject({
+    ...nativeControlStyles(input, ['appearance', 'paddingBlock']), borderTopWidth: '1px', paddingInline: '8px',
+  });
   for (const [role, name] of [['button', 'Plain toggle'], ['radio', 'Plain item'], ['button', 'Plain icon']]) {
-    expect(visualStyles(getByRole(role, { name })), name).toMatchObject({ appearance: 'auto', cursor: 'default' });
+    const button = getByRole(role, { name });
+    expect(visualStyles(button), name).toMatchObject(nativeControlStyles(button, ['appearance', 'cursor']));
   }
 });

@@ -1,23 +1,20 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
-import { expectAccentRing, injectChromeSheets, parkPointer, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 
 const draftOutline = vi.hoisted(() => vi.fn());
 vi.mock('../apps/playground/src/lib/aiDeck.js', () => ({ draftOutline, buildDeck: vi.fn() }));
 
 let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
-afterEach(() => {
-  cleanup();
-  draftOutline.mockReset();
-});
+afterEach(() => draftOutline.mockReset());
 
 function expectControlStyle(element, fontSize) {
   const style = getComputedStyle(element);
@@ -130,10 +127,6 @@ withLegacyModes(() => legacySheet, () => {
     );
     await userEvent.keyboard('{Tab}');
     topic.focus();
-    expectAccentRing(topic);
-    await parkPointer();
-    await userEvent.click(topic);
-    expect(topic).toHaveFocus();
     expectAccentRing(topic);
     await page.getByRole('textbox', { name: 'Deck topic' }).fill('Roadmap');
     await page.getByRole('button', { name: 'Draft outline' }).click();

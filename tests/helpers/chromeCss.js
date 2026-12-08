@@ -89,13 +89,31 @@ export async function parkPointer() {
   });
 }
 
-export function expectCompoundSelectRing(select, stripped) {
-  expect(select.matches(':focus-visible')).toBe(true);
-  const wrapper = select.closest('.select-field');
+export function nativeControlStyles(control, properties) {
+  if (!properties.length) return {};
+  const baseline = document.createElement(control.localName);
+  if (control instanceof HTMLInputElement) baseline.type = control.type;
+  baseline.style.position = 'absolute';
+  baseline.style.visibility = 'hidden';
+  document.body.append(baseline);
+  try {
+    const style = getComputedStyle(baseline);
+    return Object.fromEntries(properties.map(property => [property, style[property]]));
+  } finally {
+    baseline.remove();
+  }
+}
+
+export function expectWrapperRing(wrapper) {
   expect(getComputedStyle(wrapper)).toMatchObject({
     outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '1px',
-    outlineColor: tokenColor(wrapper, '--sc-primary'),
+    outlineColor: tokenColor(wrapper, '--accent'),
   });
+}
+
+export function expectCompoundSelectRing(select, stripped) {
+  expect(select.matches(':focus-visible')).toBe(true);
+  expectWrapperRing(select.closest('.select-field'));
   if (stripped) {
     expect(getComputedStyle(select)).toMatchObject({
       outlineStyle: 'none', outlineWidth: '0px', outlineOffset: '0px',

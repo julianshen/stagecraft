@@ -3,7 +3,7 @@
 // The headline case is the dark-mode chip bug: the Design panel's H1 token chip hard-coded
 // `color: 'white'` over `var(--ink)`, which is near-white in the dark theme — white on white. A jsdom
 // test cannot see it (no cascade, no var() resolution), so this is a Chromium test on computed styles.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -25,10 +25,6 @@ beforeAll(() => {
   const slidesStyle = document.createElement('style');
   slidesStyle.textContent = slidesCss;
   document.head.append(slidesStyle);
-});
-
-afterEach(() => {
-  cleanup();
 });
 
 const panel = (theme) => {
@@ -250,7 +246,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
   });
 
   withLegacyModes(() => legacySheet, stripped => {
-    it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls in both stylesheet states (K9)', async () => {
+    it('keeps C4 resets, native appearance, focus wash, and expected rings in both stylesheet states (K9)', async () => {
       const user = userEvent.setup();
       const { container } = renderChrome(
         <>
@@ -281,7 +277,6 @@ describe('inspector layout geometry (review V1/V2)', () => {
       const cell = container.querySelector('.cell-input');
       const textarea = container.querySelector('.inspector-textarea');
       const select = container.querySelector('.select-field-control');
-      const segBtn = container.querySelector('.rightpane .seg button');
 
       await user.keyboard('{Tab}');
 
@@ -313,6 +308,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
       expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
       expect(getComputedStyle(textarea).boxShadow).toBe(`${tokenColor(textarea, '--sc-accent-wash')} 0px 0px 0px 2px`);
 
+      // 4. Compound Select focus depends on whether the global focus list ships.
       select.focus();
       expectCompoundSelectRing(select, stripped);
 

@@ -12,7 +12,7 @@
 // asserts *computed styles*, not that selectors exist.
 import { fireEvent, render } from '@testing-library/react';
 import { beforeAll, expect, it } from 'vitest';
-import { renderChrome, selector, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
+import { nativeControlStyles, renderChrome, selector, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
@@ -130,8 +130,13 @@ withLegacyModes(() => legacySheet, () => {
       if (removed) utilitySheet.insertRule(cssText, index);
     }
   });
+
   it('preserves a higher-specificity author rule in both roots', () => {
-    const author = appendSheet('.embedding-host .control-reset:is(button,input,textarea,select) { background-color: rgb(12, 34, 56); border-width: 2px; border-style: solid; }');
+    // This selector outranks the legacy element resets and the low-specificity reset.
+    // Emit it first so an accidentally unwrapped .control-reset wins and fails the test.
+    const author = document.createElement('style');
+    author.textContent = 'section .embedding-host :is(button, input, textarea, select) { background-color: rgb(12, 34, 56); border-width: 2px; border-style: solid; }';
+    utilitySheet.ownerNode.before(author);
     try {
       const { container } = render(
         <>
@@ -157,35 +162,35 @@ withLegacyModes(() => legacySheet, () => {
       author.remove();
     }
   });
+});
 
-  it('keeps the real presentation notes and attribute textareas on their own scoped control style', () => {
-    const document = createDocument({
-      slides: [{ id: 's', objects: [{
-        id: 'text', type: 'text',
-        geometry: { x: 100, y: 100, width: 3000000, height: 2000000 },
-        text: { paragraphs: [{ id: 'p', runs: [{ id: 'r', text: 'Example', editable: true, style: {} }] }] },
-        extensions: { stagecraftAuthored: true },
-      }] }],
-    });
-    const editor = createEditor({ document, plugins: [documentPlugin, presentationPlugin] });
-    const view = render(<EditorProvider editor={editor}><PresentationEditor /></EditorProvider>);
-    try {
-      fireEvent.click(view.getByLabelText('Select object text'));
-      for (const label of ['Speaker notes', 'Text run 1']) {
-        const field = view.getByRole('textbox', { name: label });
-        expect(field.closest('.stagecraft-editor')).toBeNull();
-        expect(field.matches('.control-reset, .editor-button-reset')).toBe(false);
-        expect(styleOf(field), label).toMatchObject({
-          appearance: 'auto', boxSizing: 'border-box', padding: '6px 8px',
-          borderTopWidth: '1px', borderTopStyle: 'solid', fontSize: '12.5px',
-        });
-      }
-    } finally {
-      view.unmount();
-      editor.dispose();
-    }
+it('keeps the real presentation notes and attribute textareas on their own scoped control style', () => {
+  const document = createDocument({
+    slides: [{ id: 's', objects: [{
+      id: 'text', type: 'text',
+      geometry: { x: 100, y: 100, width: 3000000, height: 2000000 },
+      text: { paragraphs: [{ id: 'p', runs: [{ id: 'r', text: 'Example', editable: true, style: {} }] }] },
+      extensions: { stagecraftAuthored: true },
+    }] }],
   });
-
+  const editor = createEditor({ document, plugins: [documentPlugin, presentationPlugin] });
+  const view = render(<EditorProvider editor={editor}><PresentationEditor /></EditorProvider>);
+  try {
+    fireEvent.click(view.getByLabelText('Select object text'));
+    for (const label of ['Speaker notes', 'Text run 1']) {
+      const field = view.getByRole('textbox', { name: label });
+      expect(field.closest('.stagecraft-editor')).toBeNull();
+      expect(field.matches('.control-reset, .editor-button-reset')).toBe(false);
+      expect(styleOf(field), label).toMatchObject({
+        ...nativeControlStyles(field, ['appearance']),
+        boxSizing: 'border-box', padding: '6px 8px',
+        borderTopWidth: '1px', borderTopStyle: 'solid', fontSize: '12.5px',
+      });
+    }
+  } finally {
+    view.unmount();
+    editor.dispose();
+  }
 });
 
 function Controls() {
