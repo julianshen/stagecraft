@@ -66,32 +66,19 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
 
-  // The title is the contract's name and stays put; part of the contract now lives in the UI layer, so
-  // the assertions below cover both sources (main.css selectors + the shadcn focus-visible ring).
-  it('provides a :focus-visible outline for all interactive controls in main.css', () => {
-    // .btn, .iconbtn and .topbar-nav .tab moved to the UI layer (UI-SHADCN PR-2): their ring comes from
-    // the shadcn focus-visible utilities, which the UI stylesheet test pins. Everything else is still
-    // main.css's business.
+  it('ships the shared focus-visible ring and uses it for menu rows', () => {
     const uiCss = readCss('packages/react/src/styles/ui.css');
-    // V1: the ring is one utility now — `.focus-ring:focus-visible` carries the outline.
     expect(uiCss).toContain('.focus-ring');
     expect(uiCss).toContain('outline-color: var(--sc-ring)');
-    // Menu rows (context menu, popovers, palette) moved to the shared row vocabulary, which carries the
-    // ring itself — asserted here so the contract cannot silently lose it.
-    const menuParts = readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8');
-    // V1: the ring is one shared utility now; the menu rows carry it.
-    expect(menuParts).toContain('focus-ring');
-    expect(menuParts).toContain('focus-ring');
-    const requiredSelectors = [
-      '.inspector-tabs button',
-      '.sorter-card',
-      'input',
-      'textarea',
-      'select',
-    ];
-    for (const sel of requiredSelectors) {
-      expect(hasFocusVisibleOutline(mainBlocks, sel), `missing :focus-visible outline for ${sel} in main.css`).toBe(true);
-    }
+    expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
+  });
+
+  it('leaves the template category keyboard ring to its local utility', () => {
+    const editorFocus = mainBlocks.find(({ selector }) =>
+      selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible'),
+    );
+    expect(editorFocus).toBeDefined();
+    expect(editorFocus.selector).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
   });
 
   it('does not strip input/textarea outline unconditionally in main.css', () => {

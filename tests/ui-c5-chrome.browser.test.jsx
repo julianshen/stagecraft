@@ -1,33 +1,20 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
-import mainCss from '../packages/react/src/styles/main.css?raw';
-import { expectAccentRing, injectChromeSheets, tokenColor, withoutLegacyReset } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 
 const draftOutline = vi.hoisted(() => vi.fn());
 vi.mock('../apps/playground/src/lib/aiDeck.js', () => ({ draftOutline, buildDeck: vi.fn() }));
 
 let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
-afterEach(() => {
-  cleanup();
-  legacySheet.textContent = mainCss;
-  draftOutline.mockReset();
-});
-
-function stripLegacyControlStyles() {
-  legacySheet.textContent = mainCss
-    .replace(/^  textarea,\n/gm, '')
-    .replace(/^\.stagecraft-editor button \{[^}]*\}\n/m, '')
-    .replace(/^\.stagecraft-editor input,\n\.stagecraft-editor textarea \{[^}]*\}\n/m, '')
-    .replace(/^\.stagecraft-editor \*,\n\.stagecraft-editor \*::before,\n\.stagecraft-editor \*::after \{[^}]*\}\n/m, '');
-}
+afterEach(() => draftOutline.mockReset());
 
 function expectControlStyle(element, fontSize) {
   const style = getComputedStyle(element);
@@ -41,20 +28,13 @@ function mount(child, { density = 'default', theme = 'light' } = {}) {
   return render(<div className="stagecraft-editor" data-theme={theme} data-density={density}>{child}</div>);
 }
 
-describe('C5 chrome', () => {
+withLegacyModes(() => legacySheet, () => {
   it.each([['compact', '22px'], ['default', '26px'], ['cozy', '30px']])('keeps template category height at %s density', (density, height) => {
     mount(<TemplatePicker onClose={() => {}}/>, { density });
     expect(getComputedStyle(screen.getByRole('button', { name: 'All', exact: true })).height).toBe(height);
   });
 
-  it('keeps the template category ring without the legacy chip focus entry', async () => {
-    const focusRule = [...legacySheet.sheet.cssRules].find(rule =>
-      rule.selectorText?.startsWith('.stagecraft-editor :is(') &&
-      rule.selectorText.endsWith('):focus-visible'),
-    );
-    expect(focusRule?.selectorText).toBeDefined();
-    expect(focusRule.selectorText).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
-    stripLegacyControlStyles();
+  it('paints the local template category keyboard ring', async () => {
     mount(<TemplatePicker onClose={() => {}}/>);
     await userEvent.keyboard('{Tab}');
     const chip = screen.getByRole('button', { name: 'All', exact: true });
@@ -75,7 +55,6 @@ describe('C5 chrome', () => {
   });
 
   it('preserves export options and separates disabled hover from enabled hover', async () => {
-    stripLegacyControlStyles();
     mount(<ExportModal deck={SAMPLE_DECK} onClose={() => {}}/>);
     const selected = screen.getByRole('radio', { name: /PowerPoint/ });
     const disabled = screen.getByRole('radio', { name: /Keynote/ });
@@ -106,20 +85,18 @@ describe('C5 chrome', () => {
     expect(getComputedStyle(selected.lastElementChild, '::after').borderRadius).toBe('50%');
   });
 
-  it('keeps the native export range controls and their outset keyboard rings without the legacy rules', async () => {
-    await withoutLegacyReset(legacySheet, async () => {
-      mount(<ExportModal deck={SAMPLE_DECK} onClose={() => {}}/>);
-      await userEvent.keyboard('{Tab}');
-      for (const name of ['Range from', 'Range to']) {
-        const range = screen.getByRole('spinbutton', { name });
-        range.focus();
-        const style = expectControlStyle(range, '12px');
-        expect(style.appearance).toBe('auto');
-        expect(style.paddingInline).toBe('8px');
-        await expect.poll(() => style.outlineColor).toBe(tokenColor(range, '--accent'));
-        expectAccentRing(range);
-      }
-    });
+  it('keeps the native export range controls and their outset keyboard rings', async () => {
+    mount(<ExportModal deck={SAMPLE_DECK} onClose={() => {}}/>);
+    await userEvent.keyboard('{Tab}');
+    for (const name of ['Range from', 'Range to']) {
+      const range = screen.getByRole('spinbutton', { name });
+      range.focus();
+      const style = expectControlStyle(range, '12px');
+      expect(style.appearance).toBe('auto');
+      expect(style.paddingInline).toBe('8px');
+      await expect.poll(() => style.outlineColor).toBe(tokenColor(range, '--accent'));
+      expectAccentRing(range);
+    }
   });
 
   it('preserves Tweaks placement and dividers when edit mode opens', async () => {
@@ -135,8 +112,7 @@ describe('C5 chrome', () => {
     expect(getComputedStyle(screen.getByText('Density', { exact: true }).parentElement).borderBottomWidth).toBe('0px');
   });
 
-  it('keeps the AI prompt focus without the legacy textarea entry and aligns the drafted outline', async () => {
-    stripLegacyControlStyles();
+  it('keeps the AI prompt focus and aligns the drafted outline', async () => {
     draftOutline.mockResolvedValue({ title: 'Roadmap', slides: [{ layout: 'cover', title: 'Opening', brief: 'Overview' }] });
     mount(<AiDeckModal onClose={() => {}} onCreate={() => {}}/>);
     const topic = screen.getByRole('textbox', { name: 'Deck topic' });
@@ -175,7 +151,6 @@ describe('C5 chrome', () => {
 
   it.each(['light', 'dark'])('keeps runtime toast tone hooks and stripes, and focuses dismiss in %s', async theme => {
     const tones = [['error', '--danger'], ['success', '--success'], ['warn', '--warn'], ['info', '--accent'], ['custom', '--accent'], ['constructor', '--accent'], [undefined, '--accent']];
-    stripLegacyControlStyles();
     const onDismiss = vi.fn();
     mount(<Toaster toasts={tones.map(([tone], id) => ({ id, tone, message: `Toast ${id}` }))} onDismiss={onDismiss}/>, { theme });
     const stack = screen.getByRole('status');
