@@ -1,6 +1,6 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { cleanup, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import LayoutMenu from '../packages/react/src/components/editor/menus/LayoutMenu.jsx';
 import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.jsx';
@@ -10,25 +10,17 @@ import DesignPanel from '../packages/react/src/components/editor/inspector/Desig
 import { IconButton } from '../packages/react/src/components/ui/Primitives.jsx';
 import SoonTag from '../packages/react/src/components/ui/SoonTag.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
-import mainCss from '../packages/react/src/styles/main.css?raw';
 import {
   expectAccentRing,
   injectChromeSheets,
-  legacyReset,
   renderChrome,
-  stripRules,
+  withLegacyModes,
   tokenColor,
 } from './helpers/chromeCss.js';
 
 let legacySheet;
 beforeAll(() => { legacySheet = injectChromeSheets(); });
-beforeEach(() => { stripRules(legacySheet.sheet, legacyReset, 4); });
-afterEach(() => {
-  cleanup();
-  legacySheet.replaceChildren(mainCss);
-});
-
-describe('C6a chrome', () => {
+withLegacyModes(() => legacySheet, () => {
   it.each([['compact', '28px'], ['default', '32px'], ['cozy', '36px']])('keeps pane-header height and pane-section padding at %s density', (density, height) => {
     const { container } = renderChrome(
       <aside className="leftpane" style={{ width: 220 }}>
@@ -65,7 +57,7 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(container.querySelector('.rightpane')).borderLeftWidth).toBe('1px');
   });
 
-  it('keeps toolbar menu, thumbs, lib-chip (D1), and soon styles + keyboard focus rings after stripping base rules', async () => {
+  it('keeps toolbar menu, thumbs, lib-chip (D1), and soon styles + keyboard focus rings', async () => {
     const user = userEvent.setup();
     const { container } = renderChrome(
       <div style={{ width: 900 }}>
@@ -275,7 +267,7 @@ describe('C6a chrome', () => {
     expectAccentRing(chip);
   });
 
-  it('keeps SettingsView .chev tint and key-reveal focus ring without base rules', async () => {
+  it('keeps SettingsView .chev tint and key-reveal focus ring', async () => {
     const user = userEvent.setup();
     const { container } = renderChrome(
       <SettingsView

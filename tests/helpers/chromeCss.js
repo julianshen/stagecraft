@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
-import { expect } from 'vitest';
+import { beforeEach, describe, expect } from 'vitest';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 import mainCss from '../../packages/react/src/styles/main.css?raw';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
@@ -15,36 +15,39 @@ export function injectChromeSheets() {
 }
 
 export const selector = rule => (rule.selectorText || '').replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
-const baseRules = new Set([
+const deletionSelectors = [
   '.stagecraft-editor button',
   '.stagecraft-editor input, .stagecraft-editor textarea',
-  '.stagecraft-editor *, .stagecraft-editor ::before, .stagecraft-editor ::after',
-]);
-export function legacyReset(rule) {
-  const normalized = selector(rule);
-  return baseRules.has(normalized) ||
-    (normalized.startsWith('.stagecraft-editor :is(') && normalized.endsWith('):focus-visible'));
-}
+  '.stagecraft-editor input:focus:not(:focus-visible), .stagecraft-editor textarea:focus:not(:focus-visible)',
+  '.stagecraft-editor :is(.inspector-tabs button, .sorter-card, .btn, .iconbtn, input, textarea, select):focus-visible',
+  '.stagecraft-editor .input-group :is(input, textarea):focus-visible',
+];
 
-export function stripRules(sheet, matches, count) {
-  let removed = 0;
-  for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
-    if (!matches(sheet.cssRules[i])) continue;
-    sheet.deleteRule(i);
-    removed += 1;
-  }
-  expect(removed).toBe(count);
-  expect([...sheet.cssRules].filter(matches)).toEqual([]);
-}
-
-export async function withoutLegacyReset(styleElement, fn) {
-  const original = styleElement.textContent;
-  try {
-    stripRules(styleElement.sheet, legacyReset, 4);
-    return await fn();
-  } finally {
-    styleElement.replaceChildren(original);
-  }
+// C6c-2 A runs the same expectations with and without the exact deletion set.
+export function withLegacyModes(getSheet, defineCases) {
+  describe.each([false, true])('legacy deletion simulated: %s', stripped => {
+    if (stripped) beforeEach(() => {
+      const element = getSheet();
+      const sheet = element.sheet;
+      const original = element.textContent;
+      const matches = [...sheet.cssRules].map(selector);
+      for (const deleted of deletionSelectors) {
+        expect(matches.filter(value => value === deleted), deleted).toHaveLength(1);
+      }
+      const restore = () => element.replaceChildren(original);
+      try {
+        for (let index = matches.length - 1; index >= 0; index -= 1) {
+          if (deletionSelectors.includes(matches[index])) sheet.deleteRule(index);
+        }
+        expect([...sheet.cssRules].map(selector).filter(value => deletionSelectors.includes(value))).toEqual([]);
+        return restore;
+      } catch (error) {
+        restore();
+        throw error;
+      }
+    });
+    defineCases(stripped);
+  });
 }
 
 export function renderChrome(child, { theme = 'light', density = 'default', hostTheme, style } = {}) {
@@ -84,4 +87,20 @@ export async function parkPointer() {
     position: { x: window.innerWidth - 2, y: window.innerHeight - 2 },
     force: true,
   });
+}
+
+export function expectCompoundSelectRing(select, stripped) {
+  expect(select.matches(':focus-visible')).toBe(true);
+  const wrapper = select.closest('.select-field');
+  expect(getComputedStyle(wrapper)).toMatchObject({
+    outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '1px',
+    outlineColor: tokenColor(wrapper, '--sc-primary'),
+  });
+  if (stripped) {
+    expect(getComputedStyle(select)).toMatchObject({
+      outlineStyle: 'none', outlineWidth: '0px', outlineOffset: '0px',
+    });
+  } else {
+    expectAccentRing(select);
+  }
 }

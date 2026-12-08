@@ -7,9 +7,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { expectAccentRing, injectChromeSheets, legacyReset, renderChrome, stripRules, tokenColor } from './helpers/chromeCss.js';
+import { expectAccentRing, expectCompoundSelectRing, injectChromeSheets, renderChrome, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
@@ -30,7 +29,6 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
-  legacySheet.textContent = mainCss;
 });
 
 const panel = (theme) => {
@@ -251,99 +249,94 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(rootStyle.getPropertyValue('--panel').trim()).not.toBe('');
   });
 
-  it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls without legacy resets or focus list (K9)', async () => {
-    stripRules(legacySheet.sheet, legacyReset, 4);
+  withLegacyModes(() => legacySheet, stripped => {
+    it('keeps inner input reset, appearance, :focus wash, and single >=2px focus ring on all C4 controls in both stylesheet states (K9)', async () => {
+      const user = userEvent.setup();
+      const { container } = renderChrome(
+        <>
+          <input aria-label="UA text baseline" />
+          <input type="number" aria-label="UA number baseline" />
+          <aside className="rightpane" style={{ width: 288 }}>
+            <PropsPanel
+              selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
+              setSelected={() => {}}
+              count={1}
+            />
+            <NumberCell value={42} onCommit={() => {}} title="Metric" />
+          </aside>
+          <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
+            Editable heading
+          </div>
+          <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+        </>,
+        { style: { width: 288 } },
+      );
 
-    const user = userEvent.setup();
-    const { container } = renderChrome(
-      <>
-        <input aria-label="UA text baseline" />
-        <input type="number" aria-label="UA number baseline" />
-        <aside className="rightpane" style={{ width: 288 }}>
-          <PropsPanel
-            selected={{ id: 't1', type: 'text', x: 10, y: 20, w: 100, h: 40, content: 'Hello', fontSize: 16 }}
-            setSelected={() => {}}
-            count={1}
-          />
-          <NumberCell value={42} onCommit={() => {}} title="Metric" />
-        </aside>
-        <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
-          Editable heading
-        </div>
-        <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
-      </>,
-      { style: { width: 288 } },
-    );
+      await user.click(container.querySelector('[data-fmt-key="title"]'));
+      const fmtBtn = container.querySelector('.format-toolbar .seg button');
+      expect(fmtBtn).toBeTruthy();
 
-    await user.click(container.querySelector('[data-fmt-key="title"]'));
-    const fmtBtn = container.querySelector('.format-toolbar .seg button');
-    expect(fmtBtn).toBeTruthy();
+      const rawInput = container.querySelector('.input-group input');
+      const rawGroup = rawInput.closest('.input-group');
+      const cell = container.querySelector('.cell-input');
+      const textarea = container.querySelector('.inspector-textarea');
+      const select = container.querySelector('.select-field-control');
+      const segBtn = container.querySelector('.rightpane .seg button');
 
-    const rawInput = container.querySelector('.input-group input');
-    const rawGroup = rawInput.closest('.input-group');
-    const cell = container.querySelector('.cell-input');
-    const textarea = container.querySelector('.inspector-textarea');
-    const select = container.querySelector('.select-field-control');
-    const selectGroup = select.closest('.select-field');
-    const segBtn = container.querySelector('.rightpane .seg button');
+      await user.keyboard('{Tab}');
 
-    await user.keyboard('{Tab}');
+      const uaText = container.querySelector('input[aria-label="UA text baseline"]');
+      const uaNumber = container.querySelector('input[aria-label="UA number baseline"]');
 
-    const uaText = container.querySelector('input[aria-label="UA text baseline"]');
-    const uaNumber = container.querySelector('input[aria-label="UA number baseline"]');
+      // 1. InputGroup raw input: transparent/border-0, UA appearance + single >=2px ring on .input-group
+      rawInput.focus();
+      const rawInputStyle = getComputedStyle(rawInput);
+      expect(rawInputStyle.borderTopWidth).toBe('0px');
+      expect(rawInputStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(rawInputStyle.outlineStyle).toBe('none');
+      expect(rawInputStyle.appearance).toBe(getComputedStyle(uaText).appearance);
+      const rawGroupStyle = getComputedStyle(rawGroup);
+      expect(rawGroupStyle.outlineStyle).toBe('solid');
+      expect(parseFloat(rawGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
+      expect(rawGroupStyle.outlineColor).toBe(tokenColor(rawGroup, '--accent'));
 
-    // 1. InputGroup raw input: transparent/border-0, UA appearance + single >=2px ring on .input-group
-    rawInput.focus();
-    const rawInputStyle = getComputedStyle(rawInput);
-    expect(rawInputStyle.borderTopWidth).toBe('0px');
-    expect(rawInputStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(rawInputStyle.outlineStyle).toBe('none');
-    expect(rawInputStyle.appearance).toBe(getComputedStyle(uaText).appearance);
-    const rawGroupStyle = getComputedStyle(rawGroup);
-    expect(rawGroupStyle.outlineStyle).toBe('solid');
-    expect(parseFloat(rawGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
-    expect(rawGroupStyle.outlineColor).toBe(tokenColor(rawGroup, '--accent'));
+      // 2. Data cell: single >=2px outset accent ring + border + wash + UA appearance
+      cell.focus();
+      expectAccentRing(cell);
+      expect(getComputedStyle(cell).borderTopColor).toBe(tokenColor(cell, '--accent'));
+      expect(getComputedStyle(cell).boxShadow).toBe(`${tokenColor(cell, '--sc-accent-wash')} 0px 0px 0px 2px`);
+      expect(getComputedStyle(cell).appearance).toBe(getComputedStyle(uaNumber).appearance);
 
-    // 2. Data cell: single >=2px outset accent ring + border + wash + UA appearance
-    cell.focus();
-    expectAccentRing(cell);
-    expect(getComputedStyle(cell).borderTopColor).toBe(tokenColor(cell, '--accent'));
-    expect(getComputedStyle(cell).boxShadow).toBe(`${tokenColor(cell, '--sc-accent-wash')} 0px 0px 0px 2px`);
-    expect(getComputedStyle(cell).appearance).toBe(getComputedStyle(uaNumber).appearance);
+      // 3. Inspector textarea: single >=2px outset accent ring + border + wash
+      textarea.focus();
+      expectAccentRing(textarea);
+      expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
+      expect(getComputedStyle(textarea).boxShadow).toBe(`${tokenColor(textarea, '--sc-accent-wash')} 0px 0px 0px 2px`);
 
-    // 3. Inspector textarea: single >=2px outset accent ring + border + wash
-    textarea.focus();
-    expectAccentRing(textarea);
-    expect(getComputedStyle(textarea).borderTopColor).toBe(tokenColor(textarea, '--accent'));
-    expect(getComputedStyle(textarea).boxShadow).toBe(`${tokenColor(textarea, '--sc-accent-wash')} 0px 0px 0px 2px`);
+      select.focus();
+      expectCompoundSelectRing(select, stripped);
 
-    // 4. Select: single >=2px ring on .select-field, none on inner <select>
-    select.focus();
-    expect(getComputedStyle(select).outlineStyle).toBe('none');
-    const selectGroupStyle = getComputedStyle(selectGroup);
-    expect(selectGroupStyle.outlineStyle).toBe('solid');
-    expect(parseFloat(selectGroupStyle.outlineWidth)).toBeGreaterThanOrEqual(2);
-    expect(selectGroupStyle.outlineColor).toBe(tokenColor(selectGroup, '--accent'));
+      // 5. Seg button (inactive): reset + single >=2px outset accent ring
+      const inactiveSegBtn = container.querySelector('.rightpane .seg button:not(.active)');
+      inactiveSegBtn.focus();
+      const segBtnStyle = getComputedStyle(inactiveSegBtn);
+      expect(segBtnStyle.borderTopWidth).toBe('0px');
+      expect(segBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(segBtnStyle.fontFamily).toBe(getComputedStyle(inactiveSegBtn.parentElement).fontFamily);
+      expect(segBtnStyle.fontSize).toBe('12px');
+      expectAccentRing(inactiveSegBtn);
 
-    // 5. Seg button (inactive): reset + single >=2px outset accent ring
-    const inactiveSegBtn = container.querySelector('.rightpane .seg button:not(.active)');
-    inactiveSegBtn.focus();
-    const segBtnStyle = getComputedStyle(inactiveSegBtn);
-    expect(segBtnStyle.borderTopWidth).toBe('0px');
-    expect(segBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(segBtnStyle.fontFamily).toBe(getComputedStyle(inactiveSegBtn.parentElement).fontFamily);
-    expect(segBtnStyle.fontSize).toBe('12px');
-    expectAccentRing(inactiveSegBtn);
+      // 6. FormatToolbar button (inactive): reset + single >=2px outset accent ring
+      const inactiveFmtBtn = container.querySelector('.format-toolbar .seg button:not(.active)');
+      inactiveFmtBtn.focus();
+      const fmtBtnStyle = getComputedStyle(inactiveFmtBtn);
+      expect(fmtBtnStyle.borderTopWidth).toBe('0px');
+      expect(fmtBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(fmtBtnStyle.fontFamily).toBe(getComputedStyle(inactiveFmtBtn.parentElement).fontFamily);
+      expect(fmtBtnStyle.fontSize).toBe('12px');
+      expectAccentRing(inactiveFmtBtn);
+    });
 
-    // 6. FormatToolbar button (inactive): reset + single >=2px outset accent ring
-    const inactiveFmtBtn = container.querySelector('.format-toolbar .seg button:not(.active)');
-    inactiveFmtBtn.focus();
-    const fmtBtnStyle = getComputedStyle(inactiveFmtBtn);
-    expect(fmtBtnStyle.borderTopWidth).toBe('0px');
-    expect(fmtBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(fmtBtnStyle.fontFamily).toBe(getComputedStyle(inactiveFmtBtn.parentElement).fontFamily);
-    expect(fmtBtnStyle.fontSize).toBe('12px');
-    expectAccentRing(inactiveFmtBtn);
   });
 
   it('keeps Seg label fallback titles in Settings while omitting them on Tweaks Density (P3)', async () => {

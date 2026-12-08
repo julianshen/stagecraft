@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
@@ -11,7 +11,7 @@ import DesignPanel from '../packages/react/src/components/editor/inspector/Desig
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { expectAccentRing, injectChromeSheets, legacyReset, renderChrome, selector, stripRules, tokenColor } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, renderChrome, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 
 let legacy;
 beforeAll(() => {
@@ -20,14 +20,6 @@ beforeAll(() => {
   style.textContent = slidesCss;
   document.head.append(style);
 });
-afterEach(() => {
-  cleanup();
-  // Recreate the CSSOM from the original stylesheet text after deleting rules.
-  const original = legacy.cloneNode(true);
-  legacy.replaceWith(original);
-  legacy = original;
-});
-
 const geometry = element => {
   const { width, height } = element.getBoundingClientRect();
   return [width, height];
@@ -47,10 +39,9 @@ function expectPaletteChrome() {
   expect(getComputedStyle(input).appearance).toBe('auto');
 }
 
-describe('without the legacy control rules', () => {
-  beforeEach(() => stripRules(legacy.sheet, legacyReset, 4));
+withLegacyModes(() => legacy, () => {
 
-  it('keeps the canvas, both rulers, paper and collaboration overlays after the base box reset is removed', () => {
+  it('keeps the canvas, both rulers, paper and collaboration overlays', () => {
     const { container } = render(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: 720, width: 1200 }} />);
     const area = container.querySelector('.canvas-area');
     const inner = area.querySelector('.canvas-inner');
@@ -125,18 +116,6 @@ describe('without the legacy control rules', () => {
     expect(geometry(row.querySelector('.swatch-s'))).toEqual([18, 18]);
     expect(getComputedStyle(row.querySelector('.val')).color).toBe(tokenColor(row, '--ink-3'));
   });
-});
-
-describe.each([
-  ['without', true],
-  ['with', false],
-])('%s the legacy control rules for overlays', (_label, stripLegacy) => {
-  if (stripLegacy) {
-    beforeEach(() => {
-      stripRules(legacy.sheet, legacyReset, 4);
-      stripRules(legacy.sheet, rule => selector(rule).includes('.input-group :is(input, textarea):focus-visible'), 1);
-    });
-  }
 
   it.each([['compact', 20], ['default', 24], ['cozy', 26]])('keeps toolbar control sizes and outset focus at %s density', async (density, size) => {
     const user = userEvent.setup();

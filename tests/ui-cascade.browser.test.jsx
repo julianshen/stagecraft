@@ -10,10 +10,15 @@
 // This test loads the two sheets the cascade question is about (ui.css first, main.css second — the same
 // relative order `styles/index.css` imports them in; the slide/presenter sheet is not part of the question) and
 // asserts *computed styles*, not that selectors exist.
-import { render } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { renderChrome, selector } from './helpers/chromeCss.js';
+import { fireEvent, render } from '@testing-library/react';
+import { beforeAll, expect, it } from 'vitest';
+import { renderChrome, selector, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
 
+import { createEditor } from '@stagecraft/core/editor';
+import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
+import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
+import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
+import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 import mainCss from '../packages/react/src/styles/main.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
@@ -22,15 +27,17 @@ function appendSheet(css) {
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
-  return style.sheet;
+  return style;
 }
 
 let utilitySheet;
+let legacySheet;
 beforeAll(() => {
   // Same order as packages/react/src/styles/index.css.
-  utilitySheet = appendSheet(uiCss);
-  appendSheet(mainCss);
+  utilitySheet = appendSheet(uiCss).sheet;
+  legacySheet = appendSheet(mainCss);
   appendSheet(slidesCss);
+  appendSheet(presentationScopeCss);
 });
 
 const styleOf = element => getComputedStyle(element);
@@ -47,7 +54,7 @@ const canvas = () => {
   return container;
 };
 
-describe('the UI layer wins over the legacy stylesheet inside the editor', () => {
+withLegacyModes(() => legacySheet, () => {
   it('paints a background utility over main.css\'s button reset', () => {
     const button = canvas().querySelector('[data-testid="bare-button"]');
     // main.css has `.stagecraft-editor button { background: none; color: inherit }` — unlayered. If the
@@ -105,8 +112,7 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
       );
       for (const control of container.querySelectorAll('[data-reset-cascade]')) {
         const computed = styleOf(control);
-        const baseline = styleOf(control.nextElementSibling);
-        expect(computed.backgroundColor).toBe(baseline.backgroundColor);
+        expect(computed.backgroundColor).toBe(tokenColor(control, '--sc-primary'));
         expect(computed.fontSize).toBe('12px');
         expect(computed.borderTopWidth).toBe('1px');
         expect(computed.padding).toBe('4px 8px');
@@ -124,6 +130,62 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
       if (removed) utilitySheet.insertRule(cssText, index);
     }
   });
+  it('preserves a higher-specificity author rule in both roots', () => {
+    const author = appendSheet('.embedding-host .control-reset:is(button,input,textarea,select) { background-color: rgb(12, 34, 56); border-width: 2px; border-style: solid; }');
+    try {
+      const { container } = render(
+        <>
+          {['stagecraft-editor', 'stagecraft-presentation'].map(scope => (
+            <section key={scope} className={scope}>
+              <div className="embedding-host">
+                {['button', 'input', 'textarea', 'select'].map(Tag => (
+                  <Tag key={Tag} className="control-reset" aria-label={Tag} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </>,
+      );
+      const controls = container.querySelectorAll('.embedding-host .control-reset');
+      expect(controls).toHaveLength(8);
+      for (const control of controls) {
+        expect(styleOf(control)).toMatchObject({
+          backgroundColor: 'rgb(12, 34, 56)', borderTopWidth: '2px', borderTopStyle: 'solid',
+        });
+      }
+    } finally {
+      author.remove();
+    }
+  });
+
+  it('keeps the real presentation notes and attribute textareas on their own scoped control style', () => {
+    const document = createDocument({
+      slides: [{ id: 's', objects: [{
+        id: 'text', type: 'text',
+        geometry: { x: 100, y: 100, width: 3000000, height: 2000000 },
+        text: { paragraphs: [{ id: 'p', runs: [{ id: 'r', text: 'Example', editable: true, style: {} }] }] },
+        extensions: { stagecraftAuthored: true },
+      }] }],
+    });
+    const editor = createEditor({ document, plugins: [documentPlugin, presentationPlugin] });
+    const view = render(<EditorProvider editor={editor}><PresentationEditor /></EditorProvider>);
+    try {
+      fireEvent.click(view.getByLabelText('Select object text'));
+      for (const label of ['Speaker notes', 'Text run 1']) {
+        const field = view.getByRole('textbox', { name: label });
+        expect(field.closest('.stagecraft-editor')).toBeNull();
+        expect(field.matches('.control-reset, .editor-button-reset')).toBe(false);
+        expect(styleOf(field), label).toMatchObject({
+          appearance: 'auto', boxSizing: 'border-box', padding: '6px 8px',
+          borderTopWidth: '1px', borderTopStyle: 'solid', fontSize: '12.5px',
+        });
+      }
+    } finally {
+      view.unmount();
+      editor.dispose();
+    }
+  });
+
 });
 
 function Controls() {
@@ -132,7 +194,6 @@ function Controls() {
   return variants.map(Tag => (
     <div key={Tag}>
       <Tag aria-label={Tag} data-reset-cascade="" className={`control-reset ${utilities}`} />
-      <Tag aria-label={`Baseline ${Tag}`} className={utilities} />
     </div>
   ));
 }
