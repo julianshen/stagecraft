@@ -386,3 +386,24 @@ it('keeps Input, Toggle, ToggleGroupItem and IconButton defaults in a standalone
     expect(visualStyles(button), name).toMatchObject(nativeControlStyles(button, ['appearance', 'cursor']));
   }
 });
+
+it.each([
+  ['Toggle', <Toggle aria-label="Control" />, 'button', '0px'],
+  ['ToggleGroupItem', <ToggleGroup type="single"><ToggleGroupItem aria-label="Control" value="item" /></ToggleGroup>, 'radio', '0px'],
+  ['Input', <Input aria-label="Control" />, 'textbox', '1px'],
+])('restores editor defaults and keyboard focus on a bare %s', async (_name, child, role, borderTopWidth) => {
+  await parkPointer();
+  const { getByRole } = renderChrome(child, { style: { fontFamily: 'Georgia, serif' } });
+  const control = getByRole(role, { name: 'Control' });
+  const editor = control.closest('.stagecraft-editor');
+  expect(visualStyles(control)).toMatchObject({
+    borderTopWidth,
+    backgroundColor: role === 'textbox' ? tokenColor(control, '--sc-background') : 'rgba(0, 0, 0, 0)',
+    fontFamily: getComputedStyle(editor).fontFamily,
+  });
+
+  await userEvent.keyboard('{Shift}');
+  control.focus();
+  expect(control).toHaveFocus();
+  expectAccentRing(control);
+});
