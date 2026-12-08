@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
@@ -14,7 +14,7 @@ import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModa
 import ThumbsPane from '../packages/react/src/components/editor/ThumbsPane.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

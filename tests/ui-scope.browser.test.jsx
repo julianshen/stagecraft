@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Dialog, DialogContent, DialogTitle } from '../packages/react/src/ui/dialog.jsx';
@@ -16,7 +16,7 @@ import { EditorScopeProvider } from '../packages/react/src/ui/scope.jsx';
 import { accentTokens } from '../packages/react/src/lib/accentTokens.js';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

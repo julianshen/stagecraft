@@ -1,0 +1,5 @@
+.stagecraft-editor *,
+.stagecraft-editor *::before,
+.stagecraft-editor *::after { box-sizing: border-box; }
+.stagecraft-editor ::selection { background: var(--accent-wash); }
+@keyframes stagecraft-spin { to { transform: rotate(360deg); } }

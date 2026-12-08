@@ -73,20 +73,29 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
   });
 
-  it('leaves the template category keyboard ring to its local utility', () => {
-    const editorFocus = mainBlocks.find(({ selector }) =>
-      selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible'),
-    );
-    expect(editorFocus).toBeDefined();
-    expect(editorFocus.selector).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
+  it('keeps editor-wide control resets and focus rules out of main.css', () => {
+    const retired = new Set([
+      '.stagecraft-editor button',
+      '.stagecraft-editor input',
+      '.stagecraft-editor textarea',
+      '.stagecraft-editor input:focus:not(:focus-visible)',
+      '.stagecraft-editor textarea:focus:not(:focus-visible)',
+      '.stagecraft-editor .input-group :is(input, textarea):focus-visible',
+    ]);
+    const regressions = mainBlocks.flatMap(({ selector }) => splitTopLevelCommas(selector))
+      .map(selector => selector.replace(/\s+/g, ' ').replace(/,\s*/g, ', '))
+      .filter(selector => retired.has(selector) ||
+        (selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible')));
+    expect(regressions).toEqual([]);
   });
 
-  it('does not strip input/textarea outline unconditionally in main.css', () => {
-    const baseInputRule = mainBlocks.find(
-      b => b.selector.includes('.stagecraft-editor input') && b.selector.includes('.stagecraft-editor textarea') && !b.selector.includes(':focus'),
-    );
-    expect(baseInputRule).toBeTruthy();
-    expect(baseInputRule.body).not.toMatch(/outline\s*:\s*(0|none)\b/i);
+  it('loads the retained editor base between generated UI and legacy styles', () => {
+    const entry = readCss('packages/react/src/styles/index.css');
+    expect(entry).toMatch(/@import '\.\/ui\.css';\s*@import '\.\/editor-base\.css';\s*@import '\.\/main\.css';/);
+    const base = readCss('packages/react/src/styles/editor-base.css');
+    expect(base).toMatch(/\.stagecraft-editor \*,\s*\.stagecraft-editor \*::before,\s*\.stagecraft-editor \*::after\s*\{\s*box-sizing: border-box;/);
+    expect(base).toContain('.stagecraft-editor ::selection { background: var(--accent-wash); }');
+    expect(base).toContain('@keyframes stagecraft-spin');
   });
 
   it('supports ancestor [data-theme="dark"] and [data-density] selectors only when the editor has no own attribute', () => {

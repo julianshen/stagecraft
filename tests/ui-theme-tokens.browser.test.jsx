@@ -7,12 +7,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss, presentationScopeCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss, presentationScopeCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

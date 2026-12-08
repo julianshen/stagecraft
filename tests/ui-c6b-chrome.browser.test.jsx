@@ -1,4 +1,4 @@
-import { beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -11,11 +11,10 @@ import DesignPanel from '../packages/react/src/components/editor/inspector/Desig
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { expectAccentRing, injectChromeSheets, renderChrome, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
-let legacy;
 beforeAll(() => {
-  legacy = injectChromeSheets();
+  injectChromeSheets();
   const style = document.createElement('style');
   style.textContent = slidesCss;
   document.head.append(style);
@@ -39,7 +38,7 @@ function expectPaletteChrome() {
   expect(getComputedStyle(input).appearance).toBe('auto');
 }
 
-withLegacyModes(() => legacy, () => {
+describe('C6b chrome', () => {
 
   it('keeps the canvas, both rulers, paper and collaboration overlays', () => {
     const { container } = render(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: 720, width: 1200 }} />);

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from 'vitest/browser';
 import {
@@ -37,7 +37,7 @@ import { Button, IconButton } from '../packages/react/src/components/ui/Primitiv
 import { Button as SharedButton, buttonVariants } from '../packages/react/src/ui/button.jsx';
 import {
   expectAccentRing, expectCompoundSelectRing, expectWrapperRing, injectChromeSheets,
-  nativeControlStyles, parkPointer, renderChrome, tokenColor, withLegacyModes,
+  nativeControlStyles, parkPointer, renderChrome, tokenColor,
 } from './helpers/chromeCss.js';
 
 const properties = ['appearance', 'backgroundColor', 'backgroundImage', 'boxSizing', 'borderTopColor',
@@ -55,10 +55,9 @@ const visualStyles = control => {
   return values;
 };
 
-let legacySheet;
 const sweepStyles = document.createElement('style');
 beforeAll(() => {
-  legacySheet = injectChromeSheets();
+  injectChromeSheets();
   sweepStyles.textContent = slidesCss + '\n.stagecraft-editor * { transition: none !important; }';
   document.head.append(sweepStyles);
 });
@@ -132,7 +131,7 @@ function expectVisualStyles(control, actual, overrides, { fonts, theme, frame, c
   expect(actual, context).toEqual(expected);
 }
 
-function checkControls(root, surface, { stripped, theme, resting = false }) {
+function checkControls(root, surface, { theme, resting = false }) {
   const candidates = root.matches('input') ? [root] : [...root.querySelectorAll('button, input, select, textarea, [role="radio"][tabindex]')];
   const visible = candidates.filter(control => !control.matches('input[type="hidden"]') &&
     control.getClientRects().length && getComputedStyle(control).visibility === 'visible');
@@ -166,7 +165,7 @@ function checkControls(root, surface, { stripped, theme, resting = false }) {
     expectVisualStyles(control, actual.visual, overrides, { fonts, theme, frame, context });
     if (resting) continue;
     if (compoundSelect) {
-      expectCompoundSelectRing(control, stripped);
+      expectCompoundSelectRing(control);
     } else {
       checkOutline(actual.outline, forTheme(expectedRing, theme), context);
       checkOutline(actual.wrapper, forTheme(expectedWrapper, theme), `${context} wrapper`);
@@ -196,7 +195,7 @@ it.skipIf(!matchMedia('(hover: hover)').matches)('paints the hovered zoom button
   }
 });
 
-withLegacyModes(() => legacySheet, stripped => {
+describe('Editor chrome style sweep', () => {
   it.each(['light', 'dark'])('keeps the swept editor frame styles and rings in %s', async theme => {
     await parkPointer();
     const user = userEvent.setup();
@@ -214,9 +213,9 @@ withLegacyModes(() => legacySheet, stripped => {
       </>,
       { theme, style: { fontVariationSettings: FRAME_FONT_VARIATION } },
     );
-    checkControls(container, 'editor frame', { stripped, theme, resting: true });
+    checkControls(container, 'editor frame', { theme, resting: true });
     await user.tab();
-    checkControls(container, 'editor frame', { stripped, theme });
+    checkControls(container, 'editor frame', { theme });
     const search = getByRole('textbox', { name: 'Search decks and slides' });
     expect(getComputedStyle(search).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(search).borderWidth).toBe('0px');
@@ -252,7 +251,7 @@ withLegacyModes(() => legacySheet, stripped => {
         await act(async () => user.keyboard('{Enter}'));
         const panel = await screen.findByRole(label === 'Table size' ? 'grid' : 'menu');
         await expect.poll(() => getComputedStyle(panel).visibility).toBe('visible');
-        checkControls(root, label, { stripped, theme });
+        checkControls(root, label, { theme });
         await act(async () => user.keyboard('{Escape}'));
       });
     }
@@ -269,7 +268,7 @@ withLegacyModes(() => legacySheet, stripped => {
     for (const [label, tab, slide] of inspectorPanels) {
       await visit(
         <InspectorBody labels={{ [tab]: label }} tab={tab} deck={SAMPLE_DECK} slide={slide} onApplyPatch={vi.fn()} />,
-        () => checkControls(screen.getByRole('tabpanel'), `Inspector: ${label}`, { stripped, theme }),
+        () => checkControls(screen.getByRole('tabpanel'), `Inspector: ${label}`, { theme }),
       );
     }
 
@@ -277,26 +276,26 @@ withLegacyModes(() => legacySheet, stripped => {
     for (const mode of ['Grid', 'List']) {
       await visit(<HomeView decks={decks} onRenameDeck={vi.fn()} />, async root => {
         fireEvent.click(screen.getByTitle(`${mode} view`));
-        checkControls(root, `Home ${mode}`, { stripped, theme });
+        checkControls(root, `Home ${mode}`, { theme });
         fireEvent.click(screen.getByRole('button', { name: 'Actions: Quarterly review' }));
-        checkControls(root, `Home ${mode} actions`, { stripped, theme });
+        checkControls(root, `Home ${mode} actions`, { theme });
         fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-        checkControls(root.querySelector('input.deck-rename'), `Home ${mode} rename`, { stripped, theme });
+        checkControls(root.querySelector('input.deck-rename'), `Home ${mode} rename`, { theme });
       });
     }
     const slide = SAMPLE_DECK.slides[0];
     const sections = [{ id: 'section', name: 'Main', slides: [slide.id] }];
     await visit(<ThumbsPane flat={[slide]} sections={sections} curId={slide.id} renderSlide={() => null}
       onRenameSection={vi.fn()} />, async root => {
-      checkControls(root, 'Slide rail', { stripped, theme });
+      checkControls(root, 'Slide rail', { theme });
       fireEvent.click(screen.getByRole('button', { name: 'Rename: Main' }));
-      checkControls(root.querySelector('input.deck-rename'), 'Slide rail rename', { stripped, theme });
+      checkControls(root.querySelector('input.deck-rename'), 'Slide rail rename', { theme });
     });
 
     const sorterDeck = { ...SAMPLE_DECK, sections: [{ id: 'section', name: 'Main', slides: [] }] };
     await visit(<SorterGrid deck={sorterDeck} flat={[]} editable onRenameSection={vi.fn()} />, async root => {
       fireEvent.click(screen.getByRole('button', { name: 'Rename section' }));
-      checkControls(root.querySelector('input.sorter-rename'), 'Sorter rename', { stripped, theme });
+      checkControls(root.querySelector('input.sorter-rename'), 'Sorter rename', { theme });
     });
 
     await visit(<SettingsView tw={{ theme, accent: 'indigo', density: 'default' }} setTw={vi.fn()} />, async root => {
@@ -307,7 +306,7 @@ withLegacyModes(() => legacySheet, stripped => {
           expect(getComputedStyle(select).fontFeatureSettings)
             .toBe(getComputedStyle(select.closest('.stagecraft-editor')).fontFeatureSettings);
         }
-        checkControls(root, `Settings: ${label}`, { stripped, theme });
+        checkControls(root, `Settings: ${label}`, { theme });
       }
     });
 
@@ -319,7 +318,7 @@ withLegacyModes(() => legacySheet, stripped => {
     ]) {
       await visit(child, async root => {
         const modal = label === 'Export' || label === 'Templates';
-        checkControls(modal ? await screen.findByRole('dialog') : root, label, { stripped, theme });
+        checkControls(modal ? await screen.findByRole('dialog') : root, label, { theme });
       });
     }
   });

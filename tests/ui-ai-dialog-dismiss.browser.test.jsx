@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
@@ -28,7 +28,7 @@ let AiDeckModal;
 beforeEach(async () => {
   draftOutline.mockReset();
   buildDeck.mockReset();
-  for (const text of [uiCss, mainCss, slidesCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
