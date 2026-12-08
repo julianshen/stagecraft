@@ -31,7 +31,8 @@ describe('scopeSelector', () => {
 
   it('lowers only the standalone control reset within each scope', () => {
     expect(scopeSelector('.control-reset, .seg-btn, .control-reset:focus')).toBe(
-      '.stagecraft-editor :where(.control-reset), .stagecraft-presentation :where(.control-reset), ' +
+      '.stagecraft-editor :where(.control-reset), .stagecraft-editor :where(.editor-button-reset), ' +
+      '.stagecraft-presentation :where(.control-reset), ' +
       '.stagecraft-editor .seg-btn, .stagecraft-presentation .seg-btn, ' +
       '.stagecraft-editor .control-reset:focus, .stagecraft-presentation .control-reset:focus',
     );
@@ -61,6 +62,11 @@ describe('scopePlugin', () => {
     const out = await run('@keyframes spin { from { opacity: 0 } to { opacity: 1 } }');
     expect(out).toContain('from { opacity: 0 }');
     expect(out).not.toContain('.stagecraft-editor from');
+  });
+
+  it('leaves a nested hover selector inside a media query relative to its style rule', async () => {
+    const out = await run('.zoom { @media (hover: hover) { &:hover { color: red } } }');
+    expect(out).toBe('.stagecraft-editor .zoom, .stagecraft-presentation .zoom { @media (hover: hover) { &:hover { color: red } } }');
   });
 
   it('scopes rules inside @media', async () => {

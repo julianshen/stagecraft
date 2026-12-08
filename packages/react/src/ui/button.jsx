@@ -36,7 +36,7 @@ export const Button = React.forwardRef(function Button(
   { className, variant, size, asChild = false, type = 'button', ...props }, ref,
 ) {
   const Component = asChild ? Slot : 'button';
-  return <Component ref={ref} type={asChild ? undefined : type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return <Component ref={ref} type={asChild ? undefined : type} className={cn(!asChild && 'editor-button-reset', buttonVariants({ variant, size }), className)} {...props} />;
 });
 
 export { buttonVariants };

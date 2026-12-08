@@ -34,7 +34,7 @@ function DeckCover({ deck }) {
 
 const TABLE_ROW = 'row grid grid-cols-[1fr_110px_120px_140px_100px] items-center border-b border-border px-3.5 py-2.5';
 const MONO_CELL = 'font-mono text-[11px] text-muted-foreground';
-const DECK_MENU_ITEM = 'block w-full text-left px-2.5 py-1.5 bg-transparent border-0 cursor-pointer rounded-sm [font:inherit] focus-ring';
+const DECK_MENU_ITEM = 'control-reset block w-full text-left px-2.5 py-1.5 rounded-sm focus-ring';
 
 function DeckMenu({ confirmingDelete, onRename, onDelete }) {
   return (
@@ -54,7 +54,7 @@ function RenameInput({ value, onChange, onFinish, grid }) {
   return (
     <input
       autoFocus
-      className={cn('deck-rename', grid && 'pointer-events-auto')}
+      className={cn('control-reset deck-rename focus-ring', grid && 'pointer-events-auto')}
       value={value}
       onClick={event => event.stopPropagation()}
       onChange={event => onChange(event.target.value)}
@@ -187,7 +187,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             <button
               key={c.id}
               type="button"
-              className={cn('new-card relative flex w-full flex-col justify-between overflow-hidden rounded-lg border p-4 text-left aspect-[4/3] cursor-pointer chrome-transition hover-lift hover:shadow-md [font:inherit] focus-ring', c.primary ? 'primary border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-input')}
+              className={cn('control-reset new-card relative flex w-full flex-col justify-between overflow-hidden rounded-lg border p-4 text-left aspect-[4/3] chrome-transition hover-lift hover:shadow-md focus-ring', c.primary ? 'primary border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-input')}
               onClick={() => onNewCard(c.id)}
               aria-label={`${c.title}${c.meta ? `, ${c.meta}` : ''}`}
             >
@@ -245,7 +245,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               <div key={d.id} className={cn('deck-card', deckCardClasses.card)} onClick={() => onOpenDeck(d.id)}>
                 <button
                   type="button"
-                  className="deck-card-open absolute inset-0 z-1 h-full w-full border-0 bg-transparent p-0 rounded-[inherit] cursor-pointer focus-ring-inset"
+                  className="control-reset deck-card-open absolute inset-0 z-1 h-full w-full rounded-[inherit] focus-ring-inset"
                   aria-label={`Open ${d.name}`}
                   onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}
                   hidden={renaming === d.id}
@@ -294,7 +294,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                     {renaming === d.id ? (
                       <RenameInput value={renameValue} onChange={setRenameValue} onFinish={commit => endRename(d.id, commit)}/>
                     ) : (
-                      <button type="button" className="deck-row-open border-0 bg-transparent p-0 [font:inherit] text-foreground text-left cursor-pointer focus-ring" style={{ fontWeight: 550 }} aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
+                      <button type="button" className="control-reset deck-row-open text-foreground text-left focus-ring" style={{ fontWeight: 550 }} aria-label={`Open ${d.name}`} onClick={event => { event.stopPropagation(); onOpenDeck(d.id); }}>{d.name}</button>
                     )}
                     <div className="font-mono text-[10px] text-muted-foreground">{d.id}.deck</div>
                   </div>

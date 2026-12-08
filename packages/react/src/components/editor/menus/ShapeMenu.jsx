@@ -50,7 +50,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
               role="menuitemradio"
               aria-checked={tool === shape.id}
               tabIndex={-1}
-              className={menuRowClass(tool === shape.id) + ' shape-cell size-8 justify-center p-0'}
+              className={'control-reset ' + menuRowClass(tool === shape.id) + ' shape-cell size-8 justify-center p-0'}
               title={shape.label}
               onClick={() => { setTool(shape.id); setOpen(false); if (onPick) onPick(shape.id); }}
             >

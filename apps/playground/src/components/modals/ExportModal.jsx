@@ -8,6 +8,8 @@ import { exportToPDF } from '../../lib/pdfExport.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { readExportSettings } from '../../lib/exportSettings.js';
 
+const RANGE_FIELD = 'control-reset [appearance:auto] h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
+
 export default function ExportModal({ onClose, deck }) {
   // Preselected from Settings → Export defaults (read once per open).
   const [defaults] = useState(readExportSettings);
@@ -140,9 +142,9 @@ export default function ExportModal({ onClose, deck }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <FieldRow label="RANGE">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input type="number" min={1} max={total || 1} value={from} placeholder="1" aria-label="Range from" onChange={(e) => setFrom(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-ring-inset"/>
+                  <input type="number" min={1} max={total || 1} value={from} placeholder="1" aria-label="Range from" onChange={(e) => setFrom(e.target.value)} className={RANGE_FIELD}/>
                   <span style={{ color: 'var(--ink-3)' }}>–</span>
-                  <input type="number" min={1} max={total || 1} value={to} placeholder={String(total)} aria-label="Range to" onChange={(e) => setTo(e.target.value)} className="h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-ring-inset"/>
+                  <input type="number" min={1} max={total || 1} value={to} placeholder={String(total)} aria-label="Range to" onChange={(e) => setTo(e.target.value)} className={RANGE_FIELD}/>
                   <span className="whitespace-nowrap text-[11px] text-muted-foreground">of {total}</span>
                 </div>
               </FieldRow>

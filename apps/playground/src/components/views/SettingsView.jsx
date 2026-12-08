@@ -59,9 +59,9 @@ const SETTINGS_NAV = [
 // ---- reusable settings primitives ----
 const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
 const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
-const RANGE_CLS = 'range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary outline-none range-thumb';
+const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary range-thumb';
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
-const SELECT_CONTROL_CLS = 'appearance-none [-webkit-appearance:none] bg-transparent border-0 [font:inherit] text-[12px] text-foreground cursor-pointer focus-ring';
+const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
 const PARAM_HINT_CLS = 'text-[11px] text-muted-foreground mt-1.5 font-mono';
 
@@ -200,7 +200,7 @@ function AISettings() {
     list.map(m => ({ ...m, providerName: PROVIDERS.find(p => p.id === pid)?.name || pid })));
 
   const testButton = (
-    <button className="btn outline" onClick={testConn} disabled={test.phase === 'testing'} style={{ height: 30 }}>
+    <button className="control-reset btn outline focus-ring" onClick={testConn} disabled={test.phase === 'testing'} style={{ height: 30 }}>
       {test.phase === 'testing' ? <><Icon name="refresh" size={12} style={{ animation: 'stagecraft-spin .65s linear infinite' }}/> Testing…</>
        : test.phase === 'ok'    ? <span style={{ color: 'var(--success)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="check" size={12}/> Connected</span>
        : test.phase === 'error' ? <span style={{ color: 'var(--warn)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="x" size={12}/> Failed</span>
@@ -222,7 +222,7 @@ function AISettings() {
             return (
               <button
                 key={p.id}
-                className={`provider-card focus-ring-inset flex items-center gap-2.5 p-3 border rounded-lg text-left relative chrome-transition ${active ? 'active border-primary bg-accent-wash' : 'border-border bg-card hover:border-input'}`}
+                className={`control-reset provider-card focus-ring-inset flex items-center gap-2.5 p-3 border rounded-lg text-left relative chrome-transition ${active ? 'active border-primary bg-accent-wash' : 'border-border bg-card hover:border-input'}`}
                 onClick={() => pickProvider(p.id)}
               >
                 <div className={`w-[34px] h-[34px] shrink-0 rounded-lg grid place-items-center font-mono text-[14px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}>{p.mark}</div>
@@ -288,7 +288,7 @@ function AISettings() {
             return (
               <button
                 key={m.id}
-                className={`focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
+                className={`control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
                 onClick={() => save({ model: m.id })}
               >
                 <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
@@ -375,10 +375,10 @@ function AppearanceSettings({ tw, setTw }) {
       <Section label="Accent color">
         <div style={{ display: 'flex', gap: 10 }}>
           {Object.entries(ACCENTS).map(([k, v]) => (
-            <button key={k} onClick={() => setTw({ ...tw, accent: k })} title={v.name}
+            <button className="control-reset focus-ring" key={k} onClick={() => setTw({ ...tw, accent: k })} title={v.name}
               style={{ width: 28, height: 28, borderRadius: '50%', background: `oklch(0.62 ${v.chroma} ${v.hue})`,
                 outline: tw.accent === k ? '2px solid var(--ink)' : '1px solid var(--line)',
-                outlineOffset: 2, cursor: 'pointer' }}/>
+                outlineOffset: 2 }}/>
           ))}
         </div>
       </Section>
@@ -526,7 +526,7 @@ export default function SettingsView({ tw, setTw }) {
           return (
             <button
               key={n.id}
-              className={`settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
+              className={`control-reset settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
               onClick={() => setSection(n.id)}
             >
               <Icon name={n.icon} size={14}/> <span>{n.label}</span>

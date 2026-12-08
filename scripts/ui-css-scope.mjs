@@ -10,7 +10,11 @@ export const SCOPE_SELECTORS = ['.stagecraft-editor', '.stagecraft-presentation'
 
 // The control reset supplies defaults regardless of Tailwind's utility sort order.
 const LOW_SPECIFICITY_SELECTORS = new Map([
-  ['.control-reset', ':where(.control-reset)'],
+  ['.control-reset', {
+    selector: ':where(.control-reset)',
+    // Drop the alias once control-reset stops being emitted under .stagecraft-presentation.
+    aliases: { '.stagecraft-editor': [':where(.editor-button-reset)'] },
+  }],
 ]);
 
 // The vendor prefix is stripped before the lookup, so only the unprefixed names belong here.
@@ -59,10 +63,12 @@ export function scopeSelector(selector, scopes = SCOPE_SELECTORS) {
       for (const scope of scopes) if (!out.includes(scope)) out.push(scope);
       continue;
     }
-    const scopedPart = LOW_SPECIFICITY_SELECTORS.get(part) ?? part;
+    const lowered = LOW_SPECIFICITY_SELECTORS.get(part);
     for (const scope of scopes) {
-      const scoped = `${scope} ${scopedPart}`;
-      if (!out.includes(scoped)) out.push(scoped);
+      for (const scopedPart of [lowered?.selector ?? part, ...(lowered?.aliases[scope] ?? [])]) {
+        const scoped = `${scope} ${scopedPart}`;
+        if (!out.includes(scoped)) out.push(scoped);
+      }
     }
   }
   return out.join(', ');
@@ -84,9 +90,10 @@ export const scopePlugin = (scopes = SCOPE_SELECTORS) => ({
     root.walkRules(rule => {
       const parent = rule.parent;
       if (parent?.type === 'atrule' && AT_RULES_WITHOUT_SELECTORS.has(parent.name.replace(/^-\w+-/, ''))) return;
-      // A nested rule (`&:focus-visible`, from an `@utility`) inherits the scope from its parent: prefixing it
-      // again produces `.scope .x { .scope &:focus-visible }`, which is not valid nesting.
-      if (parent?.type === 'rule') return;
+      // Nested selectors inherit the scope of their enclosing style rule, including across @media.
+      for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+        if (ancestor.type === 'rule') return;
+      }
       // At-rule preludes (@media, @supports) are not selectors; walkRules only yields style rules.
       rule.selector = scopeSelector(rule.selector, scopes);
     });

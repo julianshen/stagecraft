@@ -46,7 +46,7 @@ export default function ComponentMenu({ onPick }) {
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
-                className={`${menuRowClass()} cmp-item h-auto items-start py-1`}
+                className={`control-reset ${menuRowClass()} cmp-item h-auto items-start py-1`}
                 onClick={() => { onPick && onPick(item.id); setOpen(false); }}
               >
                 <MenuIconTile><Icon name={item.icon} size={14} /></MenuIconTile>

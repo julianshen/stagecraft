@@ -28,7 +28,7 @@ export default function TextMenu({ onPick }) {
             type="button"
             role="menuitem"
             tabIndex={-1}
-            className={`${menuRowClass()} text-opt h-auto items-center py-1`}
+            className={`control-reset ${menuRowClass()} text-opt h-auto items-center py-1`}
             onClick={() => { onPick && onPick(style.id); setOpen(false); }}
           >
             <span className="text-sample grid w-9 shrink-0 place-items-center text-muted-foreground" style={{ fontSize: style.size, fontWeight: style.weight, lineHeight: 1 }}>{style.sample}</span>

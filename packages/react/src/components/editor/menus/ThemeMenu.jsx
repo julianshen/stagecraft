@@ -43,7 +43,7 @@ export default function ThemeMenu({ current, onPick }) {
             role="menuitemradio"
             aria-checked={current === option.id}
             tabIndex={-1}
-            className={menuRowClass(current === option.id) + ' theme-opt'}
+            className={'control-reset ' + menuRowClass(current === option.id) + ' theme-opt'}
             onClick={() => { onPick && onPick(option.id); setOpen(false); }}
           >
             <span className="theme-sw" style={{ background: accentColor(option) }} />

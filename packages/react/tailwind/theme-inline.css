@@ -107,11 +107,42 @@
   font-size: inherit;
   font-weight: inherit;
   font-style: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
   line-height: inherit;
   color: inherit;
   appearance: none;
   background-color: transparent;
   border-width: 0;
+  &:where(button) {
+    padding-top: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    cursor: pointer;
+  }
+}
+
+@utility status-zoom {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-items: center;
+  border-top-left-radius: var(--sc-radius-sm);
+  border-top-right-radius: var(--sc-radius-sm);
+  border-bottom-right-radius: var(--sc-radius-sm);
+  border-bottom-left-radius: var(--sc-radius-sm);
+  color: var(--sc-muted-foreground);
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
+  transition-duration: var(--default-transition-duration);
+  transition-timing-function: var(--default-transition-timing-function);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--sc-accent);
+      color: var(--sc-foreground);
+    }
+  }
 }
 
 /* The keyboard focus ring, as one utility.
@@ -576,7 +607,6 @@
   background-color: var(--bg);
   color: var(--ink-2);
   font-size: 10.5px;
-  cursor: pointer;
   &:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -610,11 +640,6 @@
 }
 
 @utility select {
-  &:where(button) {
-    cursor: pointer;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
   & .chev {
     color: var(--ink-3);
   }
@@ -876,11 +901,6 @@
 }
 
 @utility iconbtn {
-  cursor: pointer;
-  padding-top: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-  padding-left: 0;
   &.is-soon {
     cursor: default;
     &:hover {

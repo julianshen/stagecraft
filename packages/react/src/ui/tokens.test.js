@@ -17,6 +17,13 @@ const UI_CSS = path.join(ROOT, 'packages/react/src/styles/ui.css');
 const TOKENS_CSS = path.join(ROOT, 'packages/react/src/ui/tokens.css');
 const UI_DIR = path.join(ROOT, 'packages/react/src/ui');
 
+const walk = dir => readdirSync(dir).flatMap(entry => {
+  const full = path.join(dir, entry);
+  return statSync(full).isDirectory() ? walk(full) : [full];
+});
+
+const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
+const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
 const SCOPES = ['.stagecraft-editor', '.stagecraft-presentation'];
 const css = readFileSync(UI_CSS, 'utf8');
 const root = postcss.parse(css);
@@ -41,8 +48,10 @@ const splitTopLevel = selector => {
 root.walkRules(rule => {
   const parent = rule.parent;
   if (parent?.type === 'atrule' && /keyframes|font-face|property|counter-style|page/.test(parent.name)) return;
-  // A nested rule (`&:focus-visible`, from an `@utility`) is scoped by its parent, not by itself.
-  if (parent?.type === 'rule') return;
+  // A nested selector is scoped by its enclosing style rule, even through an at-rule.
+  for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+    if (ancestor.type === 'rule') return;
+  }
   rules.push(rule);
 });
 
@@ -60,6 +69,16 @@ describe('generated UI stylesheet', () => {
     expect(unscoped).toEqual([]);
   });
 
+  it('leaves nested selectors relative to their scoped style rule', () => {
+    const doubleScoped = [];
+    root.walkRules(rule => {
+      for (const selector of splitTopLevel(rule.selector)) {
+        if (SCOPES.some(scope => selector.startsWith(`${scope} &`))) doubleScoped.push(selector);
+      }
+    });
+    expect(doubleScoped).toEqual([]);
+  });
+
   it('ships no @layer, so no unlayered legacy rule can outrank a utility', () => {
     // Measured in tests/ui-cascade.browser.test.jsx: with the layers in, `.stagecraft-editor button
     // { background: none }` (unlayered) beat `.bg-primary` (layered). The scope pass flattens them.
@@ -74,14 +93,31 @@ describe('generated UI stylesheet', () => {
     });
     // Explicit utilities are opt-in. A root or descendant-wide reset would be preflight.
     expect(boxSizingSelectors.filter(selector =>
-      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector)
+      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector) &&
+      selector !== '.stagecraft-editor :where(.editor-button-reset)'
     )).toEqual([]);
     expect(css).not.toMatch(/\*\s*,\s*::?before/);
   });
 
   it('emits one low-specificity control reset for both roots', () => {
-    const resetSelectors = rules.filter(rule => rule.selector.includes('.control-reset')).map(rule => rule.selector);
-    expect(resetSelectors).toEqual([SCOPES.map(scope => `${scope} :where(.control-reset)`).join(', ')]);
+    const resetSelectors = [];
+    root.walkRules(rule => {
+      if (controlResetToken.test(rule.selector)) resetSelectors.push(rule.selector);
+    });
+    expect(resetSelectors).toEqual([[
+      '.stagecraft-editor :where(.control-reset)',
+      '.stagecraft-editor :where(.editor-button-reset)',
+      '.stagecraft-presentation :where(.control-reset)',
+    ].join(', ')]);
+  });
+
+  it('never uses a control-reset variant in source, even if Tailwind would drop it', () => {
+    const offenders = ['packages/react/src', 'apps/playground/src'].flatMap(directory =>
+      walk(path.join(ROOT, directory))
+        .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file))
+        .filter(file => controlResetVariant.test(readFileSync(file, 'utf8'))),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it('carries the utilities the components depend on (a broken @source would drop them)', () => {
@@ -164,10 +200,6 @@ describe('token-only rule', () => {
 
   it('has no hard-coded colour in the vendored component directory tree', () => {
     // Same rule, recursively, so a future `ui/` subdirectory cannot escape it.
-    const walk = dir => readdirSync(dir).flatMap(entry => {
-      const full = path.join(dir, entry);
-      return statSync(full).isDirectory() ? walk(full) : [full];
-    });
     const offenders = walk(UI_DIR)
       .filter(full => /\.(jsx|js)$/.test(full))
       .flatMap(full => [...readFileSync(full, 'utf8').matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)]

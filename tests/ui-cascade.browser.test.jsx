@@ -10,6 +10,7 @@
 // This test loads the two sheets the cascade question is about (ui.css first, main.css second — the same
 // relative order `styles/index.css` imports them in; the slide/presenter sheet is not part of the question) and
 // asserts *computed styles*, not that selectors exist.
+import { render } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { renderChrome, selector } from './helpers/chromeCss.js';
 
@@ -80,29 +81,58 @@ describe('the UI layer wins over the legacy stylesheet inside the editor', () =>
     expect(uiCss).not.toMatch(/@layer\b/);
   });
 
-  it.each(['before', 'after'])('lets an ordinary utility win when the control reset is emitted %s it', order => {
+  it.each(['before', 'after'])('lets ordinary utilities win with the control reset emitted %s', order => {
     const rules = [...utilitySheet.cssRules];
-    const originalIndex = rules.findIndex(rule => selector(rule).includes('.control-reset'));
-    expect(originalIndex).toBeGreaterThanOrEqual(0);
-    const reset = rules[originalIndex].cssText;
-    utilitySheet.deleteRule(originalIndex);
-    const movedIndex = order === 'before' ? 0 : utilitySheet.cssRules.length;
-    utilitySheet.insertRule(reset, movedIndex);
+    const originals = rules.flatMap((rule, index) => selector(rule).includes('.control-reset')
+      ? [{ index, cssText: rule.cssText }] : []);
+    expect(originals).toHaveLength(1);
+    const [{ index, cssText }] = originals;
+    let removed = false;
+    let movedIndex;
     try {
-      const { getByRole } = renderChrome(
+      utilitySheet.deleteRule(index);
+      removed = true;
+      movedIndex = utilitySheet.insertRule(cssText, order === 'before' ? 0 : utilitySheet.cssRules.length);
+      const { container } = render(
         <>
-          <button className="control-reset bg-primary border">With reset</button>
-          <button className="bg-primary border">Without reset</button>
+          <section className="stagecraft-presentation">
+            <Controls />
+          </section>
+          <section className="stagecraft-editor">
+            <Controls />
+          </section>
         </>,
       );
-      const button = styleOf(getByRole('button', { name: 'With reset' }));
-      const baseline = styleOf(getByRole('button', { name: 'Without reset' }));
-      expect(button.backgroundColor).toBe(baseline.backgroundColor);
-      expect(button.borderTopWidth).toBe('1px');
+      for (const control of container.querySelectorAll('[data-reset-cascade]')) {
+        const computed = styleOf(control);
+        const baseline = styleOf(control.nextElementSibling);
+        expect(computed.backgroundColor).toBe(baseline.backgroundColor);
+        expect(computed.fontSize).toBe('12px');
+        expect(computed.borderTopWidth).toBe('1px');
+        expect(computed.padding).toBe('4px 8px');
+        expect(computed.appearance).toBe('auto');
+      }
+      const { container: isolated } = render(
+        <div className="stagecraft-presentation"><button className="control-reset">Default</button></div>,
+      );
+      const button = styleOf(isolated.querySelector('button'));
+      expect(button.padding).toBe('0px');
+      expect(button.cursor).toBe('pointer');
       expect(button.appearance).toBe('none');
     } finally {
-      utilitySheet.deleteRule(movedIndex);
-      utilitySheet.insertRule(reset, originalIndex);
+      if (movedIndex !== undefined) utilitySheet.deleteRule(movedIndex);
+      if (removed) utilitySheet.insertRule(cssText, index);
     }
   });
 });
+
+function Controls() {
+  const variants = ['button', 'input', 'select', 'textarea'];
+  const utilities = 'bg-primary border text-[12px] px-2 py-1 [appearance:auto]';
+  return variants.map(Tag => (
+    <div key={Tag}>
+      <Tag aria-label={Tag} data-reset-cascade="" className={`control-reset ${utilities}`} />
+      <Tag aria-label={`Baseline ${Tag}`} className={utilities} />
+    </div>
+  ));
+}
