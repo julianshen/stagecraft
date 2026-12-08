@@ -13,7 +13,6 @@ export function injectChromeSheets() {
   document.head.append(utilitySheet, editorSheet);
 }
 
-export const selector = rule => (rule.selectorText || '').replace(/\s+/g, ' ').replace(/\*::/g, '::').trim();
 export function renderChrome(child, { theme = 'light', density = 'default', hostTheme, style } = {}) {
   return render(createElement('div', { 'data-theme': hostTheme },
     createElement('div', {

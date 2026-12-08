@@ -9,6 +9,7 @@ import { expectedStageLayout, fakeDisplayRatio, mountKonvaShell, stageOriginMatc
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 import '../styles/presentation-scope.css';
 import '../styles/presentation-slides.css';
+import '../styles/editor-base.css';
 import '../styles/main.css';
 
 const PX = 9525;

@@ -25,6 +25,10 @@ function extractBlocks(css) {
       j++;
     }
     const body = cleaned.slice(open + 1, j - 1).trim();
+    if (/^@(?:-webkit-)?keyframes\b/.test(selector)) {
+      i = j;
+      continue;
+    }
     if (selector.startsWith('@')) {
       blocks.push(...extractBlocks(body));
     } else {
@@ -65,6 +69,8 @@ function hasFocusVisibleOutline(blocks, token) {
 describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selectors', () => {
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
+  const baseCss = readCss('packages/react/src/styles/editor-base.css');
+  const baseBlocks = extractBlocks(baseCss);
 
   it('ships the shared focus-visible ring and uses it for menu rows', () => {
     const uiCss = readCss('packages/react/src/styles/ui.css');
@@ -73,29 +79,42 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
   });
 
-  it('keeps editor-wide control resets and focus rules out of main.css', () => {
+  it('keeps retired control resets and focus rules out of the editor sheets', () => {
     const retired = new Set([
       '.stagecraft-editor button',
       '.stagecraft-editor input',
       '.stagecraft-editor textarea',
+      '.stagecraft-editor select',
       '.stagecraft-editor input:focus:not(:focus-visible)',
       '.stagecraft-editor textarea:focus:not(:focus-visible)',
       '.stagecraft-editor .input-group :is(input, textarea):focus-visible',
     ]);
-    const regressions = mainBlocks.flatMap(({ selector }) => splitTopLevelCommas(selector))
-      .map(selector => selector.replace(/\s+/g, ' ').replace(/,\s*/g, ', '))
-      .filter(selector => retired.has(selector) ||
-        (selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible')));
-    expect(regressions).toEqual([]);
+    for (const [sheet, blocks] of [['main.css', mainBlocks], ['editor-base.css', baseBlocks]]) {
+      const regressions = blocks.flatMap(({ selector }) => splitTopLevelCommas(selector))
+        .map(selector => selector.replace(/\s+/g, ' ').replace(/,\s*/g, ', '))
+        .filter(selector => retired.has(selector) ||
+          (selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible')));
+      expect(regressions, sheet).toEqual([]);
+    }
   });
 
-  it('loads the retained editor base between generated UI and legacy styles', () => {
-    const entry = readCss('packages/react/src/styles/index.css');
-    expect(entry).toMatch(/@import '\.\/ui\.css';\s*@import '\.\/editor-base\.css';\s*@import '\.\/main\.css';/);
-    const base = readCss('packages/react/src/styles/editor-base.css');
-    expect(base).toMatch(/\.stagecraft-editor \*,\s*\.stagecraft-editor \*::before,\s*\.stagecraft-editor \*::after\s*\{\s*box-sizing: border-box;/);
-    expect(base).toContain('.stagecraft-editor ::selection { background: var(--accent-wash); }');
-    expect(base).toContain('@keyframes stagecraft-spin');
+  it('imports the retained base and limits it to sizing, selection and the spinner', () => {
+    const entry = stripComments(readCss('packages/react/src/styles/index.css'));
+    const imports = [...entry.matchAll(/@import\s+(['"])([^'"]+)\1/g)].map(match => match[2]);
+    expect(imports).toContain('./editor-base.css');
+    const rules = baseBlocks.flatMap(({ selector, body }) =>
+      splitTopLevelCommas(selector).map(part => [
+        part.replace(/\s+/g, ' '),
+        body.replace(/\s+/g, ' ').replace(/\s*([:;])\s*/g, '$1'),
+      ]),
+    );
+    expect(rules.sort()).toEqual([
+      ['.stagecraft-editor *', 'box-sizing:border-box;'],
+      ['.stagecraft-editor *::after', 'box-sizing:border-box;'],
+      ['.stagecraft-editor *::before', 'box-sizing:border-box;'],
+      ['.stagecraft-editor ::selection', 'background:var(--accent-wash);'],
+    ]);
+    expect(baseCss).toMatch(/@keyframes\s+stagecraft-spin\b/);
   });
 
   it('supports ancestor [data-theme="dark"] and [data-density] selectors only when the editor has no own attribute', () => {

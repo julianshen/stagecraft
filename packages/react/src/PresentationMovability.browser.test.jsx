@@ -12,6 +12,7 @@ import { PresentationEditor } from './PresentationEditor.jsx';
 import { mountKonvaPresentationEditor, waitForStableCount } from '../test/browserTestUtils.js';
 import './styles/presentation-scope.css';
 import './styles/presentation-slides.css';
+import './styles/editor-base.css';
 import './styles/main.css';
 
 const PX = 9525;

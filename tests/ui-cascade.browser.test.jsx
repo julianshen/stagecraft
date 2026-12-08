@@ -12,7 +12,7 @@
 // asserts *computed styles*, not that selectors exist.
 import { fireEvent, render } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nativeControlStyles, renderChrome, selector, tokenColor } from './helpers/chromeCss.js';
+import { nativeControlStyles, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
@@ -54,7 +54,7 @@ const canvas = () => {
 };
 
 describe('Scoped UI cascade', () => {
-  it('paints a background utility over main.css\'s button reset', () => {
+  it('paints a background utility over a later unlayered button reset', () => {
     const later = appendSheet('.stagecraft-editor button { background: none; color: inherit; }');
     try {
       const button = canvas().querySelector('[data-testid="bare-button"]');
@@ -92,7 +92,7 @@ describe('Scoped UI cascade', () => {
 
   it.each(['before', 'after'])('lets ordinary utilities win with the control reset emitted %s', order => {
     const rules = [...utilitySheet.cssRules];
-    const originals = rules.flatMap((rule, index) => selector(rule).includes('.control-reset')
+    const originals = rules.flatMap((rule, index) => rule.selectorText?.includes('.control-reset')
       ? [{ index, cssText: rule.cssText }] : []);
     expect(originals).toHaveLength(1);
     const [{ index, cssText }] = originals;
