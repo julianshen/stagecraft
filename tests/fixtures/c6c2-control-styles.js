@@ -1,6 +1,8 @@
 // Computed styles captured on 9c05e06f with the five deletion rules removed.
 // Recipes follow rendered control order. Theme objects hold the two measured values.
 export const NATIVE = Symbol('native control style');
+export const EDITOR_FONT = Symbol('editor font');
+export const MONO_FONT = Symbol('editor mono font');
 const ACCENT = 'oklch(0.62 0.17 265)';
 const ring = offset => ({ style: 'solid', width: '2px', offset: `${offset}px`, color: ACCENT });
 const BORDER_1PX = {
@@ -18,7 +20,7 @@ export const sharedControlStyles = {
   borderRightWidth: "0px",
   borderBottomWidth: "0px",
   borderLeftWidth: "0px",
-  fontFamily: "Inter, -apple-system, \"system-ui\", sans-serif",
+  fontFamily: EDITOR_FONT,
   fontWeight: "400",
   fontStyle: "normal",
   fontFeatureSettings: "\"cv11\", \"ss01\", \"ss03\"",
@@ -36,18 +38,18 @@ export const styleRecipes = [
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12.5px", fontWeight: "500", paddingBlock: "0px", paddingInline: "8px" },
   { borderBottomWidth: "1px", fontSize: "12.5px", fontWeight: "500", paddingBlock: "0px", paddingInline: "12px" },
   { borderBottomWidth: "1px", fontSize: "12.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, paddingBlock: "0px", paddingInline: "12px" },
-  { appearance: NATIVE, fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: "4px" },
+  { appearance: NATIVE, fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: "4px" },
   { fontSize: "12.5px", fontWeight: "500", paddingBlock: "0px", paddingInline: "8px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", fontWeight: "500", lineHeight: "12px", paddingBlock: "0px", paddingInline: "10px" },
   { fontSize: "12px", lineHeight: "12px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, paddingBlock: "0px", paddingInline: "10px" },
-  { fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "10.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, paddingBlock: "0px", paddingInline: "0px" },
-  { fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "11px", color: "rgba(255, 255, 255, 0.8)", paddingBlock: "4px", paddingInline: "10px" },
+  { fontFamily: MONO_FONT, fontSize: "10.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, paddingBlock: "0px", paddingInline: "0px" },
+  { fontFamily: MONO_FONT, fontSize: "11px", color: "rgba(255, 255, 255, 0.8)", paddingBlock: "4px", paddingInline: "10px" },
   { borderBottomWidth: "2px", fontSize: "12px", fontWeight: "500", paddingBlock: "0px", paddingInline: "4px" },
-  { appearance: NATIVE, fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
+  { appearance: NATIVE, fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
   { ...BORDER_1PX, appearance: NATIVE, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "0px" },
-  { appearance: NATIVE, fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
-  { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "4px" },
-  { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "6px" },
+  { appearance: NATIVE, fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
+  { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "4px" },
+  { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "6px" },
   { fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", cursor: "text", paddingBlock: "6px", paddingInline: "6px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
@@ -78,7 +80,7 @@ export const styleRecipes = [
   { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontFamily: NATIVE, fontSize: "11px", cursor: NATIVE, outline: ring(2), paddingBlock: "0px", paddingInline: "6px" },
   { ...BORDER_1PX, appearance: NATIVE, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "11px", fontWeight: "600", cursor: NATIVE, outline: ring(2), paddingBlock: "0px", paddingInline: "6px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "12px", cursor: "text", outline: ring(2), paddingBlock: "6px", paddingInline: "6px" },
-  { appearance: NATIVE, fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "12px", cursor: NATIVE, outline: "none", wrapper: ring(1), paddingBlock: NATIVE, paddingInline: NATIVE },
+  { appearance: NATIVE, fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, outline: "none", wrapper: ring(1), paddingBlock: NATIVE, paddingInline: NATIVE },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopStyle: "solid", fontSize: "13px", color: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, outline: ring(2), paddingBlock: "16px", paddingInline: "16px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "16px", paddingInline: "16px" },
   { fontSize: "12.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "8px" },
@@ -91,18 +93,18 @@ export const styleRecipes = [
   { fontSize: "12.5px", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
   { fontSize: "12.5px", color: "oklch(0.55 0.2 25)", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", cursor: "text", outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
-  { fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "10.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
-  { fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "10.5px", fontWeight: "500", cursor: "default", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { fontFamily: MONO_FONT, fontSize: "10.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { fontFamily: MONO_FONT, fontSize: "10.5px", fontWeight: "500", cursor: "default", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "4px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "13px", outline: ring(2), paddingBlock: "4px", paddingInline: "4px" },
   { fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, outline: ring(-2), paddingBlock: "8px", paddingInline: "6px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "10px", cursor: "text", outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
-  { fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "11px", fontWeight: "700", cursor: "text", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "1px", paddingInline: "2px" },
+  { fontFamily: MONO_FONT, fontSize: "11px", fontWeight: "700", cursor: "text", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "1px", paddingInline: "2px" },
   { fontSize: "12.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "12.5px", fontWeight: "500", color: ACCENT, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "12px", paddingInline: "12px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "12px", paddingInline: "12px" },
-  { appearance: NATIVE, fontFamily: "\"JetBrains Mono\", ui-monospace, Menlo, monospace", fontSize: "11.5px", cursor: NATIVE, outline: "none", wrapper: ring(1), paddingBlock: NATIVE, paddingInline: NATIVE },
+  { appearance: NATIVE, fontFamily: MONO_FONT, fontSize: "11.5px", cursor: NATIVE, outline: "none", wrapper: ring(1), paddingBlock: NATIVE, paddingInline: NATIVE },
   { fontSize: "13px", outline: ring(2), wrapper: ring(1), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderBottomWidth: "1px", fontSize: "13px", outline: ring(-2), paddingBlock: "11px", paddingInline: "14px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, borderBottomWidth: "1px", fontSize: "13px", outline: ring(-2), paddingBlock: "11px", paddingInline: "14px" },
@@ -189,4 +191,28 @@ export const surfaceStyles = {
   "Templates": [45, 91, 92, 92, 92, 92, 92, 92, 92, 93, 93, 93, 93, 93, 93, 93, 93, 93, 48, 78, 90],
   "Co-pilot": [94, 45, 95],
   "Toaster": [96],
+};
+
+// Disabled controls use resting styles and never participate in the keyboard sweep.
+export const disabledRecipes = [
+  { color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, fontSize: "12.5px", fontWeight: "500", paddingBlock: "0px", paddingInline: "8px" },
+  { color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, fontSize: "13px", fontWeight: "500", paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
+  { color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
+  { color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px 4px" },
+  { appearance: NATIVE, color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, cursor: NATIVE, fontFamily: MONO_FONT, fontSize: "12px", paddingBlock: NATIVE, paddingInline: NATIVE },
+];
+
+export const disabledSurfaceStyles = {
+  "editor frame": [["All sectionsSoon", 0], ["By orderSoon", 0]],
+  "Inspector: Data (chart)": [["Remove series", 1]],
+  "Inspector: Data (list)": [["Move up", 1], ["Move down", 1]],
+  "Home Grid": [["FilterSoon", 0]],
+  "Home Grid actions": [["FilterSoon", 0]],
+  "Home List": [["FilterSoon", 0]],
+  "Home List actions": [["FilterSoon", 0]],
+  "Slide rail": [["Delete: Main", 1]],
+  "Settings: General": [["16:9", 2], ["4:3", 3], ["1:1", 3], ["en-USen-GBfr-FRde-DEja-JP", 4]],
+  "Settings: Export defaults": [["Standard", 3], ["High", 2], ["Max", 3]],
+  "Export": [["Quality", 5], ["Comments", 5]],
 };

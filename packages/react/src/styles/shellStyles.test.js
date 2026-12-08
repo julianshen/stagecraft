@@ -77,14 +77,16 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     const editorFocus = mainBlocks.find(({ selector }) =>
       selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible'),
     );
-    expect(editorFocus?.selector ?? '').not.toMatch(/[(,]\s*\.chip\s*[,)]/);
+    expect(editorFocus).toBeDefined();
+    expect(editorFocus.selector).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
   });
 
   it('does not strip input/textarea outline unconditionally in main.css', () => {
     const baseInputRule = mainBlocks.find(
       b => b.selector.includes('.stagecraft-editor input') && b.selector.includes('.stagecraft-editor textarea') && !b.selector.includes(':focus'),
     );
-    expect(baseInputRule?.body ?? '').not.toMatch(/outline\s*:\s*(0|none)\b/i);
+    expect(baseInputRule).toBeTruthy();
+    expect(baseInputRule.body).not.toMatch(/outline\s*:\s*(0|none)\b/i);
   });
 
   it('supports ancestor [data-theme="dark"] and [data-density] selectors only when the editor has no own attribute', () => {

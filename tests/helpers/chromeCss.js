@@ -93,6 +93,7 @@ export function nativeControlStyles(control, properties) {
   if (!properties.length) return {};
   const baseline = document.createElement(control.localName);
   if (control instanceof HTMLInputElement) baseline.type = control.type;
+  if (control.matches(':disabled')) baseline.disabled = true;
   baseline.style.position = 'absolute';
   baseline.style.visibility = 'hidden';
   document.body.append(baseline);

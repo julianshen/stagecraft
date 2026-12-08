@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from 'vitest/browser';
-import { frameFocusStyles, NATIVE, sharedControlStyles, styleRecipes, surfaceStyles } from './fixtures/c6c2-control-styles.js';
+import {
+  disabledRecipes, disabledSurfaceStyles, EDITOR_FONT, frameFocusStyles, MONO_FONT, NATIVE,
+  sharedControlStyles, styleRecipes, surfaceStyles,
+} from './fixtures/c6c2-control-styles.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import DefaultAIDrawer from '../apps/playground/src/components/editor/drawers/DefaultAIDrawer.jsx';
@@ -88,37 +91,79 @@ function checkOutline(actual, expected, context) {
 
 const forTheme = (value, theme) => value?.[theme] ?? value;
 
+const FRAME_FONT_VARIATION = '"wght" 475';
+
+function editorFonts(control) {
+  const editor = control.closest('.stagecraft-editor');
+  const mono = document.createElement('span');
+  mono.style.fontFamily = 'var(--f-mono)';
+  editor.append(mono);
+  try {
+    return {
+      [EDITOR_FONT]: getComputedStyle(editor).fontFamily,
+      [MONO_FONT]: getComputedStyle(mono).fontFamily,
+    };
+  } finally {
+    mono.remove();
+  }
+}
+
+function controlLabel(control) {
+  const fieldLabel = control.closest('.field-row')?.firstElementChild?.textContent.trim();
+  const inputPrefix = control.closest('.input-group')?.querySelector('.ico')?.textContent.trim();
+  return control.getAttribute('aria-label') || control.title || control.placeholder ||
+    control.textContent.trim() || [fieldLabel, inputPrefix].filter(Boolean).join(' ') || control.value || control.tagName;
+}
+
+function expectVisualStyles(control, actual, overrides, { fonts, theme, frame, context }) {
+  const expected = { ...sharedControlStyles, ...overrides };
+  if (frame) expected.fontVariationSettings = FRAME_FONT_VARIATION;
+  const nativeProperties = Object.keys(expected).filter(key => expected[key] === NATIVE);
+  const native = nativeControlStyles(control, nativeProperties);
+  for (const [name, value] of Object.entries(expected)) {
+    if (value === NATIVE) {
+      expected[name] = native[name];
+    } else if (value === EDITOR_FONT || value === MONO_FONT) {
+      expected[name] = fonts[value];
+    } else {
+      expected[name] = forTheme(value, theme);
+    }
+  }
+  expect(actual, context).toEqual(expected);
+}
+
 function checkControls(root, surface, { stripped, theme, resting = false }) {
   const candidates = root.matches('input') ? [root] : [...root.querySelectorAll('button, input, select, textarea, [role="radio"][tabindex]')];
-  const controls = candidates.filter(control =>
-    !control.matches(':disabled, input[type="hidden"]') && control.getClientRects().length &&
-    getComputedStyle(control).visibility === 'visible'
-  );
-  if (resting) document.activeElement.blur();
+  const visible = candidates.filter(control => !control.matches('input[type="hidden"]') &&
+    control.getClientRects().length && getComputedStyle(control).visibility === 'visible');
+  const enabled = visible.filter(control => !control.matches(':disabled'));
   const recipes = surfaceStyles[surface];
-  expect(controls, surface).toHaveLength(recipes.length);
-  for (const [index, control] of controls.entries()) {
-    const field = control.closest('.field-row');
-    const fieldLabel = field?.firstElementChild?.textContent.trim();
-    const inputPrefix = control.closest('.input-group')?.querySelector('.ico')?.textContent.trim();
-    const label = control.getAttribute('aria-label') || control.title || control.placeholder ||
-      control.textContent.trim() || [fieldLabel, inputPrefix].filter(Boolean).join(' ') || control.value || control.tagName;
-    const context = `${surface} / ${label}`;
-    const indexOfRecipe = recipes[index];
-    const frame = surface === 'editor frame';
-    const focusStyles = frame && !resting ? frameFocusStyles[indexOfRecipe] : {};
-    const { outline: expectedRing, wrapper: expectedWrapper = null, compoundSelect, ...overrides } = {
-      ...styleRecipes[indexOfRecipe], ...focusStyles,
-    };
-    const expectedStyles = { ...sharedControlStyles, ...overrides };
-    if (frame) delete expectedStyles.fontVariationSettings;
-    const native = nativeControlStyles(control, Object.keys(expectedStyles).filter(key => expectedStyles[key] === NATIVE));
-    for (const [name, value] of Object.entries(expectedStyles)) {
-      expectedStyles[name] = value === NATIVE ? native[name] : forTheme(value, theme);
+  expect(enabled, surface).toHaveLength(recipes.length);
+
+  const fonts = editorFonts(enabled[0]);
+  const frame = surface === 'editor frame';
+  if (resting) document.activeElement.blur();
+  if (resting || !frame) {
+    const disabled = visible.filter(control => control.matches(':disabled'));
+    const expectedDisabled = disabledSurfaceStyles[surface] ?? [];
+    expect(disabled.map(controlLabel), `${surface} disabled controls`).toEqual(expectedDisabled.map(([label]) => label));
+    for (const [index, control] of disabled.entries()) {
+      const [label, recipe] = expectedDisabled[index];
+      expectVisualStyles(control, visualStyles(control), disabledRecipes[recipe], {
+        fonts, theme, frame, context: `${surface} / disabled ${label}`,
+      });
     }
+  }
+
+  for (const [index, control] of enabled.entries()) {
+    const context = `${surface} / ${controlLabel(control)}`;
+    const recipe = recipes[index];
+    const focusStyles = frame && !resting ? frameFocusStyles[recipe] : {};
+    const { outline: expectedRing, wrapper: expectedWrapper = null, compoundSelect, ...overrides } = {
+      ...styleRecipes[recipe], ...focusStyles,
+    };
     const actual = resting ? { visual: visualStyles(control) } : keyboardStyles(control, context);
-    if (frame) delete actual.visual.fontVariationSettings;
-    expect(actual.visual, context).toEqual(expectedStyles);
+    expectVisualStyles(control, actual.visual, overrides, { fonts, theme, frame, context });
     if (resting) continue;
     if (compoundSelect) {
       expectCompoundSelectRing(control, stripped);
@@ -167,13 +212,11 @@ withLegacyModes(() => legacySheet, stripped => {
         }} />
         <PropsPanel selected={{ type: 'text', color: '#112233' }} />
       </>,
-      { theme, style: { fontVariationSettings: '"wght" 475' } },
+      { theme, style: { fontVariationSettings: FRAME_FONT_VARIATION } },
     );
     checkControls(container, 'editor frame', { stripped, theme, resting: true });
     await user.tab();
     checkControls(container, 'editor frame', { stripped, theme });
-    const outlineAction = getByRole('button', { name: 'Outline action' });
-    expect(getComputedStyle(outlineAction).fontVariationSettings).toBe('"wght" 475');
     const search = getByRole('textbox', { name: 'Search decks and slides' });
     expect(getComputedStyle(search).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(search).borderWidth).toBe('0px');
