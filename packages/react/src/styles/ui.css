@@ -525,7 +525,6 @@
     font-variation-settings: inherit;
     line-height: inherit;
     color: inherit;
-    appearance: none;
     background-color: transparent;
     border-width: 0;
     &:where(button) {
@@ -566,7 +565,6 @@
       height: 100%;
       font-family: var(--sc-font-mono);
       font-size: 12px;
-      appearance: auto;
     }
     & input:focus-visible {
       outline-style: none;
@@ -631,7 +629,6 @@
       border-radius: var(--radius-s);
     }
     & > button {
-      appearance: auto;
       padding-top: 0;
       padding-bottom: 0;
       padding-left: 0;
@@ -643,7 +640,6 @@
       background-color: var(--bg);
     }
     & input[type="color"] {
-      appearance: auto;
       width: var(--ctrl-h-sm);
       height: var(--ctrl-h-sm);
       padding-top: 0;
@@ -696,14 +692,13 @@
       outline-color: var(--sc-ring);
     }
     & > input {
-      appearance: auto;
       height: 100%;
       min-width: 0;
       flex-grow: 1;
       flex-shrink: 1;
       flex-basis: 0%;
     }
-    & > input[role="combobox"]:focus-visible {
+    & > input:focus-visible {
       outline-style: none;
     }
   }
@@ -867,7 +862,6 @@
     height: var(--ctrl-h-sm);
     font-size: 11px;
     padding: 0 6px;
-    appearance: auto;
     border: 1px solid var(--sc-border);
     border-radius: var(--sc-radius-sm);
     background-color: var(--sc-background);
@@ -920,6 +914,7 @@
   }
 .stagecraft-editor .select-field-control, .stagecraft-presentation .select-field-control {
     -webkit-appearance: none;
+    appearance: none;
     font-size: 12px;
     color: var(--sc-foreground);
     cursor: pointer;
@@ -1130,9 +1125,6 @@
   }
 .stagecraft-editor .resize, .stagecraft-presentation .resize {
     resize: both;
-  }
-.stagecraft-editor .\[appearance\:auto\], .stagecraft-presentation .\[appearance\:auto\] {
-    appearance: auto;
   }
 .stagecraft-editor .grid-cols-2, .stagecraft-presentation .grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2054,9 +2046,6 @@
     flex-direction: column;
     box-shadow: var(--shadow-2);
     z-index: 20;
-    & .iconbtn, & .input-group > button {
-      appearance: auto;
-    }
   }
 .stagecraft-editor .inset-\[3px\] {
     inset: 3px;

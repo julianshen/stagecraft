@@ -97,7 +97,7 @@ describe('C6a chrome', () => {
     // Toolbar triggers: control-reset + cursor/padding/height + focus-ring-inset + tb-select-value + .select .chev
     const layoutTrigger = container.querySelector('button.select');
     const layoutStyle = getComputedStyle(layoutTrigger);
-    expect(layoutStyle.appearance).toBe('none');
+    expect(layoutStyle.appearance).toBe('auto');
     expect(layoutStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(layoutStyle.cursor).toBe('pointer');
     expect(layoutStyle.padding).toBe('0px 6px');
@@ -111,7 +111,7 @@ describe('C6a chrome', () => {
     const themeTrigger = document.activeElement;
     expect(themeTrigger.classList.contains('select')).toBe(true);
     const themeStyle = getComputedStyle(themeTrigger);
-    expect(themeStyle.appearance).toBe('none');
+    expect(themeStyle.appearance).toBe('auto');
     expect(themeStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(themeStyle.borderTopWidth).toBe('1px');
     expect(themeStyle.borderTopColor).toBe('rgba(0, 0, 0, 0)');
@@ -214,7 +214,7 @@ describe('C6a chrome', () => {
     await user.click(screen.getByRole('button', { name: 'Rename: Main' }));
     const renameInput = container.querySelector('input.deck-rename');
     const renameStyle = getComputedStyle(renameInput);
-    expect(renameStyle.appearance).toBe('none');
+    expect(renameStyle.appearance).toBe('auto');
     expect(renameStyle.backgroundColor).toBe(tokenColor(renameInput, '--bg'));
     expect(renameStyle.borderTopWidth).toBe('1px');
     expect(renameStyle.borderTopColor).toBe(tokenColor(renameInput, '--accent'));
@@ -254,7 +254,7 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(libRail).gridTemplateColumns.split(' ')).toHaveLength(4);
     const chip = container.querySelector('.lib-chip');
     expect(getComputedStyle(chip).padding).toBe('0px');
-    expect(getComputedStyle(chip).appearance).toBe('none');
+    expect(getComputedStyle(chip).appearance).toBe('auto');
     expect(getComputedStyle(chip).cursor).toBe('pointer');
     expect(getComputedStyle(chip).borderTopWidth).toBe('1px');
     expect(getComputedStyle(chip).backgroundColor).toBe(tokenColor(chip, '--bg'));
@@ -284,7 +284,7 @@ describe('C6a chrome', () => {
     expect(getComputedStyle(routingSelect.querySelector('.chev')).cursor).toBe('auto');
     const keyReveal = container.querySelector('button.iconbtn[style*="20px"]');
     const keyStyle = getComputedStyle(keyReveal);
-    expect(keyStyle.appearance).toBe('none');
+    expect(keyStyle.appearance).toBe('auto');
     expect(keyStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(keyStyle.cursor).toBe('pointer');
     expect(keyStyle.padding).toBe('0px');

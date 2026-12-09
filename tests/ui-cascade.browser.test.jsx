@@ -126,7 +126,7 @@ describe('Scoped UI cascade', () => {
       const button = styleOf(isolated.querySelector('button'));
       expect(button.padding).toBe('0px');
       expect(button.cursor).toBe('pointer');
-      expect(button.appearance).toBe('none');
+      expect(button.appearance).toBe('auto');
     } finally {
       if (movedIndex !== undefined) utilitySheet.deleteRule(movedIndex);
       if (removed) utilitySheet.insertRule(cssText, index);
@@ -197,7 +197,7 @@ it('keeps the real presentation notes and attribute textareas on their own scope
 
 function Controls() {
   const variants = ['button', 'input', 'select', 'textarea'];
-  const utilities = 'bg-primary border text-[12px] px-2 py-1 [appearance:auto]';
+  const utilities = 'bg-primary border text-[12px] px-2 py-1';
   return variants.map(Tag => (
     <div key={Tag}>
       <Tag aria-label={Tag} data-reset-cascade="" className={`control-reset ${utilities}`} />

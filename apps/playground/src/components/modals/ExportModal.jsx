@@ -8,7 +8,7 @@ import { exportToPDF } from '../../lib/pdfExport.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { readExportSettings } from '../../lib/exportSettings.js';
 
-const RANGE_FIELD = 'control-reset [appearance:auto] h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
+const RANGE_FIELD = 'control-reset h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
 
 export default function ExportModal({ onClose, deck }) {
   // Preselected from Settings → Export defaults (read once per open).
