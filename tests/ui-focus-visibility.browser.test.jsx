@@ -214,3 +214,19 @@ describe('D2: Settings accent swatches selection and focus ring', () => {
     expect(getComputedStyle(indigo).boxShadow).not.toBe('none');
   });
 });
+
+describe('D3: TopBar search paints one 2px ring', () => {
+  it('paints a single 2px accent ring on the search wrapper without a second box-shadow ring', async () => {
+    await parkPointer();
+    mount(<TopBar view="home" setView={() => {}} searchQuery="" onSearchChange={() => {}} />);
+    const input = screen.getByRole('textbox', { name: 'Search decks and slides' });
+    const wrapper = input.closest('.input-group');
+    expect(getComputedStyle(wrapper).boxShadow).toBe('none');
+
+    await browserUserEvent.click(input);
+    expect(document.activeElement).toBe(input);
+    expect(ringOf(wrapper)).toMatchObject({ style: 'solid', width: 2 });
+    expect(getComputedStyle(wrapper).boxShadow).toBe('none');
+    expect(ringOf(input).style).toBe('none');
+  });
+});
