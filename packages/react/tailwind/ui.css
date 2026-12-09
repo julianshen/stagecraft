@@ -26,7 +26,8 @@
  * the output. Co-located test files are excluded too, so a class a test spells never ships. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("../src");
-@source not "../src/**/*.test.*";
+@source not "../src/**/*.{test,spec}.*";
+@source not "../src/**/__tests__/**";
 /* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
  * would shadow the legacy shell's own `.outline` modifier. */
 @source not inline("outline");

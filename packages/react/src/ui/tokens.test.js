@@ -24,7 +24,7 @@ const walk = dir => readdirSync(dir).flatMap(entry => {
 // The product source both Tailwind passes scan: everything but the co-located tests they exclude.
 const productSources = ['packages/react/src', 'apps/playground/src']
   .flatMap(directory => walk(path.join(ROOT, directory)))
-  .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file));
+  .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\.|\/__tests__\//.test(file));
 
 const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
 const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
@@ -243,17 +243,18 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
 
   it('ships only classes that product code or the safelist spells', () => {
     // Tailwind emits a utility for every candidate its scan sees, so a class only a test spelled used to
-    // ship. Each class in the sheet must appear as a whole token in product source or in the tailwind/ui.css
+    // ship. Each class in the sheet must appear as a whole token in product source or in an `@source inline`
     // safelist; a variant spelling (`focus-visible:outline-ring`) does not account for the bare utility.
-    const spelled = productSources.map(file => readFileSync(file, 'utf8'))
-      .concat(readFileSync(path.join(ROOT, 'packages/react/tailwind/ui.css'), 'utf8'))
-      .join('\n');
+    const safelist = ['ui.css', 'shell.css']
+      .map(input => readFileSync(path.join(ROOT, 'packages/react/tailwind', input), 'utf8'))
+      .flatMap(text => [...text.matchAll(/@source inline\("([^"]*)"\)/g)].map(([, classes]) => classes));
+    const spelled = productSources.map(file => readFileSync(file, 'utf8')).concat(safelist).join('\n');
     const classes = new Set();
     root.walkRules(rule => {
       for (const [, name] of rule.selector.matchAll(/\.((?:\\.|[\w-])+)/g)) classes.add(name.replace(/\\(.)/g, '$1'));
     });
     const literal = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const unspelled = [...classes].filter(name => !name.startsWith('stagecraft-')
+    const unspelled = [...classes].filter(name => !['stagecraft-editor', 'stagecraft-presentation'].includes(name)
       && !new RegExp(`(?<![\\w:/\\[-])${literal(name)}(?![\\w/\\[-])`).test(spelled));
     expect(classes.size).toBeGreaterThan(400);
     expect(unspelled).toEqual([]);
