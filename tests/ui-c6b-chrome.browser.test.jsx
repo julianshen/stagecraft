@@ -13,12 +13,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { expectAccentRing, injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
-beforeAll(() => {
-  injectChromeSheets();
-  const style = document.createElement('style');
-  style.textContent = slidesCss;
-  document.head.append(style);
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 const geometry = element => {
   const { width, height } = element.getBoundingClientRect();
   return [width, height];

@@ -4,22 +4,15 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import ThumbsPane from '../packages/react/src/components/editor/ThumbsPane.jsx';
 
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanup);
 
 const deck = {

@@ -103,6 +103,8 @@ function expandedSelectors(rule) {
   );
 }
 
+// Cheap early-warning classifier for common retired-rule respellings; the browser sweep in
+// tests/ui-c6c-sweep.browser.test.jsx is the authoritative gate.
 function hasRetiredControlSelector(selector) {
   const scoped = withRootGroupsSpread(selector).flatMap(spread => spread.split(EDITOR_ROOT).slice(1));
   return scoped.some(part => {

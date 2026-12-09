@@ -8,8 +8,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import uiCss from '../packages/react/src/styles/ui.css?raw';
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -22,13 +21,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanupIfMounted);
 
 let utils;

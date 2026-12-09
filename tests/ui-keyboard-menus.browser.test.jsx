@@ -3,10 +3,8 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { page } from 'vitest/browser';
 
-import { parkPointer } from './helpers/chromeCss.js';
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
 import ComponentMenu from '../packages/react/src/components/editor/menus/ComponentMenu.jsx';
 import ShapeMenu from '../packages/react/src/components/editor/menus/ShapeMenu.jsx';
 import TextMenu from '../packages/react/src/components/editor/menus/TextMenu.jsx';
@@ -15,13 +13,7 @@ import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.j
 import ChartTypePicker from '../packages/react/src/components/editor/menus/ChartTypePicker.jsx';
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanup);
 
 const menuCases = [

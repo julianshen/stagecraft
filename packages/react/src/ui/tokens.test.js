@@ -206,6 +206,23 @@ describe('token-only rule', () => {
         .map(match => `${path.relative(UI_DIR, full)}: ${match[0]}`));
     expect(offenders).toEqual([]);
   });
+
+  it('allows only documented colour literals in theme-inline.css', () => {
+    const css = readFileSync(path.join(ROOT, 'packages/react/tailwind/theme-inline.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const found = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)|(?<![\w-])(?:white|black)(?![\w-])/g)]
+      .map(match => match[0]);
+    const allowlist = [
+      ['white', 'slide-frame: slide paper canvas is always white'],
+      ['\x23111', 'slide-frame editor-dark: dark ink on the always-white slide paper canvas'],
+      ['white', 'sel-handle: selection handle fill over slide content'],
+      ['white', 'cursor-label: collaborator cursor badge text over accent colour'],
+      ['oklch\x280 0 0 / 0.1)', 'swatch: subtle light-mode swatch border'],
+      ['oklch\x281 0 0 / 0.18)', 'swatch editor-dark: subtle dark-mode swatch border'],
+      ['oklch\x281 0 0 / 0.18)', 'theme-sw: theme swatch border in menu'],
+    ];
+    expect(found).toEqual(allowlist.map(([literal]) => literal));
+  });
 });
 
 describe('the generated sheet does not leak into legacy surfaces', () => {

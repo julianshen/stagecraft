@@ -3,13 +3,12 @@
 // The jsdom test can only drive Escape, because jsdom cannot dispatch the pointer-outside sequence Radix
 // listens for. This is the original contract: a stray backdrop CLICK must close an empty topic step and
 // must not discard a drafted outline.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
 
 const draftOutline = vi.hoisted(() => vi.fn());
 const buildDeck = vi.hoisted(() => vi.fn());
@@ -25,16 +24,16 @@ const OUTLINE = {
 
 let AiDeckModal;
 
-beforeEach(async () => {
-  draftOutline.mockReset();
-  buildDeck.mockReset();
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
+beforeAll(async () => {
+  const cleanupSheets = injectChromeSheets(slidesCss);
   // Imported after the styles are in place so the dialog's utilities resolve from the first paint.
   ({ AiDeckModal } = await import('../apps/playground/src/components/modals/AiDeckModal.jsx'));
+  return cleanupSheets;
+});
+
+beforeEach(() => {
+  draftOutline.mockReset();
+  buildDeck.mockReset();
 });
 
 const scrim = () => document.querySelector('.bg-scrim') ?? document.querySelector('.fixed.inset-0');

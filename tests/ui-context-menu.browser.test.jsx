@@ -11,20 +11,13 @@ import React, { useState } from 'react';
 
 import { Menu } from '../packages/react/src/components/ui/Primitives.jsx';
 
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 // The editor's own stylesheets, in the shipped order — the geometry under test is theirs.
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 
 afterEach(cleanup);
 

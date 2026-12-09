@@ -55,13 +55,7 @@ const visualStyles = control => {
   return values;
 };
 
-const sweepStyles = document.createElement('style');
-beforeAll(() => {
-  injectChromeSheets();
-  sweepStyles.textContent = slidesCss + '\n.stagecraft-editor * { transition: none !important; }';
-  document.head.append(sweepStyles);
-});
-afterAll(() => sweepStyles.remove());
+beforeAll(() => injectChromeSheets(slidesCss + '\n.stagecraft-editor * { transition: none !important; }'));
 
 const outlineOf = element => {
   const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element);

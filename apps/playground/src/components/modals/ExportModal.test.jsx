@@ -96,18 +96,18 @@ describe('ExportModal', () => {
     ]; // PDF is now a real, selectable format (pdf-export) — no longer Soon
     for (const sub of soonSubs) {
       const opt = getByText(sub).closest('.export-opt');
-      expect(opt.className).toContain('is-soon');
       expect(opt.getAttribute('aria-disabled')).toBe('true');
+      expect(opt.getAttribute('aria-checked')).toBe('false');
       expect(opt.querySelector('.soon-tag')).toBeTruthy();
       fireEvent.click(opt); // must NOT select it
-      expect(opt.className).not.toContain('selected');
+      expect(opt.getAttribute('aria-checked')).toBe('false');
     }
     // (QUALITY/COMMENTS carry their own Soon tags — count only the format picker's)
     expect(within(getByRole('radiogroup')).getAllByLabelText('Coming soon')).toHaveLength(soonSubs.length);
     // pptx stays selected and default-selected throughout
     const pptx = getByText('PowerPoint · .pptx').closest('.export-opt');
-    expect(pptx.className).toContain('selected');
-    expect(pptx.className).not.toContain('is-soon');
+    expect(pptx.getAttribute('aria-checked')).toBe('true');
+    expect(pptx.getAttribute('aria-disabled')).toBeNull();
     expect(getByText(/Export PPTX/)).toBeTruthy(); // footer still offers the pptx export
   });
 
