@@ -186,12 +186,14 @@ describe('token layer', () => {
 });
 
 describe('token-only rule', () => {
+  const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)|(?<![\w-])(?:white|black)(?![\w-])/g;
+
   it('has no colour literal anywhere in the vendored components', () => {
     const offenders = [];
     for (const file of readdirSync(UI_DIR)) {
-      if (!/\.(jsx|js|css)$/.test(file) || /\.test\./.test(file) || file === 'tokens.css') continue;
+      if (!/\.(jsx|js|css)$/.test(file) || /\.test\.[jt]sx?$/.test(file) || file === 'tokens.css') continue;
       const source = readFileSync(path.join(UI_DIR, file), 'utf8');
-      for (const match of source.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)) {
+      for (const match of source.matchAll(COLOUR_LITERAL)) {
         offenders.push(`${file}: ${match[0]}`);
       }
     }
@@ -201,8 +203,8 @@ describe('token-only rule', () => {
   it('has no hard-coded colour in the vendored component directory tree', () => {
     // Same rule, recursively, so a future `ui/` subdirectory cannot escape it.
     const offenders = walk(UI_DIR)
-      .filter(full => /\.(jsx|js)$/.test(full) && !/\.test\./.test(full))
-      .flatMap(full => [...readFileSync(full, 'utf8').matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)]
+      .filter(full => /\.[jt]sx?$/.test(path.basename(full)) && !/\.test\.[jt]sx?$/.test(path.basename(full)))
+      .flatMap(full => [...readFileSync(full, 'utf8').matchAll(COLOUR_LITERAL)]
         .map(match => `${path.relative(UI_DIR, full)}: ${match[0]}`));
     expect(offenders).toEqual([]);
   });
@@ -210,7 +212,7 @@ describe('token-only rule', () => {
   it('allows only documented colour literals in theme-inline.css', () => {
     const css = readFileSync(path.join(ROOT, 'packages/react/tailwind/theme-inline.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '');
-    const found = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)|(?<![\w-])(?:white|black)(?![\w-])/g)]
+    const found = [...css.matchAll(COLOUR_LITERAL)]
       .map(match => match[0]);
     const counts = {};
     for (const literal of found) counts[literal] = (counts[literal] ?? 0) + 1;

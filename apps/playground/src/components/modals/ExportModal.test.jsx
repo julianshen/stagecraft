@@ -96,6 +96,7 @@ describe('ExportModal', () => {
     ]; // PDF is now a real, selectable format (pdf-export) — no longer Soon
     for (const sub of soonSubs) {
       const opt = getByText(sub).closest('.export-opt');
+      expect(opt.className).toContain('is-soon');
       expect(opt.getAttribute('aria-disabled')).toBe('true');
       expect(opt.getAttribute('aria-checked')).toBe('false');
       expect(opt.querySelector('.soon-tag')).toBeTruthy();
