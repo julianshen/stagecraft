@@ -9,7 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 
-import { expectAccentRing, injectChromeSheets, parkPointer, renderChrome } from './helpers/chromeCss.js';
+import { expectAccentRing, expectWrapperRing, injectChromeSheets, parkPointer, renderChrome } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -192,6 +192,17 @@ describe('D1: presenter bar and table-size picker focus rings', () => {
     expect(cell.getAttribute('role')).toBe('gridcell');
     await vi.waitFor(() => expectAccentRing(cell));
   });
+
+  it('does not show a focus ring on TableSizePicker cells on pointer hover (clicking a cell commits and closes the popover)', async () => {
+    await parkPointer();
+    mount(<TableSizePicker onPick={() => {}} />);
+    const trigger = screen.getByRole('button', { name: 'Add table' });
+    await browserUserEvent.click(trigger);
+    const firstCell = screen.getByRole('gridcell', { name: '1 column by 1 row' });
+    await browserUserEvent.hover(firstCell);
+    expect(firstCell.matches(':focus-visible')).toBe(false);
+    expect(ringOf(firstCell).style).toBe('none');
+  });
 });
 
 describe('D2: Settings accent swatches selection and focus ring', () => {
@@ -221,16 +232,19 @@ describe('D2: Settings accent swatches selection and focus ring', () => {
 });
 
 describe('D3: TopBar search paints one 2px ring', () => {
-  it('paints a single 2px accent ring on the search wrapper without a second box-shadow ring', async () => {
+  it('paints a single 2px accent ring on the search wrapper on keyboard Tab without a second box-shadow ring', async () => {
     await parkPointer();
     mount(<TopBar view="home" setView={() => {}} searchQuery="" onSearchChange={() => {}} />);
     const input = screen.getByRole('textbox', { name: 'Search decks and slides' });
     const wrapper = input.closest('.input-group');
     expect(getComputedStyle(wrapper).boxShadow).toBe('none');
 
-    await browserUserEvent.click(input);
+    // Tab through the 3 view tabs to reach the search input via keyboard
+    for (let i = 0; i < 4; i += 1) {
+      await browserUserEvent.keyboard('{Tab}');
+    }
     expect(document.activeElement).toBe(input);
-    expect(ringOf(wrapper)).toMatchObject({ style: 'solid', width: 2 });
+    expectWrapperRing(wrapper);
     expect(getComputedStyle(wrapper).boxShadow).toBe('none');
     expect(ringOf(input).style).toBe('none');
   });
@@ -251,10 +265,13 @@ describe('D4: Shapes toolbar trigger matches IconButton height, hover/active, an
     expect(getComputedStyle(shapes).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     await parkPointer();
 
+    // Click opens the menu (moving focus inside); clicking the trigger again closes it with focus on the trigger in pointer modality.
     await browserUserEvent.click(shapes);
+    await browserUserEvent.click(shapes);
+    expect(document.activeElement).toBe(shapes);
+    expect(shapes.matches(':focus-visible')).toBe(false);
     expect(ringOf(shapes).style).toBe('none');
     expect(getComputedStyle(shapes).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    await browserUserEvent.keyboard('{Escape}');
 
     await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await browserUserEvent.tab();
