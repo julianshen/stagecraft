@@ -21,11 +21,12 @@
  * and nothing from the shell. `scripts/build-ui-css.mjs` concatenates the two passes and drops the rules
  * pass B repeats from pass A (pass A wins).
  */
-/* `source(none)`: without it Tailwind still auto-detects every file in the repo, so the generated sheet
- * carried classes from packages/source, the vendored officeview code and the tests — and an unrelated
- * untracked file could change the output. Only the paths listed below are scanned. */
+/* `source("../src")` limits the scan to this package's source: a repo-wide scan carried classes from
+ * packages/source, the vendored officeview code and the tests, and an unrelated untracked file could change
+ * the output. Co-located test files are excluded too, so a class a test spells never ships. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("../src");
+@source not "../src/**/*.test.*";
 /* `outline` is a cva *variant name* in button.jsx, not a class: scanning emits a `.outline` utility that
  * would shadow the legacy shell's own `.outline` modifier. */
 @source not inline("outline");

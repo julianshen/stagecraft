@@ -229,9 +229,8 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
   });
 
   it('carries the utilities the UI layer is built from', () => {
-    // The scan is repo-wide on purpose (see tailwind/ui.css): v4's `source()` takes one root and the
-    // narrower scan dropped every shell utility in a restack. On this branch only the UI layer exists, so
-    // this asserts the classes it actually uses; PR-2 adds the shell's own geometry test.
+    // Pass A scans `packages/react/src` without its tests (see tailwind/ui.css); these classes come from
+    // the UI layer's components and the safelist.
     expect(sheet).toContain('.h-\\[var\\(--sc-control-h\\)\\]');
     expect(sheet).toMatch(/\.bg-primary\b/);
   });
@@ -240,6 +239,19 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
     // button.jsx has an `outline` *variant*, so the scanner saw the word and emitted the utility — which
     // shadowed `.btn.outline` on the Settings page. `@source not inline("outline")` keeps it out.
     expect(sheet).not.toMatch(/\.outline[,{ ]/);
+  });
+
+  it('ships no utility that only a test file spells', () => {
+    const scanned = ['packages/react/src', 'apps/playground/src']
+      .flatMap(dir => walk(path.join(ROOT, dir)))
+      .filter(file => /\.jsx?$/.test(file));
+    const isTest = file => /\.test\.jsx?$/.test(file);
+    const spells = (files, name) => files.some(file => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(readFileSync(file, 'utf8')));
+    for (const name of ['select-all', 'table-cell', 'lowercase', 'drop-shadow']) {
+      expect(spells(scanned.filter(isTest), name), `${name} is spelled by a test`).toBe(true);
+      expect(spells(scanned.filter(file => !isTest(file)), name), `${name} is not spelled by product code`).toBe(false);
+      expect(sheet, `${name} ships`).not.toMatch(new RegExp(`\\.${name}[,{ :]`));
+    }
   });
 
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {
