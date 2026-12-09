@@ -120,12 +120,28 @@ describe('Scoped UI cascade', () => {
         expect(computed.padding).toBe('4px 8px');
       }
       const { container: isolated } = render(
-        <div className="stagecraft-presentation"><button className="control-reset">Default</button></div>,
+        <>
+          {['stagecraft-editor', 'stagecraft-presentation'].map(scope => (
+            <section key={scope} className={scope}>
+              {['button', 'input', 'textarea', 'select'].map(Tag => (
+                <Tag key={Tag} className="control-reset" aria-label={`${scope}-${Tag}`} />
+              ))}
+            </section>
+          ))}
+          <section className="stagecraft-editor">
+            {['button', 'input', 'textarea', 'select'].map(Tag => (
+              <Tag key={Tag} className="editor-button-reset" aria-label={`editor-button-reset-${Tag}`} />
+            ))}
+          </section>
+        </>,
       );
-      const button = styleOf(isolated.querySelector('button'));
+      const button = styleOf(isolated.querySelector('.stagecraft-presentation button.control-reset'));
       expect(button.padding).toBe('0px');
       expect(button.cursor).toBe('pointer');
       expect(button.appearance).toBe('auto');
+      for (const control of isolated.querySelectorAll('.control-reset, .editor-button-reset')) {
+        expect(styleOf(control).borderTopStyle).toBe('none');
+      }
     } finally {
       if (movedIndex !== undefined) utilitySheet.deleteRule(movedIndex);
       if (removed) utilitySheet.insertRule(cssText, index);

@@ -527,6 +527,7 @@
     color: inherit;
     background-color: transparent;
     border-width: 0;
+    border-style: none;
     &:where(button) {
       padding-top: 0;
       padding-right: 0;

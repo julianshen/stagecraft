@@ -49,7 +49,7 @@ export const Button = forwardRef(function Button({ children, variant = 'ghost', 
   );
 });
 
-export const IconButton = forwardRef(function IconButton({ name, active, title, size = 14, onClick, style, disabled, soon = false, ...rest }, ref) {
+export const IconButton = forwardRef(function IconButton({ name, active, title, size = 14, onClick, style, className, disabled, soon = false, ...rest }, ref) {
   const label = soon ? `${title} — coming soon` : title;
   return (
     <UiButton
@@ -59,6 +59,7 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
         'iconbtn',
         active && 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary',
         soon && 'is-soon',
+        className,
       )}
       onClick={soon ? undefined : onClick}
       title={label}
