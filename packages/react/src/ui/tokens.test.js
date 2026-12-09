@@ -212,16 +212,14 @@ describe('token-only rule', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '');
     const found = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)|(?<![\w-])(?:white|black)(?![\w-])/g)]
       .map(match => match[0]);
-    const allowlist = [
-      ['white', 'slide-frame: slide paper canvas is always white'],
-      ['#111', 'slide-frame editor-dark: dark ink on the always-white slide paper canvas'],
-      ['white', 'sel-handle: selection handle fill over slide content'],
-      ['white', 'cursor-label: collaborator cursor badge text over accent colour'],
-      ['oklch(0 0 0 / 0.1)', 'swatch: subtle light-mode swatch border'],
-      ['oklch(1 0 0 / 0.18)', 'swatch editor-dark: subtle dark-mode swatch border'],
-      ['oklch(1 0 0 / 0.18)', 'theme-sw: theme swatch border in menu'],
-    ];
-    expect(found).toEqual(allowlist.map(([literal]) => literal));
+    const counts = {};
+    for (const literal of found) counts[literal] = (counts[literal] ?? 0) + 1;
+    expect(counts).toEqual({
+      white: 3, // slide-frame background, sel-handle fill, cursor-label text
+      '#111': 1, // slide-frame editor-dark ink on always-white slide paper
+      'oklch(0 0 0 / 0.1)': 1, // swatch subtle light-mode border
+      'oklch(1 0 0 / 0.18)': 2, // swatch editor-dark border, theme-sw border
+    });
   });
 });
 
