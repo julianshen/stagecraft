@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { ICON_BUTTON_ACTIVE_CLASS } from '../../ui/Primitives.jsx';
 import { Button } from '../../../ui/button.jsx';
 import { cn } from '../../../ui/utils.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
@@ -32,7 +33,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
         <Button
           variant="ghost"
           size="icon"
-          className={cn('iconbtn shape-trigger w-[30px] gap-1', active && 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary')}
+          className={cn('iconbtn shape-trigger w-[30px] gap-1', active && ICON_BUTTON_ACTIVE_CLASS)}
           title="Shapes"
           aria-haspopup="menu"
           aria-expanded={open}
