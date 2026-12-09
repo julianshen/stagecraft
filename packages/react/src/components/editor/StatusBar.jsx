@@ -11,12 +11,10 @@ const ELEMENT_LABELS = Object.freeze({
   ellipse: 'Ellipse',
   image: 'Image',
   path: 'Path',
-  table: 'Table',
-  chart: 'Chart',
 });
 
 function formatElementLabel(element) {
-  return ELEMENT_LABELS[element.type] || element.label || element.type || 'Element';
+  return Object.hasOwn(ELEMENT_LABELS, element.type) ? ELEMENT_LABELS[element.type] : (element.type || 'Element');
 }
 
 // Every value here is real: the slide size, and the Settings → General snapping

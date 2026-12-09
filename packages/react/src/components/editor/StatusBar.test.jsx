@@ -35,12 +35,14 @@ describe('StatusBar', () => {
 
   it.each([
     ['text', 'Text'],
+    ['ellipse', 'Ellipse'],
+    ['rounded', 'Rounded'],
+    ['line', 'Line'],
     ['image', 'Image'],
-    ['table', 'Table'],
-    ['chart', 'Chart'],
     ['circle', 'Ellipse'],
     ['arrow', 'Arrow'],
     ['path', 'Path'],
+    ['constructor', 'constructor'],
   ])('formats element type %s as %s without a label property', (type, expected) => {
     renderBar({ selected: { id: `el-${type}`, type, x: 0, y: 0, w: 100, h: 50 } });
     expect(screen.getByText(new RegExp(`^${expected} · x 0 y 0 · w 100 h 50$`))).toBeInTheDocument();
