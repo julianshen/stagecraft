@@ -12,7 +12,7 @@ import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chro
 const draftOutline = vi.hoisted(() => vi.fn());
 vi.mock('../apps/playground/src/lib/aiDeck.js', () => ({ draftOutline, buildDeck: vi.fn() }));
 
-beforeAll(injectChromeSheets);
+beforeAll(() => injectChromeSheets());
 afterEach(() => draftOutline.mockReset());
 
 function expectControlStyle(element, fontSize) {

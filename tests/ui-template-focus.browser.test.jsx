@@ -4,17 +4,10 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import App from '../apps/playground/src/App.jsx';
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import uiCss from '../packages/react/src/styles/ui.css?raw';
 
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 
 afterEach(() => {
   cleanup();

@@ -6,18 +6,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
-import uiCss from '../packages/react/src/styles/ui.css?raw';
-import { editorChromeCss } from './helpers/editorChromeCss.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
 
-beforeAll(() => {
-  for (const text of [uiCss, editorChromeCss, slidesCss, presentationScopeCss]) {
-    const style = document.createElement('style');
-    style.textContent = text;
-    document.head.append(style);
-  }
-});
+beforeAll(() => injectChromeSheets(slidesCss, presentationScopeCss));
 
 describe('theme utilities inside the editor', () => {
   it('resolve to the Stagecraft tokens, not Tailwind defaults', () => {

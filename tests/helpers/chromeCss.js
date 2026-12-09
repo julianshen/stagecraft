@@ -5,12 +5,19 @@ import { userEvent as browserUserEvent } from 'vitest/browser';
 import { editorChromeCss } from './editorChromeCss.js';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
 
-export function injectChromeSheets() {
-  const utilitySheet = document.createElement('style');
-  utilitySheet.textContent = uiCss;
-  const editorSheet = document.createElement('style');
-  editorSheet.textContent = editorChromeCss;
-  document.head.append(utilitySheet, editorSheet);
+export function injectChromeSheets(...extraCss) {
+  for (const css of extraCss) {
+    if (typeof css !== 'string') throw new TypeError(`injectChromeSheets expected CSS string, got ${typeof css}`);
+  }
+  const sheets = [uiCss, editorChromeCss, ...extraCss].map(css => {
+    const style = document.createElement('style');
+    style.textContent = css;
+    return style;
+  });
+  document.head.append(...sheets);
+  return () => {
+    for (const sheet of sheets) sheet.remove();
+  };
 }
 
 export function renderChrome(child, { theme = 'light', density = 'default', hostTheme, style } = {}) {

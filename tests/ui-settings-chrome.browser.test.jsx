@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 
-beforeAll(() => { injectChromeSheets(); });
+beforeAll(() => injectChromeSheets());
 
 afterEach(cleanup);
 

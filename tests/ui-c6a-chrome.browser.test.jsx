@@ -17,7 +17,7 @@ import {
   tokenColor,
 } from './helpers/chromeCss.js';
 
-beforeAll(injectChromeSheets);
+beforeAll(() => injectChromeSheets());
 describe('C6a chrome', () => {
   it.each([['compact', '28px'], ['default', '32px'], ['cozy', '36px']])('keeps pane-header height and pane-section padding at %s density', (density, height) => {
     const { container } = renderChrome(

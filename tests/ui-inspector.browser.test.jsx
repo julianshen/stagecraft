@@ -19,12 +19,7 @@ import TopBar from '../apps/playground/src/components/TopBar.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
 
-beforeAll(() => {
-  injectChromeSheets();
-  const slidesStyle = document.createElement('style');
-  slidesStyle.textContent = slidesCss;
-  document.head.append(slidesStyle);
-});
+beforeAll(() => injectChromeSheets(slidesCss));
 
 const panel = (theme) => {
   const { container } = render(
