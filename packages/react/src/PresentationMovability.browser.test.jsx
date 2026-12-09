@@ -10,8 +10,7 @@ import { movableObjectIds } from './lib/objectPolicy.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
 import { mountKonvaPresentationEditor, waitForStableCount } from '../test/browserTestUtils.js';
-import './styles/presentation-scope.css';
-import './styles/presentation-slides.css';
+import '../test/presentationSheets.js';
 import './styles/editor-base.css';
 import './styles/main.css';
 

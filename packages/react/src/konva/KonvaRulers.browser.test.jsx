@@ -5,10 +5,9 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
+import '../../test/presentationSheets.js';
 import { expectedStageLayout, fakeDisplayRatio, mountKonvaShell, stageOriginMatchesPaper } from '../../test/browserTestUtils.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
-import '../styles/presentation-scope.css';
-import '../styles/presentation-slides.css';
 import '../styles/editor-base.css';
 import '../styles/main.css';
 

@@ -6,6 +6,7 @@ import { writePptx } from '@stagecraft/pptx';
 import { openPresentation } from '@stagecraft/source';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
+import '../test/presentationSheets.js';
 
 const fontsDescriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
 beforeEach(() => {

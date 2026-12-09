@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import JSZip from 'jszip';
+import '../packages/react/test/presentationSheets.js';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 import { writePptx } from '@stagecraft/pptx';
 import { writeOdp } from '@stagecraft/odp';
