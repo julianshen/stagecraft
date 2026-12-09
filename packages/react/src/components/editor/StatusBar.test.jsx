@@ -26,10 +26,26 @@ describe('StatusBar', () => {
     expect(container.textContent).not.toMatch(/autosave|Saved|en-US/);
   });
 
-  it('shows the slide size and the selection geometry', () => {
-    renderBar({ selected: { label: 'Box', x: 10, y: 20, w: 30, h: 40 } });
+  it('shows the slide size and derives the selection label from element type', () => {
+    renderBar({ selected: { id: 'el-rect', type: 'rect', x: 10, y: 20, w: 30, h: 40 } });
     expect(screen.getByText('1920×1080')).toBeInTheDocument();
-    expect(screen.getByText(/Box · x 10 y 20 · w 30 h 40/)).toBeInTheDocument();
+    expect(screen.getByText(/Rectangle · x 10 y 20 · w 30 h 40/)).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).toBeNull();
+  });
+
+  it.each([
+    ['text', 'Text'],
+    ['ellipse', 'Ellipse'],
+    ['rounded', 'Rounded'],
+    ['line', 'Line'],
+    ['image', 'Image'],
+    ['circle', 'Ellipse'],
+    ['arrow', 'Arrow'],
+    ['path', 'Path'],
+    ['constructor', 'constructor'],
+  ])('formats element type %s as %s without a label property', (type, expected) => {
+    renderBar({ selected: { id: `el-${type}`, type, x: 0, y: 0, w: 100, h: 50 } });
+    expect(screen.getByText(new RegExp(`^${expected} · x 0 y 0 · w 100 h 50$`))).toBeInTheDocument();
   });
 });
 

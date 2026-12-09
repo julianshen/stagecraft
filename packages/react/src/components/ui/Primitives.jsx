@@ -49,6 +49,8 @@ export const Button = forwardRef(function Button({ children, variant = 'ghost', 
   );
 });
 
+export const ICON_BUTTON_ACTIVE_CLASS = 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary';
+
 export const IconButton = forwardRef(function IconButton({ name, active, title, size = 14, onClick, style, className, disabled, soon = false, ...rest }, ref) {
   const label = soon ? `${title} — coming soon` : title;
   return (
@@ -57,7 +59,7 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
       size="icon"
       className={cn(
         'iconbtn',
-        active && 'active bg-accent-wash text-primary hover:bg-accent-wash hover:text-primary',
+        active && ICON_BUTTON_ACTIVE_CLASS,
         soon && 'is-soon',
         className,
       )}

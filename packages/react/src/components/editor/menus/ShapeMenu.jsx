@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { ICON_BUTTON_ACTIVE_CLASS } from '../../ui/Primitives.jsx';
+import { Button } from '../../../ui/button.jsx';
+import { cn } from '../../../ui/utils.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
 import { MenuSectionLabel, menuRowClass } from '../../../ui/menu-parts.jsx';
 
@@ -27,8 +30,10 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
   return (
     <Popover open={open} onOpenChange={setOpen} mode="menu" label="Shapes">
       <PopoverTrigger asChild>
-        <button
-          className={`control-reset iconbtn shape-trigger inline-flex items-center gap-1 focus-ring${active ? ' active' : ''}`}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn('iconbtn shape-trigger w-[30px] gap-1', active && ICON_BUTTON_ACTIVE_CLASS)}
           title="Shapes"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -36,7 +41,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
         >
           <Icon name={current.icon} size={14} />
           <span className="shape-caret"><Icon name="chevron-down" size={8} /></span>
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent className="shape-pop w-[212px]">
         <MenuSectionLabel>Shapes</MenuSectionLabel>

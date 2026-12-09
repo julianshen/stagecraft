@@ -9,14 +9,9 @@ const BORDER_1PX = {
   borderTopWidth: '1px', borderRightWidth: '1px', borderBottomWidth: '1px', borderLeftWidth: '1px',
 };
 
-// The Settings accent swatches paint their own outline, which keyboard focus leaves in place: the foreground
-// colour on the selected swatch and the border colour on the rest.
-const swatchOutline = (width, light, dark) => ({
-  light: { style: "solid", width, offset: "2px", color: light },
-  dark: { style: "solid", width, offset: "2px", color: dark },
-});
-const SWATCH_SELECTED = swatchOutline("2px", "oklch(0.22 0.01 85)", "oklch(0.96 0.008 260)");
-const SWATCH_IDLE = swatchOutline("1px", "oklch(0.9 0.006 85)", "oklch(0.3 0.015 260)");
+const BORDER_2PX = {
+  borderTopWidth: '2px', borderRightWidth: '2px', borderBottomWidth: '2px', borderLeftWidth: '2px',
+};
 
 export const sharedControlStyles = {
   appearance: NATIVE,
@@ -73,8 +68,8 @@ export const styleRecipes = [
   { fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: { light: "oklch(0.945 0.006 85)", dark: "oklch(0.235 0.012 260)" }, fontSize: "12.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "6px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", outline: ring(2), paddingBlock: "12px", paddingInline: "8px" },
-  { ...BORDER_1PX, backgroundColor: ACCENT, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: "auto", paddingBlock: "0px", paddingInline: "0px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.965 0.005 85)", dark: "oklch(0.2 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: "auto", paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: ACCENT, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.965 0.005 85)", dark: "oklch(0.2 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: ACCENT, borderTopColor: { light: "oklch(0 0 0 / 0.1)", dark: "oklch(1 0 0 / 0.18)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(1), paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.13 155)", borderTopColor: { light: "oklch(0 0 0 / 0.1)", dark: "oklch(1 0 0 / 0.18)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.15 75)", borderTopColor: { light: "oklch(0 0 0 / 0.1)", dark: "oklch(1 0 0 / 0.18)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
@@ -125,11 +120,11 @@ export const styleRecipes = [
   { backgroundColor: "oklch(0.55 0.17 265)", fontSize: "12.5px", fontWeight: "500", color: "rgb(255, 255, 255)", outline: ring(2), paddingBlock: "0px", paddingInline: "8px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "rgba(0, 0, 0, 0)" }, fontSize: "12px", color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.62 0.012 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: { light: "rgba(0, 0, 0, 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.96 0.008 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: ACCENT, fontSize: "13px", outline: SWATCH_SELECTED, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.15 75)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.13 155)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.18 335)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.17 25)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_2PX, backgroundColor: ACCENT, borderTopColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.15 75)", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.13 155)", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.18 335)", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { ...BORDER_1PX, backgroundColor: "oklch(0.62 0.17 25)", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
@@ -140,6 +135,7 @@ export const styleRecipes = [
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: ACCENT, fontSize: "11px", color: "rgb(255, 255, 255)", outline: ring(2), wrapper: ring(1), paddingBlock: "0px", paddingInline: "8px" },
   { fontSize: "13px", lineHeight: "18.2px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { fontSize: "13px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
 ];
 
 // Focus changes only the border color on the editor-frame textarea and the outlines.
@@ -152,7 +148,7 @@ export const frameFocusStyles = [
   { outline: ring(-2) },
   { outline: ring(-2) },
   { outline: ring(-2) },
-  { outline: "auto" },
+  { outline: ring(2) },
   { outline: ring(2) },
   { outline: "none", wrapper: ring(1) },
   { outline: ring(2) },
@@ -170,7 +166,7 @@ export const surfaceStyles = {
   "Layout": [19, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21],
   "Theme": [19, 22, 23, 23, 23, 23, 23],
   "Components": [24, 25, 25, 25, 25, 25, 25, 25, 25],
-  "Shapes": [26, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
+  "Shapes": [96, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
   "Text": [27, 25, 25, 25],
   "Chart type": [27, 28, 28, 28, 28],
   "Table size": [27, 29, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],

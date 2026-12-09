@@ -1,9 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createDocument } from '@stagecraft/core/document';
+import { createEditor } from '@stagecraft/core/editor';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
+import '../packages/react/test/presentationSheets.js';
 import DefaultAIDrawer from '../apps/playground/src/components/editor/drawers/DefaultAIDrawer.jsx';
+import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
+import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
 import CanvasSlide from '../packages/react/src/components/editor/CanvasSlide.jsx';
 import CollabLayer from '../packages/react/src/components/editor/CollabLayer.jsx';
 import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
@@ -164,4 +169,26 @@ describe('C6b chrome', () => {
   });
 
   it('keeps only the palette row ring', expectPaletteChrome);
+
+  it('inherits editor font-family on mounted PresentationEditor surface="konva" control buttons', async () => {
+    const doc = createDocument({
+      id: 'd6-konva-font',
+      slides: [{ id: 's1', extensions: { stagecraftAuthored: true }, background: { type: 'solid', color: '#ffffff' }, objects: [] }],
+    });
+    const editor = createEditor({ document: doc });
+    const { container } = renderChrome(
+      <EditorProvider editor={editor}>
+        <PresentationEditor surface="konva" showAttributePanel={false} />
+      </EditorProvider>,
+      { style: { fontFamily: 'Georgia, serif' } },
+    );
+    const escapeBtn = await vi.waitFor(() => {
+      const el = container.querySelector('.stagecraft-konva-escape');
+      expect(el).toBeTruthy();
+      return el;
+    });
+    const presentationFont = getComputedStyle(escapeBtn.closest('.stagecraft-presentation')).fontFamily;
+    expect(presentationFont).toContain('Inter');
+    expect(getComputedStyle(escapeBtn).fontFamily).toBe(presentationFont);
+  });
 });
