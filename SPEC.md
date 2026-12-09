@@ -65,20 +65,46 @@ Vite dev middleware (in-memory deckState)
 
 ### 2.3 Module map
 ```
-packages/core/src/             — deck data model, element/shape/chart helpers, pptx/odp import+export
-packages/react/src/
-  styles/                      — index.css entry + ui.css (generated), editor-base.css, main.css
-                                 (tokens, density, root contract, Konva controls), slides.css, presentation-*
-  ui/                          — tokens.css + shadcn/ui primitives (button, input, toggle, popover, …)
-  components/
-    ui/Icon.jsx, Primitives.jsx, CommandPalette.jsx
-    slides/SlideRenderer.jsx   — Slide (12 layouts + blank), SlideChrome, charts, roadmap graphic
-    editor/                    — Editor, SlideEditor, Toolbar, ThumbsPane, CanvasSlide, StatusBar, inspector, menus
-apps/playground/src/
-  main.jsx, App.jsx            — shell: topbar, nav, view routing, theming, modals, shortcuts
-  host.css                     — page reset, shell sizing, presenter transition keyframes
-  components/views/            — HomeView, SorterView, PresenterView, SettingsView, SourceWorkspace
-  lib/llmClient.js             — callLLM, generateSlide, rewriteText, suggestImprovements
+packages/
+  core/src/                     — deck data model (data/deck.js: ACCENTS, SAMPLE_DECK, SPEAKER_NOTES, TEMPLATES),
+                                  canonical document/validation/editor, element/shape/chart helpers
+  io/src/                       — XML and ZIP utilities
+  odp/src/                      — ODP import/export adapter
+  pptx/src/                     — PPTX import/export (lib/pptxExport.js, lib/pptxImport.js)
+  react/src/
+    StagecraftEditor.jsx        — reusable controlled/internal undoable editor wrapper
+    PresentationEditor.jsx      — standalone canonical presentation editor
+    styles/                     — index.css entry + ui.css (generated), editor-base.css, main.css
+                                  (tokens, density, root contract, Konva controls), slides.css, presentation-*
+    ui/                         — tokens.css + shadcn/ui primitives (button, input, toggle, popover, …)
+    components/
+      ui/Icon.jsx               — SVG icon set (~90 paths)
+      ui/Primitives.jsx         — Avatar, Button, IconButton, FieldRow, InputGroup, Select, Seg,
+                                  ScaledSlide, Menu
+      slides/SlideRenderer.jsx  — Slide (12 layouts + blank), SlideChrome, charts, roadmap graphic
+      editor/Editor.jsx         — stateful deck wrapper; mutations; server sync
+      editor/SlideEditor.jsx    — toolbar, thumbs, canvas, inspector, menus, AI drawer
+    konva/                      — opt-in Konva canvas surface & rulers
+  renderer/src/                 — canonical scene builder and text/canvas renderer
+  server/src/                   — protected/remote session server helpers
+  source/src/                   — native PPTX/ODP presentation source session bridge
+apps/playground/
+  index.html                    — fonts (Inter, JetBrains Mono, Fraunces), #root
+  vite.config.js                — React plugin + MCP middleware (the "server")
+  src/
+    main.jsx                    — ReactDOM root
+    App.jsx                     — shell: topbar, nav, view routing, theming, modals, shortcuts
+    host.css                    — page reset, shell sizing, presenter transition keyframes
+    components/
+      views/HomeView.jsx        — file browser / dashboard
+      views/SorterView.jsx      — grid + outline slide sorter
+      views/PresenterView.jsx   — presenter mode
+      views/SettingsView.jsx    — General, Appearance, AI, Export, Shortcuts
+      views/SourceWorkspace.jsx — native PPTX/ODP source workspace
+      modals/ExportModal.jsx    — export format chooser → PPTX
+      modals/TemplatePicker.jsx — template gallery
+      TweaksPanel.jsx           — postMessage-activated quick theming
+    lib/llmClient.js            — callLLM, generateSlide, rewriteText, suggestImprovements
 ```
 
 ---

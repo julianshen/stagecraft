@@ -47,8 +47,7 @@
   --ctrl-h-lg: 32px;
   --pane-pad: 10px 12px;
 
-  /* scoped shell defaults: editor root layout & typography contract for hosts
-     (retained here rather than utilities so hosts get root sizing/clipping and font defaults without extra classes) */
+  /* scoped shell defaults: the editor root's layout and typography contract */
   box-sizing: border-box;
   font-family: var(--f-sans);
   font-size: 13px;

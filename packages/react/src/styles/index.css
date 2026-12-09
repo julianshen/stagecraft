@@ -1,11 +1,11 @@
 /* The library stylesheet a consumer imports (`@stagecraft/react/styles.css`).
  *
  * `ui.css` is generated (Tailwind utilities, custom chrome `@utility` rules, and `--sc-*` token aliases scoped to the editor roots);
- * `editor-base.css` carries scoped sizing, selection, and number-spinner rules;
+ * `editor-base.css` holds scoped `box-sizing`, `::selection`, and `@keyframes stagecraft-spin` (loading-spinner rotation);
  * `main.css` defines raw theme tokens (`--bg`, `--ink`, `--accent*`, metrics), density overrides, the `.stagecraft-editor` root layout/typography contract, and Konva canvas-transport controls;
  * `slides.css` carries slide content and presenter mode;
  * `presentation-scope.css` and `presentation-slides.css` style `PresentationEditor` (`.stagecraft-presentation`).
- * `ui.css` and `editor-base.css` load before `main.css` and `slides.css` so explicit shell/slide/Konva rules keep their cascade priority over low-specificity resets and utilities.
+ * `ui.css` scoped utilities (0,2,0) already out-specify `main.css`'s root rule (0,1,0); `ui.css` and `editor-base.css` load before `slides.css` so `slides.css` rules that tie at (0,2,0) (such as `.stagecraft-editor .presenter*`) keep their cascade priority.
  */
 @import './ui.css';
 @import './editor-base.css';

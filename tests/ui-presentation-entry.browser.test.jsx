@@ -26,7 +26,7 @@ describe('package styles.css entry (index.css)', () => {
       </EditorProvider>,
     );
 
-    // 1. ui.css utility classes on PresentationToolbar Button
+    // 1. ui.css utility classes on the Add slide Button (PresentationEditor.jsx)
     const addSlideBtn = screen.getByRole('button', { name: 'Add slide' });
     const btnStyle = getComputedStyle(addSlideBtn);
     expect(btnStyle.borderRadius).toBe('6px');
@@ -40,7 +40,7 @@ describe('package styles.css entry (index.css)', () => {
     expect(wsStyle.display).toBe('flex');
     expect(wsStyle.minHeight).toBe('580px');
 
-    // 3. presentation-slides.css paper & SVG touch-action rules
+    // 3. presentation-slides.css paper & SVG touch-action rules on default surface
     const paper = container.querySelector('.stagecraft-presentation-paper');
     const svg = paper?.querySelector('svg');
     expect(paper && svg).toBeTruthy();
@@ -48,5 +48,18 @@ describe('package styles.css entry (index.css)', () => {
     expect(getComputedStyle(svg).touchAction).toBe('none');
 
     editor.dispose();
+  });
+
+  it('provides .stagecraft-editor tokens/root layout from main.css and descendant box-sizing from editor-base.css', () => {
+    const { container } = render(
+      <div className="stagecraft-editor">
+        <div data-testid="descendant" />
+      </div>,
+    );
+    const root = container.querySelector('.stagecraft-editor');
+    const descendant = container.querySelector('[data-testid="descendant"]');
+    expect(getComputedStyle(root).getPropertyValue('--bg').trim()).toBe('oklch(0.985 0.004 85)');
+    expect(getComputedStyle(root).display).toBe('flex');
+    expect(getComputedStyle(descendant).boxSizing).toBe('border-box');
   });
 });

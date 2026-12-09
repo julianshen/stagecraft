@@ -129,12 +129,13 @@ Dark theme multiplies opacities ×5.
 | `default` | `--sc-primary-strong` (`--accent-2`) | `#fff` | Filled primary actions (Present, Export PPTX, confirm) |
 | `inverse` | `ink` | `bg` | High-contrast action |
 | `secondary` | `bg-3` | `ink-2` | Secondary action surface |
-| `ghost` | none (hover: `bg-3`) | `ink-2` | Most toolbar actions |
+| `ghost` | none (hover: `bg-3`) | `ink` (`text-foreground`) | Most toolbar actions |
 | `outline` | transparent + border `line` | `ink` | Alternative secondary |
-| `destructive` | `danger` | `#fff` | Destructive actions |
+| `destructive` | `danger` | `--accent-ink` (`text-destructive-foreground`) | Destructive actions |
 | `link` | none | `accent` | Inline links |
 
-Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `md` **32px**, padding `0 12px`, font `13px / 500`; `icon` **26×26px**.
+Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `md` **32px**, padding `0 12px`, font `13px / 500`; `icon` **26×26px**; `icon-sm` (`calc(--sc-control-h - 4px)`).
+Call sites using `Primitives.jsx` `Button` map `UI_VARIANT`: `ghost` → `ghost`, `quiet` → `ghost` with `ink-2` (`text-muted-foreground`), `outline` → `outline`, `primary` → `inverse`, `accent` → `default`, and `size="lg"` → `md`.
 
 ### Icon buttons
 
@@ -142,7 +143,7 @@ Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `
 
 ### Toolbar groups
 
-Groups separated by short centered hairlines (`1px × 16px`, `var(--line)`). Gap between items: `2px` (`gap-0.5`). Between groups: `6px` padding-right + `2px` margin-right.
+`Toolbar.jsx` uses `gap-1.5` on the `.toolbar` bar, `gap-0.5` (`2px`) inside `.group`, and vertical `Separator` hairlines (`mx-0.5`, height `calc(var(--toolbar-h) - 14px)` = `22px` default, `18px` compact, `26px` cozy).
 
 ### Selects in toolbar
 
@@ -160,9 +161,17 @@ border: 1px solid transparent  (hover: bg-3)
 ### Popovers & menus (`packages/react/src/ui/popover.jsx`)
 
 ```
-background: panel  border: 1px solid line  shadow: shadow-lg
-border-radius: radius  padding: 6px
+background: panel  border: 1px solid line  shadow: shadow-3 (shadow-lg)
+border-radius: radius-l (rounded-lg, --sc-radius-lg)  padding: 6px (p-1.5)
 ```
+
+### Context menu (`Menu` in `Primitives.jsx`)
+
+```
+background: panel  border: 1px solid line  shadow: shadow-3 (shadow-lg)
+border-radius: radius-l (rounded-lg)  padding: 6px (p-1.5)  min-width: 220px  max-width: 280px
+```
+Items (`.ctx-item`): 28px (`h-7`) height, `ink` (`text-foreground`) → hover/highlighted on `bg-3` (`bg-accent`).
 
 ---
 
