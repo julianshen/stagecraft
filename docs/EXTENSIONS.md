@@ -7,6 +7,8 @@ Core command plugins and React UI plugins are separate. A core plugin defines va
 Use `PresentationUIPlugin` from `@stagecraft/react/presentation` or the root entry point. Pass a stable `plugins` array to `PresentationEditor` / `PresentationEditorProvider`, or compose a `PresentationPluginProvider` around standalone regions. `createPresentationPluginRegistry()` offers imperative registration; its cleanup function removes only that registration. `usePresentationPlugins()` exposes the active plugins and a registration function. Registries are local to their provider; nested providers combine contributions with the nearest matching plugin ID taking precedence.
 
 ```tsx
+import '@stagecraft/react/styles.css';
+
 const extensions = [{
   id: 'host-authoring',
   toolbarActions: [{

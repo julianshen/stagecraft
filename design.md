@@ -88,7 +88,7 @@ Accent tokens derived:
 
 ## Spacing & metrics
 
-8-point base grid. All sizes in `px`.
+8-point base grid. Shell metrics, density scales, radii, and font sizes are in `px`; Tailwind spacing utilities use `--spacing: 0.25rem` (`4px` at a `16px` root, rescaling if a host sets a different root `font-size`).
 
 ### Shell chrome
 
@@ -122,31 +122,32 @@ Dark theme multiplies opacities ×5.
 
 ## Component patterns
 
-### Buttons
+### Buttons (`packages/react/src/ui/button.jsx`)
 
 | Variant | Background | Text | Use |
 |---|---|---|---|
+| `default` | `--sc-primary-strong` (`--accent-2`) | `#fff` | Filled primary actions (Present, Export PPTX, confirm) |
+| `inverse` | `ink` | `bg` | High-contrast action |
+| `secondary` | `bg-3` | `ink-2` | Secondary action surface |
 | `ghost` | none (hover: `bg-3`) | `ink-2` | Most toolbar actions |
-| `quiet` | none | `ink-3` | Subtle secondary actions |
-| `outline` | none + border `line` | `ink-2` | Alternative secondary |
-| `primary` | `ink` | `bg` | Modal confirm |
-| `accent` | `--accent` | — | rings, underlines, icons, selected outlines |
-| `accent-strong` | `--accent-2` | `#fff` | **filled** controls only — Present, Export PPTX, primary buttons, filled badges, on-toggle |
+| `outline` | transparent + border `line` | `ink` | Alternative secondary |
+| `destructive` | `danger` | `#fff` | Destructive actions |
+| `link` | none | `accent` | Inline links |
 
-Height: **26px** (lg: 32px). Padding: `0 8px`. Font: 12.5px / 500.
+Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `md` **32px**, padding `0 12px`, font `13px / 500`; `icon` **26×26px**.
 
 ### Icon buttons
 
-26×26px, `var(--radius)` border-radius. Color: `ink-3` → hover `ink`, active: accent-wash + accent color.
+26×26px (`size-[var(--sc-control-h)]`), `rounded-md` border-radius. Hover: `bg-3` + `ink`, active: `accent-wash` + `accent` color.
 
 ### Toolbar groups
 
-Groups separated by short centered hairlines (1px × 16px, `var(--line)`). Gap between items: 1px. Between groups: 6px padding-right + 2px margin-right.
+Groups separated by short centered hairlines (`1px × 16px`, `var(--line)`). Gap between items: `2px` (`gap-0.5`). Between groups: `6px` padding-right + `2px` margin-right.
 
 ### Selects in toolbar
 
 ```
-height: 26px  padding: 0 7px  font: 12px / 500
+height: 26px  padding: 0 6px  font: 12px / 500
 border: 1px solid transparent  (hover: bg-3)
 ```
 
@@ -154,15 +155,14 @@ border: 1px solid transparent  (hover: bg-3)
 
 - Background: `bg-2`
 - `pane-header`: 32px, mono uppercase 10.5px, `ink-3`
-- `pane-section`: 10px 12px padding, separated by `line`
+- `pane-section`: `padding-block: 10px; padding-inline: 0`, separated by `line`
 
-### Context menu
+### Popovers & menus (`packages/react/src/ui/popover.jsx`)
 
 ```
-background: panel  border: 1px solid line-2  shadow: shadow-3
-border-radius: radius  padding: 6px  min-width: 180px
+background: panel  border: 1px solid line  shadow: shadow-lg
+border-radius: radius  padding: 6px
 ```
-Items: 28px height, `ink-2` → hover `ink` on `bg-3`.
 
 ---
 
@@ -215,8 +215,9 @@ once, in that fallback, and the dark presentation block overrides only the colou
 > this table does not list, and a row may not name a token the declaration does not read. Both files are
 > hand-authored — change the table first, then the sheet, and the test will tell you if they disagree.
 > `editor-base.css` supplies scoped box-sizing, selection and the spinner animation.
-> `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, the density scales) and the legacy chrome that
-> still reads them; `slides.css` holds the slide-content and presenter rules `main.css` used to carry.
+> `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, metrics), the density scales, the
+> `.stagecraft-editor` root layout/typography contract, and Konva canvas-transport controls; `slides.css`
+> holds the slide-content and presenter rules.
 
 | shadcn variable | Token | Role |
 |---|---|---|
