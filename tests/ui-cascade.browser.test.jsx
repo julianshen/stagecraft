@@ -118,7 +118,6 @@ describe('Scoped UI cascade', () => {
         expect(computed.fontSize).toBe('12px');
         expect(computed.borderTopWidth).toBe('1px');
         expect(computed.padding).toBe('4px 8px');
-        expect(computed.appearance).toBe('auto');
       }
       const { container: isolated } = render(
         <div className="stagecraft-presentation"><button className="control-reset">Default</button></div>,

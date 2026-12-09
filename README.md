@@ -17,7 +17,7 @@ Stagecraft provides private source packages and a Vite playground. The existing 
 
 Packages cannot import playground code. The editor receives optional AI UI through `renderAIDrawer`; network credentials and application services remain with the host.
 
-Controls supplied through `renderAIDrawer`, `slots.aiDrawer`, `slots.toolbarExtras`, `slots.belowCanvas`, or `slots.inspectorExtra` use the host's styles by default. Use the `@stagecraft/react/ui/` primitives or apply `control-reset` and `focus-ring` to native controls for Stagecraft styling.
+Controls supplied through `renderAIDrawer`, `slots.aiDrawer`, `slots.toolbarExtras`, `slots.belowCanvas`, or `slots.inspectorExtra` use the host's styles by default. Use the `@stagecraft/react/ui/` primitives or apply `control-reset` and `focus-ring` to native controls for Stagecraft styling. `control-reset` resets font, colour, background and border but leaves the browser's native appearance, so a native select keeps its arrow and checkboxes, ranges and colour wells keep their native look. Add `appearance-none` to a control that draws its own chrome.
 
 ```jsx
 import { StagecraftEditor } from '@stagecraft/react';
