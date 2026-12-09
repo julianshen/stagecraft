@@ -107,6 +107,7 @@ describe('ExportModal', () => {
     expect(within(getByRole('radiogroup')).getAllByLabelText('Coming soon')).toHaveLength(soonSubs.length);
     // pptx stays selected and default-selected throughout
     const pptx = getByText('PowerPoint · .pptx').closest('.export-opt');
+    expect(pptx.className).not.toContain('is-soon');
     expect(pptx.getAttribute('aria-checked')).toBe('true');
     expect(pptx.getAttribute('aria-disabled')).toBeNull();
     expect(getByText(/Export PPTX/)).toBeTruthy(); // footer still offers the pptx export
