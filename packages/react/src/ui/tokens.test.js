@@ -21,6 +21,10 @@ const walk = dir => readdirSync(dir).flatMap(entry => {
   const full = path.join(dir, entry);
   return statSync(full).isDirectory() ? walk(full) : [full];
 });
+// The product source both Tailwind passes scan: everything but the co-located tests they exclude.
+const productSources = ['packages/react/src', 'apps/playground/src']
+  .flatMap(directory => walk(path.join(ROOT, directory)))
+  .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\.|\/__tests__\//.test(file));
 
 const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
 const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
@@ -112,11 +116,7 @@ describe('generated UI stylesheet', () => {
   });
 
   it('never uses a control-reset variant in source, even if Tailwind would drop it', () => {
-    const offenders = ['packages/react/src', 'apps/playground/src'].flatMap(directory =>
-      walk(path.join(ROOT, directory))
-        .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file))
-        .filter(file => controlResetVariant.test(readFileSync(file, 'utf8'))),
-    );
+    const offenders = productSources.filter(file => controlResetVariant.test(readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
   });
 
@@ -229,9 +229,8 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
   });
 
   it('carries the utilities the UI layer is built from', () => {
-    // The scan is repo-wide on purpose (see tailwind/ui.css): v4's `source()` takes one root and the
-    // narrower scan dropped every shell utility in a restack. On this branch only the UI layer exists, so
-    // this asserts the classes it actually uses; PR-2 adds the shell's own geometry test.
+    // Pass A scans `packages/react/src` without its tests (see tailwind/ui.css); these classes come from
+    // the UI layer's components and the safelist.
     expect(sheet).toContain('.h-\\[var\\(--sc-control-h\\)\\]');
     expect(sheet).toMatch(/\.bg-primary\b/);
   });
@@ -240,6 +239,25 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
     // button.jsx has an `outline` *variant*, so the scanner saw the word and emitted the utility — which
     // shadowed `.btn.outline` on the Settings page. `@source not inline("outline")` keeps it out.
     expect(sheet).not.toMatch(/\.outline[,{ ]/);
+  });
+
+  it('ships only classes that product code or the safelist spells', () => {
+    // Tailwind emits a utility for every candidate its scan sees, so a class only a test spelled used to
+    // ship. Each class in the sheet must appear as a whole token in product source or in an `@source inline`
+    // safelist; a variant spelling (`focus-visible:outline-ring`) does not account for the bare utility.
+    const safelist = ['ui.css', 'shell.css']
+      .map(input => readFileSync(path.join(ROOT, 'packages/react/tailwind', input), 'utf8'))
+      .flatMap(text => [...text.matchAll(/@source inline\("([^"]*)"\)/g)].map(([, classes]) => classes));
+    const spelled = productSources.map(file => readFileSync(file, 'utf8')).concat(safelist).join('\n');
+    const classes = new Set();
+    root.walkRules(rule => {
+      for (const [, name] of rule.selector.matchAll(/\.((?:\\.|[\w-])+)/g)) classes.add(name.replace(/\\(.)/g, '$1'));
+    });
+    const literal = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const unspelled = [...classes].filter(name => !['stagecraft-editor', 'stagecraft-presentation'].includes(name)
+      && !new RegExp(`(?<![\\w:/\\[-])${literal(name)}(?![\\w/\\[-])`).test(spelled));
+    expect(classes.size).toBeGreaterThan(400);
+    expect(unspelled).toEqual([]);
   });
 
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {

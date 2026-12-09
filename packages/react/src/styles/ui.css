@@ -853,9 +853,6 @@
 .stagecraft-editor .table, .stagecraft-presentation .table {
     display: table;
   }
-.stagecraft-editor .table-cell, .stagecraft-presentation .table-cell {
-    display: table-cell;
-  }
 .stagecraft-editor .cell-input, .stagecraft-presentation .cell-input {
     min-width: 0;
     width: 100%;
@@ -954,9 +951,6 @@
   }
 .stagecraft-editor .h-\[var\(--toolbar-h\)\], .stagecraft-presentation .h-\[var\(--toolbar-h\)\] {
     height: var(--toolbar-h);
-  }
-.stagecraft-editor .h-\[var\(--x\)\], .stagecraft-presentation .h-\[var\(--x\)\] {
-    height: var(--x);
   }
 .stagecraft-editor .h-auto, .stagecraft-presentation .h-auto {
     height: auto;
@@ -1579,9 +1573,6 @@
 .stagecraft-editor .text-white, .stagecraft-presentation .text-white {
     color: var(--color-white);
   }
-.stagecraft-editor .lowercase, .stagecraft-presentation .lowercase {
-    text-transform: lowercase;
-  }
 .stagecraft-editor .uppercase, .stagecraft-presentation .uppercase {
     text-transform: uppercase;
   }
@@ -1647,16 +1638,8 @@
       outline-offset: 2px;
     }
   }
-.stagecraft-editor .outline-ring, .stagecraft-presentation .outline-ring {
-    outline-color: var(--sc-ring);
-  }
 .stagecraft-editor .blur, .stagecraft-presentation .blur {
     --tw-blur: blur(8px);
-    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
-.stagecraft-editor .drop-shadow, .stagecraft-presentation .drop-shadow {
-    --tw-drop-shadow-size: drop-shadow(0 1px 2px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.1))) drop-shadow(0 1px 1px var(--tw-drop-shadow-color, rgb(0 0 0 / 0.06)));
-    --tw-drop-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow( 0 1px 1px rgb(0 0 0 / 0.06));
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 .stagecraft-editor .filter, .stagecraft-presentation .filter {
@@ -1664,11 +1647,6 @@
   }
 .stagecraft-editor .transition, .stagecraft-presentation .transition {
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
-.stagecraft-editor .transition-\[color\,box-shadow\], .stagecraft-presentation .transition-\[color\,box-shadow\] {
-    transition-property: color,box-shadow;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
@@ -1680,10 +1658,6 @@
 .stagecraft-editor .outline-none, .stagecraft-presentation .outline-none {
     --tw-outline-style: none;
     outline-style: none;
-  }
-.stagecraft-editor .select-all, .stagecraft-presentation .select-all {
-    -webkit-user-select: all;
-    user-select: all;
   }
 .stagecraft-editor .select-none, .stagecraft-presentation .select-none {
     -webkit-user-select: none;
