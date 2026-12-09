@@ -132,6 +132,19 @@ describe('Scoped UI cascade', () => {
     }
   });
 
+  it('pins border-style: none on control-reset even when border-width is set inline', () => {
+    const { container } = render(
+      <div className="stagecraft-editor">
+        <button className="control-reset">Rest</button>
+        <button className="control-reset" style={{ borderWidth: '3px' }}>Inline width</button>
+      </div>,
+    );
+    const [restBtn, inlineBtn] = [...container.querySelectorAll('button')].map(styleOf);
+    expect(restBtn.borderTopStyle).toBe('none');
+    expect(inlineBtn.borderTopStyle).toBe('none');
+    expect(inlineBtn.borderTopWidth).toBe('0px');
+  });
+
   it('preserves a higher-specificity author rule in both roots', () => {
     // This selector outranks the low-specificity reset.
     // Emit it first so an accidentally unwrapped .control-reset wins and fails the test.
