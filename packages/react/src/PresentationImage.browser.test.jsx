@@ -8,8 +8,7 @@ import { jpegOrientation } from '@stagecraft/core/lib/imageOrientation.js';
 import { nativeImageAppearanceProof } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from './EditorProvider.jsx';
 import { PresentationEditor } from './PresentationEditor.jsx';
-import './styles/presentation-scope.css';
-import './styles/presentation-slides.css';
+import '../test/presentationSheets.js';
 
 afterEach(cleanup);
 

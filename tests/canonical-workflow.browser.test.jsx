@@ -5,6 +5,7 @@ import SourceWorkspace from '../apps/playground/src/components/views/SourceWorks
 import { writePptx } from '@stagecraft/pptx';
 import { writeOdp } from '@stagecraft/odp';
 import { openPresentation } from '@stagecraft/source';
+import '../packages/react/test/presentationSheets.js';
 
 afterEach(cleanup);
 const deck = { title: 'Browser workflow', sections: [{ id: 'section', name: 'Slides', slides: ['one', 'two'] }], slides: [

@@ -148,7 +148,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
       .flatMap(file => [...readFileSync(file, 'utf8').matchAll(/^import\s+(['"])([^'"]+\.css)\1/gm)]
         .filter(([, , sheet]) => bundled.has(resolve(dirname(file), sheet)))
         .map(([, , sheet]) => `${relative(source, file)} imports ${sheet}`));
-    expect(imports.length).toBeGreaterThan(3);
+    expect(imports).toContain('./ui.css');
     expect(doubled).toEqual([]);
   });
 

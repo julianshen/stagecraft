@@ -5,9 +5,7 @@ import { createDocument, documentPlugin, presentationPlugin, validateDocument } 
 import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
-import '../styles/ui.css';
-import '../styles/presentation-scope.css';
-import '../styles/presentation-slides.css';
+import '../../test/presentationSheets.js';
 import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
