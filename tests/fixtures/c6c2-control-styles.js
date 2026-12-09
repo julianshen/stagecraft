@@ -138,7 +138,6 @@ export const styleRecipes = [
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopStyle: "solid", fontSize: "12px", color: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "12px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "12px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
-  { fontSize: "13px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: ACCENT, fontSize: "11px", color: "rgb(255, 255, 255)", outline: ring(2), wrapper: ring(1), paddingBlock: "0px", paddingInline: "8px" },
   { fontSize: "13px", lineHeight: "18.2px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
 ];
@@ -198,8 +197,8 @@ export const surfaceStyles = {
   "Settings: Shortcuts": [65, 65, 65, 65, 66],
   "Export": [86, 87, 88, 87, 87, 87, 89, 89, 37, 48, 78, 90],
   "Templates": [45, 91, 92, 92, 92, 92, 92, 92, 92, 93, 93, 93, 93, 93, 93, 93, 93, 93, 48, 78, 90],
-  "Co-pilot": [94, 45, 95],
-  "Toaster": [96],
+  "Co-pilot": [40, 45, 94],
+  "Toaster": [95],
 };
 
 // Disabled controls use resting styles and never participate in the keyboard sweep.

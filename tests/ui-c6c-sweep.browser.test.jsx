@@ -88,6 +88,13 @@ function checkOutline(actual, expected, context) {
   }
 }
 
+async function expectNoPointerRing(control, context) {
+  await userEvent.click(control);
+  expect(control, context).toHaveFocus();
+  expect(control.matches(':focus-visible'), context).toBe(false);
+  checkOutline(outlineOf(control), 'none', context);
+}
+
 const forTheme = (value, theme) => value?.[theme] ?? value;
 
 const FRAME_FONT_VARIATION = '"wght" 475';
@@ -342,10 +349,7 @@ describe('Editor chrome style sweep', () => {
       <DefaultAIDrawer slideNum={1} />
     </>);
     const checkbox = getByRole('checkbox', { name: /Gradient/ });
-    await userEvent.click(checkbox);
-    expect(checkbox).toHaveFocus();
-    expect(checkbox.matches(':focus-visible')).toBe(false);
-    checkOutline(outlineOf(checkbox), 'none', 'Gradient pointer focus');
+    await expectNoPointerRing(checkbox, 'Gradient pointer focus');
 
     const input = getByPlaceholderText(/Ask Co-pilot/);
     await userEvent.click(input);
@@ -361,17 +365,13 @@ describe('Editor chrome style sweep', () => {
       <PropsPanel selected={{ type: 'text', content: 'Release plan' }} setSelected={vi.fn()} />
     </>);
     const slider = container.querySelector('input[type="range"]');
-    await userEvent.click(slider);
-    expect(slider).toHaveFocus();
-    expect(slider.matches(':focus-visible')).toBe(false);
-    checkOutline(outlineOf(slider), 'none', 'Settings slider pointer focus');
+    await expectNoPointerRing(slider, 'Settings slider pointer focus');
 
     // A text field matches :focus-visible however it was focused, so a click shows the same ring as Tab.
     const textarea = container.querySelector('textarea.inspector-textarea');
     await userEvent.click(textarea);
     expect(textarea).toHaveFocus();
     expectAccentRing(textarea);
-
   });
 
   it('rings the Settings Test connection button on keyboard focus', async () => {

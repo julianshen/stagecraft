@@ -117,6 +117,7 @@ function hasFocusVisibleOutline(blocks, token) {
 
 describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selectors', () => {
   const mainCss = readCss('packages/react/src/styles/main.css');
+  const uiRoot = postcss.parse(readCss('packages/react/src/styles/ui.css'));
   const mainBlocks = extractBlocks(mainCss);
   const baseCss = readCss('packages/react/src/styles/editor-base.css');
   const baseBlocks = extractBlocks(baseCss);
@@ -175,15 +176,15 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
 
   it('leaves native appearance to the browser except on the custom-painted controls', () => {
     const declarations = [];
-    postcss.parse(readCss('packages/react/src/styles/ui.css')).walkDecls(/^(?:-webkit-)?appearance$/, decl => {
+    uiRoot.walkDecls(/^(?:-webkit-)?appearance$/, decl => {
       const [target] = splitTopLevelCommas(decl.parent.selector).map(part => part.replace(/^\.stagecraft-editor\s+/, ''));
       declarations.push(`${target} { ${decl.prop}: ${decl.value} }`);
     });
     // The stylesheet build scans this file for class names, so the two utility names are assembled here.
-    const utility = ['appearance', 'none'].join('-');
+    const name = ['appearance', 'none'];
     expect(declarations.sort()).toEqual([
-      `.\\[-webkit-${['appearance', 'none'].join('\\:')}\\] { -webkit-appearance: none }`,
-      `.${utility} { appearance: none }`,
+      `.\\[-webkit-${name.join('\\:')}\\] { -webkit-appearance: none }`,
+      `.${name.join('-')} { appearance: none }`,
       '.range-thumb::-webkit-slider-thumb { -webkit-appearance: none }',
       '.range-thumb::-webkit-slider-thumb { appearance: none }',
       '.select-field-control { -webkit-appearance: none }',
@@ -193,7 +194,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
 
   it('suppresses the palette input outline for any focused child input', () => {
     const nested = [];
-    postcss.parse(readCss('packages/react/src/styles/ui.css')).walkRules(rule => {
+    uiRoot.walkRules(rule => {
       if (rule.parent.type === 'rule' && rule.parent.selector.includes('.palette-search')) {
         nested.push([rule.selector, rule.nodes.map(String).join('; ')]);
       }
