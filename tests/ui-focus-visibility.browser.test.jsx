@@ -4,12 +4,12 @@
 // Every chrome control carried `outline-none focus-visible:outline-2 …` without `outline-solid`, and v4's
 // `outline-none` sets `--tw-outline-style: none`, so the ring resolved to nothing. A class-name assertion
 // would have passed the whole time; these cases read the computed outline after a real Tab.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 
-import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, parkPointer, renderChrome } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -155,24 +155,29 @@ describe('rings against clipping edges', () => {
 });
 
 describe('D1: presenter bar and table-size picker focus rings', () => {
-  it.each(['light', 'dark'])('paints a 2px accent :focus-visible ring on PresenterControls buttons in %s and none on click', async theme => {
+  it.each(['light', 'dark'])('paints a 2px accent :focus-visible ring on all six PresenterControls buttons in %s and none on click', async theme => {
     await parkPointer();
-    utils = render(
-      <div className="stagecraft-editor" data-theme={theme} data-density="default">
-        <PresenterControls idx={0} total={3} elapsed={12} onResetClock={() => {}} laser={false} setLaser={() => {}} blackout={false} setBlackout={() => {}} onPrev={() => {}} onNext={() => {}} onExit={() => {}} />
-      </div>,
+    utils = renderChrome(
+      <PresenterControls idx={0} total={3} elapsed={12} onResetClock={() => {}} laser={false} setLaser={() => {}} blackout={false} setBlackout={() => {}} onPrev={() => {}} onNext={() => {}} onExit={() => {}} />,
+      { theme },
     );
-    const prevBtn = screen.getByRole('button', { name: 'Prev' });
-    await browserUserEvent.click(prevBtn);
-    expect(ringOf(prevBtn).style).toBe('none');
+    const buttons = [...utils.container.querySelectorAll('.presenter-bar button')];
+    expect(buttons).toHaveLength(6);
 
-    await browserUserEvent.tab();
-    const focused = document.activeElement;
-    expect(focused.tagName).toBe('BUTTON');
-    const ring = ringOf(focused);
-    console.log(`D1_PRESENTER_RING_${theme}=${ring.color}`);
-    expect(ring).toMatchObject({ style: 'solid', width: 2 });
-    expect(ring.color).not.toBe('rgba(0, 0, 0, 0)');
+    await browserUserEvent.click(buttons[0]);
+    expect(ringOf(buttons[0]).style).toBe('none');
+
+    // Tab forward through buttons 1..5, then Shift+Tab to verify button 0 via keyboard
+    for (let i = 1; i < buttons.length; i += 1) {
+      await browserUserEvent.tab();
+      expect(document.activeElement).toBe(buttons[i]);
+      expectAccentRing(buttons[i]);
+    }
+    for (let i = buttons.length - 1; i > 0; i -= 1) {
+      await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    }
+    expect(document.activeElement).toBe(buttons[0]);
+    expectAccentRing(buttons[0]);
   });
 
   it('paints a 2px accent :focus-visible ring on TableSizePicker cells on keyboard navigation', async () => {
@@ -185,7 +190,7 @@ describe('D1: presenter bar and table-size picker focus rings', () => {
     await user.keyboard('{ArrowRight}');
     const cell = document.activeElement;
     expect(cell.getAttribute('role')).toBe('gridcell');
-    expect(ringOf(cell)).toMatchObject({ style: 'solid', width: 2 });
+    await vi.waitFor(() => expectAccentRing(cell));
   });
 });
 
@@ -206,11 +211,11 @@ describe('D2: Settings accent swatches selection and focus ring', () => {
     // Tab to next swatch (Amber), then Shift+Tab back to Indigo via keyboard
     await browserUserEvent.tab();
     expect(document.activeElement).toBe(amber);
-    expect(ringOf(amber)).toMatchObject({ style: 'solid', width: 2 });
+    expectAccentRing(amber);
 
     await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
     expect(document.activeElement).toBe(indigo);
-    expect(ringOf(indigo)).toMatchObject({ style: 'solid', width: 2 });
+    expectAccentRing(indigo);
     expect(getComputedStyle(indigo).boxShadow).not.toBe('none');
   });
 });
@@ -254,6 +259,6 @@ describe('D4: Shapes toolbar trigger matches IconButton height, hover/active, an
     await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await browserUserEvent.tab();
     expect(document.activeElement).toBe(shapes);
-    expect(ringOf(shapes)).toMatchObject({ style: 'solid', width: 2 });
+    await vi.waitFor(() => expectAccentRing(shapes));
   });
 });
