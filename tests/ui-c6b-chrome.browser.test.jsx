@@ -164,4 +164,18 @@ describe('C6b chrome', () => {
   });
 
   it('keeps only the palette row ring', expectPaletteChrome);
+
+  it('inherits editor font-family on Konva control and fallback buttons', () => {
+    const { container } = renderChrome(
+      <>
+        <div className="stagecraft-konva-controls"><button type="button">Reset</button></div>
+        <div className="stagecraft-konva-fallback-bar"><button type="button">Switch</button></div>
+      </>,
+      { style: { fontFamily: 'Georgia, serif' } },
+    );
+    const editorFont = getComputedStyle(container.querySelector('.stagecraft-editor')).fontFamily;
+    for (const btn of container.querySelectorAll('button')) {
+      expect(getComputedStyle(btn).fontFamily).toBe(editorFont);
+    }
+  });
 });

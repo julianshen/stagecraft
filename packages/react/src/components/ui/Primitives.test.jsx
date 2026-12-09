@@ -74,4 +74,11 @@ describe('IconButton pressed state', () => {
     render(<IconButton name="undo" title="Undo" />);
     expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('aria-pressed')).toBe(false);
   });
+
+  it('merges a caller className with its own classes', () => {
+    render(<IconButton name="plus" title="Add" className="custom-hook" />);
+    const btn = screen.getByRole('button', { name: 'Add' });
+    expect(btn.classList.contains('iconbtn')).toBe(true);
+    expect(btn.classList.contains('custom-hook')).toBe(true);
+  });
 });

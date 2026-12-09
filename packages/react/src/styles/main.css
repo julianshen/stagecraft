@@ -117,6 +117,7 @@
 .stagecraft-konva-object-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .stagecraft-konva-controls button,
 .stagecraft-konva-fallback-bar button {
+  font-family: inherit;
   padding: 4px 10px;
   /* Square, deliberately: these are canvas-transport controls, not shadcn surfaces. The token read
      `var(--radius-md, 0)` and started resolving to the scoped theme's 6px once the presentation root got the
