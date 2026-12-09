@@ -1,5 +1,6 @@
 /* ============================================================
-   Stagecraft — dense pro presentation tool
+   Stagecraft — tokens, density scales, editor root contract,
+   and Konva canvas-transport controls
    ============================================================ */
 
 .stagecraft-editor {
@@ -46,7 +47,7 @@
   --ctrl-h-lg: 32px;
   --pane-pad: 10px 12px;
 
-  /* scoped shell defaults */
+  /* scoped shell defaults: the editor root's layout and typography contract */
   box-sizing: border-box;
   font-family: var(--f-sans);
   font-size: 13px;
