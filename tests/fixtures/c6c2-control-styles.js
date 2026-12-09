@@ -135,6 +135,7 @@ export const styleRecipes = [
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: ACCENT, fontSize: "11px", color: "rgb(255, 255, 255)", outline: ring(2), wrapper: ring(1), paddingBlock: "0px", paddingInline: "8px" },
   { fontSize: "13px", lineHeight: "18.2px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  { fontSize: "13px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
 ];
 
 // Focus changes only the border color on the editor-frame textarea and the outlines.
@@ -165,7 +166,7 @@ export const surfaceStyles = {
   "Layout": [19, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21],
   "Theme": [19, 22, 23, 23, 23, 23, 23],
   "Components": [24, 25, 25, 25, 25, 25, 25, 25, 25],
-  "Shapes": [26, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
+  "Shapes": [96, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23],
   "Text": [27, 25, 25, 25],
   "Chart type": [27, 28, 28, 28, 28],
   "Table size": [27, 29, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],

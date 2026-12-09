@@ -132,7 +132,7 @@ describe('C6a chrome', () => {
     expect(shapeStyle.width).toBe('30px');
     expect(shapeStyle.cursor).toBe('pointer');
     expect(shapeStyle.padding).toBe('0px');
-    expectAccentRing(shapeTrigger);
+    await vi.waitFor(() => expectAccentRing(shapeTrigger));
 
     // SoonTag & IconButton soon vs live IconButton hover
     const disabledBtn = screen.getByRole('button', { name: 'Disabled icon' });

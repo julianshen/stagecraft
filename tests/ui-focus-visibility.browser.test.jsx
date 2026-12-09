@@ -230,3 +230,30 @@ describe('D3: TopBar search paints one 2px ring', () => {
     expect(ringOf(input).style).toBe('none');
   });
 });
+
+describe('D4: Shapes toolbar trigger matches IconButton height, hover/active, and focus', () => {
+  it('matches neighbouring IconButton height (26px), shows hover/active fills, and rings on Tab only', async () => {
+    await parkPointer();
+    mount(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />);
+    const shapes = document.querySelector('button[title="Shapes"]');
+    const selectBtn = document.querySelector('button[title^="Select"]');
+    expect(shapes && selectBtn).toBeTruthy();
+
+    expect(shapes.getBoundingClientRect().height).toBe(selectBtn.getBoundingClientRect().height);
+    expect(shapes.getBoundingClientRect().height).toBe(26);
+
+    await browserUserEvent.hover(shapes);
+    expect(getComputedStyle(shapes).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    await parkPointer();
+
+    await browserUserEvent.click(shapes);
+    expect(ringOf(shapes).style).toBe('none');
+    expect(getComputedStyle(shapes).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    await browserUserEvent.keyboard('{Escape}');
+
+    await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await browserUserEvent.tab();
+    expect(document.activeElement).toBe(shapes);
+    expect(ringOf(shapes)).toMatchObject({ style: 'solid', width: 2 });
+  });
+});
