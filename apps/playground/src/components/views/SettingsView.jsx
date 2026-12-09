@@ -374,12 +374,26 @@ function AppearanceSettings({ tw, setTw }) {
       </Section>
       <Section label="Accent color">
         <div style={{ display: 'flex', gap: 10 }}>
-          {Object.entries(ACCENTS).map(([k, v]) => (
-            <button className="control-reset focus-ring" key={k} onClick={() => setTw({ ...tw, accent: k })} title={v.name}
-              style={{ width: 28, height: 28, borderRadius: '50%', background: `oklch(0.62 ${v.chroma} ${v.hue})`,
-                outline: tw.accent === k ? '2px solid var(--ink)' : '1px solid var(--line)',
-                outlineOffset: 2 }}/>
-          ))}
+          {Object.entries(ACCENTS).map(([k, v]) => {
+            const selected = tw.accent === k;
+            return (
+              <button
+                className="control-reset focus-ring"
+                key={k}
+                aria-pressed={selected}
+                onClick={() => setTw({ ...tw, accent: k })}
+                title={v.name}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  background: `oklch(0.62 ${v.chroma} ${v.hue})`,
+                  border: selected ? '2px solid var(--ink)' : '1px solid var(--line)',
+                  boxShadow: selected ? 'inset 0 0 0 2px var(--bg)' : 'none',
+                }}
+              />
+            );
+          })}
         </div>
       </Section>
       <Section label="Density">

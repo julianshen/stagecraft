@@ -5,7 +5,7 @@
 // `outline-none` sets `--tw-outline-style: none`, so the ring resolved to nothing. A class-name assertion
 // would have passed the whole time; these cases read the computed outline after a real Tab.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 
@@ -186,5 +186,31 @@ describe('D1: presenter bar and table-size picker focus rings', () => {
     const cell = document.activeElement;
     expect(cell.getAttribute('role')).toBe('gridcell');
     expect(ringOf(cell)).toMatchObject({ style: 'solid', width: 2 });
+  });
+});
+
+describe('D2: Settings accent swatches selection and focus ring', () => {
+  it('exposes aria-pressed and shows both selection and 2px accent :focus-visible ring without pointer ring', async () => {
+    await parkPointer();
+    mount(<SettingsView tw={{ theme: 'light', accent: 'indigo', density: 'default', layout: 'default' }} setTw={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
+
+    const indigo = screen.getByTitle('Indigo');
+    const amber = screen.getByTitle('Amber');
+    expect(indigo.getAttribute('aria-pressed')).toBe('true');
+    expect(amber.getAttribute('aria-pressed')).toBe('false');
+
+    await browserUserEvent.click(indigo);
+    expect(ringOf(indigo).style).toBe('none');
+
+    // Tab to next swatch (Amber), then Shift+Tab back to Indigo via keyboard
+    await browserUserEvent.tab();
+    expect(document.activeElement).toBe(amber);
+    expect(ringOf(amber)).toMatchObject({ style: 'solid', width: 2 });
+
+    await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(indigo);
+    expect(ringOf(indigo)).toMatchObject({ style: 'solid', width: 2 });
+    expect(getComputedStyle(indigo).boxShadow).not.toBe('none');
   });
 });
