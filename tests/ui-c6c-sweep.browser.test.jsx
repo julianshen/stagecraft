@@ -353,6 +353,38 @@ describe('Editor chrome style sweep', () => {
     checkOutline(outlineOf(input), 'none', 'Co-pilot pointer focus');
     expectWrapperRing(input.closest('.input-group'));
   });
+
+  it('shows no ring on a clicked Settings slider and the accent ring on a clicked inspector textarea', async () => {
+    await parkPointer();
+    const { container } = renderChrome(<>
+      <SettingsView tw={{ theme: 'light', accent: 'indigo', density: 'default' }} setTw={vi.fn()} />
+      <PropsPanel selected={{ type: 'text', content: 'Release plan' }} setSelected={vi.fn()} />
+    </>);
+    const slider = container.querySelector('input[type="range"]');
+    await userEvent.click(slider);
+    expect(slider).toHaveFocus();
+    expect(slider.matches(':focus-visible')).toBe(false);
+    checkOutline(outlineOf(slider), 'none', 'Settings slider pointer focus');
+
+    // A text field matches :focus-visible however it was focused, so a click shows the same ring as Tab.
+    const textarea = container.querySelector('textarea.inspector-textarea');
+    await userEvent.click(textarea);
+    expect(textarea).toHaveFocus();
+    expectAccentRing(textarea);
+
+  });
+
+  it('rings the Settings Test connection button on keyboard focus', async () => {
+    await parkPointer();
+    const { getByRole } = renderChrome(
+      <SettingsView tw={{ theme: 'light', accent: 'indigo', density: 'default' }} setTw={vi.fn()} />,
+    );
+    const test = getByRole('button', { name: 'Test connection' });
+    await userEvent.keyboard('{Shift}');
+    act(() => test.focus());
+    expect(test).toHaveFocus();
+    expectAccentRing(test);
+  });
 });
 
 it('preserves the shared button styles in a standalone presentation', () => {

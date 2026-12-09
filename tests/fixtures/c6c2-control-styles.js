@@ -9,6 +9,15 @@ const BORDER_1PX = {
   borderTopWidth: '1px', borderRightWidth: '1px', borderBottomWidth: '1px', borderLeftWidth: '1px',
 };
 
+// The Settings accent swatches paint their own outline, which keyboard focus leaves in place: the foreground
+// colour on the selected swatch and the border colour on the rest.
+const swatchOutline = (width, light, dark) => ({
+  light: { style: "solid", width, offset: "2px", color: light },
+  dark: { style: "solid", width, offset: "2px", color: dark },
+});
+const SWATCH_SELECTED = swatchOutline("2px", "oklch(0.22 0.01 85)", "oklch(0.96 0.008 260)");
+const SWATCH_IDLE = swatchOutline("1px", "oklch(0.9 0.006 85)", "oklch(0.3 0.015 260)");
+
 export const sharedControlStyles = {
   appearance: NATIVE,
   backgroundColor: "rgba(0, 0, 0, 0)",
@@ -51,7 +60,7 @@ export const styleRecipes = [
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "4px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "6px" },
   { appearance: "none", fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", cursor: "text", paddingBlock: "6px", paddingInline: "6px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", cursor: NATIVE, paddingBlock: "6px", paddingInline: "6px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.945 0.006 85)", dark: "oklch(0.235 0.012 260)" }, borderTopColor: "rgba(0, 0, 0, 0)", borderTopStyle: "solid", fontSize: "12px", fontWeight: "500", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(-2), paddingBlock: "0px", paddingInline: "6px" },
@@ -79,7 +88,7 @@ export const styleRecipes = [
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "11px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "8px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontFamily: NATIVE, fontSize: "11px", cursor: NATIVE, outline: ring(2), paddingBlock: "0px", paddingInline: "6px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "11px", fontWeight: "600", cursor: NATIVE, outline: ring(2), paddingBlock: "0px", paddingInline: "6px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "12px", cursor: "text", outline: ring(2), paddingBlock: "6px", paddingInline: "6px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "12px", cursor: NATIVE, outline: ring(2), paddingBlock: "6px", paddingInline: "6px" },
   { fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, outline: "none", wrapper: ring(1), paddingBlock: NATIVE, paddingInline: NATIVE },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopColor: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.96 0.008 260)" }, borderTopStyle: "solid", fontSize: "13px", color: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, outline: ring(2), paddingBlock: "16px", paddingInline: "16px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "16px", paddingInline: "16px" },
@@ -87,19 +96,19 @@ export const styleRecipes = [
   { fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "13px", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
   { fontSize: "13px", color: "oklch(0.55 0.2 25)", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", fontWeight: "550", cursor: "text", outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", fontWeight: "550", cursor: NATIVE, outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
   { fontSize: "12.5px", fontWeight: "550", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "12.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "12.5px", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
   { fontSize: "12.5px", color: "oklch(0.55 0.2 25)", outline: ring(2), paddingBlock: "6px", paddingInline: "10px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", cursor: "text", outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", cursor: NATIVE, outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
   { fontFamily: MONO_FONT, fontSize: "10.5px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontFamily: MONO_FONT, fontSize: "10.5px", fontWeight: "500", cursor: "default", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "4px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "13px", outline: ring(2), paddingBlock: "4px", paddingInline: "4px" },
   { fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, outline: ring(-2), paddingBlock: "8px", paddingInline: "6px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "10px", cursor: "text", outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
-  { fontFamily: MONO_FONT, fontSize: "11px", fontWeight: "700", cursor: "text", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "1px", paddingInline: "2px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "10px", cursor: NATIVE, outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
+  { fontFamily: MONO_FONT, fontSize: "11px", fontWeight: "700", cursor: NATIVE, color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: NATIVE, paddingInline: NATIVE },
   { fontSize: "12.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "12.5px", fontWeight: "500", color: ACCENT, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: ring(-2), paddingBlock: "12px", paddingInline: "12px" },
@@ -116,11 +125,11 @@ export const styleRecipes = [
   { backgroundColor: "oklch(0.55 0.17 265)", fontSize: "12.5px", fontWeight: "500", color: "rgb(255, 255, 255)", outline: ring(2), paddingBlock: "0px", paddingInline: "8px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "rgba(0, 0, 0, 0)" }, fontSize: "12px", color: { light: "oklch(0.22 0.01 85)", dark: "oklch(0.62 0.012 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { backgroundColor: { light: "rgba(0, 0, 0, 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.96 0.008 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: ACCENT, fontSize: "13px", outline: { light: { style: "solid", width: "2px", offset: "2px", color: "oklch(0.22 0.01 85)" }, dark: { style: "solid", width: "2px", offset: "2px", color: "oklch(0.96 0.008 260)" } }, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.15 75)", fontSize: "13px", outline: { light: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.9 0.006 85)" }, dark: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.3 0.015 260)" } }, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.13 155)", fontSize: "13px", outline: { light: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.9 0.006 85)" }, dark: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.3 0.015 260)" } }, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.18 335)", fontSize: "13px", outline: { light: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.9 0.006 85)" }, dark: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.3 0.015 260)" } }, paddingBlock: "0px", paddingInline: "0px" },
-  { backgroundColor: "oklch(0.62 0.17 25)", fontSize: "13px", outline: { light: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.9 0.006 85)" }, dark: { style: "solid", width: "1px", offset: "2px", color: "oklch(0.3 0.015 260)" } }, paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: ACCENT, fontSize: "13px", outline: SWATCH_SELECTED, paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: "oklch(0.62 0.15 75)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: "oklch(0.62 0.13 155)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: "oklch(0.62 0.18 335)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
+  { backgroundColor: "oklch(0.62 0.17 25)", fontSize: "13px", outline: SWATCH_IDLE, paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", outline: ring(2), paddingBlock: "14px", paddingInline: "14px" },
