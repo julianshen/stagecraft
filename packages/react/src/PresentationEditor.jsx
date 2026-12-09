@@ -38,9 +38,6 @@ import { authored, geometryEligible, movableObjectIds } from './lib/objectPolicy
 import { jpegOrientation, uprightJpegBytes } from '@stagecraft/core/lib/imageOrientation.js';
 import { imageBytesSize } from '@stagecraft/core/lib/imageSize.js';
 import { canonicalRangeCodePointSpan, mapDisplaySelectionToCanonicalRange } from './textSelection.js';
-import './styles/ui.css';
-import './styles/presentation-scope.css';
-import './styles/presentation-slides.css';
 import { Badge } from './ui/badge.jsx';
 import { Button } from './ui/button.jsx';
 import { Input } from './ui/input.jsx';

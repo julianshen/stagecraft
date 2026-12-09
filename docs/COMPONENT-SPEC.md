@@ -8,6 +8,8 @@ Status: implemented presentation-component contract, including portable chart au
 
 The host constructs an editor with a canonical document, document validation, `documentPlugin`, and `presentationPlugin`. It owns editor/source disposal, file loading, persistence, routing, authentication, authorization, and network transport. Components dispatch revisioned commands against immutable snapshots; they do not maintain a second document store. Native import/export belongs to `@stagecraft/source`. No presentation component implicitly downloads, uploads, fetches, or stores a document in localStorage.
 
+The host imports `@stagecraft/react/styles.css` once. No component imports a stylesheet that this entry carries, so a workspace mounted without it is unstyled.
+
 `PresentationEditorProvider` requires the nearest `EditorProvider`. It owns selection, active-slide fallback, zoom, error state, and export lifecycle. Selection and zoom are local UI state and do not enter undo history. The first available slide starts active, with no selected object. Deleted selections reconcile to a valid fallback. Editor/source replacement clears stale selection and export state. Separate providers maintain independent state. The host must pair an editor with the source session that produced its canonical document.
 
 ```tsx

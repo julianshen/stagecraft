@@ -9,6 +9,9 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { isNativeImageAppearanceValid, nativeImageAppearanceProof, nativeObjectAppearanceInput, nativeSlideAppearanceInput } from '@stagecraft/core/lib/nativeAppearance.js';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
+import '../styles/ui.css';
+import '../styles/presentation-scope.css';
+import '../styles/presentation-slides.css';
 import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import { buildPptx, NS, tree, xfrm } from '../../../../tests/helpers/pptxFixture.js';
 

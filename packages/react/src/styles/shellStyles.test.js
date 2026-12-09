@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
 import { splitSelectors } from '../../../../scripts/ui-css-scope.mjs';
@@ -138,6 +138,19 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const baseBlocks = extractBlocks(baseCss);
   const entry = stripComments(readCss('packages/react/src/styles/index.css'));
   const imports = [...entry.matchAll(/@import\s+(['"])([^'"]+)\1/g)].map(match => match[2]);
+
+  it('bundles each entry sheet once: no package module imports a sheet index.css already carries', () => {
+    const source = resolve(root, 'packages/react/src');
+    const bundled = new Set(imports.map(file => resolve(source, 'styles', file)));
+    const doubled = readdirSync(source, { recursive: true })
+      .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\.|__tests__/.test(file))
+      .map(file => resolve(source, file))
+      .flatMap(file => [...readFileSync(file, 'utf8').matchAll(/^import\s+(['"])([^'"]+\.css)\1/gm)]
+        .filter(([, , sheet]) => bundled.has(resolve(dirname(file), sheet)))
+        .map(([, , sheet]) => `${relative(source, file)} imports ${sheet}`));
+    expect(imports.length).toBeGreaterThan(3);
+    expect(doubled).toEqual([]);
+  });
 
   it('ships the shared focus-visible ring and uses it for menu rows', () => {
     const uiCss = readCss('packages/react/src/styles/ui.css');

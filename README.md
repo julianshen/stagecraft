@@ -56,6 +56,7 @@ Compose a canonical editing workspace with the same editor/source pair:
 ```jsx
 import { EditorProvider } from '@stagecraft/react/editor';
 import { PresentationEditor } from '@stagecraft/react/presentation';
+import '@stagecraft/react/styles.css';
 
 <EditorProvider editor={editor}>
   <PresentationEditor source={source}
