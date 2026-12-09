@@ -21,6 +21,10 @@ const walk = dir => readdirSync(dir).flatMap(entry => {
   const full = path.join(dir, entry);
   return statSync(full).isDirectory() ? walk(full) : [full];
 });
+// The product source both Tailwind passes scan: everything but the co-located tests they exclude.
+const productSources = ['packages/react/src', 'apps/playground/src']
+  .flatMap(directory => walk(path.join(ROOT, directory)))
+  .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file));
 
 const controlResetToken = /(?<![\w-])(?:control|editor-button)-reset(?![\w-])/;
 const controlResetVariant = /(?:[:!](?:control|editor-button)-reset(?![\w-])|(?<![\w-])(?:control|editor-button)-reset!)/;
@@ -112,11 +116,7 @@ describe('generated UI stylesheet', () => {
   });
 
   it('never uses a control-reset variant in source, even if Tailwind would drop it', () => {
-    const offenders = ['packages/react/src', 'apps/playground/src'].flatMap(directory =>
-      walk(path.join(ROOT, directory))
-        .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file))
-        .filter(file => controlResetVariant.test(readFileSync(file, 'utf8'))),
-    );
+    const offenders = productSources.filter(file => controlResetVariant.test(readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
   });
 
@@ -241,17 +241,22 @@ describe('the generated sheet does not leak into legacy surfaces', () => {
     expect(sheet).not.toMatch(/\.outline[,{ ]/);
   });
 
-  it('ships no utility that only a test file spells', () => {
-    const scanned = ['packages/react/src', 'apps/playground/src']
-      .flatMap(dir => walk(path.join(ROOT, dir)))
-      .filter(file => /\.jsx?$/.test(file));
-    const isTest = file => /\.test\.jsx?$/.test(file);
-    const spells = (files, name) => files.some(file => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(readFileSync(file, 'utf8')));
-    for (const name of ['select-all', 'table-cell', 'lowercase', 'drop-shadow']) {
-      expect(spells(scanned.filter(isTest), name), `${name} is spelled by a test`).toBe(true);
-      expect(spells(scanned.filter(file => !isTest(file)), name), `${name} is not spelled by product code`).toBe(false);
-      expect(sheet, `${name} ships`).not.toMatch(new RegExp(`\\.${name}[,{ :]`));
-    }
+  it('ships only classes that product code or the safelist spells', () => {
+    // Tailwind emits a utility for every candidate its scan sees, so a class only a test spelled used to
+    // ship. Each class in the sheet must appear as a whole token in product source or in the tailwind/ui.css
+    // safelist; a variant spelling (`focus-visible:outline-ring`) does not account for the bare utility.
+    const spelled = productSources.map(file => readFileSync(file, 'utf8'))
+      .concat(readFileSync(path.join(ROOT, 'packages/react/tailwind/ui.css'), 'utf8'))
+      .join('\n');
+    const classes = new Set();
+    root.walkRules(rule => {
+      for (const [, name] of rule.selector.matchAll(/\.((?:\\.|[\w-])+)/g)) classes.add(name.replace(/\\(.)/g, '$1'));
+    });
+    const literal = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const unspelled = [...classes].filter(name => !name.startsWith('stagecraft-')
+      && !new RegExp(`(?<![\\w:/\\[-])${literal(name)}(?![\\w/\\[-])`).test(spelled));
+    expect(classes.size).toBeGreaterThan(400);
+    expect(unspelled).toEqual([]);
   });
 
   it('pins the legacy Konva control radius instead of inheriting the UI token', () => {

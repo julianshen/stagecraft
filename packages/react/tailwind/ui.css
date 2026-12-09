@@ -13,7 +13,7 @@
  * TWO PASSES, ONE SHEET. This sheet styles two roots and they must not be styled alike:
  *
  *   pass A (this file)  scans `packages/react/src` only, and is scoped to BOTH roots.
- *   pass B (shell.css)  scans the repo, and is scoped to `.stagecraft-editor` ONLY.
+ *   pass B (shell.css)  scans `apps/playground/src` only, and is scoped to `.stagecraft-editor` ONLY.
  *
  * The app shell (`apps/playground/src` — top bar, sorter, modals, views) needs its utilities or it
  * collapses (the top bar lost 17px of height when the scan was narrowed). The `?mode=source` workspace
@@ -32,8 +32,8 @@
 @source not inline("outline");
 
 /* Safelist: the classes the cascade/isolation contracts prove (tests/ui-cascade.browser.test.jsx and
- * tests/ui-isolation.browser.test.jsx render them on fixtures). They cannot come from the scan — test files
- * are deliberately not scanned, because their prose would emit utilities nobody uses. */
+ * tests/ui-isolation.browser.test.jsx render them on fixtures). They cannot come from the scan, which
+ * skips test files. */
 @source inline("bg-primary text-primary-foreground border border-border border-b border-primary inline-flex items-center h-[var(--sc-control-h)]");
 
 @import "./theme-inline.css";
