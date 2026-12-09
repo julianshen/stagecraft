@@ -1,7 +1,23 @@
 import React, { useState } from 'react';
 import Icon from '../ui/Icon.jsx';
+import { SHAPE_TOOLS } from './menus/ShapeMenu.jsx';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { GRID, SLIDE_W, SLIDE_H } from '@stagecraft/core/lib/elements.js';
+
+const ELEMENT_LABELS = Object.freeze({
+  ...Object.fromEntries(SHAPE_TOOLS.map(s => [s.id, s.label])),
+  text: 'Text',
+  rect: 'Rectangle',
+  ellipse: 'Ellipse',
+  image: 'Image',
+  path: 'Path',
+  table: 'Table',
+  chart: 'Chart',
+});
+
+function formatElementLabel(element) {
+  return ELEMENT_LABELS[element.type] || element.label || element.type || 'Element';
+}
 
 // Every value here is real: the slide size, and the Settings → General snapping
 // and ruler toggles (read on mount, like the canvas that obeys them). Save state
@@ -23,7 +39,7 @@ export default function StatusBar({ zoom, setZoom, selected }) {
         <span>Rulers: {showRulers ? 'on' : 'off'}</span>
       </div>
       <span className="text-center text-secondary-foreground">
-        {selected ? `${selected.label} · x ${selected.x} y ${selected.y} · w ${selected.w} h ${selected.h}` : ''}
+        {selected ? `${formatElementLabel(selected)} · x ${selected.x} y ${selected.y} · w ${selected.w} h ${selected.h}` : ''}
       </span>
       <div className="zoom flex items-center justify-end gap-1">
         <button
