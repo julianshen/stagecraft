@@ -2,6 +2,7 @@ import React from 'react';
 import Konva from 'konva/lib/Core.js';
 import KonvaSurfaceShell from '../../packages/react/src/konva/KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from '../../packages/react/src/konva/stageViewportLayout.js';
+import '../../packages/react/src/styles/ui.css';
 import '../../packages/react/src/styles/presentation-scope.css';
 import '../../packages/react/src/styles/presentation-slides.css';
 

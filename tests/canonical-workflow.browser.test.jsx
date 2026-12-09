@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import JSZip from 'jszip';
+import '../packages/react/test/presentationSheets.js';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 import { writePptx } from '@stagecraft/pptx';
 import { writeOdp } from '@stagecraft/odp';
 import { openPresentation } from '@stagecraft/source';
-import '../packages/react/test/presentationSheets.js';
 
 afterEach(cleanup);
 const deck = { title: 'Browser workflow', sections: [{ id: 'section', name: 'Slides', slides: ['one', 'two'] }], slides: [

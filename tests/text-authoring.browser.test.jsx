@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '../packages/react/test/presentationSheets.js';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 import { openPresentation } from '@stagecraft/source';
-import '../packages/react/test/presentationSheets.js';
 
 afterEach(cleanup);
 it.each(['pptx', 'odp'])('edits text typography and paragraph controls then exports %s', async format => {

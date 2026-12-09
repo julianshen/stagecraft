@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '../packages/react/test/presentationSheets.js';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 import { openPresentation } from '@stagecraft/source';
-import '../packages/react/test/presentationSheets.js';
 afterEach(cleanup);
 const texts = slide => slide.objects.flatMap(o => o.text?.paragraphs.flatMap(p => p.runs.map(r => r.text)) ?? []).join('');
 const editNumber = (label, value) => { const input = screen.getByLabelText(label); fireEvent.change(input, { target: { value } }); fireEvent.blur(input); };

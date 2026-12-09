@@ -139,15 +139,20 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
   const entry = stripComments(readCss('packages/react/src/styles/index.css'));
   const imports = [...entry.matchAll(/@import\s+(['"])([^'"]+)\1/g)].map(match => match[2]);
 
-  it('bundles each entry sheet once: no package module imports a sheet index.css already carries', () => {
-    const source = resolve(root, 'packages/react/src');
-    const bundled = new Set(imports.map(file => resolve(source, 'styles', file)));
-    const doubled = readdirSync(source, { recursive: true })
-      .filter(file => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\.|__tests__/.test(file))
-      .map(file => resolve(source, file))
-      .flatMap(file => [...readFileSync(file, 'utf8').matchAll(/^import\s+(['"])([^'"]+\.css)\1/gm)]
-        .filter(([, , sheet]) => bundled.has(resolve(dirname(file), sheet)))
-        .map(([, , sheet]) => `${relative(source, file)} imports ${sheet}`));
+  it('bundles each entry sheet once: no product module imports a sheet index.css already carries', () => {
+    const styles = resolve(root, 'packages/react/src/styles');
+    const bundled = new Set(imports.map(file => resolve(styles, file)));
+    const sheetPath = (file, specifier) => specifier.startsWith('@stagecraft/react/styles/')
+      ? resolve(styles, specifier.slice('@stagecraft/react/styles/'.length))
+      : resolve(dirname(file), specifier);
+    const doubled = ['packages/react/src', 'apps/playground/src'].flatMap(directory => {
+      const source = resolve(root, directory);
+      return readdirSync(source, { recursive: true })
+        .filter(file => /\.m?[jt]sx?$/.test(file) && !/\.(test|spec)\.|__tests__/.test(file))
+        .map(file => resolve(source, file));
+    }).flatMap(file => [...readFileSync(file, 'utf8').matchAll(/\b(?:import|from)\s*\(?\s*(['"])([^'"]+\.css)\1/g)]
+      .filter(([, , specifier]) => bundled.has(sheetPath(file, specifier)))
+      .map(([, , specifier]) => `${relative(root, file)} imports ${specifier}`));
     expect(imports).toContain('./ui.css');
     expect(doubled).toEqual([]);
   });
