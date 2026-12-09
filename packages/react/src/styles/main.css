@@ -125,6 +125,7 @@
   border: 1px solid var(--sc-border, var(--line, #cbd5e1));
   background: var(--sc-card, var(--panel, #ffffff));
   color: var(--sc-foreground, var(--ink, #0f172a));
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
