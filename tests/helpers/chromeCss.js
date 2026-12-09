@@ -6,7 +6,10 @@ import { editorChromeCss } from './editorChromeCss.js';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
 
 export function injectChromeSheets(...extraCss) {
-  const sheets = [uiCss, editorChromeCss, ...extraCss.filter(css => typeof css === 'string')].map(css => {
+  for (const css of extraCss) {
+    if (typeof css !== 'string') throw new TypeError(`injectChromeSheets expected CSS string, got ${typeof css}`);
+  }
+  const sheets = [uiCss, editorChromeCss, ...extraCss].map(css => {
     const style = document.createElement('style');
     style.textContent = css;
     return style;

@@ -189,7 +189,7 @@ describe('token-only rule', () => {
   it('has no colour literal anywhere in the vendored components', () => {
     const offenders = [];
     for (const file of readdirSync(UI_DIR)) {
-      if (!/\.(jsx|js|css)$/.test(file) || file === 'tokens.css') continue;
+      if (!/\.(jsx|js|css)$/.test(file) || /\.test\./.test(file) || file === 'tokens.css') continue;
       const source = readFileSync(path.join(UI_DIR, file), 'utf8');
       for (const match of source.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)) {
         offenders.push(`${file}: ${match[0]}`);
@@ -201,7 +201,7 @@ describe('token-only rule', () => {
   it('has no hard-coded colour in the vendored component directory tree', () => {
     // Same rule, recursively, so a future `ui/` subdirectory cannot escape it.
     const offenders = walk(UI_DIR)
-      .filter(full => /\.(jsx|js)$/.test(full))
+      .filter(full => /\.(jsx|js)$/.test(full) && !/\.test\./.test(full))
       .flatMap(full => [...readFileSync(full, 'utf8').matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|oklch\(/g)]
         .map(match => `${path.relative(UI_DIR, full)}: ${match[0]}`));
     expect(offenders).toEqual([]);
@@ -214,12 +214,12 @@ describe('token-only rule', () => {
       .map(match => match[0]);
     const allowlist = [
       ['white', 'slide-frame: slide paper canvas is always white'],
-      ['\x23111', 'slide-frame editor-dark: dark ink on the always-white slide paper canvas'],
+      ['#111', 'slide-frame editor-dark: dark ink on the always-white slide paper canvas'],
       ['white', 'sel-handle: selection handle fill over slide content'],
       ['white', 'cursor-label: collaborator cursor badge text over accent colour'],
-      ['oklch\x280 0 0 / 0.1)', 'swatch: subtle light-mode swatch border'],
-      ['oklch\x281 0 0 / 0.18)', 'swatch editor-dark: subtle dark-mode swatch border'],
-      ['oklch\x281 0 0 / 0.18)', 'theme-sw: theme swatch border in menu'],
+      ['oklch(0 0 0 / 0.1)', 'swatch: subtle light-mode swatch border'],
+      ['oklch(1 0 0 / 0.18)', 'swatch editor-dark: subtle dark-mode swatch border'],
+      ['oklch(1 0 0 / 0.18)', 'theme-sw: theme swatch border in menu'],
     ];
     expect(found).toEqual(allowlist.map(([literal]) => literal));
   });
