@@ -1,4 +1,4 @@
-import { beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { screen } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -14,13 +14,11 @@ import {
   expectAccentRing,
   injectChromeSheets,
   renderChrome,
-  withLegacyModes,
   tokenColor,
 } from './helpers/chromeCss.js';
 
-let legacySheet;
-beforeAll(() => { legacySheet = injectChromeSheets(); });
-withLegacyModes(() => legacySheet, () => {
+beforeAll(injectChromeSheets);
+describe('C6a chrome', () => {
   it.each([['compact', '28px'], ['default', '32px'], ['cozy', '36px']])('keeps pane-header height and pane-section padding at %s density', (density, height) => {
     const { container } = renderChrome(
       <aside className="leftpane" style={{ width: 220 }}>

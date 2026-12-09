@@ -19,7 +19,7 @@ const toggleVariants = cva(
 );
 
 export const Toggle = React.forwardRef(function Toggle({ className, size, ...props }, ref) {
-  return <TogglePrimitive.Root ref={ref} className={cn(toggleVariants({ size }), className)} {...props} />;
+  return <TogglePrimitive.Root ref={ref} className={cn(!props.asChild && 'editor-button-reset', toggleVariants({ size }), className)} {...props} />;
 });
 
 export { toggleVariants };

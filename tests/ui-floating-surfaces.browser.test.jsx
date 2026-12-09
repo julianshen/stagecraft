@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import { Popover, PopoverContent, PopoverTrigger } from '../packages/react/src/ui/popover.jsx';
@@ -16,7 +16,7 @@ import TableSizePicker from '../packages/react/src/components/editor/menus/Table
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

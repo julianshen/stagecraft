@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -7,13 +7,12 @@ import TemplatePicker from '../apps/playground/src/components/modals/TemplatePic
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import Toaster from '../packages/react/src/components/ui/Toaster.jsx';
-import { expectAccentRing, injectChromeSheets, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
+import { expectAccentRing, injectChromeSheets, tokenColor } from './helpers/chromeCss.js';
 
 const draftOutline = vi.hoisted(() => vi.fn());
 vi.mock('../apps/playground/src/lib/aiDeck.js', () => ({ draftOutline, buildDeck: vi.fn() }));
 
-let legacySheet;
-beforeAll(() => { legacySheet = injectChromeSheets(); });
+beforeAll(injectChromeSheets);
 afterEach(() => draftOutline.mockReset());
 
 function expectControlStyle(element, fontSize) {
@@ -28,7 +27,7 @@ function mount(child, { density = 'default', theme = 'light' } = {}) {
   return render(<div className="stagecraft-editor" data-theme={theme} data-density={density}>{child}</div>);
 }
 
-withLegacyModes(() => legacySheet, () => {
+describe('C5 chrome', () => {
   it.each([['compact', '22px'], ['default', '26px'], ['cozy', '30px']])('keeps template category height at %s density', (density, height) => {
     mount(<TemplatePicker onClose={() => {}}/>, { density });
     expect(getComputedStyle(screen.getByRole('button', { name: 'All', exact: true })).height).toBe(height);

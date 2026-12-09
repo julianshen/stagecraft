@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
@@ -22,7 +22,7 @@ import { Button } from '../packages/react/src/ui/button.jsx';
 import SourceWorkspace from '../apps/playground/src/components/views/SourceWorkspace.jsx';
 
 beforeAll(() => {
-  for (const text of [hostCss, mainCss, slidesCss, uiCss, presentationScopeCss, presentationSlidesCss, sourceWorkspaceCss]) {
+  for (const text of [hostCss, uiCss, editorChromeCss, slidesCss, presentationScopeCss, presentationSlidesCss, sourceWorkspaceCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

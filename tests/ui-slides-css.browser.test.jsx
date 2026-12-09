@@ -12,6 +12,31 @@ import '../packages/react/src/styles/index.css';
 const styleOf = element => getComputedStyle(element);
 
 describe('the shipped stylesheet entry', () => {
+  it('loads editor border-box sizing from the shipped entry', () => {
+    const { getByTestId } = render(
+      <div className="stagecraft-editor">
+        <div data-testid="padded-child" style={{ padding: 12 }} />
+      </div>,
+    );
+    const child = getByTestId('padded-child');
+    expect(styleOf(child).padding).toBe('12px');
+    expect(styleOf(child).boxSizing).toBe('border-box');
+  });
+
+  it('runs the retained editor spinner with a rotation keyframe', () => {
+    const { getByTestId } = render(
+      <div className="stagecraft-editor">
+        <div data-testid="spinner" style={{ animation: 'stagecraft-spin 1s linear infinite' }} />
+      </div>,
+    );
+    const [animation] = getByTestId('spinner').getAnimations();
+    expect(animation?.animationName).toBe('stagecraft-spin');
+    expect(animation.playState).toBe('running');
+    expect(animation.effect.getKeyframes()).toContainEqual(expect.objectContaining({
+      transform: 'rotate(360deg)',
+    }));
+  });
+
   it('loads the slide content rules', () => {
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light">

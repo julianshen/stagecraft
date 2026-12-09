@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import postcss from 'postcss';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const readCss = rel => readFileSync(resolve(root, rel), 'utf8');
@@ -25,6 +26,10 @@ function extractBlocks(css) {
       j++;
     }
     const body = cleaned.slice(open + 1, j - 1).trim();
+    if (/^@(?:-webkit-)?keyframes\b/.test(selector)) {
+      i = j;
+      continue;
+    }
     if (selector.startsWith('@')) {
       blocks.push(...extractBlocks(body));
     } else {
@@ -51,6 +56,46 @@ function splitTopLevelCommas(selector) {
   return parts;
 }
 
+function startsWithBareControl(selector) {
+  if (/^(?:button|input|textarea|select)(?=$|[:\s>+~])/.test(selector)) return true;
+  const group = /^:(?:where|is)\(/.exec(selector);
+  if (!group) return false;
+  let depth = 1;
+  for (let end = group[0].length; end < selector.length; end++) {
+    if (selector[end] === '(') depth++;
+    if (selector[end] === ')') depth--;
+    if (depth === 0) {
+      if (/^[.#\[]/.test(selector.slice(end + 1))) return false;
+      return splitTopLevelCommas(selector.slice(group[0].length, end)).some(startsWithBareControl);
+    }
+  }
+  return false;
+}
+
+function expandedSelectors(rule) {
+  const selector = stripComments(rule.selector).replace(/\s+/g, ' ').trim();
+  const parts = splitTopLevelCommas(selector);
+  let parent = rule.parent;
+  while (parent && parent.type !== 'rule') parent = parent.parent;
+  if (!parent) return parts;
+  return expandedSelectors(parent).flatMap(prefix =>
+    parts.map(part => part.includes('&') ? part.replaceAll('&', prefix) : `${prefix} ${part}`),
+  );
+}
+
+function hasRetiredControlSelector(selector) {
+  const scoped = selector.split(/\.stagecraft-editor(?![\w-])/).slice(1);
+  return scoped.some(part => {
+    const descendant = /^(?:\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?)*(?:\s*>\s*|\s+)(.+)$/.exec(part);
+    if (!descendant) return false;
+    const subject = descendant[1].replace(/^(?:\*(?:\s*>\s*|\s+))+/, '');
+    if (/^\.input-group :is\(\s*(?:input\s*,\s*textarea|textarea\s*,\s*input)\s*\):focus-visible$/.test(subject)) {
+      return true;
+    }
+    return startsWithBareControl(subject);
+  });
+}
+
 function hasFocusVisibleOutline(blocks, token) {
   return blocks.some(({ selector, body }) => {
     if (!selector.includes(':focus-visible')) return false;
@@ -65,6 +110,10 @@ function hasFocusVisibleOutline(blocks, token) {
 describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selectors', () => {
   const mainCss = readCss('packages/react/src/styles/main.css');
   const mainBlocks = extractBlocks(mainCss);
+  const baseCss = readCss('packages/react/src/styles/editor-base.css');
+  const baseBlocks = extractBlocks(baseCss);
+  const entry = stripComments(readCss('packages/react/src/styles/index.css'));
+  const imports = [...entry.matchAll(/@import\s+(['"])([^'"]+)\1/g)].map(match => match[2]);
 
   it('ships the shared focus-visible ring and uses it for menu rows', () => {
     const uiCss = readCss('packages/react/src/styles/ui.css');
@@ -73,20 +122,37 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
   });
 
-  it('leaves the template category keyboard ring to its local utility', () => {
-    const editorFocus = mainBlocks.find(({ selector }) =>
-      selector.startsWith('.stagecraft-editor :is(') && selector.endsWith('):focus-visible'),
-    );
-    expect(editorFocus).toBeDefined();
-    expect(editorFocus.selector).not.toMatch(/[(,]\s*\.chip\s*[,)]/);
+  it('keeps retired control resets and focus rules out of the editor sheets', () => {
+    for (const sheet of imports.filter(path => path !== './ui.css')) {
+      const css = readCss(resolve(root, 'packages/react/src/styles', sheet));
+      const regressions = [];
+      postcss.parse(css).walkRules(rule => {
+        const selectors = expandedSelectors(rule);
+        if (selectors.some(hasRetiredControlSelector)) regressions.push(selectors.join(', '));
+      });
+      expect(regressions, sheet).toEqual([]);
+    }
   });
 
-  it('does not strip input/textarea outline unconditionally in main.css', () => {
-    const baseInputRule = mainBlocks.find(
-      b => b.selector.includes('.stagecraft-editor input') && b.selector.includes('.stagecraft-editor textarea') && !b.selector.includes(':focus'),
+  it('imports the retained base and limits it to sizing, selection and the spinner', () => {
+    expect(imports).toContain('./editor-base.css');
+    const rules = baseBlocks.flatMap(({ selector, body }) =>
+      splitTopLevelCommas(selector).map(part => [
+        part.replace(/\s+/g, ' '),
+        body.replace(/\s+/g, ' ').replace(/\s*([:;])\s*/g, '$1'),
+      ]),
     );
-    expect(baseInputRule).toBeTruthy();
-    expect(baseInputRule.body).not.toMatch(/outline\s*:\s*(0|none)\b/i);
+    expect(rules.sort()).toEqual([
+      ['.stagecraft-editor *', 'box-sizing:border-box;'],
+      ['.stagecraft-editor *::after', 'box-sizing:border-box;'],
+      ['.stagecraft-editor *::before', 'box-sizing:border-box;'],
+      ['.stagecraft-editor ::selection', 'background:var(--accent-wash);'],
+    ]);
+    const uncommentedBase = stripComments(baseCss);
+    const atRules = [];
+    postcss.parse(uncommentedBase).walkAtRules(rule => { atRules.push([rule.name, rule.params]); });
+    expect(atRules).toEqual([['keyframes', 'stagecraft-spin']]);
+    expect(uncommentedBase).toMatch(/@keyframes\s+stagecraft-spin\s*\{/);
   });
 
   it('supports ancestor [data-theme="dark"] and [data-density] selectors only when the editor has no own attribute', () => {

@@ -19,5 +19,5 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup({ className, si
 
 export const ToggleGroupItem = React.forwardRef(function ToggleGroupItem({ className, size, ...props }, ref) {
   const groupSize = useContext(ToggleGroupSizeContext);
-  return <ToggleGroupPrimitive.Item ref={ref} className={cn(toggleVariants({ size: size ?? groupSize }), className)} {...props} />;
+  return <ToggleGroupPrimitive.Item ref={ref} className={cn(!props.asChild && 'editor-button-reset', toggleVariants({ size: size ?? groupSize }), className)} {...props} />;
 });

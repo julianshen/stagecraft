@@ -4,11 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
 import TemplatePicker from '../apps/playground/src/components/modals/TemplatePicker.jsx';
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss]) {
+  for (const text of [uiCss, editorChromeCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);

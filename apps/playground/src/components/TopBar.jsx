@@ -93,7 +93,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               aria-label="Search decks and slides"
               value={searchQuery ?? ''}
               onChange={(e) => onSearchChange?.(e.target.value)}
-              className="control-reset h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
+              className="h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
             />
             <Kbd className="mr-1.5">{searchKeys}</Kbd>
           </div>

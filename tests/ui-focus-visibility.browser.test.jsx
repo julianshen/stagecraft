@@ -9,7 +9,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import uiCss from '../packages/react/src/styles/ui.css?raw';
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -23,7 +23,7 @@ import { CommandPalette } from '../packages/react/src/components/ui/CommandPalet
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 
 beforeAll(() => {
-  for (const text of [uiCss, mainCss, slidesCss]) {
+  for (const text of [uiCss, editorChromeCss, slidesCss]) {
     const style = document.createElement('style');
     style.textContent = text;
     document.head.append(style);
@@ -82,9 +82,7 @@ describe('input groups', () => {
   });
 });
 
-// The MAJOR from the spec re-audit: legacy `.btn`/`.iconbtn` call sites were dropped from main.css's focus list
-// when the toolbar moved to the shadcn primitives, so the Shapes trigger and Settings' own buttons fell back to
-// the browser's 1px auto ring. These mount the REAL surfaces instead of a primitive in isolation.
+// The mounted toolbar and Settings controls supply their own accent rings.
 describe('real call sites', () => {
   it('rings the toolbar and its Shapes trigger', async () => {
     mount(<StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: '100%' }} />);

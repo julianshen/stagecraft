@@ -1,6 +1,7 @@
 /* The library stylesheet a consumer imports (`@stagecraft/react/styles.css`).
  *
  * `ui.css` is generated (Tailwind utilities + our token aliases, scoped to the editor roots);
+ * `editor-base.css` retains the editor's sizing, selection and spinner rules;
  * `main.css` is the legacy design system, still authoritative for the surfaces that have not been migrated;
  * `slides.css` carries slide content and presenter mode (moved out of `main.css` in PR-8); the two
  * `presentation-*` sheets style the source workspace's editor. ui.css comes first so that, while both exist,
@@ -8,6 +9,7 @@
  * the main.css blocks they replace.
  */
 @import './ui.css';
+@import './editor-base.css';
 @import './main.css';
 @import './slides.css';
 @import './presentation-scope.css';

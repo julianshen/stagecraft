@@ -11,15 +11,15 @@
 // relative order `styles/index.css` imports them in; the slide/presenter sheet is not part of the question) and
 // asserts *computed styles*, not that selectors exist.
 import { fireEvent, render } from '@testing-library/react';
-import { beforeAll, expect, it } from 'vitest';
-import { nativeControlStyles, renderChrome, selector, tokenColor, withLegacyModes } from './helpers/chromeCss.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { nativeControlStyles, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin } from '@stagecraft/core/document';
 import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
 import presentationScopeCss from '../packages/react/src/styles/presentation-scope.css?raw';
-import mainCss from '../packages/react/src/styles/main.css?raw';
+import { editorChromeCss } from './helpers/editorChromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import uiCss from '../packages/react/src/styles/ui.css?raw';
 
@@ -31,11 +31,10 @@ function appendSheet(css) {
 }
 
 let utilitySheet;
-let legacySheet;
 beforeAll(() => {
   // Same order as packages/react/src/styles/index.css.
   utilitySheet = appendSheet(uiCss).sheet;
-  legacySheet = appendSheet(mainCss);
+  appendSheet(editorChromeCss);
   appendSheet(slidesCss);
   appendSheet(presentationScopeCss);
 });
@@ -54,13 +53,16 @@ const canvas = () => {
   return container;
 };
 
-withLegacyModes(() => legacySheet, () => {
-  it('paints a background utility over main.css\'s button reset', () => {
-    const button = canvas().querySelector('[data-testid="bare-button"]');
-    // main.css has `.stagecraft-editor button { background: none; color: inherit }` — unlayered. If the
-    // Tailwind utilities stayed layered, this computed value would be `rgba(0, 0, 0, 0)`.
-    expect(styleOf(button).backgroundColor).toBe('oklch(0.62 0.17 265)');
-    expect(styleOf(button).color).toBe('oklch(0.96 0.02 265)');
+describe('Scoped UI cascade', () => {
+  it('paints a background utility over a later unlayered button reset', () => {
+    const later = appendSheet('.stagecraft-editor button { background: none; color: inherit; }');
+    try {
+      const button = canvas().querySelector('[data-testid="bare-button"]');
+      expect(styleOf(button).backgroundColor).toBe('oklch(0.62 0.17 265)');
+      expect(styleOf(button).color).toBe('oklch(0.96 0.02 265)');
+    } finally {
+      later.remove();
+    }
   });
 
   it('paints a border utility (the scoped preflight stand-in supplies the style)', () => {
@@ -90,7 +92,7 @@ withLegacyModes(() => legacySheet, () => {
 
   it.each(['before', 'after'])('lets ordinary utilities win with the control reset emitted %s', order => {
     const rules = [...utilitySheet.cssRules];
-    const originals = rules.flatMap((rule, index) => selector(rule).includes('.control-reset')
+    const originals = rules.flatMap((rule, index) => rule.selectorText?.includes('.control-reset')
       ? [{ index, cssText: rule.cssText }] : []);
     expect(originals).toHaveLength(1);
     const [{ index, cssText }] = originals;
@@ -132,7 +134,7 @@ withLegacyModes(() => legacySheet, () => {
   });
 
   it('preserves a higher-specificity author rule in both roots', () => {
-    // This selector outranks the legacy element resets and the low-specificity reset.
+    // This selector outranks the low-specificity reset.
     // Emit it first so an accidentally unwrapped .control-reset wins and fails the test.
     const author = document.createElement('style');
     author.textContent = 'section .embedding-host :is(button, input, textarea, select) { background-color: rgb(12, 34, 56); border-width: 2px; border-style: solid; }';

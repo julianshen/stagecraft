@@ -214,6 +214,7 @@ once, in that fallback, and the dark presentation block overrides only the colou
 > **literal** (`--sc-scrim`), as a literal value reading no Stagecraft token. The sheet may not declare an alias
 > this table does not list, and a row may not name a token the declaration does not read. Both files are
 > hand-authored — change the table first, then the sheet, and the test will tell you if they disagree.
+> `editor-base.css` supplies scoped box-sizing, selection and the spinner animation.
 > `main.css` holds the raw tokens (`--bg`, `--ink`, `--accent*`, the density scales) and the legacy chrome that
 > still reads them; `slides.css` holds the slide-content and presenter rules `main.css` used to carry.
 

@@ -112,41 +112,6 @@
   --pane-pad: 12px 14px;
 }
 
-/* ============================================================
-   base (scoped to .stagecraft-editor)
-   ============================================================ */
-
-.stagecraft-editor *,
-.stagecraft-editor *::before,
-.stagecraft-editor *::after { box-sizing: border-box; }
-.stagecraft-editor button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.stagecraft-editor input,
-.stagecraft-editor textarea { font: inherit; color: inherit; background: none; border: 0; }
-.stagecraft-editor input:focus:not(:focus-visible),
-.stagecraft-editor textarea:focus:not(:focus-visible) { outline: none; }
-.stagecraft-editor :is(
-  .inspector-tabs button,
-  .sorter-card,
-  /* The legacy button pair was dropped from this list when the toolbar moved to the shadcn primitives, which
-     left every survivor — the Shapes trigger, Settings' Test connection, the key-reveal — on the browser's
-     1px auto ring. Restored here; the migrated surfaces carry `focus-ring` instead. */
-  .btn,
-  .iconbtn,
-  input,
-  textarea,
-  select
-):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.stagecraft-editor ::selection { background: var(--accent-wash); }
-@keyframes stagecraft-spin { to { transform: rotate(360deg); } }
-
-/* table size picker */
-
-/* Counterpart to the global :is(..., input, textarea):focus-visible rule (0,3,1); C6 deletes both together. */
-.stagecraft-editor .input-group :is(input, textarea):focus-visible { outline: none; }
-
 /* Konva opt-in canvas view */
 .stagecraft-konva-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .stagecraft-konva-object-list { display: flex; flex-wrap: wrap; gap: 4px; }
