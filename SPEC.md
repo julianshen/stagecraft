@@ -82,7 +82,7 @@ packages/
       ui/Primitives.jsx         — Avatar, Button, IconButton, FieldRow, InputGroup, Select, Seg,
                                   ScaledSlide, Menu
       slides/SlideRenderer.jsx  — Slide (12 layouts + blank), SlideChrome, charts, roadmap graphic
-      editor/Editor.jsx         — stateful deck wrapper; mutations; server sync
+      editor/Editor.jsx         — deck mutations and slide/element selection over a controlled deck
       editor/SlideEditor.jsx    — toolbar, thumbs, canvas, inspector, menus, AI drawer
     konva/                      — opt-in Konva canvas surface & rulers
   renderer/src/                 — canonical scene builder and text/canvas renderer
@@ -101,9 +101,10 @@ apps/playground/
       views/PresenterView.jsx   — presenter mode
       views/SettingsView.jsx    — General, Appearance, AI, Export, Shortcuts
       views/SourceWorkspace.jsx — native PPTX/ODP source workspace
-      modals/ExportModal.jsx    — export format chooser → PPTX
+      modals/ExportModal.jsx    — export format chooser → PPTX / PDF (Keynote, PNG, MP4, Link marked Soon)
       modals/TemplatePicker.jsx — template gallery
       TweaksPanel.jsx           — postMessage-activated quick theming
+    hooks/useDeckSync.js        — two-way sync between deck state and the in-memory MCP server
     lib/llmClient.js            — callLLM, generateSlide, rewriteText, suggestImprovements
 ```
 
