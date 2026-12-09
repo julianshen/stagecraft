@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
+import { splitSelectors } from '../../../../scripts/ui-css-scope.mjs';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const readCss = rel => readFileSync(resolve(root, rel), 'utf8');
@@ -40,24 +41,35 @@ function extractBlocks(css) {
   return blocks;
 }
 
-function splitTopLevelCommas(selector) {
-  const parts = [];
+const EDITOR_ROOT = /\.stagecraft-editor(?![\w-])/;
+
+function closingParen(selector, open) {
   let depth = 0;
-  let start = 0;
-  for (let i = 0; i < selector.length; i++) {
-    if (selector[i] === '(') depth++;
-    else if (selector[i] === ')') depth = Math.max(0, depth - 1);
-    else if (selector[i] === ',' && depth === 0) {
-      parts.push(selector.slice(start, i).trim());
-      start = i + 1;
-    }
+  for (let i = open; i < selector.length; i++) {
+    if (selector[i] === '\\') i++;
+    else if (selector[i] === '(') depth++;
+    else if (selector[i] === ')' && --depth === 0) return i;
   }
-  parts.push(selector.slice(start).trim());
-  return parts;
+  return -1;
+}
+
+// `:where(a, b) x` matches what `a x` and `b x` match, so a group holding the editor root is spread out.
+function withRootGroupsSpread(selector) {
+  for (const match of selector.matchAll(/:(?:where|is)\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const close = closingParen(selector, open);
+    if (close < 0) break;
+    const inner = selector.slice(open + 1, close);
+    if (!EDITOR_ROOT.test(inner)) continue;
+    const before = selector.slice(0, match.index);
+    const after = selector.slice(close + 1);
+    return splitSelectors(inner).flatMap(arg => withRootGroupsSpread(before + arg + after));
+  }
+  return [selector];
 }
 
 function startsWithBareControl(selector) {
-  if (/^(?:button|input|textarea|select)(?=$|[:\s>+~])/.test(selector)) return true;
+  if (/^(?:button|input|textarea|select)(?=$|[:\[\s>+~])/.test(selector)) return true;
   const group = /^:(?:where|is)\(/.exec(selector);
   if (!group) return false;
   let depth = 1;
@@ -65,8 +77,8 @@ function startsWithBareControl(selector) {
     if (selector[end] === '(') depth++;
     if (selector[end] === ')') depth--;
     if (depth === 0) {
-      if (/^[.#\[]/.test(selector.slice(end + 1))) return false;
-      return splitTopLevelCommas(selector.slice(group[0].length, end)).some(startsWithBareControl);
+      if (/^[.#]/.test(selector.slice(end + 1))) return false;
+      return splitSelectors(selector.slice(group[0].length, end)).some(startsWithBareControl);
     }
   }
   return false;
@@ -74,9 +86,17 @@ function startsWithBareControl(selector) {
 
 function expandedSelectors(rule) {
   const selector = stripComments(rule.selector).replace(/\s+/g, ' ').trim();
-  const parts = splitTopLevelCommas(selector);
+  const parts = splitSelectors(selector);
   let parent = rule.parent;
-  while (parent && parent.type !== 'rule') parent = parent.parent;
+  while (parent && parent.type !== 'rule') {
+    if (parent.type === 'atrule' && parent.name === 'scope' && parent.params.startsWith('(')) {
+      // A rule inside `@scope (roots)` matches each root's descendants, like `root rule`.
+      const roots = splitSelectors(parent.params.slice(1, closingParen(parent.params, 0)));
+      return roots.flatMap(scopeRoot => parts.map(part =>
+        /:scope|&/.test(part) ? part.replace(/:scope|&/g, scopeRoot) : `${scopeRoot} ${part}`));
+    }
+    parent = parent.parent;
+  }
   if (!parent) return parts;
   return expandedSelectors(parent).flatMap(prefix =>
     parts.map(part => part.includes('&') ? part.replaceAll('&', prefix) : `${prefix} ${part}`),
@@ -84,9 +104,10 @@ function expandedSelectors(rule) {
 }
 
 function hasRetiredControlSelector(selector) {
-  const scoped = selector.split(/\.stagecraft-editor(?![\w-])/).slice(1);
+  const scoped = withRootGroupsSpread(selector).flatMap(spread => spread.split(EDITOR_ROOT).slice(1));
   return scoped.some(part => {
-    const descendant = /^(?:\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?)*(?:\s*>\s*|\s+)(.+)$/.exec(part);
+    // What may follow the root in its own compound: classes, ids, attributes and pseudo-classes.
+    const descendant = /^(?:[.#][\w-]+|\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?)*(?:\s*>\s*|\s+)(.+)$/.exec(part);
     if (!descendant) return false;
     const subject = descendant[1].replace(/^(?:\*(?:\s*>\s*|\s+))+/, '');
     if (/^\.input-group :is\(\s*(?:input\s*,\s*textarea|textarea\s*,\s*input)\s*\):focus-visible$/.test(subject)) {
@@ -99,7 +120,7 @@ function hasRetiredControlSelector(selector) {
 function hasFocusVisibleOutline(blocks, token) {
   return blocks.some(({ selector, body }) => {
     if (!selector.includes(':focus-visible')) return false;
-    const matchesSelector = splitTopLevelCommas(selector).some(
+    const matchesSelector = splitSelectors(selector).some(
       part => part.includes(':focus-visible') && part.includes(token),
     );
     if (!matchesSelector) return false;
@@ -109,6 +130,7 @@ function hasFocusVisibleOutline(blocks, token) {
 
 describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selectors', () => {
   const mainCss = readCss('packages/react/src/styles/main.css');
+  const uiRoot = postcss.parse(readCss('packages/react/src/styles/ui.css'));
   const mainBlocks = extractBlocks(mainCss);
   const baseCss = readCss('packages/react/src/styles/editor-base.css');
   const baseBlocks = extractBlocks(baseCss);
@@ -122,8 +144,46 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
   });
 
+  it.each([
+    ['.stagecraft-editor button', true],
+    ['.stagecraft-editor > input:focus-visible', true],
+    ['.stagecraft-editor :is(.btn, input, select):focus-visible', true],
+    [':where(.stagecraft-editor) button', true],
+    [':where(.stagecraft-editor, .stagecraft-presentation) button', true],
+    [':is(.stagecraft-presentation, .stagecraft-editor) > select', true],
+    ['.stagecraft-editor :is(input)[type="text"]', true],
+    ['.stagecraft-editor.dark button', true],
+    ['.stagecraft-editor#app[data-theme="dark"]:not([data-density]) textarea', true],
+    ['.stagecraft-editor input[type="text"]', true],
+    ['.stagecraft-editor .input-group :is(input, textarea):focus-visible', true],
+    ['.stagecraft-editor .toolbar button', false],
+    ['.stagecraft-editor .palette-search > input:focus-visible', false],
+    ['.stagecraft-editor button.select', false],
+    ['.stagecraft-editor-wrap button', false],
+    ['.host button', false],
+    [':not(.stagecraft-editor) button', false],
+    ['.stagecraft-editor .transition-\\[color\\,box-shadow\\] button', false],
+  ])('classifies %s as a retired element-wide control rule: %s', (selector, retired) => {
+    expect(hasRetiredControlSelector(selector)).toBe(retired);
+  });
+
+  it.each([
+    ['@scope (.stagecraft-editor) { button { padding: 0 } }', ['.stagecraft-editor button']],
+    ['@scope (.stagecraft-editor) to (.slide) { :scope > input { border: 0 } }', ['.stagecraft-editor > input']],
+    ['@media (hover: hover) { .stagecraft-editor { & select { color: red } } }', ['.stagecraft-editor select']],
+    ['@scope (.stagecraft-editor, .stagecraft-presentation) { button { padding: 0 } }', ['.stagecraft-editor button', '.stagecraft-presentation button']],
+    ['@scope (:where(.stagecraft-editor)) { & > button { padding: 0 } }', [':where(.stagecraft-editor) > button']],
+  ])('expands %s to the selectors it matches', (css, expected) => {
+    const selectors = [];
+    postcss.parse(css).walkRules(rule => {
+      if (rule.nodes.some(node => node.type === 'decl')) selectors.push(...expandedSelectors(rule));
+    });
+    expect(selectors).toEqual(expected);
+    expect(selectors.some(hasRetiredControlSelector)).toBe(true);
+  });
+
   it('keeps retired control resets and focus rules out of the editor sheets', () => {
-    for (const sheet of imports.filter(path => path !== './ui.css')) {
+    for (const sheet of imports) {
       const css = readCss(resolve(root, 'packages/react/src/styles', sheet));
       const regressions = [];
       postcss.parse(css).walkRules(rule => {
@@ -134,10 +194,48 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
   });
 
+  it('leaves native appearance to the browser except on the custom-painted controls', () => {
+    const declarations = [];
+    for (const sheet of imports) {
+      postcss.parse(readCss(resolve(root, 'packages/react/src/styles', sheet))).walkDecls(/^(?:-webkit-|-moz-)?appearance$/, decl => {
+        const [target] = splitSelectors(decl.parent.selector).map(part => part.replace(/^\.stagecraft-editor\s+/, ''));
+        declarations.push(`${target} { ${decl.prop}: ${decl.value} }`);
+      });
+    }
+    // The only appearance utilities are the ones Settings uses for its custom slider and selects.
+    const settingsUtilities = readCss('apps/playground/src/components/views/SettingsView.jsx')
+      .match(/\[?-?[\w-]*appearance[\w:-]*\]?/g)
+      .filter(token => /[-[]/.test(token))
+      .map(token => {
+        const declaration = token.startsWith('[') ? token.slice(1, -1).replace(':', ': ') : token.replace(/-(?=[^-]*$)/, ': ');
+        return `.${token.replace(/[[\]:]/g, '\\$&')} { ${declaration} }`;
+      });
+    expect(new Set(settingsUtilities).size).toBe(2);
+    expect(declarations.sort()).toEqual([
+      ...new Set(settingsUtilities),
+      '.range-thumb::-webkit-slider-thumb { -webkit-appearance: none }',
+      '.range-thumb::-webkit-slider-thumb { appearance: none }',
+      '.select-field-control { -webkit-appearance: none }',
+      '.select-field-control { appearance: none }',
+      '.stagecraft-presentation-inline-editor { appearance: none }',
+    ].sort());
+  });
+
+  it('suppresses the palette input outline for any focused child input', () => {
+    const nested = [];
+    uiRoot.walkRules(rule => {
+      if (rule.parent.type === 'rule' && rule.parent.selector.includes('.palette-search')) {
+        nested.push([rule.selector, rule.nodes.map(String).join('; ')]);
+      }
+    });
+    expect(nested).toContainEqual(['& > input:focus-visible', 'outline-style: none']);
+    expect(nested.filter(([selector]) => selector.includes('[role='))).toEqual([]);
+  });
+
   it('imports the retained base and limits it to sizing, selection and the spinner', () => {
     expect(imports).toContain('./editor-base.css');
     const rules = baseBlocks.flatMap(({ selector, body }) =>
-      splitTopLevelCommas(selector).map(part => [
+      splitSelectors(selector).map(part => [
         part.replace(/\s+/g, ' '),
         body.replace(/\s+/g, ' ').replace(/\s*([:;])\s*/g, '$1'),
       ]),

@@ -11,7 +11,7 @@ import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
 // Line-spacing presets for the dropdown (the field itself is a continuous
 // multiplier — the gate accepts any positive, a non-preset value is shown too).
 const LINE_SPACINGS = Object.freeze([1, 1.15, 1.2, 1.5, 2, 2.5, 3]);
-const NATIVE_FIELD = 'control-reset [appearance:auto] focus-ring';
+const NATIVE_FIELD = 'control-reset focus-ring';
 const FONT_FAMILIES = Object.freeze(['Inter', 'Georgia', 'JetBrains Mono', 'Courier New', 'Arial', 'Calibri']);
 // PowerPoint's picture fit names for the model's IMAGE_FITS (elements.js).
 const IMAGE_FIT_OPTIONS = Object.freeze([
