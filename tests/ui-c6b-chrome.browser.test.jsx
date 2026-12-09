@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createDocument } from '@stagecraft/core/document';
 import { createEditor } from '@stagecraft/core/editor';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
+import '../packages/react/test/presentationSheets.js';
 import DefaultAIDrawer from '../apps/playground/src/components/editor/drawers/DefaultAIDrawer.jsx';
 import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
@@ -181,12 +182,13 @@ describe('C6b chrome', () => {
       </EditorProvider>,
       { style: { fontFamily: 'Georgia, serif' } },
     );
-    const escapeBtn = await waitFor(() => {
+    const escapeBtn = await vi.waitFor(() => {
       const el = container.querySelector('.stagecraft-konva-escape');
       expect(el).toBeTruthy();
       return el;
     });
     const presentationFont = getComputedStyle(escapeBtn.closest('.stagecraft-presentation')).fontFamily;
+    expect(presentationFont).toContain('Inter');
     expect(getComputedStyle(escapeBtn).fontFamily).toBe(presentationFont);
   });
 });
