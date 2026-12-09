@@ -7,8 +7,9 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { userEvent as browserUserEvent } from 'vitest/browser';
 
-import { injectChromeSheets } from './helpers/chromeCss.js';
+import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -20,6 +21,8 @@ import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
+import PresenterControls from '../apps/playground/src/components/presenter/PresenterControls.jsx';
+import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanupIfMounted);
@@ -148,5 +151,40 @@ describe('rings against clipping edges', () => {
     expect(getComputedStyle(row).outlineStyle).toBe('solid');
     expect(getComputedStyle(input).outlineStyle).toBe('none');
     expect(getComputedStyle(input).borderTopWidth).toBe('0px');
+  });
+});
+
+describe('D1: presenter bar and table-size picker focus rings', () => {
+  it.each(['light', 'dark'])('paints a 2px accent :focus-visible ring on PresenterControls buttons in %s and none on click', async theme => {
+    await parkPointer();
+    utils = render(
+      <div className="stagecraft-editor" data-theme={theme} data-density="default">
+        <PresenterControls idx={0} total={3} elapsed={12} onResetClock={() => {}} laser={false} setLaser={() => {}} blackout={false} setBlackout={() => {}} onPrev={() => {}} onNext={() => {}} onExit={() => {}} />
+      </div>,
+    );
+    const prevBtn = screen.getByRole('button', { name: 'Prev' });
+    await browserUserEvent.click(prevBtn);
+    expect(ringOf(prevBtn).style).toBe('none');
+
+    await browserUserEvent.tab();
+    const focused = document.activeElement;
+    expect(focused.tagName).toBe('BUTTON');
+    const ring = ringOf(focused);
+    console.log(`D1_PRESENTER_RING_${theme}=${ring.color}`);
+    expect(ring).toMatchObject({ style: 'solid', width: 2 });
+    expect(ring.color).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('paints a 2px accent :focus-visible ring on TableSizePicker cells on keyboard navigation', async () => {
+    const user = userEvent.setup();
+    mount(<TableSizePicker onPick={() => {}} />);
+    const trigger = screen.getByRole('button', { name: 'Add table' });
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowRight}');
+    const cell = document.activeElement;
+    expect(cell.getAttribute('role')).toBe('gridcell');
+    expect(ringOf(cell)).toMatchObject({ style: 'solid', width: 2 });
   });
 });
