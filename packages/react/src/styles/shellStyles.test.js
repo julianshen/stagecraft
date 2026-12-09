@@ -57,7 +57,7 @@ function splitTopLevelCommas(selector) {
 }
 
 function startsWithBareControl(selector) {
-  if (/^(?:button|input|textarea|select)(?=$|[:\s>+~])/.test(selector)) return true;
+  if (/^(?:button|input|textarea|select)(?=$|[:\[\s>+~])/.test(selector)) return true;
   const group = /^:(?:where|is)\(/.exec(selector);
   if (!group) return false;
   let depth = 1;
@@ -76,7 +76,13 @@ function expandedSelectors(rule) {
   const selector = stripComments(rule.selector).replace(/\s+/g, ' ').trim();
   const parts = splitTopLevelCommas(selector);
   let parent = rule.parent;
-  while (parent && parent.type !== 'rule') parent = parent.parent;
+  let scope = null;
+  while (parent && parent.type !== 'rule') {
+    if (parent.type === 'atrule' && parent.name === 'scope') scope ??= /^\(([^()]+)\)/.exec(parent.params)?.[1].trim();
+    parent = parent.parent;
+  }
+  // A rule inside `@scope (root)` matches the root's descendants, like `root rule`.
+  if (scope) return parts.map(part => part.includes(':scope') ? part.replaceAll(':scope', scope) : `${scope} ${part}`);
   if (!parent) return parts;
   return expandedSelectors(parent).flatMap(prefix =>
     parts.map(part => part.includes('&') ? part.replaceAll('&', prefix) : `${prefix} ${part}`),
@@ -86,7 +92,9 @@ function expandedSelectors(rule) {
 function hasRetiredControlSelector(selector) {
   const scoped = selector.split(/\.stagecraft-editor(?![\w-])/).slice(1);
   return scoped.some(part => {
-    const descendant = /^(?:\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?)*(?:\s*>\s*|\s+)(.+)$/.exec(part);
+    // What may follow the root in its own compound: classes, ids, attributes, pseudo-classes, and the
+    // closing bracket of a :where()/:is() wrapped around the root.
+    const descendant = /^(?:[.#][\w-]+|\[[^\]]+\]|:[\w-]+(?:\([^()]*\))?|\))*(?:\s*>\s*|\s+)(.+)$/.exec(part);
     if (!descendant) return false;
     const subject = descendant[1].replace(/^(?:\*(?:\s*>\s*|\s+))+/, '');
     if (/^\.input-group :is\(\s*(?:input\s*,\s*textarea|textarea\s*,\s*input)\s*\):focus-visible$/.test(subject)) {
@@ -122,8 +130,39 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     expect(readFileSync('packages/react/src/ui/menu-parts.jsx', 'utf8')).toContain('focus-ring');
   });
 
+  it.each([
+    ['.stagecraft-editor button', true],
+    ['.stagecraft-editor > input:focus-visible', true],
+    ['.stagecraft-editor :is(.btn, input, select):focus-visible', true],
+    [':where(.stagecraft-editor) button', true],
+    ['.stagecraft-editor.dark button', true],
+    ['.stagecraft-editor#app[data-theme="dark"]:not([data-density]) textarea', true],
+    ['.stagecraft-editor input[type="text"]', true],
+    ['.stagecraft-editor .input-group :is(input, textarea):focus-visible', true],
+    ['.stagecraft-editor .toolbar button', false],
+    ['.stagecraft-editor .palette-search > input:focus-visible', false],
+    ['.stagecraft-editor button.select', false],
+    ['.stagecraft-editor-wrap button', false],
+    ['.host button', false],
+  ])('classifies %s as a retired element-wide control rule: %s', (selector, retired) => {
+    expect(hasRetiredControlSelector(selector)).toBe(retired);
+  });
+
+  it.each([
+    ['@scope (.stagecraft-editor) { button { padding: 0 } }', ['.stagecraft-editor button']],
+    ['@scope (.stagecraft-editor) to (.slide) { :scope > input { border: 0 } }', ['.stagecraft-editor > input']],
+    ['@media (hover: hover) { .stagecraft-editor { & select { color: red } } }', ['.stagecraft-editor select']],
+  ])('expands %s to the selectors it matches', (css, expected) => {
+    const selectors = [];
+    postcss.parse(css).walkRules(rule => {
+      if (rule.nodes.some(node => node.type === 'decl')) selectors.push(...expandedSelectors(rule));
+    });
+    expect(selectors).toEqual(expected);
+    expect(selectors.every(hasRetiredControlSelector)).toBe(true);
+  });
+
   it('keeps retired control resets and focus rules out of the editor sheets', () => {
-    for (const sheet of imports.filter(path => path !== './ui.css')) {
+    for (const sheet of imports) {
       const css = readCss(resolve(root, 'packages/react/src/styles', sheet));
       const regressions = [];
       postcss.parse(css).walkRules(rule => {
