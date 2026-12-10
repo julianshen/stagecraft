@@ -5,6 +5,8 @@ export const EDITOR_FONT = Symbol('editor font');
 export const MONO_FONT = Symbol('editor mono font');
 const ACCENT = 'oklch(0.62 0.17 265)';
 const ring = offset => ({ style: 'solid', width: '2px', offset: `${offset}px`, color: ACCENT });
+// Input boundaries (input-group, seg, cell-input, inspector-textarea, Input) read --sc-input; hairlines read --sc-border.
+const INPUT_BORDER = { light: 'oklch(0.82 0.008 85)', dark: 'oklch(0.38 0.018 260)' };
 const BORDER_1PX = {
   borderTopWidth: '1px', borderRightWidth: '1px', borderBottomWidth: '1px', borderLeftWidth: '1px',
 };
@@ -52,10 +54,10 @@ export const styleRecipes = [
   { fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
   { ...BORDER_1PX, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "13px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "0px" },
   { fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: NATIVE, paddingInline: NATIVE },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "4px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "6px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: INPUT_BORDER, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "4px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: INPUT_BORDER, borderTopStyle: "solid", fontFamily: MONO_FONT, fontSize: "12px", cursor: NATIVE, paddingBlock: "0px", paddingInline: "6px" },
   { appearance: "none", fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "solid", fontSize: "12px", cursor: NATIVE, paddingBlock: "6px", paddingInline: "6px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: INPUT_BORDER, borderTopStyle: "solid", fontSize: "12px", cursor: NATIVE, paddingBlock: "6px", paddingInline: "6px" },
   { backgroundColor: { light: "oklch(1 0 0)", dark: "oklch(0.22 0.012 260)" }, fontSize: "12px", paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "12px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, paddingBlock: "0px", paddingInline: "0px" },
   { ...BORDER_1PX, backgroundColor: { light: "oklch(0.945 0.006 85)", dark: "oklch(0.235 0.012 260)" }, borderTopColor: "rgba(0, 0, 0, 0)", borderTopStyle: "solid", fontSize: "12px", fontWeight: "500", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(-2), paddingBlock: "0px", paddingInline: "6px" },
