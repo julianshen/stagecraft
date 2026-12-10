@@ -46,7 +46,7 @@ export default function ChartDataEditor({ slide, onApply }) {
       </FieldRow>
       <h4>Chart data</h4>
       <div style={{ display: 'grid', gridTemplateColumns: `1.4fr repeat(${shown.length}, 1fr) 20px`, gap: 4, alignItems: 'center' }}>
-        <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>CATEGORY</span>
+        <span style={{ fontSize: 10, color: 'var(--ink-2)' }}>CATEGORY</span>
         {shown.map((s, si) => (
           <input key={`h${si}`} className={cellInputClass} value={s.name ?? ''} title="Series name"
             onChange={(e) => setName(si, e.target.value)} />

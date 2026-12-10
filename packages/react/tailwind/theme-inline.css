@@ -53,7 +53,7 @@
 
 /* Chrome motion, one definition. It lives here because both passes import this file: a utility defined in
  * ui.css alone is never generated for the playground (pass B).
- * The legacy chrome moved on `.12s ease`; Tailwind's default is 150ms on its own curve, so a port that wrote
+ * The chrome before the Tailwind port moved on `.12s ease`; Tailwind's default is 150ms on its own curve, so a port that wrote
  * `transition-colors` drifted silently. A lift written with `-translate-y-*` moves the `translate` property,
  * which a `transform: none` guard does not reset (C1's first reduced-motion guard was a no-op), so `hover-lift`
  * owns the lift and its guard on the same property. */
@@ -178,7 +178,7 @@
 @utility seg {
   display: flex;
   background-color: var(--sc-background);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-input);
   border-radius: var(--sc-radius);
   padding: 1px;
   height: var(--sc-control-h);
@@ -206,7 +206,7 @@
   height: var(--sc-control-h);
   border-radius: var(--sc-radius);
   background-color: var(--sc-background);
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-input);
   padding: 0 6px;
   gap: 4px;
   &:focus-within {
@@ -216,7 +216,7 @@
     outline-offset: 1px;
   }
   & .ico {
-    color: var(--ink-4);
+    color: var(--ink-2);
     font-size: 11px;
     font-family: var(--sc-font-mono);
   }
@@ -232,7 +232,7 @@
     outline-style: none;
   }
   & .unit {
-    color: var(--ink-4);
+    color: var(--ink-2);
     font-family: var(--sc-font-mono);
     font-size: 10.5px;
   }
@@ -261,7 +261,7 @@
   height: var(--ctrl-h-sm);
   font-size: 11px;
   padding: 0 6px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-input);
   border-radius: var(--sc-radius-sm);
   background-color: var(--sc-background);
   color: var(--sc-foreground);
@@ -276,7 +276,7 @@
   resize: vertical;
   font-size: 12px;
   padding: 6px;
-  border: 1px solid var(--sc-border);
+  border: 1px solid var(--sc-input);
   border-radius: var(--sc-radius);
   background-color: var(--sc-background);
   color: var(--sc-foreground);

@@ -73,7 +73,7 @@
   --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.18), 0 2px 0 oklch(0 0 0 / 0.04));
 
   /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
-     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
+     UI layer and main.css's density scales can never disagree about it. The fallback keeps a consumer that
      imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
      token layer in main.css, via styles.css). */
   --sc-control-h: var(--ctrl-h, 26px);
@@ -545,7 +545,7 @@
     height: var(--sc-control-h);
     border-radius: var(--sc-radius);
     background-color: var(--sc-background);
-    border: 1px solid var(--sc-border);
+    border: 1px solid var(--sc-input);
     padding: 0 6px;
     gap: 4px;
     &:focus-within {
@@ -555,7 +555,7 @@
       outline-offset: 1px;
     }
     & .ico {
-      color: var(--ink-4);
+      color: var(--ink-2);
       font-size: 11px;
       font-family: var(--sc-font-mono);
     }
@@ -571,7 +571,7 @@
       outline-style: none;
     }
     & .unit {
-      color: var(--ink-4);
+      color: var(--ink-2);
       font-family: var(--sc-font-mono);
       font-size: 10.5px;
     }
@@ -731,7 +731,7 @@
 .stagecraft-editor .seg, .stagecraft-presentation .seg {
     display: flex;
     background-color: var(--sc-background);
-    border: 1px solid var(--sc-border);
+    border: 1px solid var(--sc-input);
     border-radius: var(--sc-radius);
     padding: 1px;
     height: var(--sc-control-h);
@@ -860,7 +860,7 @@
     height: var(--ctrl-h-sm);
     font-size: 11px;
     padding: 0 6px;
-    border: 1px solid var(--sc-border);
+    border: 1px solid var(--sc-input);
     border-radius: var(--sc-radius-sm);
     background-color: var(--sc-background);
     color: var(--sc-foreground);
@@ -982,7 +982,7 @@
     resize: vertical;
     font-size: 12px;
     padding: 6px;
-    border: 1px solid var(--sc-border);
+    border: 1px solid var(--sc-input);
     border-radius: var(--sc-radius);
     background-color: var(--sc-background);
     color: var(--sc-foreground);
@@ -2534,6 +2534,9 @@
 .stagecraft-editor .tracking-\[0\.08em\] {
     --tw-tracking: 0.08em;
     letter-spacing: 0.08em;
+  }
+.stagecraft-editor .text-\[var\(--ink-2\)\] {
+    color: var(--ink-2);
   }
 .stagecraft-editor .text-\[var\(--ink-3\)\] {
     color: var(--ink-3);

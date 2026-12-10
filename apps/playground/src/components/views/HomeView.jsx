@@ -158,7 +158,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   return (
     <div className="home grid h-full min-h-0 grid-cols-[220px_1fr]">
       <aside className="flex flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted px-2 py-3">
-        <div className="px-2.5 pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-4)] uppercase">Library</div>
+        <div className="px-2.5 pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-2)] uppercase">Library</div>
         {sections.map(s => (
           <div
             key={s.id}
@@ -169,7 +169,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             <span>{s.label}</span>
             {s.soon
               ? <span className="ml-auto"><SoonTag /></span>
-              : <span className="count ml-auto font-mono text-[10.5px] text-[var(--ink-4)]">{String(s.count).padStart(2, '0')}</span>}
+              : <span className="count ml-auto font-mono text-[10.5px] text-[var(--ink-2)]">{String(s.count).padStart(2, '0')}</span>}
           </div>
         ))}
       </aside>

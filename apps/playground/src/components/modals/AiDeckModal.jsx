@@ -128,7 +128,7 @@ export function AiDeckModal({ onClose, onCreate }) {
           {editingTopic && (
             <textarea
               aria-label="Deck topic"
-              className="control-reset w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-[13px] text-foreground focus-ring"
+              className="control-reset w-full resize-y rounded-md border border-input bg-background px-3 py-2.5 text-[13px] text-foreground focus-ring"
               autoFocus
               rows={4}
               placeholder="Make a deck about… e.g. “Q3 results for the leadership team: revenue, churn, and next quarter's bets”"

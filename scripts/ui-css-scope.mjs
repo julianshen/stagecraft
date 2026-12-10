@@ -79,8 +79,8 @@ export const scopePlugin = (scopes = SCOPE_SELECTORS) => ({
   postcssPlugin: 'stagecraft-ui-scope',
   Once(root) {
     // 1. Flatten Tailwind's `@layer` wrappers. A layered rule loses to any unlayered rule regardless of
-    //    specificity, and main.css (the legacy chrome) is unlayered — so leaving the layers in would let
-    //    `.stagecraft-editor button { background: none }` beat `.stagecraft-editor .bg-primary`.
+    //    specificity, and the hand-written sheets (main.css, slides.css, the presentation sheets) are
+    //    unlayered — so leaving the layers in would let any of their rules beat a utility on the same element.
     //    `tests/ui-cascade.browser.test.jsx` proves the resulting utility actually wins.
     root.walkAtRules('layer', atRule => {
       if (atRule.nodes) atRule.replaceWith(...atRule.nodes);

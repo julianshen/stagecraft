@@ -125,11 +125,11 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             <input className={NATIVE_FIELD} type="color" aria-label="Gradient to" value={toHex(selected.gradient.to)}
               onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, to: e.target.value } })}
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
-            <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-4)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-2)' }}>
               °
               <input className={NATIVE_FIELD} type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
                 onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, angle: +e.target.value || 0 } })}
-                style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
+                style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
             </label>
           </div>
         )}
@@ -160,9 +160,9 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               const strokeWidth = Math.max(0, +e.target.value || 0);
               setSelected({ ...selected, strokeWidth, stroke: strokeWidth > 0 ? (selected.stroke || '#000000') : selected.stroke });
             }}
-            style={{ width: 56, height: 28, padding: '0 6px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }}
+            style={{ width: 56, height: 28, padding: '0 6px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }}
           />
-          <span style={{ fontFamily: 'var(--f-mono)', fontSize: 12, color: 'var(--ink-4)' }}>px</span>
+          <span style={{ fontFamily: 'var(--f-mono)', fontSize: 12, color: 'var(--ink-2)' }}>px</span>
         </div>
         {/* Dash style applies wherever the outline/stroke renders; `solid` clears the field. */}
         <FieldRow label="DASH">
@@ -187,11 +187,11 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               onChange={e => setSelected({ ...selected, shadow: { ...selected.shadow, color: e.target.value } })}
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
             {[['blur', 'Shadow blur', 'B'], ['x', 'Shadow X', 'X'], ['y', 'Shadow Y', 'Y']].map(([k, label, ico]) => (
-              <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-4)' }}>
+              <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-2)' }}>
                 {ico}
                 <input className={NATIVE_FIELD} type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
                   onChange={e => { const n = k === 'blur' ? Math.max(0, +e.target.value || 0) : (+e.target.value || 0); setSelected({ ...selected, shadow: { ...selected.shadow, [k]: n } }); }}
-                  style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
+                  style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
               </label>
             ))}
           </div>
