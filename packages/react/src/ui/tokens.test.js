@@ -427,10 +427,15 @@ describe('the faintest ink is for decoration only', () => {
     'apps/playground/src/components/views/HomeView.jsx': 1,
   };
 
+  // Every authored sheet, not only theme-inline.css; the generated ui.css only repeats what the sources spell.
+  const authoredSheets = ['packages/react/src', 'packages/react/tailwind', 'apps/playground/src']
+    .flatMap(directory => walk(path.join(ROOT, directory)))
+    .filter(file => file.endsWith('.css') && file !== UI_CSS);
+
   it('uses --ink-4 only at the listed decorative sites', () => {
-    const files = [...productSources, path.join(ROOT, 'packages/react/tailwind/theme-inline.css')];
+    const files = [...productSources, ...authoredSheets];
     const uses = Object.fromEntries(files
-      .map(file => [path.relative(ROOT, file), (readFileSync(file, 'utf8').match(/--ink-4\b/g) ?? []).length])
+      .map(file => [path.relative(ROOT, file), (readFileSync(file, 'utf8').match(/var\(--ink-4\b/g) ?? []).length])
       .filter(([, count]) => count > 0));
     expect(uses).toEqual(DECORATIVE);
   });
