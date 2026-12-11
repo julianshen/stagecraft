@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.STAGECRAFT_URL ?? 'http://127.0.0.1:5173';
 const OUT = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(OUT, { recursive: true });
 

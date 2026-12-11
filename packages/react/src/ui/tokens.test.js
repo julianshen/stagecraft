@@ -428,6 +428,7 @@ describe('the faintest ink is for decoration only', () => {
   };
 
   // Every authored sheet, not only theme-inline.css; the generated ui.css only repeats what the sources spell.
+  // Any reference counts (`var(--ink-4)`, `text-(--ink-4)`, `[--ink-4]`); only the token's own definition does not.
   const authoredSheets = ['packages/react/src', 'packages/react/tailwind', 'apps/playground/src']
     .flatMap(directory => walk(path.join(ROOT, directory)))
     .filter(file => file.endsWith('.css') && file !== UI_CSS);
@@ -435,7 +436,7 @@ describe('the faintest ink is for decoration only', () => {
   it('uses --ink-4 only at the listed decorative sites', () => {
     const files = [...productSources, ...authoredSheets];
     const uses = Object.fromEntries(files
-      .map(file => [path.relative(ROOT, file), (readFileSync(file, 'utf8').match(/var\(--ink-4\b/g) ?? []).length])
+      .map(file => [path.relative(ROOT, file), (readFileSync(file, 'utf8').match(/--ink-4\b(?!\s*:)/g) ?? []).length])
       .filter(([, count]) => count > 0));
     expect(uses).toEqual(DECORATIVE);
   });
