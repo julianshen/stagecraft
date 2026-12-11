@@ -6,6 +6,7 @@ import SorterGrid from '../apps/playground/src/components/sorter/SorterGrid.jsx'
 import Ruler from '../packages/react/src/components/editor/Ruler.jsx';
 import ChartDataEditor from '../packages/react/src/components/editor/inspector/ChartDataEditor.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
+import { GENERAL_STORAGE_KEY } from '../packages/react/src/lib/generalSettings.js';
 import { injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
 beforeAll(() => injectChromeSheets());
@@ -68,11 +69,21 @@ describe.each(THEMES)('readable tertiary text reads --ink-2 (%s)', theme => {
   const colorOf = element => getComputedStyle(element).color;
 
   it('draws both rulers and their numerals in --ink-2', () => {
+    localStorage.removeItem(GENERAL_STORAGE_KEY);
     const { container } = renderChrome(<Ruler />, { theme });
     const ink2 = tokenColor(container.querySelector('.stagecraft-editor'), '--ink-2');
-    for (const ruler of container.querySelectorAll('.canvas-ruler')) expect(colorOf(ruler)).toBe(ink2);
+    const rulers = container.querySelectorAll('.canvas-ruler');
+    expect(rulers).toHaveLength(2);
+    for (const ruler of rulers) expect(colorOf(ruler)).toBe(ink2);
     expect(colorOf(screen.getAllByText('100')[0])).toBe(ink2);
     expect(colorOf(screen.getAllByText('100')[1])).toBe(ink2);
+  });
+
+  it('ships the arbitrary --ink-2 text utility the Home labels and counts use', () => {
+    const { container } = renderChrome(<span className="text-[var(--ink-2)]">Library</span>, { theme });
+    const label = screen.getByText('Library');
+    expect(colorOf(label)).toBe(tokenColor(label, '--ink-2'));
+    expect(colorOf(label)).not.toBe(colorOf(container.querySelector('.stagecraft-editor')));
   });
 
   it('labels the chart data CATEGORY column in --ink-2', () => {
