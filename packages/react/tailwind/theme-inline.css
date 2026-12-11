@@ -299,7 +299,7 @@
 @utility canvas-ruler {
   background-color: var(--bg-2);
   border-color: var(--line);
-  color: var(--ink-4);
+  color: var(--ink-2);
   font-family: var(--f-mono);
   font-size: 9px;
   flex-shrink: 0;
