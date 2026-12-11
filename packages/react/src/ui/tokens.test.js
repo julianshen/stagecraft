@@ -423,10 +423,8 @@ describe('the faintest ink is for decoration only', () => {
   const DECORATIVE = {
     'packages/react/src/components/ui/Primitives.jsx': 1,
     'packages/react/src/components/editor/menus/TableSizePicker.jsx': 1,
-    'packages/react/src/components/editor/Ruler.jsx': 2,
     'apps/playground/src/components/modals/TemplatePicker.jsx': 1,
     'apps/playground/src/components/views/HomeView.jsx': 1,
-    'packages/react/tailwind/theme-inline.css': 1,
   };
 
   it('uses --ink-4 only at the listed decorative sites', () => {

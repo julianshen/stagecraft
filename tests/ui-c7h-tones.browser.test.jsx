@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
+import SorterGrid from '../apps/playground/src/components/sorter/SorterGrid.jsx';
+import Ruler from '../packages/react/src/components/editor/Ruler.jsx';
+import ChartDataEditor from '../packages/react/src/components/editor/inspector/ChartDataEditor.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
 import { injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
@@ -58,5 +61,33 @@ describe.each(THEMES)('product inputs outside the shared utilities (%s)', theme 
     const selects = container.querySelectorAll('.routing-select');
     expect(selects.length).toBeGreaterThan(0);
     for (const select of selects) expect(borderOf(select)).toBe(tokenColor(select, '--sc-input'));
+  });
+});
+
+describe.each(THEMES)('readable tertiary text reads --ink-2 (%s)', theme => {
+  const colorOf = element => getComputedStyle(element).color;
+
+  it('draws both rulers and their numerals in --ink-2', () => {
+    const { container } = renderChrome(<Ruler />, { theme });
+    const ink2 = tokenColor(container.querySelector('.stagecraft-editor'), '--ink-2');
+    for (const ruler of container.querySelectorAll('.canvas-ruler')) expect(colorOf(ruler)).toBe(ink2);
+    expect(colorOf(screen.getAllByText('100')[0])).toBe(ink2);
+    expect(colorOf(screen.getAllByText('100')[1])).toBe(ink2);
+  });
+
+  it('labels the chart data CATEGORY column in --ink-2', () => {
+    renderChrome(<ChartDataEditor slide={{ id: 'c1', layout: 'chart', chartType: 'bar', title: 'T',
+      chart: { categories: ['Q1'], series: [{ name: 'A', values: [1] }] } }} onApply={vi.fn()} />, { theme });
+    const label = screen.getByText('CATEGORY');
+    expect(colorOf(label)).toBe(tokenColor(label, '--ink-2'));
+  });
+
+  it('shows the sorter section count and empty drop hint in --ink-2', () => {
+    renderChrome(<SorterGrid deck={{ sections: [{ id: 's1', name: 'Intro', slides: [] }] }} flat={[]}
+      setActive={vi.fn()} onOpenSlide={vi.fn()} editable onReorder={vi.fn()} onRenameSection={vi.fn()} onDeleteSection={vi.fn()} />, { theme });
+    for (const text of ['0 slides', 'Drop slides here']) {
+      const node = screen.getByText(text);
+      expect([text, colorOf(node)]).toEqual([text, tokenColor(node, '--ink-2')]);
+    }
   });
 });
