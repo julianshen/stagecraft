@@ -1,9 +1,10 @@
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const { chromium } = pw;
+import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const BASE = 'http://127.0.0.1:3000';
-const OUT = '/home/claude/stagecraft/shots';
+const OUT = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(OUT, { recursive: true });
 
 const VP = { width: 1512, height: 945 };
