@@ -8,7 +8,7 @@
 
 **Tech Stack:** ES modules, Vitest, TypeScript declaration tests, existing core editor transaction/undo stack, existing PPTX source reader/writer.
 
-**Contract:** `/Users/julianshen/prj/stagecraft-coord/contracts/konva-3c.md` rev 2.
+**Contract:** `konva-3c.md` rev 2, in the project's coordination notes (outside this repository).
 
 **Merge gate:** R2 does not merge before K3c-R1 renderer display support. R2 itself keeps absent-attribute defaults disabled and may merge only strict behavior after R1. R3 enables defaults only after Codex’s §8 native evidence and reruns the histogram. If R2 is ready first, it waits for R1. No renderer files are touched here.
 
