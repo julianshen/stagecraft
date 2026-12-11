@@ -10,7 +10,7 @@ const TEXT = /\.(md|js|jsx|mjs|cjs|ts|tsx|json|css|html|svg|xml|toml|ya?ml|sh|tx
 // A home directory at the start of a path, bare or in a `file:` URL; a web URL segment such as
 // `https://example.com/Users/42/` is not one.
 const NAME = '[A-Za-z0-9._-]+';
-const HOME_PATH = new RegExp(String.raw`(?:(?<![\w.:/-])|file:/{0,2})(?:/(?:Users|home)/${NAME}/|/root/)|(?<!\w)[A-Za-z]:[\\/]Users[\\/]${NAME}[\\/]`);
+const HOME_PATH = new RegExp(String.raw`(?:(?<![\w.:/-])|file:(?://[^/\s]*)?)(?:/(?:Users|home)/${NAME}/|/root/)|(?<!\w)[A-Za-z]:[\\/]Users[\\/]${NAME}[\\/]`);
 
 const SELF = path.relative(ROOT, fileURLToPath(import.meta.url));
 
@@ -25,6 +25,7 @@ describe('repository hygiene', () => {
   it.each([
     ['/Users/alice/notes.md', true], ['/home/bob/notes.md', true], ['/root/notes.md', true],
     ['file:///Users/alice/notes.md', true], ['file:/Users/alice/notes.md', true],
+    ['file://localhost/Users/alice/notes.md', true], ['file://localhost/C:/Users/alice/notes.md', true],
     [String.raw`C:\Users\alice\notes.md`, true], ['file:///C:/Users/alice/notes.md', true],
     ['https://example.com/Users/42/profile', false], ['https://example.com/home/x/y', false],
   ])('recognises %s as a home path: %s', (text, leaks) => {
