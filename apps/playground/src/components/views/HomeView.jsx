@@ -245,7 +245,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ) : view === 'grid' ? (
           <div className="deck-grid mb-8 grid grid-cols-4 gap-3.5">
             {cards.map((d) => (
-              <div key={d.id} className={cn('deck-card', deckCardClasses.card)}>
+              <div key={d.id} className={cn('deck-card', deckCardClasses.card, renaming === d.id && 'cursor-default')}>
                 <button
                   type="button"
                   className="control-reset deck-card-open absolute inset-0 z-1 h-full w-full rounded-[inherit] focus-ring-inset"
@@ -292,8 +292,9 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             {cards.map((d) => (
               <div key={d.id} className={cn(TABLE_ROW, 'text-[12.5px] hover:bg-muted last:border-b-0', menuId === d.id && 'relative z-1')}
                 onMouseDown={() => { rowPressDuringRename.current = renaming === d.id; }}
-                onClick={() => {
-                  if (!rowPressDuringRename.current) onOpenDeck(d.id);
+                onClick={event => {
+                  // A click with detail 0 (keyboard or assistive) had no press, so no flag of its own.
+                  if (event.detail === 0 || !rowPressDuringRename.current) onOpenDeck(d.id);
                   rowPressDuringRename.current = false;
                 }}>
                 <div className="flex items-center gap-2.5">

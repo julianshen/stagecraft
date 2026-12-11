@@ -127,6 +127,8 @@ describe('Home utility layout', () => {
     await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
     await page.getByRole('button', { name: 'Rename', exact: true }).click();
     const card = screen.getByRole('textbox').closest('.deck-card');
+    // Nothing on the card opens the deck during a rename, so it must not look clickable.
+    expect(getComputedStyle(card).cursor).toBe('default');
     await browserUserEvent.keyboard('{End} draft');
     // The cover is outside the input; the browser blurs the input on mousedown, then clicks the card.
     await page.elementLocator(card).click({ position: { x: 24, y: 24 } });

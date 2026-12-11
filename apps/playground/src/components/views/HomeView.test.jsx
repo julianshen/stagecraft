@@ -164,11 +164,25 @@ describe('HomeView list view — rename and delete', () => {
     const row = screen.getByText('d2.deck');
     fireEvent.mouseDown(row);
     fireEvent.blur(input);
-    fireEvent.click(row);
+    fireEvent.click(row, { detail: 1 });
     expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('d2', 'Renamed');
     expect(onOpenDeck).not.toHaveBeenCalled();
     fireEvent.mouseDown(row);
-    fireEvent.click(row);
+    fireEvent.click(row, { detail: 1 });
+    expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('d2');
+  });
+
+  it('a row press during a rename that never clicks does not swallow a later keyboard or assistive click', () => {
+    const onOpenDeck = vi.fn();
+    render(<HomeView decks={decks} onOpenDeck={onOpenDeck} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={noop} onDeleteDeck={noop} />);
+    switchToList();
+    fireEvent.click(screen.getByTitle('Actions: GTM Plan'));
+    fireEvent.click(screen.getByText('Rename'));
+    const input = screen.getByDisplayValue('GTM Plan');
+    const row = screen.getByText('d2.deck');
+    fireEvent.mouseDown(row, { button: 2 }); // a right-click: mousedown, no click
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(row); // detail 0: no pointer press preceded it
     expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('d2');
   });
 
