@@ -37,7 +37,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                     }}
                   />
                 ) : sec.name}
-                <span style={{ marginLeft: 12, color: 'var(--ink-4)', fontFamily: 'var(--f-mono)' }}>{slides.length} slides</span>
+                <span style={{ marginLeft: 12, color: 'var(--ink-2)', fontFamily: 'var(--f-mono)' }}>{slides.length} slides</span>
               </h2>
               {editable && editingId !== sec.id && (
                 <div style={{ display: 'flex', gap: 4 }}>
@@ -54,7 +54,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
               // sectionDropProps catches the drop via bubbling).
               <div
                 className="sorter-empty"
-                style={{ minHeight: 132, display: 'grid', placeItems: 'center', border: '1px dashed var(--line, #2a2f3a)', borderRadius: 10, color: 'var(--ink-4)', fontSize: 13 }}
+                style={{ minHeight: 132, display: 'grid', placeItems: 'center', border: '1px dashed var(--line, #2a2f3a)', borderRadius: 10, color: 'var(--ink-2)', fontSize: 13 }}
               >
                 Drop slides here
               </div>

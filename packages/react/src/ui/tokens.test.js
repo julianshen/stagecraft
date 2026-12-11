@@ -416,3 +416,22 @@ describe('source workspace chrome (UI-SHADCN PR-7)', () => {
     expect(bench).not.toContain('PresentationEditor.css');
   });
 });
+
+describe('the faintest ink is for decoration only', () => {
+  // `--ink-4` measures 2.3–2.9:1 against the chrome backgrounds, below the 4.5:1 small text needs, so text a
+  // user reads uses `--ink-2`. The sites below draw a chevron or a "·" separator.
+  const DECORATIVE = {
+    'packages/react/src/components/ui/Primitives.jsx': 1,
+    'packages/react/src/components/editor/menus/TableSizePicker.jsx': 1,
+    'apps/playground/src/components/modals/TemplatePicker.jsx': 1,
+    'apps/playground/src/components/views/HomeView.jsx': 1,
+  };
+
+  it('uses --ink-4 only at the listed decorative sites', () => {
+    const files = [...productSources, path.join(ROOT, 'packages/react/tailwind/theme-inline.css')];
+    const uses = Object.fromEntries(files
+      .map(file => [path.relative(ROOT, file), (readFileSync(file, 'utf8').match(/--ink-4\b/g) ?? []).length])
+      .filter(([, count]) => count > 0));
+    expect(uses).toEqual(DECORATIVE);
+  });
+});

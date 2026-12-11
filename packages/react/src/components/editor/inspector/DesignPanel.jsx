@@ -15,7 +15,7 @@ const COMPONENTS = [
   { label: 'KPI', id: 'kpi' }, { label: 'Chart', id: 'chart' }, { label: 'Table', id: 'table' }, { label: 'Agenda', id: 'agenda' },
   { label: 'List', id: 'list' }, { label: 'Risks', id: 'risks' }, { label: 'Roadmap', id: 'roadmap' }, { label: 'Quote', id: 'quote' },
 ];
-// The canvas slide text colour (mirrors `.slide { color }` in main.css). The ink
+// The canvas slide text colour (mirrors `.slide { color }` in slides.css). The ink
 // token isn't user-editable yet (canvas light-bg/dark-text vs export dark-bg/white
 // is a separate reconciliation), so the row is an honest readout of what renders.
 const SLIDE_INK = '#0a0a0b';

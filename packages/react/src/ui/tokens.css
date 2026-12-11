@@ -69,7 +69,7 @@
   --sc-shadow-3: var(--shadow-3, 0 24px 80px oklch(0 0 0 / 0.18), 0 2px 0 oklch(0 0 0 / 0.04));
 
   /* Dense pro-tool control height: the shell's own --ctrl-h (26/22/30 by [data-density]), so the
-     UI layer and the legacy chrome can never disagree about it. The fallback keeps a consumer that
+     UI layer and main.css's density scales can never disagree about it. The fallback keeps a consumer that
      imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
      token layer in main.css, via styles.css). */
   --sc-control-h: var(--ctrl-h, 26px);

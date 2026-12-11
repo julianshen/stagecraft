@@ -336,7 +336,7 @@ function AISettings() {
                 <div className="text-[12.5px] font-[550]">{task.t}</div>
                 <div className="text-[11.5px] text-muted-foreground mt-px">{task.d}</div>
               </div>
-              <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-border bg-background`}>
+              <div className={`${SELECT_CLS} routing-select justify-between h-[var(--ctrl-h-lg)] border-input bg-background`}>
                 <select className={`${SELECT_CONTROL_CLS} w-full pr-1`} value={routing[task.id]} onChange={e => setRouting({ ...routing, [task.id]: e.target.value })}>
                   {allModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
