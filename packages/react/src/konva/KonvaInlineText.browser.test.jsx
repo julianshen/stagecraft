@@ -973,7 +973,8 @@ describe('Konva inline text editing', () => {
           });
           view.rerender(shell({ inlineEdit }));
           const editor = await screen.findByRole('textbox', { name: 'Edit text' });
-          await waitFor(() => expect(readCanvasInkBox(paintNode).count).toBe(0));
+          stage.draw();
+          expect(readCanvasInkBox(paintNode).count).toBe(0);
           editor.setSelectionRange(editor.value.length, editor.value.length);
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const editorRect = editor.getBoundingClientRect();

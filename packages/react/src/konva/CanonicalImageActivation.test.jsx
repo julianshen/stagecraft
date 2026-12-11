@@ -1,10 +1,17 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Profiler, useEffect } from 'react';
 import { createEditor } from '@stagecraft/core/editor';
 import { createDocument, documentPlugin, presentationPlugin, validateDocument } from '@stagecraft/core/document';
 import { paintCanonicalImage } from '@stagecraft/renderer/canonical';
 import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
+
+// Each case resets modules and imports the editor afresh. Transforming that module graph (instrumented under
+// coverage) is paid once here, so a case's own timeout covers only re-evaluating it.
+beforeAll(async () => {
+  await import('../EditorProvider.jsx');
+  await import('../PresentationEditor.jsx');
+}, 30_000);
 
 afterEach(() => {
   cleanup();
