@@ -12,6 +12,10 @@ import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
 // multiplier — the gate accepts any positive, a non-preset value is shown too).
 const LINE_SPACINGS = Object.freeze([1, 1.15, 1.2, 1.5, 2, 2.5, 3]);
 const NATIVE_FIELD = 'control-reset focus-ring';
+const numberField = (width, padX) => ({
+  width, height: 28, padding: `0 ${padX}px`, border: '1px solid var(--sc-input)', borderRadius: 4,
+  background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12,
+});
 const FONT_FAMILIES = Object.freeze(['Inter', 'Georgia', 'JetBrains Mono', 'Courier New', 'Arial', 'Calibri']);
 // PowerPoint's picture fit names for the model's IMAGE_FITS (elements.js).
 const IMAGE_FIT_OPTIONS = Object.freeze([
@@ -129,7 +133,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               °
               <input className={NATIVE_FIELD} type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
                 onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, angle: +e.target.value || 0 } })}
-                style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
+                style={numberField(44, 4)} />
             </label>
           </div>
         )}
@@ -160,7 +164,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               const strokeWidth = Math.max(0, +e.target.value || 0);
               setSelected({ ...selected, strokeWidth, stroke: strokeWidth > 0 ? (selected.stroke || '#000000') : selected.stroke });
             }}
-            style={{ width: 56, height: 28, padding: '0 6px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }}
+            style={numberField(56, 6)}
           />
           <span style={{ fontFamily: 'var(--f-mono)', fontSize: 12, color: 'var(--ink-2)' }}>px</span>
         </div>
@@ -191,7 +195,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
                 {ico}
                 <input className={NATIVE_FIELD} type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
                   onChange={e => { const n = k === 'blur' ? Math.max(0, +e.target.value || 0) : (+e.target.value || 0); setSelected({ ...selected, shadow: { ...selected.shadow, [k]: n } }); }}
-                  style={{ width: 44, height: 28, padding: '0 4px', border: '1px solid var(--sc-input)', borderRadius: 4, background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12 }} />
+                  style={numberField(44, 4)} />
               </label>
             ))}
           </div>

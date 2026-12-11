@@ -419,7 +419,7 @@ describe('source workspace chrome (UI-SHADCN PR-7)', () => {
 
 describe('the faintest ink is for decoration only', () => {
   // `--ink-4` measures 2.3–2.9:1 against the chrome backgrounds, below the 4.5:1 small text needs, so text a
-  // user reads uses `--ink-2`. The sites below draw a chevron, a "·" separator or a ruler scale mark.
+  // user reads uses `--ink-2`. The sites below draw a chevron or a "·" separator.
   const DECORATIVE = {
     'packages/react/src/components/ui/Primitives.jsx': 1,
     'packages/react/src/components/editor/menus/TableSizePicker.jsx': 1,
