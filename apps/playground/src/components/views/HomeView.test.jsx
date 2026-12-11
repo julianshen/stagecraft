@@ -56,6 +56,26 @@ describe('HomeView', () => {
     expect(onRenameDeck).toHaveBeenCalledTimes(1); // not double-fired by a follow-on blur
   });
 
+  it('a click on the card while renaming ends the rename without opening the deck', () => {
+    const onOpenDeck = vi.fn();
+    const onRenameDeck = vi.fn();
+    render(<HomeView decks={decks} onOpenDeck={onOpenDeck} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={onRenameDeck} onDeleteDeck={noop} />);
+    fireEvent.click(screen.getByTitle('Actions: Meet Stagecraft'));
+    fireEvent.click(screen.getByText('Rename'));
+    const input = screen.getByDisplayValue('Meet Stagecraft');
+    fireEvent.change(input, { target: { value: 'Q3 Review' } });
+    const card = input.closest('.deck-card');
+    // A browser press blurs the input on mousedown, before the click reaches the card.
+    fireEvent.mouseDown(card);
+    fireEvent.blur(input);
+    fireEvent.click(card);
+    expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('d1', 'Q3 Review');
+    expect(onOpenDeck).not.toHaveBeenCalled();
+    fireEvent.mouseDown(card);
+    fireEvent.click(card);
+    expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('d1');
+  });
+
   it('Escape cancels an inline rename without committing', () => {
     const onRenameDeck = vi.fn();
     render(<HomeView decks={decks} onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={onRenameDeck} onDeleteDeck={noop} />);
@@ -131,6 +151,26 @@ describe('HomeView list view — rename and delete', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     fireEvent.blur(input); // settled ref must suppress this
     expect(onRenameDeck).not.toHaveBeenCalled();
+  });
+
+  it('a click on the row while renaming ends the rename without opening the deck', () => {
+    const onOpenDeck = vi.fn();
+    const onRenameDeck = vi.fn();
+    render(<HomeView decks={decks} onOpenDeck={onOpenDeck} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={onRenameDeck} onDeleteDeck={noop} />);
+    switchToList();
+    fireEvent.click(screen.getByTitle('Actions: GTM Plan'));
+    fireEvent.click(screen.getByText('Rename'));
+    const input = screen.getByDisplayValue('GTM Plan');
+    fireEvent.change(input, { target: { value: 'Renamed' } });
+    const row = screen.getByText('d2.deck');
+    fireEvent.mouseDown(row);
+    fireEvent.blur(input);
+    fireEvent.click(row);
+    expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('d2', 'Renamed');
+    expect(onOpenDeck).not.toHaveBeenCalled();
+    fireEvent.mouseDown(row);
+    fireEvent.click(row);
+    expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('d2');
   });
 
   it('blur commits the rename', () => {

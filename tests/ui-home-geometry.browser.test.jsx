@@ -120,6 +120,23 @@ describe('Home utility layout', () => {
     expect(input.value).toBe('Deck 0 draft');
   });
 
+  it('ends a grid rename without opening the deck when the card is pressed', async () => {
+    const onOpenDeck = vi.fn();
+    const onRenameDeck = vi.fn();
+    mountHome('light', { onOpenDeck, onRenameDeck });
+    await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    const card = screen.getByRole('textbox').closest('.deck-card');
+    await browserUserEvent.keyboard('{End} draft');
+    // The cover is outside the input; the browser blurs the input on mousedown, then clicks the card.
+    await page.elementLocator(card).click({ position: { x: 24, y: 24 } });
+    expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('deck-0', 'Deck 0 draft');
+    expect(onOpenDeck).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await page.elementLocator(card).click({ position: { x: 24, y: 24 } });
+    expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('deck-0');
+  });
+
   it('uses the destructive text token for the grid Delete action', async () => {
     const { container } = mountHome();
     await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
