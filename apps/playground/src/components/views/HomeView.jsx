@@ -131,16 +131,9 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   // committing.
   const renameSettled = useRef(false);
   const startRename = (card) => { renameSettled.current = false; setMenuId(null); setRenaming(card.id); setRenameValue(card.name); };
-  // A press that starts on a card or row being renamed ends the rename (the input blurs on mousedown,
+  // A list-row press that starts during that row's rename ends the rename (the input blurs on mousedown,
   // clearing `renaming` before the click arrives) and must not also open the deck.
-  const pressDuringRename = useRef(false);
-  const openOnPress = (id) => ({
-    onMouseDown: () => { pressDuringRename.current = renaming === id; },
-    onClick: () => {
-      if (!pressDuringRename.current) onOpenDeck(id);
-      pressDuringRename.current = false;
-    },
-  });
+  const rowPressDuringRename = useRef(false);
   const endRename = (id, commit) => {
     if (renameSettled.current) return;
     renameSettled.current = true;
@@ -252,7 +245,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ) : view === 'grid' ? (
           <div className="deck-grid mb-8 grid grid-cols-4 gap-3.5">
             {cards.map((d) => (
-              <div key={d.id} className={cn('deck-card', deckCardClasses.card)} {...openOnPress(d.id)}>
+              <div key={d.id} className={cn('deck-card', deckCardClasses.card)}>
                 <button
                   type="button"
                   className="control-reset deck-card-open absolute inset-0 z-1 h-full w-full rounded-[inherit] focus-ring-inset"
@@ -297,7 +290,12 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
               <div></div>
             </div>
             {cards.map((d) => (
-              <div key={d.id} className={cn(TABLE_ROW, 'text-[12.5px] hover:bg-muted last:border-b-0', menuId === d.id && 'relative z-1')} {...openOnPress(d.id)}>
+              <div key={d.id} className={cn(TABLE_ROW, 'text-[12.5px] hover:bg-muted last:border-b-0', menuId === d.id && 'relative z-1')}
+                onMouseDown={() => { rowPressDuringRename.current = renaming === d.id; }}
+                onClick={() => {
+                  if (!rowPressDuringRename.current) onOpenDeck(d.id);
+                  rowPressDuringRename.current = false;
+                }}>
                 <div className="flex items-center gap-2.5">
                   <div className="aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>

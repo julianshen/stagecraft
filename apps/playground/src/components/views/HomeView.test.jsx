@@ -19,7 +19,7 @@ describe('HomeView', () => {
   it('opens a deck by id when its card is clicked', () => {
     const onOpenDeck = vi.fn();
     render(<HomeView decks={decks} onOpenDeck={onOpenDeck} onNewDeck={noop} onOpenTemplates={noop} />);
-    fireEvent.click(screen.getAllByText('GTM Plan')[0]); // bubbles to the card
+    fireEvent.click(screen.getByRole('button', { name: 'Open GTM Plan' })); // the card-wide open target
     expect(onOpenDeck).toHaveBeenCalledWith('d2');
   });
 
@@ -71,8 +71,7 @@ describe('HomeView', () => {
     fireEvent.click(card);
     expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('d1', 'Q3 Review');
     expect(onOpenDeck).not.toHaveBeenCalled();
-    fireEvent.mouseDown(card);
-    fireEvent.click(card);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Meet Stagecraft' }));
     expect(onOpenDeck).toHaveBeenCalledExactlyOnceWith('d1');
   });
 
