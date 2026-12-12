@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import SettingsView from './SettingsView.jsx';
 import { callLLM, LLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
@@ -372,5 +373,42 @@ describe('SettingsView — shortcuts page', () => {
     expect(row('New slide')).toBe('Ctrl+M');
     expect(screen.queryByText('Slide sorter')).toBeNull(); // ⌘2 was never bound
     expect(screen.queryByText('⌘ /')).toBeNull();
+  });
+});
+
+describe('assistive technology and keyboard (B4)', () => {
+  it('exposes each toggle row as a named, described switch that Space toggles', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    fireEvent.click(screen.getByText('General'));
+    const snap = screen.getByRole('switch', { name: 'Snap to grid' });
+    expect(snap).toHaveAttribute('aria-checked', 'true');
+    expect(snap).toHaveAccessibleDescription('8px grid with smart guides.');
+    snap.focus();
+    expect(snap).toHaveFocus();
+    await user.keyboard(' ');
+    expect(snap).toHaveAttribute('aria-checked', 'false');
+    expect(JSON.parse(store.get('stagecraft.general')).snapToGrid).toBe(false);
+  });
+
+  it('keeps an unavailable switch focusable and announced as disabled, and it does not flip', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('General'));
+    const spell = screen.getByRole('switch', { name: 'Spell check' });
+    expect(spell).toHaveAttribute('aria-disabled', 'true');
+    expect(spell).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(spell);
+    expect(spell).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('announces the selected provider, model and settings section, not only by colour', () => {
+    renderSettings();
+    const ai = screen.getByRole('button', { name: 'AI & Co-pilot' });
+    expect(ai).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'General' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /^Anthropic/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^OpenAI/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /^Claude Sonnet 4/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Claude Opus 4/ })).toHaveAttribute('aria-pressed', 'false');
   });
 });

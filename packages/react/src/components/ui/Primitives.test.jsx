@@ -15,6 +15,12 @@ describe('Button', () => {
 });
 
 describe('Seg', () => {
+  it('announces which option is selected', () => {
+    render(<Seg value="dark" onChange={() => {}} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]} />);
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('marks the active option and reports changes', async () => {
     const onChange = vi.fn();
     render(<Seg value="light" onChange={onChange} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]} />);
