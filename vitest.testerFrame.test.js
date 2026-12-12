@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import { waitForTesterFrame } from './vitest.testerFrame.js';
+import { CHROMIUM_SETUP } from './vitest.browser.js';
 
 const TEST = '/repo/tests/ui-home-geometry.browser.test.jsx';
 const PREVIOUS = '/repo/packages/renderer/src/text/measureShrinkFits.paint.test.js';
@@ -43,6 +45,11 @@ describe('waitForTesterFrame', () => {
     }
   });
 
+  it('keeps waiting through a named frame that has no URL yet', async () => {
+    const page = fakePage([{ name: () => 'vitest-iframe', url: () => '', isDetached: () => false }]);
+    await expect(waitForTesterFrame({ page, testPath: TEST }, { timeout: 20 })).rejects.toThrow(/did not become/);
+  });
+
   it('resolves at once for a non-isolated project, whose single tester frame no file owns', async () => {
     const page = fakePage([frame('vitest-iframe', '__vitest_all__')]);
     await expect(waitForTesterFrame({ page, testPath: TEST, project: { config: { isolate: false } } }, { timeout: 20 }))
@@ -79,10 +86,16 @@ describe('waitForTesterFrame', () => {
 });
 
 describe('browser configs', () => {
-  it('every config that runs chromiumBrowser() also runs the tester-frame setup', () => {
+  it('every browser test config in the repo lists the tester-frame setup in its setupFiles', async () => {
     const configs = execFileSync('git', ['ls-files', '*vitest.config.js'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-    const users = configs.filter(file => readFileSync(file, 'utf8').includes('chromiumBrowser('));
-    expect(users.length).toBeGreaterThan(0);
-    expect(users.filter(file => !readFileSync(file, 'utf8').includes('CHROMIUM_SETUP'))).toEqual([]);
+    const browserTests = [];
+    for (const file of configs) {
+      const { default: config } = await import(pathToFileURL(path.resolve(file)).href);
+      for (const test of [config.test, ...(config.test?.projects ?? []).map(project => project.test)]) {
+        if (test?.browser?.enabled) browserTests.push([file, test.setupFiles ?? []]);
+      }
+    }
+    expect(browserTests.length).toBeGreaterThanOrEqual(4);
+    expect(browserTests.filter(([, setupFiles]) => !setupFiles.includes(CHROMIUM_SETUP)).map(([file]) => file)).toEqual([]);
   });
 });

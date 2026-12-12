@@ -8,7 +8,7 @@
 // timeout so that this message, with the frames it saw, is the one reported.
 export function waitForTesterFrame({ page, testPath, project }, { timeout = 5_000 } = {}) {
   if (project?.config?.isolate === false) return Promise.resolve();
-  const owner = frame => new URL(frame.url()).searchParams.get('iframeId');
+  const owner = frame => (frame.url() ? new URL(frame.url()).searchParams.get('iframeId') : null);
   const testers = () => page.frames().filter(frame => frame.name() === 'vitest-iframe' && !frame.isDetached());
   return new Promise((resolve, reject) => {
     const stop = () => {
