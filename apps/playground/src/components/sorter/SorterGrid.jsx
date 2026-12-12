@@ -77,7 +77,8 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                     // Only an idle card lifts; the active one keeps its accent border and ring under the pointer.
                     className={cn(CARD_BUTTON, 'sorter-card chrome-transition relative cursor-pointer overflow-hidden rounded-md border bg-card',
                       active === s.id ? 'active border-primary ring-2 ring-accent-wash' : 'hover-lift border-border hover:border-input hover:shadow-md')}
-                    onClick={() => setActive(s.id)}
+                    // Safari doesn't focus a clicked button; focus it so the clicked card is the tab stop everywhere.
+                    onClick={event => { setActive(s.id); event.currentTarget.focus(); }}
                     onDoubleClick={() => onOpenSlide(idx)}
                     {...cardProps(s.id, () => onOpenSlide(idx))}
                     {...(editable ? dragProps(s.id, sec) : {})}

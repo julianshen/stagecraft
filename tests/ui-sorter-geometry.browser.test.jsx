@@ -158,6 +158,16 @@ describe('sorter geometry', () => {
     expect(getComputedStyle(cards[0]).outlineStyle).toBe('none');
   });
 
+  it('selects a card on a mouse click without the keyboard ring', async () => {
+    const container = mount();
+    const card = container.querySelectorAll('.sorter-card')[2];
+    await userEvent.click(card);
+    await waitFor(() => expect(card.className).toContain('active'));
+    expect(document.activeElement).toBe(card);
+    expect(card.matches(':focus-visible')).toBe(false);
+    expect(getComputedStyle(card).outlineStyle).toBe('none');
+  });
+
   it('moves ArrowDown to the card drawn below, across a section break', async () => {
     const container = mount();
     const cards = [...container.querySelectorAll('.sorter-card')];
