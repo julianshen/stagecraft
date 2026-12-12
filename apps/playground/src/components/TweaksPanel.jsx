@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { IconButton, Seg, segClass, segButtonClass, segButtonActiveClass } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { IconButton, Seg } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 
@@ -43,14 +42,15 @@ export default function TweaksPanel({ state, setState }) {
       </h5>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Theme</span>
-        <div className={segClass} style={{ width: 110 }}>
-          <button type="button" aria-label="Light theme" aria-pressed={state.theme === 'light'} className={cn(segButtonClass, 'focus-ring', state.theme === 'light' && segButtonActiveClass)} onClick={() => update({ theme: 'light' })}>
-            <Icon name="sun" size={12}/>
-          </button>
-          <button type="button" aria-label="Dark theme" aria-pressed={state.theme === 'dark'} className={cn(segButtonClass, 'focus-ring', state.theme === 'dark' && segButtonActiveClass)} onClick={() => update({ theme: 'dark' })}>
-            <Icon name="moon" size={12}/>
-          </button>
-        </div>
+        <Seg
+          style={{ width: 110 }}
+          value={state.theme}
+          onChange={v => update({ theme: v })}
+          options={[
+            { v: 'light', ico: 'sun', title: 'Light theme' },
+            { v: 'dark', ico: 'moon', title: 'Dark theme' },
+          ]}
+        />
       </div>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Accent</span>
@@ -59,7 +59,6 @@ export default function TweaksPanel({ state, setState }) {
             <button
               type="button"
               key={k}
-              aria-label={v.name}
               aria-pressed={state.accent === k}
               className={cn(
                 'control-reset focus-ring box-border size-4.5 rounded-full',
