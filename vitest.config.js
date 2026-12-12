@@ -63,6 +63,7 @@ export default defineConfig({
         'packages/react/src/textSelection.js',
         'packages/react/src/PresentationChart.jsx',
         'packages/react/src/presentationPlugins.jsx',
+        'apps/playground/src/components/sorter/cardNav.js',
         'apps/playground/src/components/views/SourceWorkspace.jsx',
         'packages/react/src/lib/accentTokens.js',
         'apps/playground/src/server/api.js',

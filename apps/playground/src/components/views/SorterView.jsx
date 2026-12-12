@@ -72,7 +72,7 @@ export default function SorterView({ deck, onBack, onOpenSlide, onDeckChange }) 
       {mode === 'grid' ? (
         <SorterGrid deck={safeDeck} flat={flat} active={active} setActive={setActive} onOpenSlide={onOpenSlide} editable={editable} {...sectionOps} />
       ) : (
-        <SorterOutline deck={safeDeck} flat={flat} active={active} setActive={setActive} onOpenSlide={onOpenSlide} />
+        <SorterOutline deck={safeDeck} flat={flat} active={active} onOpenSlide={onOpenSlide} />
       )}
     </>
   );

@@ -126,6 +126,97 @@ describe('sorter geometry', () => {
     expect(flat[guard].rule.style.transform).toBe('none');
   });
 
+  // The keyboard ring is an outline and the selection is a box-shadow, so a focused, selected card shows both.
+  const ringOf = container => {
+    const probe = document.createElement('div');
+    probe.style.outline = '2px solid var(--sc-ring)';
+    container.querySelector('.stagecraft-editor').append(probe);
+    const color = getComputedStyle(probe).outlineColor;
+    probe.remove();
+    return color;
+  };
+  const expectKeyboardRing = (element, ring) => {
+    const style = getComputedStyle(element);
+    expect(element.matches(':focus-visible')).toBe(true);
+    expect([style.outlineStyle, style.outlineWidth, style.outlineOffset, style.outlineColor]).toEqual(['solid', '2px', '2px', ring]);
+  };
+
+  it('reaches the grid with Tab and rings a focused card, keeping the selected card’s wash ring', async () => {
+    const container = mount();
+    const cards = container.querySelectorAll('.sorter-card');
+    cards[1].click();
+    await waitFor(() => expect(cards[1].className).toContain('active'));
+    // The wash ring grows in on the .12s transition; read it once it is whole.
+    await waitFor(() => expect(getComputedStyle(cards[1]).boxShadow).toContain('0px 0px 0px 2px'));
+    const selection = getComputedStyle(cards[1]).boxShadow;
+    container.querySelector('button').focus();
+    let guard = 0;
+    while (document.activeElement !== cards[1] && guard++ < 40) await userEvent.tab();
+    expect(document.activeElement, 'Tab lands on the selected card').toBe(cards[1]);
+    expectKeyboardRing(cards[1], ringOf(container));
+    expect(getComputedStyle(cards[1]).boxShadow).toBe(selection);
+    expect(getComputedStyle(cards[0]).outlineStyle).toBe('none');
+  });
+
+  it('selects a card on a mouse click without the keyboard ring', async () => {
+    const container = mount();
+    const card = container.querySelectorAll('.sorter-card')[2];
+    await userEvent.click(card);
+    await waitFor(() => expect(card.className).toContain('active'));
+    expect(document.activeElement).toBe(card);
+    expect(card.matches(':focus-visible')).toBe(false);
+    expect(getComputedStyle(card).outlineStyle).toBe('none');
+  });
+
+  it.each(['Meta', 'Control'])('does not open a card or outline row on %s+Enter', async modifier => {
+    const opened = [];
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light" data-density="default" style={{ height: 900 }}>
+        <SorterView deck={SAMPLE_DECK} onBack={() => {}} onOpenSlide={index => opened.push(index)} />
+      </div>,
+    );
+    const press = async element => {
+      element.focus();
+      await userEvent.keyboard(`{${modifier}>}{Enter}{/${modifier}}`);
+    };
+    await press(container.querySelector('.sorter-card'));
+    [...container.querySelectorAll('button')].find(button => /Outline/.test(button.textContent)).click();
+    await waitFor(() => expect(container.querySelector('.outline-section')).toBeTruthy());
+    await press(container.querySelector('.outline-section'));
+    expect(opened).toEqual([]);
+  });
+
+  it('moves ArrowDown to the card drawn below, across a section break', async () => {
+    const container = mount();
+    const cards = [...container.querySelectorAll('.sorter-card')];
+    const below = async (from, to) => {
+      cards[from].focus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(cards[to]);
+      const [a, b] = [cards[from], cards[to]].map(card => card.getBoundingClientRect());
+      expect(b.left).toBe(a.left);
+      expect(b.top).toBeGreaterThan(a.bottom);
+    };
+    // SAMPLE_DECK sections hold 2, 4, 4, 3 and 1 slides, each section starting a new row.
+    await below(1, 3);
+    await below(3, 7);
+    await below(8, 12);
+  });
+
+  it('rings a keyboard-focused outline row without moving its inset', async () => {
+    const container = mount();
+    [...container.querySelectorAll('button')].find(button => /Outline/.test(button.textContent)).click();
+    await waitFor(() => expect(container.querySelectorAll('.outline-section').length).toBeGreaterThan(2));
+    const rows = container.querySelectorAll('.outline-section');
+    rows[0].focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rows[1]);
+    expectKeyboardRing(rows[1], ringOf(container));
+    const style = getComputedStyle(rows[1]);
+    expect([style.paddingTop, style.paddingLeft, style.textAlign, style.borderTopStyle]).toEqual(['12px', '14px', 'left', 'solid']);
+    expect(rows[1].getBoundingClientRect().width).toBe(rows[1].parentElement.getBoundingClientRect().width);
+  });
+
   it('keeps the slide paper white behind the scaled thumbnail, in dark theme too', () => {
     const { container } = render(
       <div className="stagecraft-editor" data-theme="dark" style={{ height: 900 }}>

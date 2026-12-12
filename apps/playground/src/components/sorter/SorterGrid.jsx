@@ -4,7 +4,8 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { useReorderDrag } from '@stagecraft/react/hooks/useReorderDrag.js';
 import { useSectionRename } from '@stagecraft/react/hooks/useSectionRename.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
-import { SECTION_LABEL, SORTER_ROOT } from './classes.js';
+import { CARD_BUTTON, GRID_COLUMNS, SECTION_LABEL, SORTER_GRID, SORTER_ROOT } from './classes.js';
+import { sectionSlides, slideLabel, useCardFocus } from './cardNav.js';
 
 export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide, editable, onReorder, onRenameSection, onDeleteSection }) {
   // Drag-to-reorder mechanics shared with the editor's thumbnail rail.
@@ -14,10 +15,13 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
 
   const { editingId, draft, setDraft, startRename, commitRename } = useSectionRename(onRenameSection);
 
+  const sections = sectionSlides(deck, flat);
+  const { rootRef, cardProps } = useCardFocus(sections.map(slides => slides.map(s => s.id)), active, GRID_COLUMNS);
+
   return (
-    <div className={SORTER_ROOT}>
+    <div ref={rootRef} className={SORTER_ROOT}>
       {deck.sections.map((sec, si) => {
-        const slides = sec.slides.map(sid => flat.find(f => f.id === sid)).filter(Boolean);
+        const slides = sections[si];
         return (
           <div key={sec.id} data-section-drop={sec.id} style={{ marginBottom: 36 }} {...(editable ? sectionDropProps(sec) : {})}>
             <div className="mb-5 flex items-center justify-between">
@@ -59,18 +63,24 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                 Drop slides here
               </div>
             )}
-            <div className="sorter-grid grid grid-cols-4 gap-5">
+            <div className={SORTER_GRID}>
               {slides.map(s => {
                 const idx = flat.findIndex(f => f.id === s.id);
                 return (
-                  <div
+                  // Click or Space selects; double-click or Enter opens.
+                  <button
+                    type="button"
                     key={s.id}
                     data-sid={s.id}
+                    aria-label={slideLabel(s, idx)}
+                    aria-pressed={active === s.id}
                     // Only an idle card lifts; the active one keeps its accent border and ring under the pointer.
-                    className={cn('sorter-card chrome-transition relative cursor-pointer overflow-hidden rounded-md border bg-card',
+                    className={cn(CARD_BUTTON, 'sorter-card chrome-transition relative cursor-pointer overflow-hidden rounded-md border bg-card',
                       active === s.id ? 'active border-primary ring-2 ring-accent-wash' : 'hover-lift border-border hover:border-input hover:shadow-md')}
-                    onClick={() => setActive(s.id)}
+                    // Safari doesn't focus a clicked button; focus it so the clicked card is the tab stop everywhere.
+                    onClick={event => { setActive(s.id); event.currentTarget.focus(); }}
                     onDoubleClick={() => onOpenSlide(idx)}
+                    {...cardProps(s.id, () => onOpenSlide(idx))}
                     {...(editable ? dragProps(s.id, sec) : {})}
                   >
                     <div className="cover relative aspect-video overflow-hidden bg-white">
@@ -82,7 +92,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                       <span>{String(idx + 1).padStart(2, '0')}</span>
                       <span className="uppercase tracking-wider">{s.layout}</span>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
