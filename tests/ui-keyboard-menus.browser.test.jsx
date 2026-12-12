@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { page } from 'vitest/browser';
+import { page, userEvent as browserUserEvent } from 'vitest/browser';
 
 import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
@@ -236,6 +236,34 @@ describe('table size picker keyboard grid', () => {
     expect(screen.queryByRole('grid')).toBeNull();
     expect(onPick).not.toHaveBeenCalled();
     expect(trigger).toHaveFocus();
+  });
+
+  it('keeps the keyboard size when the grid opens under a resting pointer, and follows the pointer once it moves', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const box = (await screen.findByRole('gridcell', { name: '4 columns by 3 rows' })).getBoundingClientRect();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('grid')).toBeNull());
+    // Rest the pointer where that cell will be drawn, then reopen from the keyboard.
+    await browserUserEvent.hover(document.documentElement, {
+      position: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      force: true,
+    });
+    await user.keyboard('{Enter}');
+    const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    await waitFor(() => expect(first).toHaveFocus());
+    // Chromium replays a mouse move at the resting pointer after the layout change; give it a frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');
+    expect(screen.getByRole('gridcell', { name: '4 columns by 3 rows' })).toHaveAttribute('aria-selected', 'false');
+
+    await browserUserEvent.hover(screen.getByRole('gridcell', { name: '2 columns by 2 rows' }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 × 2 table');
+    await user.keyboard('{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
