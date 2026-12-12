@@ -373,6 +373,29 @@ describe('SorterView — keyboard', () => {
     expect(onOpenSlide).toHaveBeenCalledWith(0);
   });
 
+  it('leaves modified Enter and arrow keys to the app and the browser', async () => {
+    const user = userEvent.setup();
+    const onOpenSlide = vi.fn();
+    const { getByRole } = renderSorter({ onOpenSlide });
+    const first = getByRole('button', { name: 'Slide 1: A' });
+    first.focus();
+    await user.keyboard('{Meta>}{Enter}{/Meta}{Control>}{Enter}{/Control}');
+    expect(onOpenSlide).not.toHaveBeenCalled();
+    const altArrow = new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true });
+    first.dispatchEvent(altArrow);
+    expect(altArrow.defaultPrevented).toBe(false);
+    expect(first).toHaveFocus();
+  });
+
+  it('makes a clicked card the focused tab stop even where a click does not focus buttons', () => {
+    const { getByRole, getAllByRole } = renderSorter();
+    getByRole('button', { name: 'Slide 2: B' }).focus();
+    const third = getByRole('button', { name: 'Slide 3: C' });
+    fireEvent.click(third);
+    expect(third).toHaveFocus();
+    expect(cards(getAllByRole).map(c => c.tabIndex)).toEqual([-1, -1, 0]);
+  });
+
   it('makes outline rows buttons that open on Enter, with arrow keys between them', async () => {
     const user = userEvent.setup();
     const onOpenSlide = vi.fn();
