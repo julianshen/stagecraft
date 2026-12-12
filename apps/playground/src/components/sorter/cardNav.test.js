@@ -48,6 +48,10 @@ describe('nextCardId', () => {
     expect(next('g', 'ArrowDown')).toBe('i');
   });
 
+  it('falls back to the last card of a next section too short for the column', () => {
+    expect(nextCardId([['a', 'b', 'c', 'd'], ['e', 'f']], 'd', 'ArrowDown', 4)).toBe('f');
+  });
+
   it('crosses up into the last row of the previous non-empty section', () => {
     expect(next('g', 'ArrowUp')).toBe('e');
     expect(next('h', 'ArrowUp')).toBe('f');

@@ -146,6 +146,8 @@ describe('sorter geometry', () => {
     const cards = container.querySelectorAll('.sorter-card');
     cards[1].click();
     await waitFor(() => expect(cards[1].className).toContain('active'));
+    // The wash ring grows in on the .12s transition; read it once it is whole.
+    await waitFor(() => expect(getComputedStyle(cards[1]).boxShadow).toContain('0px 0px 0px 2px'));
     const selection = getComputedStyle(cards[1]).boxShadow;
     container.querySelector('button').focus();
     let guard = 0;
@@ -170,7 +172,7 @@ describe('sorter geometry', () => {
     // SAMPLE_DECK sections hold 2, 4, 4, 3 and 1 slides, each section starting a new row.
     await below(1, 3);
     await below(3, 7);
-    await below(9, 11);
+    await below(8, 12);
   });
 
   it('rings a keyboard-focused outline row without moving its inset', async () => {

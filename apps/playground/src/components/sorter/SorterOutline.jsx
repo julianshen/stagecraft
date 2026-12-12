@@ -1,8 +1,11 @@
-import { SECTION_LABEL, SORTER_ROOT } from './classes.js';
+import { CARD_BUTTON, SECTION_LABEL, SORTER_ROOT } from './classes.js';
+import { slideLabel, slideTitle, useCardFocus } from './cardNav.js';
 
-export default function SorterOutline({ deck, flat, active, setActive, onOpenSlide }) {
+export default function SorterOutline({ deck, flat, active, onOpenSlide }) {
+  const ids = new Set(flat.map(s => s.id));
+  const { rootRef, cardProps } = useCardFocus(deck.sections.map(sec => sec.slides.filter(sid => ids.has(sid))), active, 1);
   return (
-    <div className={SORTER_ROOT}>
+    <div ref={rootRef} className={SORTER_ROOT}>
       <div style={{ maxWidth: 1100 }}>
         {deck.sections.map((sec, si) => (
           <div key={sec.id} style={{ marginBottom: 30 }}>
@@ -19,16 +22,16 @@ export default function SorterOutline({ deck, flat, active, setActive, onOpenSli
                 || s.subtitle
                 || '—';
               return (
-                <div key={sid} className="outline-section mb-2.5 grid cursor-pointer grid-cols-[56px_1fr_120px] items-start gap-3.5 rounded-md border border-border bg-card px-3.5 py-3 chrome-transition hover:border-input" onClick={() => onOpenSlide(idx)}>
+                <button type="button" key={sid} aria-label={slideLabel(s, idx)} className={`${CARD_BUTTON} outline-section mb-2.5 grid cursor-pointer grid-cols-[56px_1fr_120px] items-start gap-3.5 rounded-md border border-border bg-card px-3.5 py-3 chrome-transition hover:border-input`} onClick={() => onOpenSlide(idx)} {...cardProps(sid)}>
                   <div className="font-mono text-[11px] text-muted-foreground">{String(idx + 1).padStart(2, '0')}</div>
                   <div>
-                    <div className="mb-1 text-[15px] font-semibold tracking-[-0.01em]">{s.title || s.subtitle || '(untitled)'}</div>
+                    <div className="mb-1 text-[15px] font-semibold tracking-[-0.01em]">{slideTitle(s)}</div>
                     <div className="text-[12.5px] leading-[1.5] text-muted-foreground">{bodyPreview}</div>
                   </div>
                   <div className="flex flex-col items-end gap-1 text-right font-mono text-[10.5px] text-muted-foreground">
                     <span className="uppercase tracking-wider">{s.layout}</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
