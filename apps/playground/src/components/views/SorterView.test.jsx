@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { render, fireEvent, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import SorterView from './SorterView.jsx';
 import { suggestSlideOrder, LLMError } from '../../lib/llmClient.js';
 
@@ -313,5 +314,77 @@ describe('SorterView — Rearrange with AI', () => {
     fireEvent.click(getByText('Rearrange with AI'));
     expect(suggestSlideOrder).not.toHaveBeenCalled();
     expect(onDeckChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('SorterView — keyboard', () => {
+  const cards = getAllByRole => getAllByRole('button', { name: /^Slide \d+:/ });
+
+  it('names each grid card by its number and title, with one card in the tab order', () => {
+    const { getAllByRole } = renderSorter();
+    expect(cards(getAllByRole).map(c => c.getAttribute('aria-label'))).toEqual(['Slide 1: A', 'Slide 2: B', 'Slide 3: C']);
+    expect(cards(getAllByRole).map(c => c.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('reaches the grid with Tab, selects with Space and opens with Enter', async () => {
+    const user = userEvent.setup();
+    const onOpenSlide = vi.fn();
+    const { getByRole } = renderSorter({ onOpenSlide });
+    const first = getByRole('button', { name: 'Slide 1: A' });
+    first.focus();
+    await user.keyboard('{ArrowRight}');
+    const second = getByRole('button', { name: 'Slide 2: B' });
+    expect(second).toHaveFocus();
+    expect(second.tabIndex).toBe(0);
+    expect(first.tabIndex).toBe(-1);
+    await user.keyboard(' ');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(onOpenSlide).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onOpenSlide).toHaveBeenCalledWith(1);
+  });
+
+  it('keeps the selected card as the tab stop when focus enters the grid', async () => {
+    const user = userEvent.setup();
+    const { getByRole, getAllByRole } = renderSorter();
+    await user.click(getByRole('button', { name: 'Slide 3: C' }));
+    expect(cards(getAllByRole).map(c => c.tabIndex)).toEqual([-1, -1, 0]);
+  });
+
+  it('moves between sections with the arrow keys', async () => {
+    const user = userEvent.setup();
+    const { getByRole } = renderSorter();
+    getByRole('button', { name: 'Slide 1: A' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(getByRole('button', { name: 'Slide 3: C' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(getByRole('button', { name: 'Slide 1: A' })).toHaveFocus();
+  });
+
+  it('keeps cards reachable and openable when the sorter is read-only', async () => {
+    const user = userEvent.setup();
+    const onOpenSlide = vi.fn();
+    const { getByRole } = render(<SorterView deck={makeDeck()} onBack={vi.fn()} onOpenSlide={onOpenSlide} />);
+    const card = getByRole('button', { name: 'Slide 1: A' });
+    expect(card.tabIndex).toBe(0);
+    card.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpenSlide).toHaveBeenCalledWith(0);
+  });
+
+  it('makes outline rows buttons that open on Enter, with arrow keys between them', async () => {
+    const user = userEvent.setup();
+    const onOpenSlide = vi.fn();
+    const { getByText, getByRole, getAllByRole } = renderSorter({ onOpenSlide });
+    fireEvent.click(getByText('Outline'));
+    expect(cards(getAllByRole).map(c => c.tabIndex)).toEqual([0, -1, -1]);
+    getByRole('button', { name: 'Slide 1: A' }).focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(getByRole('button', { name: 'Slide 3: C' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onOpenSlide).toHaveBeenCalledWith(2);
+    await user.keyboard(' ');
+    expect(onOpenSlide).toHaveBeenCalledTimes(2);
   });
 });
