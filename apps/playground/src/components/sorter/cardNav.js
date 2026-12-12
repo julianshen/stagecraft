@@ -30,6 +30,12 @@ export function nextCardId(groups, id, key, columns) {
   return above?.[Math.min(lastRowStart(above.length) + column, above.length - 1)];
 }
 
+// Each section's slides in order, skipping ids the flattened deck doesn't hold: one definition for both modes.
+export function sectionSlides(deck, flat) {
+  const byId = new Map(flat.map(slide => [slide.id, slide]));
+  return deck.sections.map(sec => sec.slides.map(sid => byId.get(sid)).filter(Boolean));
+}
+
 // The accessible name of a Sorter card or outline row: its number and the title the outline shows.
 export const slideTitle = slide => slide.title || slide.subtitle || '(untitled)';
 export const slideLabel = (slide, index) => `Slide ${index + 1}: ${slideTitle(slide)}`;

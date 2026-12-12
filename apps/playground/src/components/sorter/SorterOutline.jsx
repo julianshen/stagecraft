@@ -1,9 +1,8 @@
 import { CARD_BUTTON, SECTION_LABEL, SORTER_ROOT } from './classes.js';
-import { slideLabel, slideTitle, useCardFocus } from './cardNav.js';
+import { sectionSlides, slideLabel, slideTitle, useCardFocus } from './cardNav.js';
 
 export default function SorterOutline({ deck, flat, active, onOpenSlide }) {
-  const ids = new Set(flat.map(s => s.id));
-  const { rootRef, cardProps } = useCardFocus(deck.sections.map(sec => sec.slides.filter(sid => ids.has(sid))), active, 1);
+  const { rootRef, cardProps } = useCardFocus(sectionSlides(deck, flat).map(slides => slides.map(s => s.id)), active, 1);
   return (
     <div ref={rootRef} className={SORTER_ROOT}>
       <div style={{ maxWidth: 1100 }}>

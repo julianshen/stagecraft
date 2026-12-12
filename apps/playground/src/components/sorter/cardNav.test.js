@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextCardId } from './cardNav.js';
+import { nextCardId, sectionSlides } from './cardNav.js';
 
 // Two sections laid out four to a row, each section starting its own row:
 //   s1: a b c d
@@ -75,5 +75,13 @@ describe('nextCardId', () => {
     expect(nextCardId(list, 'b', 'ArrowDown', 1)).toBe('c');
     expect(nextCardId(list, 'c', 'ArrowUp', 1)).toBe('b');
     expect(nextCardId(list, 'a', 'ArrowDown', 1)).toBe('b');
+  });
+});
+
+describe('sectionSlides', () => {
+  it('lists each section’s slides in order, skipping ids the flattened deck lacks', () => {
+    const a = { id: 'a' }, b = { id: 'b' };
+    const deck = { sections: [{ slides: ['b', 'gone', 'a'] }, { slides: [] }] };
+    expect(sectionSlides(deck, [a, b])).toEqual([[b, a], []]);
   });
 });

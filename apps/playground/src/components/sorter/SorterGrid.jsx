@@ -4,8 +4,8 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { useReorderDrag } from '@stagecraft/react/hooks/useReorderDrag.js';
 import { useSectionRename } from '@stagecraft/react/hooks/useSectionRename.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
-import { CARD_BUTTON, GRID_COLUMNS, SECTION_LABEL, SORTER_ROOT } from './classes.js';
-import { slideLabel, useCardFocus } from './cardNav.js';
+import { CARD_BUTTON, GRID_COLUMNS, SECTION_LABEL, SORTER_GRID, SORTER_ROOT } from './classes.js';
+import { sectionSlides, slideLabel, useCardFocus } from './cardNav.js';
 
 export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide, editable, onReorder, onRenameSection, onDeleteSection }) {
   // Drag-to-reorder mechanics shared with the editor's thumbnail rail.
@@ -15,7 +15,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
 
   const { editingId, draft, setDraft, startRename, commitRename } = useSectionRename(onRenameSection);
 
-  const sections = deck.sections.map(sec => sec.slides.map(sid => flat.find(f => f.id === sid)).filter(Boolean));
+  const sections = sectionSlides(deck, flat);
   const { rootRef, cardProps } = useCardFocus(sections.map(slides => slides.map(s => s.id)), active, GRID_COLUMNS);
 
   return (
@@ -63,7 +63,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                 Drop slides here
               </div>
             )}
-            <div className="sorter-grid grid grid-cols-4 gap-5">
+            <div className={SORTER_GRID}>
               {slides.map(s => {
                 const idx = flat.findIndex(f => f.id === s.id);
                 return (
