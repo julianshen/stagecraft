@@ -3,6 +3,7 @@ import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
+import { onPointerMoved } from '../../../ui/menu-parts.jsx';
 
 // The last toolbar picker still hand-rolling its own dropdown, and the only one whose styles were deleted
 // with the legacy sheet (`.tsp-pop` / `.tsp-label` / `.tsp-grid`): it rendered as an unanchored, unstyled
@@ -23,8 +24,6 @@ export default function TableSizePicker({ onPick }) {
     setDragging(false);
     setHover({ r: 0, c: 0 });
   }
-
-  const label = (hover.c && hover.r) ? `${hover.c} × ${hover.r}` : 'Pick size';
 
   return (
     <Popover mode="grid" label="Insert table size" open={open} onOpenChange={next => {
@@ -62,7 +61,7 @@ export default function TableSizePicker({ onPick }) {
         }}
       >
         <div className="px-2 pb-1 pt-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground" role="status" aria-live="polite">
-          {hover.r && hover.c ? `${hover.c} × ${hover.r} table` : label}
+          {hover.r && hover.c ? `${hover.c} × ${hover.r} table` : 'Pick size'}
         </div>
         <div
           className="grid grid-cols-8 gap-1"
@@ -84,12 +83,9 @@ export default function TableSizePicker({ onPick }) {
                 data-row={ri}
                 data-column={ci}
                 className={on ? `${CELL} border-primary bg-primary` : `${CELL} bg-muted hover:border-input`}
-                onPointerMove={event => {
-                  // Chromium replays a move at a resting pointer when the grid opens beneath it, with no
-                  // movement; only a pointer that actually moved may take over the keyboard's size.
-                  if (!event.movementX && !event.movementY) return;
+                onPointerMove={onPointerMoved(() => {
                   if (hover.r !== ri + 1 || hover.c !== ci + 1) setHover({ r: ri + 1, c: ci + 1 });
-                }}
+                })}
                 onClick={() => commit(ri + 1, ci + 1)}
               />
             );

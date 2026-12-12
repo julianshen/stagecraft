@@ -23,6 +23,15 @@ export const menuRowClass = (selected = false) => cn(
   selected && 'bg-accent-wash text-primary hover:bg-accent-wash',
 );
 
+/**
+ * A row's pointer handler that runs only when the pointer actually moved. Chromium replays a move, with no
+ * movement, at a resting pointer when a list opens or redraws beneath it; a row that took the highlight on
+ * that would steal it from the keyboard.
+ */
+export const onPointerMoved = handler => event => {
+  if (event.movementX || event.movementY) handler(event);
+};
+
 /** A menu's current keyboard row: neutral, never the accent. */
 export const menuRowHighlightedClass = cn(menuRowBase, 'bg-accent');
 

@@ -5,7 +5,7 @@ import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
-import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
+import { menuRowClass, menuRowHighlightedClass, onPointerMoved } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -273,7 +273,7 @@ export function Menu({ items, style, onClose, label }) {
           tabIndex={-1}
           data-highlighted={i === active ? '' : undefined}
           className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowClass()}`}
-          onMouseEnter={() => setActive(i)}
+          onPointerMove={onPointerMoved(() => setActive(i))}
           onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}
         >
           {it.icon && <span className="ico shrink-0 text-muted-foreground"><Icon name={it.icon} size={13} /></span>}
