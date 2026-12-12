@@ -96,9 +96,14 @@ describe('SettingsView ported chrome', () => {
     expect(style.paddingBottom).toBe('11px');
     expect(row.getBoundingClientRect().width).toBe(row.parentElement.getBoundingClientRect().width);
     expect(style.textAlign).toBe('left');
+    expect(style.cursor).toBe('pointer');
     await user.keyboard('{Tab}');
     row.focus();
     expectAccentRing(row);
+    // An unavailable switch does nothing on click, so it must not look clickable.
+    fireEvent.click(container.querySelector('.settings-nav-item'));
+    const unavailable = [...container.querySelectorAll('.toggle-row')].find(r => r.getAttribute('aria-disabled') === 'true');
+    expect(getComputedStyle(unavailable).cursor).toBe('default');
   });
 
   it('styles the range slider thumb and rings keyboard-focused Settings selects', async () => {

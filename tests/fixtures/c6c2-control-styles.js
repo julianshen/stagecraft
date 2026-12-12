@@ -141,6 +141,9 @@ export const styleRecipes = [
   // Settings toggle rows are switch buttons: the first row in a section has no divider, later rows a dashed one.
   { fontSize: "13px", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
   { borderTopWidth: "1px", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "dashed", fontSize: "13px", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
+  // The same rows when unavailable (aria-disabled): still focusable, with the default cursor.
+  { fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
+  { borderTopWidth: "1px", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "dashed", fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
 ];
 
 // Focus changes only the border color on the editor-frame textarea and the outlines.
@@ -193,8 +196,8 @@ export const surfaceStyles = {
   "Sorter rename": [64],
   "Settings: AI & Co-pilot": [65, 65, 66, 65, 65, 67, 68, 68, 68, 68, 68, 69, 70, 26, 71, 72, 73, 74, 74, 74, 75, 76, 77, 77, 77, 77, 97, 98, 98, 98, 48, 78],
   "Settings: Appearance": [65, 66, 65, 65, 65, 79, 80, 81, 82, 83, 84, 85, 76, 75, 76, 76, 76, 76],
-  "Settings: General": [66, 65, 65, 65, 65, 97, 98, 98, 98, 45],
-  "Settings: Export defaults": [65, 65, 65, 66, 65, 77, 97, 98, 98],
+  "Settings: General": [66, 65, 65, 65, 65, 99, 98, 98, 100, 45],
+  "Settings: Export defaults": [65, 65, 65, 66, 65, 77, 97, 100, 100],
   "Settings: Shortcuts": [65, 65, 65, 65, 66],
   "Export": [86, 87, 88, 87, 87, 87, 89, 89, 37, 48, 78, 90],
   "Templates": [45, 91, 92, 92, 92, 92, 92, 92, 92, 93, 93, 93, 93, 93, 93, 93, 93, 93, 48, 78, 90],

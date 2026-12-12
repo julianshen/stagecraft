@@ -122,13 +122,13 @@ function ToggleRow({ title, sub, on, onChange, disabled = false, tag = null }) {
       role="switch"
       aria-checked={v}
       aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-sub`}
+      aria-describedby={tag ? `${id}-tag ${id}-sub` : `${id}-sub`}
       aria-disabled={disabled || undefined}
-      className={`control-reset toggle-row focus-ring${disabled ? ' is-soon' : ''} flex w-full items-center justify-between py-[11px] gap-5 text-left cursor-pointer ${DASHED_DIVIDER_CLS}`}
+      className={`control-reset toggle-row focus-ring${disabled ? ' is-soon' : ''} flex w-full items-center justify-between py-[11px] gap-5 text-left ${disabled ? 'cursor-default' : 'cursor-pointer'} ${DASHED_DIVIDER_CLS}`}
       onClick={toggle}
     >
       <span className="block">
-        <span className="block text-[12.5px] font-medium"><span id={`${id}-title`}>{title}</span>{tag}</span>
+        <span className="block text-[12.5px] font-medium"><span id={`${id}-title`}>{title}</span>{tag && <span id={`${id}-tag`}>{tag}</span>}</span>
         <span id={`${id}-sub`} className="block text-[11.5px] text-muted-foreground mt-0.5">{sub}</span>
       </span>
       <span aria-hidden="true" className={`switch${v ? ' on bg-primary' : ' bg-input'} block w-9 h-[21px] rounded-[11px] relative shrink-0 transition-[background-color] duration-150`}>

@@ -396,6 +396,10 @@ describe('assistive technology and keyboard (B4)', () => {
     fireEvent.click(screen.getByText('General'));
     const spell = screen.getByRole('switch', { name: 'Spell check' });
     expect(spell).toHaveAttribute('aria-disabled', 'true');
+    // The status tag says why it is unavailable, so it is read with the switch.
+    expect(spell).toHaveAccessibleDescription('Soon Underline misspellings while typing.');
+    expect(screen.getByRole('switch', { name: 'Autosave' }))
+      .toHaveAccessibleDescription('Always on Changes save continuously — always on.');
     expect(spell).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(spell);
     expect(spell).toHaveAttribute('aria-checked', 'false');
