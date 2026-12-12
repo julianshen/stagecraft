@@ -1,0 +1,74 @@
+// A list that opens, or redraws, under a pointer the user isn't moving must keep its keyboard row. Chromium
+// replays a mouse move at the resting pointer after a layout change, so a row that takes the highlight on
+// mouseenter steals it from the keyboard (B2, and the same handler in the context menu and command palette).
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { userEvent } from 'vitest/browser';
+
+import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { Menu } from '../packages/react/src/components/ui/Primitives.jsx';
+import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
+
+beforeAll(() => injectChromeSheets(slidesCss));
+beforeEach(parkPointer);
+afterEach(cleanup);
+
+// Measure before the list goes away: a detached row has an empty box.
+const centre = element => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+};
+const rest = async position => {
+  await userEvent.hover(document.documentElement, {
+    position,
+    force: true,
+  });
+};
+// The replayed move lands on the next frame after layout.
+const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+describe('lists opened under a resting pointer', () => {
+  const items = ['Cut', 'Copy', 'Paste', 'Delete'].map(label => ({ label, onClick: () => {} }));
+  const menu = () => render(
+    <div className="stagecraft-editor" data-theme="light" style={{ position: 'relative', height: 400 }}>
+      <Menu label="Element" items={items} style={{ left: 40, top: 40 }} onClose={() => {}} />
+    </div>,
+  );
+
+  it('keeps the context menu on its first row, and follows the pointer once it moves', async () => {
+    const first = menu();
+    const at = centre(screen.getByRole('menuitem', { name: 'Delete' }));
+    first.unmount();
+    await rest(at);
+    menu();
+    await frames();
+    const list = screen.getByRole('menu', { name: 'Element' });
+    const row = name => screen.getByRole('menuitem', { name });
+    expect(list).toHaveAttribute('aria-activedescendant', row('Cut').id);
+    await userEvent.hover(row('Copy'));
+    expect(list).toHaveAttribute('aria-activedescendant', row('Copy').id);
+  });
+
+  const commands = ['Add slide', 'Duplicate slide', 'Delete slide', 'Present'].map((label, i) => ({ id: `c${i}`, label, run: () => {} }));
+  const palette = () => render(
+    <div className="stagecraft-editor" data-theme="light">
+      <CommandPalette getCommands={() => commands} onClose={() => {}} />
+    </div>,
+  );
+
+  it('keeps the command palette on its first command, and follows the pointer once it moves', async () => {
+    const first = palette();
+    const at = centre(await screen.findByRole('option', { name: 'Present' }));
+    first.unmount();
+    await rest(at);
+    palette();
+    await frames();
+    const option = name => screen.getByRole('option', { name });
+    expect(option('Add slide')).toHaveAttribute('aria-selected', 'true');
+    expect(option('Present')).toHaveAttribute('aria-selected', 'false');
+    await userEvent.hover(option('Duplicate slide'));
+    expect(option('Duplicate slide')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
