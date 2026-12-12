@@ -52,8 +52,12 @@ export function useCardFocus(groups, active, columns) {
     tabIndex: id === tabStop ? 0 : -1,
     onFocus: () => setFocusedId(id),
     onKeyDown: event => {
-      // A held modifier makes it someone else's shortcut (Mod+Enter presents, Alt+Left goes back).
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      // A held modifier makes it someone else's shortcut (Mod+Enter presents, Alt+Left goes back), so
+      // the key keeps bubbling; Enter's native button activation is cancelled so a row can't open as well.
+      if (event.altKey || event.ctrlKey || event.metaKey) {
+        if (event.key === 'Enter') event.preventDefault();
+        return;
+      }
       if (event.key === 'Enter' && onEnter) {
         event.preventDefault();
         onEnter();
