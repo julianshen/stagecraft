@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 
 import { cn } from './utils.js';
 import { Kbd } from './kbd.jsx';
@@ -24,13 +24,24 @@ export const menuRowClass = (selected = false) => cn(
 );
 
 /**
- * A row's pointer handler that runs only when the pointer actually moved. Chromium replays a move, with no
- * movement, at a resting pointer when a list opens or redraws beneath it; a row that took the highlight on
- * that would steal it from the keyboard.
+ * Pointer hover for a list whose keyboard row lives in state. `rowPointer(key)` returns a row's handlers;
+ * `onRow(key)` runs when a moving pointer reaches a new row. Chromium sends only boundary events (mouseover),
+ * never pointermove, when a list opens or redraws under a resting pointer, so that can't steal the keyboard's
+ * row; and a pointer shifting within the row it is already over leaves an arrow key's choice alone.
  */
-export const onPointerMoved = handler => event => {
-  if (event.movementX || event.movementY) handler(event);
-};
+export function useRowPointer(onRow) {
+  const over = useRef(null);
+  return key => ({
+    onPointerMove: () => {
+      if (over.current === key) return;
+      over.current = key;
+      onRow(key);
+    },
+    onPointerLeave: () => {
+      if (over.current === key) over.current = null;
+    },
+  });
+}
 
 /** A menu's current keyboard row: neutral, never the accent. */
 export const menuRowHighlightedClass = cn(menuRowBase, 'bg-accent');

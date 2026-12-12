@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
-import { MenuIconTile, MenuKbd, MenuSectionLabel, MenuSeparator, menuRowClass, menuRowHighlightedClass } from './menu-parts.jsx';
+import { MenuIconTile, MenuKbd, MenuSectionLabel, MenuSeparator, menuRowClass, menuRowHighlightedClass, useRowPointer } from './menu-parts.jsx';
 
 describe('menu parts', () => {
   it('renders a keyboard chip through the shared primitive', () => {
@@ -29,4 +29,24 @@ describe('menu parts', () => {
     const { container } = render(<MenuIconTile><span>x</span></MenuIconTile>);
     expect(container.firstChild.className).toContain('rounded');
   });
+
+  it('reports a row once per arrival of a moving pointer, and again after the pointer leaves and returns', () => {
+    const reached = [];
+    function List() {
+      const rowPointer = useRowPointer(key => reached.push(key));
+      return ['a', 'b'].map(key => <div key={key} data-testid={key} {...rowPointer(key)} />);
+    }
+    render(<List />);
+    const [a, b] = [screen.getByTestId('a'), screen.getByTestId('b')];
+    fireEvent.pointerMove(a);
+    fireEvent.pointerMove(a);
+    expect(reached).toEqual(['a']);
+    fireEvent.pointerMove(b);
+    fireEvent.pointerLeave(b);
+    fireEvent.pointerMove(b);
+    fireEvent.pointerLeave(a);
+    fireEvent.pointerMove(b);
+    expect(reached).toEqual(['a', 'b', 'b']);
+  });
 });
+

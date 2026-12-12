@@ -3,7 +3,7 @@ import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
-import { onPointerMoved } from '../../../ui/menu-parts.jsx';
+import { useRowPointer } from '../../../ui/menu-parts.jsx';
 
 // The last toolbar picker still hand-rolling its own dropdown, and the only one whose styles were deleted
 // with the legacy sheet (`.tsp-pop` / `.tsp-label` / `.tsp-grid`): it rendered as an unanchored, unstyled
@@ -17,6 +17,7 @@ export default function TableSizePicker({ onPick }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ r: 0, c: 0 });
   const [dragging, setDragging] = useState(false);
+  const cellPointer = useRowPointer(i => setHover({ r: Math.floor(i / TSP_MAX_C) + 1, c: (i % TSP_MAX_C) + 1 }));
 
   function commit(r, c) {
     if (r > 0 && c > 0 && onPick) onPick(r, c);
@@ -66,7 +67,12 @@ export default function TableSizePicker({ onPick }) {
         <div
           className="grid grid-cols-8 gap-1"
           onMouseDown={() => setDragging(true)}
-          onMouseUp={() => { if (hover.r && hover.c) commit(hover.r, hover.c); }}
+          onMouseUp={event => {
+            // The size is the cell the button came up on: a tap or a click that didn't move has no hover.
+            const cell = event.target.closest('[role="gridcell"]');
+            if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
+            else if (hover.r && hover.c) commit(hover.r, hover.c);
+          }}
         >
           {Array.from({ length: TSP_MAX_R * TSP_MAX_C }).map((_, i) => {
             const ri = Math.floor(i / TSP_MAX_C);
@@ -83,9 +89,7 @@ export default function TableSizePicker({ onPick }) {
                 data-row={ri}
                 data-column={ci}
                 className={on ? `${CELL} border-primary bg-primary` : `${CELL} bg-muted hover:border-input`}
-                onPointerMove={onPointerMoved(() => {
-                  if (hover.r !== ri + 1 || hover.c !== ci + 1) setHover({ r: ri + 1, c: ci + 1 });
-                })}
+                {...cellPointer(i)}
                 onClick={() => commit(ri + 1, ci + 1)}
               />
             );
