@@ -39,6 +39,7 @@ export default defineConfig({
       // added for more of the app, widen `include` to bring them under the gate.
       include: [
         'scripts/ui-css-scope.mjs',
+        'vitest.testerFrame.js',
         'scripts/build-ui-css.mjs',
         'packages/core/src/lib/jsonEqual.js',
         'packages/core/src/lib/authoredText.js',
