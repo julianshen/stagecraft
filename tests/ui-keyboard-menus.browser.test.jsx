@@ -292,7 +292,7 @@ describe('table size picker keyboard grid', () => {
     const from = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
     const to = screen.getByRole('gridcell', { name: '4 columns by 2 rows' });
     await browserUserEvent.dragAndDrop(from, to);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith(4, 2);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4); // rows, then columns
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
