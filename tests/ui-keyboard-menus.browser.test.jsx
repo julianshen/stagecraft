@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { page, userEvent as browserUserEvent } from 'vitest/browser';
 
@@ -293,6 +293,23 @@ describe('table size picker keyboard grid', () => {
     const to = screen.getByRole('gridcell', { name: '4 columns by 2 rows' });
     await browserUserEvent.dragAndDrop(from, to);
     expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4); // rows, then columns
+  });
+
+  it('inserts the last size a drag reached when it ends between cells', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const from = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    const to = screen.getByRole('gridcell', { name: '4 columns by 2 rows' });
+    // Playwright's drag goes to its target in one move, so it can't pass over a cell on the way to a gap;
+    // the press, the move over 4 × 2 and the release on the grid itself are sent directly.
+    fireEvent.mouseDown(from, { button: 0 });
+    fireEvent.pointerMove(to);
+    expect(screen.getByRole('status')).toHaveTextContent('4 × 2 table');
+    fireEvent.mouseUp(to.parentElement, { button: 0 });
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4);
   });
 
   it('follows the pointer onto the cell it last picked once the grid reopens', async () => {

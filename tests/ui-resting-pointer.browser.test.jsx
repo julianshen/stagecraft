@@ -46,6 +46,10 @@ describe('lists opened under a resting pointer', () => {
     const list = screen.getByRole('menu', { name: 'Element' });
     const row = name => screen.getByRole('menuitem', { name });
     expect(list).toHaveAttribute('aria-activedescendant', row('Cut').id);
+    // One row looks chosen: the row under the resting pointer paints like any idle row.
+    const fill = name => getComputedStyle(row(name)).backgroundColor;
+    expect(fill('Delete')).toBe(fill('Paste'));
+    expect(fill('Cut')).not.toBe(fill('Paste'));
     await userEvent.hover(row('Copy'));
     expect(list).toHaveAttribute('aria-activedescendant', row('Copy').id);
   });
@@ -67,6 +71,9 @@ describe('lists opened under a resting pointer', () => {
     const option = name => screen.getByRole('option', { name });
     expect(option('Add slide')).toHaveAttribute('aria-selected', 'true');
     expect(option('Present')).toHaveAttribute('aria-selected', 'false');
+    const fill = name => getComputedStyle(option(name)).backgroundColor;
+    expect(fill('Present')).toBe(fill('Delete slide'));
+    expect(fill('Add slide')).not.toBe(fill('Delete slide'));
     await userEvent.hover(option('Duplicate slide'));
     expect(option('Duplicate slide')).toHaveAttribute('aria-selected', 'true');
   });
