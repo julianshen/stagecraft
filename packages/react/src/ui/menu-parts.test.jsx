@@ -49,4 +49,3 @@ describe('menu parts', () => {
     expect(reached).toEqual(['a', 'b', 'b']);
   });
 });
-

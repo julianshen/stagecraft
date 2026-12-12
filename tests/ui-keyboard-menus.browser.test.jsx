@@ -295,6 +295,39 @@ describe('table size picker keyboard grid', () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4); // rows, then columns
   });
 
+  it('follows the pointer onto the cell it last picked once the grid reopens', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await browserUserEvent.click(await screen.findByRole('gridcell', { name: '3 columns by 1 row' }));
+    expect(onPick).toHaveBeenLastCalledWith(1, 3);
+    await user.keyboard('{Enter}');
+    const cell = await screen.findByRole('gridcell', { name: '3 columns by 1 row' });
+    await waitFor(() => expect(screen.getByRole('gridcell', { name: '1 column by 1 row' })).toHaveFocus());
+    const box = cell.getBoundingClientRect();
+    await browserUserEvent.hover(cell, { position: { x: box.width / 2 + 3, y: box.height / 2 } });
+    expect(screen.getByRole('status')).toHaveTextContent('3 × 1 table');
+  });
+
+  it('inserts nothing on a right-click or on a click between cells', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    await browserUserEvent.click(screen.getByRole('gridcell', { name: '3 columns by 2 rows' }), { button: 'right' });
+    expect(onPick).not.toHaveBeenCalled();
+    const grid = first.parentElement;
+    const [a, b] = [first, screen.getByRole('gridcell', { name: '2 columns by 1 row' })].map(cell => cell.getBoundingClientRect());
+    const gridBox = grid.getBoundingClientRect();
+    await browserUserEvent.click(grid, { position: { x: (a.right + b.left) / 2 - gridBox.left, y: a.top + a.height / 2 - gridBox.top } });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(screen.getByRole('grid', { name: 'Insert table size' })).toBeTruthy();
+  });
+
   it('uses Home and End to focus the first and last table size cells', async () => {
     const user = userEvent.setup();
     const onPick = vi.fn();

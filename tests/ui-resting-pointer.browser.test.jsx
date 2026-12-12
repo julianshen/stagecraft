@@ -53,7 +53,7 @@ describe('lists opened under a resting pointer', () => {
   const commands = ['Add slide', 'Duplicate slide', 'Delete slide', 'Present'].map((label, i) => ({ id: `c${i}`, label, run: () => {} }));
   const palette = () => render(
     <div className="stagecraft-editor" data-theme="light">
-      <CommandPalette getCommands={() => commands} onClose={() => {}} />
+      <CommandPalette getCommands={query => commands.filter(c => c.label.toLowerCase().includes(query.toLowerCase()))} onClose={() => {}} />
     </div>,
   );
 
@@ -103,4 +103,18 @@ describe('lists opened under a resting pointer', () => {
     await userEvent.hover(option('Present'));
     expect(option('Present')).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('lets the pointer take a command that a filter hid and brought back under it', async () => {
+    palette();
+    const option = name => screen.getByRole('option', { name });
+    await userEvent.hover(await screen.findByRole('option', { name: 'Delete slide' }));
+    expect(option('Delete slide')).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('x');
+    expect(screen.queryByRole('option')).toBeNull();
+    await userEvent.keyboard('{Backspace}');
+    expect(option('Add slide')).toHaveAttribute('aria-selected', 'true');
+    await nudge(option('Delete slide'));
+    expect(option('Delete slide')).toHaveAttribute('aria-selected', 'true');
+  });
 });
+
