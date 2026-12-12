@@ -1,4 +1,5 @@
 import { playwright } from '@vitest/browser-playwright';
+import { fileURLToPath } from 'node:url';
 import { waitForTesterFrame } from './vitest.testerFrame.js';
 
 // Vitest browser mode in headless Chromium via Playwright, shared by the
@@ -6,12 +7,15 @@ import { waitForTesterFrame } from './vitest.testerFrame.js';
 // CHROMIUM_PATH points Playwright at a specific Chromium binary — for machines
 // whose preinstalled browser isn't the build the lockfile's Playwright expects
 // (e.g. CHROMIUM_PATH=/opt/pw-browsers/chromium in Claude Code cloud sessions).
+// Every config using chromiumBrowser() lists this in its setupFiles, so no test runs in a stale tester frame.
+export const CHROMIUM_SETUP = fileURLToPath(new URL('./tests/helpers/browserSetup.js', import.meta.url));
+
 export const chromiumBrowser = ({ deviceScaleFactor = 1 } = {}) => ({
   enabled: true,
   instances: [{ browser: 'chromium' }],
   headless: true,
   screenshotFailures: false,
-  // Called before each test file by tests/helpers/browserSetup.js; see vitest.testerFrame.js.
+  // Called before each test file by CHROMIUM_SETUP; see vitest.testerFrame.js.
   commands: { waitForTesterFrame },
   provider: playwright({
     contextOptions: { deviceScaleFactor },

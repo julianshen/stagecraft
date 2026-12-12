@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { chromiumBrowser } from './vitest.browser.js';
+import { CHROMIUM_SETUP, chromiumBrowser } from './vitest.browser.js';
 
 const CHROMIUM_TESTS = ['packages/**/*.paint.test.{js,jsx}', 'packages/**/*.browser.test.{js,jsx}', 'tests/**/*.browser.test.{js,jsx}'];
 
@@ -23,7 +23,7 @@ export default defineConfig({
         },
         test: {
           name: 'chromium', include: CHROMIUM_TESTS, globals: true, clearMocks: false,
-          setupFiles: ['./tests/helpers/setup.js', './tests/helpers/browserSetup.js'], browser: chromiumBrowser(),
+          setupFiles: ['./tests/helpers/setup.js', CHROMIUM_SETUP], browser: chromiumBrowser(),
         },
       },
     ],

@@ -3,6 +3,7 @@
 // can still hold the previous file's frame, which is detaching, while the new frame has not been named yet.
 // The next file's first command then evaluates in the dead frame: "Frame was detached" (inventory B15).
 // This command, run before each browser test file, returns once the only live tester frame is the current file's.
+// It assumes isolated files (Vitest's default), where each file's frame URL carries its own iframeId.
 export function waitForTesterFrame({ page, testPath }, { timeout = 10_000 } = {}) {
   const marker = `iframeId=${encodeURIComponent(testPath)}`;
   const testers = () => page.frames().filter(frame => frame.name() === 'vitest-iframe' && !frame.isDetached());

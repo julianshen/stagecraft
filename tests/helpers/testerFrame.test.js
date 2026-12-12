@@ -24,7 +24,7 @@ describe('waitForTesterFrame', () => {
 
   it('waits while Playwright still lists the previous file\'s frame and the new one is unnamed', async () => {
     const stale = frame('vitest-iframe', PREVIOUS);
-    const live = { name: () => '', url: () => url(TEST), isDetached: () => false };
+    const live = frame('', TEST);
     const page = fakePage([stale, live]);
     let settled = false;
     const waiting = waitForTesterFrame({ page, testPath: TEST }).then(() => { settled = true; });
