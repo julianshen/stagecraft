@@ -117,4 +117,3 @@ describe('lists opened under a resting pointer', () => {
     expect(option('Delete slide')).toHaveAttribute('aria-selected', 'true');
   });
 });
-
