@@ -15,6 +15,15 @@ describe('Button', () => {
 });
 
 describe('Seg', () => {
+  it('picks an option inside a form without submitting the form', async () => {
+    const onSubmit = vi.fn(event => event.preventDefault());
+    const onChange = vi.fn();
+    render(<form onSubmit={onSubmit}><Seg value="light" onChange={onChange} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]} /></form>);
+    await userEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(onChange).toHaveBeenCalledWith('dark');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('announces which option is selected', () => {
     render(<Seg value="dark" onChange={() => {}} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]} />);
     expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
