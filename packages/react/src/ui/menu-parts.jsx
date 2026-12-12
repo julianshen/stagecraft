@@ -45,6 +45,12 @@ export function useRowPointer(onRow, scope) {
   });
 }
 
+/**
+ * An idle row in a list whose highlight lives in state (`useRowPointer`): no hover fill, because the pointer
+ * moves the highlight itself, and a row under a resting pointer must not look chosen beside the keyboard's.
+ */
+export const menuRowIdleClass = menuRowBase;
+
 /** A menu's current keyboard row: neutral, never the accent. */
 export const menuRowHighlightedClass = cn(menuRowBase, 'bg-accent');
 

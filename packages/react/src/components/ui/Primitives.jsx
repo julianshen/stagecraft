@@ -5,7 +5,7 @@ import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
-import { menuRowClass, menuRowHighlightedClass, useRowPointer } from '../../ui/menu-parts.jsx';
+import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -273,7 +273,7 @@ export function Menu({ items, style, onClose, label }) {
           role="menuitem"
           tabIndex={-1}
           data-highlighted={i === active ? '' : undefined}
-          className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowClass()}`}
+          className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowIdleClass}`}
           {...rowPointer(i)}
           onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}
         >

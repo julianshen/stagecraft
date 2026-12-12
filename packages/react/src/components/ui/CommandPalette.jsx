@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { menuRowClass, menuRowHighlightedClass, useRowPointer } from '../../ui/menu-parts.jsx';
+import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog.jsx';
 
@@ -68,7 +68,7 @@ export function CommandPalette({ getCommands, onClose }) {
               id={`${paletteId}-${c.id}`}
               role="option"
               aria-selected={i === current}
-              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowClass()}`}
+              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowIdleClass}`}
               {...rowPointer(c.id)}
               onClick={() => run(c)}
             >
