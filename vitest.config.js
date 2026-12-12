@@ -23,7 +23,7 @@ export default defineConfig({
         },
         test: {
           name: 'chromium', include: CHROMIUM_TESTS, globals: true, clearMocks: false,
-          setupFiles: ['./tests/helpers/setup.js'], browser: chromiumBrowser(),
+          setupFiles: ['./tests/helpers/setup.js', './tests/helpers/browserSetup.js'], browser: chromiumBrowser(),
         },
       },
     ],

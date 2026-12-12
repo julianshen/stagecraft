@@ -1,4 +1,5 @@
 import { playwright } from '@vitest/browser-playwright';
+import { waitForTesterFrame } from './vitest.testerFrame.js';
 
 // Vitest browser mode in headless Chromium via Playwright, shared by the
 // workspace's `chromium` project and the on-demand spikes (spikes/*/).
@@ -10,6 +11,8 @@ export const chromiumBrowser = ({ deviceScaleFactor = 1 } = {}) => ({
   instances: [{ browser: 'chromium' }],
   headless: true,
   screenshotFailures: false,
+  // Called before each test file by tests/helpers/browserSetup.js; see vitest.testerFrame.js.
+  commands: { waitForTesterFrame },
   provider: playwright({
     contextOptions: { deviceScaleFactor },
     ...(process.env.CHROMIUM_PATH && { launchOptions: { executablePath: process.env.CHROMIUM_PATH } }),
