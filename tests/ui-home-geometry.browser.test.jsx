@@ -111,7 +111,10 @@ describe('Home utility layout', () => {
     await page.getByRole('button', { name: 'Actions: Deck 0' }).click();
     await page.getByRole('button', { name: 'Rename', exact: true }).click();
     const input = screen.getByRole('textbox');
-    await browserUserEvent.keyboard('{End} draft');
+    // The input opens with the caret after the name. An End key there has nothing to move, so Chromium scrolls
+    // the page instead, and a click measured during that animated scroll lands below the input (B16).
+    expect(input.selectionStart).toBe(input.value.length);
+    await browserUserEvent.keyboard(' draft');
     // Force sends a real click at the input's center even if CSS retargets the hit.
     await page.getByRole('textbox').click({ force: true });
     expect(onOpenDeck).not.toHaveBeenCalled();
@@ -129,7 +132,9 @@ describe('Home utility layout', () => {
     const card = screen.getByRole('textbox').closest('.deck-card');
     // Nothing on the card opens the deck during a rename, so it must not look clickable.
     expect(getComputedStyle(card).cursor).toBe('default');
-    await browserUserEvent.keyboard('{End} draft');
+    const input = screen.getByRole('textbox');
+    expect(input.selectionStart).toBe(input.value.length);
+    await browserUserEvent.keyboard(' draft');
     // The cover is outside the input; the browser blurs the input on mousedown, then clicks the card.
     await page.elementLocator(card).click({ position: { x: 24, y: 24 } });
     expect(onRenameDeck).toHaveBeenCalledExactlyOnceWith('deck-0', 'Deck 0 draft');
