@@ -16,8 +16,10 @@ export function CommandPalette({ getCommands, onClose }) {
   const inputRef = useRef(null);
   // Recomputed per query, not per hover (hover only moves the highlight).
   const commands = useMemo(() => getCommands(query), [getCommands, query]);
-  // Keyed by command, so a filter that slides another command under the pointer counts as a new row.
-  const rowPointer = useRowPointer(id => setActive(commands.findIndex(c => c.id === id)));
+  // Keyed by command, so a filter that slides another command under the pointer counts as a new row; scoped
+  // to the filter edit, so a command a filter hid and brought back counts as new too.
+  const [edits, setEdits] = useState(0);
+  const rowPointer = useRowPointer(id => setActive(commands.findIndex(c => c.id === id)), edits);
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
   // The Dialog primitive returns focus to its trigger; the palette is opened from a shortcut, so it has no
@@ -54,7 +56,7 @@ export function CommandPalette({ getCommands, onClose }) {
             aria-activedescendant={commands[current] ? `${paletteId}-${commands[current].id}` : undefined}
             placeholder="Type a command…"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); setEdits(n => n + 1); }}
             onKeyDown={onKeyDown}
           />
         </div>

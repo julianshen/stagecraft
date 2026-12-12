@@ -17,7 +17,9 @@ export default function TableSizePicker({ onPick }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ r: 0, c: 0 });
   const [dragging, setDragging] = useState(false);
-  const cellPointer = useRowPointer(i => setHover({ r: Math.floor(i / TSP_MAX_C) + 1, c: (i % TSP_MAX_C) + 1 }));
+  // Counts opens, so a cell the pointer was over when the grid last closed counts as new in the next one.
+  const [opens, setOpens] = useState(0);
+  const cellPointer = useRowPointer(i => setHover({ r: Math.floor(i / TSP_MAX_C) + 1, c: (i % TSP_MAX_C) + 1 }), opens);
 
   function commit(r, c) {
     if (r > 0 && c > 0 && onPick) onPick(r, c);
@@ -29,7 +31,7 @@ export default function TableSizePicker({ onPick }) {
   return (
     <Popover mode="grid" label="Insert table size" open={open} onOpenChange={next => {
       setOpen(next);
-      if (next) setHover({ r: 1, c: 1 });
+      if (next) { setHover({ r: 1, c: 1 }); setOpens(n => n + 1); }
       else { setDragging(false); setHover({ r: 0, c: 0 }); }
     }}>
       <PopoverTrigger>
@@ -66,12 +68,14 @@ export default function TableSizePicker({ onPick }) {
         </div>
         <div
           className="grid grid-cols-8 gap-1"
-          onMouseDown={() => setDragging(true)}
+          onMouseDown={event => setDragging(event.button === 0 && Boolean(event.target.closest('[role="gridcell"]')))}
           onMouseUp={event => {
-            // The size is the cell the button came up on: a tap or a click that didn't move has no hover.
+            // A pick is a left press that began on a cell. Its size is the cell the button comes up on (a tap or a
+            // click that didn't move has no hover), or the last hovered one when a drag ends between cells.
+            if (!dragging || event.button !== 0) return;
             const cell = event.target.closest('[role="gridcell"]');
             if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
-            else if (hover.r && hover.c) commit(hover.r, hover.c);
+            else commit(hover.r, hover.c);
           }}
         >
           {Array.from({ length: TSP_MAX_R * TSP_MAX_C }).map((_, i) => {

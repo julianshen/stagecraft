@@ -28,17 +28,19 @@ export const menuRowClass = (selected = false) => cn(
  * `onRow(key)` runs when a moving pointer reaches a new row. Chromium sends only boundary events (mouseover),
  * never pointermove, when a list opens or redraws under a resting pointer, so that can't steal the keyboard's
  * row; and a pointer shifting within the row it is already over leaves an arrow key's choice alone.
+ * `scope` names the list's current contents (an open, a filter): a row removed without a pointerleave and
+ * shown again under the pointer counts as new once the scope changes.
  */
-export function useRowPointer(onRow) {
+export function useRowPointer(onRow, scope) {
   const over = useRef(null);
   return key => ({
     onPointerMove: () => {
-      if (over.current === key) return;
-      over.current = key;
+      if (over.current?.key === key && over.current.scope === scope) return;
+      over.current = { key, scope };
       onRow(key);
     },
     onPointerLeave: () => {
-      if (over.current === key) over.current = null;
+      if (over.current?.key === key) over.current = null;
     },
   });
 }

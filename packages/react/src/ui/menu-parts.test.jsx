@@ -48,4 +48,19 @@ describe('menu parts', () => {
     fireEvent.pointerMove(b);
     expect(reached).toEqual(['a', 'b', 'b']);
   });
+
+  it('counts the same row as new once the scope of the list changes', () => {
+    const reached = [];
+    function List({ scope }) {
+      const rowPointer = useRowPointer(key => reached.push(`${scope}:${key}`), scope);
+      return <div data-testid="a" {...rowPointer('a')} />;
+    }
+    const { rerender } = render(<List scope={1} />);
+    fireEvent.pointerMove(screen.getByTestId('a'));
+    fireEvent.pointerMove(screen.getByTestId('a'));
+    rerender(<List scope={2} />);
+    fireEvent.pointerMove(screen.getByTestId('a'));
+    expect(reached).toEqual(['1:a', '2:a']);
+  });
 });
+
