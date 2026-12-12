@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
@@ -113,21 +113,28 @@ function ParamSlider({ label, value, min, max, step, onChange, hint, format = v 
 
 function ToggleRow({ title, sub, on, onChange, disabled = false, tag = null }) {
   const [v, setV] = useState(!!on);
+  const id = useId();
   const toggle = () => { if (disabled) return; const next = !v; setV(next); onChange?.(next); };
+  // The whole row is the switch; it stays focusable when unavailable so it is announced, not skipped.
   return (
-    <div
-      className={`toggle-row${disabled ? ' is-soon' : ''} flex items-center justify-between py-[11px] gap-5 cursor-pointer ${DASHED_DIVIDER_CLS}`}
-      onClick={toggle}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={v}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={tag ? `${id}-tag ${id}-sub` : `${id}-sub`}
       aria-disabled={disabled || undefined}
+      className={`control-reset toggle-row focus-ring${disabled ? ' is-soon' : ''} flex w-full items-center justify-between py-[11px] gap-5 text-left ${disabled ? 'cursor-default' : 'cursor-pointer'} ${DASHED_DIVIDER_CLS}`}
+      onClick={toggle}
     >
-      <div>
-        <div className="text-[12.5px] font-medium">{title}{tag}</div>
-        <div className="text-[11.5px] text-muted-foreground mt-0.5">{sub}</div>
-      </div>
-      <div className={`switch${v ? ' on bg-primary' : ' bg-input'} w-9 h-[21px] rounded-[11px] relative shrink-0 transition-[background-color] duration-150`}>
-        <div className={`knob${v ? ' left-[17px]' : ' left-0.5'} absolute top-0.5 w-[17px] h-[17px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[left] duration-150`}/>
-      </div>
-    </div>
+      <span className="block">
+        <span className="block text-[12.5px] font-medium"><span id={`${id}-title`}>{title}</span>{tag && <span id={`${id}-tag`}>{tag}</span>}</span>
+        <span id={`${id}-sub`} className="block text-[11.5px] text-muted-foreground mt-0.5">{sub}</span>
+      </span>
+      <span aria-hidden="true" className={`switch${v ? ' on bg-primary' : ' bg-input'} block w-9 h-[21px] rounded-[11px] relative shrink-0 transition-[background-color] duration-150`}>
+        <span className={`knob${v ? ' left-[17px]' : ' left-0.5'} block absolute top-0.5 w-[17px] h-[17px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[left] duration-150`}/>
+      </span>
+    </button>
   );
 }
 
@@ -222,10 +229,11 @@ function AISettings() {
             return (
               <button
                 key={p.id}
+                aria-pressed={active}
                 className={`control-reset provider-card focus-ring-inset flex items-center gap-2.5 p-3 border rounded-lg text-left relative chrome-transition ${active ? 'active border-primary bg-accent-wash' : 'border-border bg-card hover:border-input'}`}
                 onClick={() => pickProvider(p.id)}
               >
-                <div className={`w-[34px] h-[34px] shrink-0 rounded-lg grid place-items-center font-mono text-[14px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}>{p.mark}</div>
+                <div aria-hidden="true" className={`w-[34px] h-[34px] shrink-0 rounded-lg grid place-items-center font-mono text-[14px] font-semibold ${active ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'}`}>{p.mark}</div>
                 <div>
                   <div className="text-[12.5px] font-semibold">{p.name}</div>
                   <div className="text-[11px] text-muted-foreground mt-px">{p.hint}</div>
@@ -288,6 +296,7 @@ function AISettings() {
             return (
               <button
                 key={m.id}
+                aria-pressed={active}
                 className={`control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
                 onClick={() => save({ model: m.id })}
               >
@@ -540,6 +549,7 @@ export default function SettingsView({ tw, setTw }) {
           return (
             <button
               key={n.id}
+              aria-current={active ? 'page' : undefined}
               className={`control-reset settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
               onClick={() => setSection(n.id)}
             >

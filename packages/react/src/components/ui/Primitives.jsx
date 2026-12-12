@@ -139,6 +139,8 @@ export function Seg({ value, onChange, options, disabled = false, className, sty
       {options.map(o => (
         <button
           key={o.v}
+          type="button"
+          aria-pressed={value === o.v}
           className={cn(segButtonClass, 'focus-ring', value === o.v && segButtonActiveClass)}
           disabled={disabled}
           onClick={() => !disabled && onChange(o.v)}

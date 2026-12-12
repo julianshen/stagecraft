@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import Icon from '@stagecraft/react/components/ui/Icon.jsx';
-import { IconButton, Seg, segClass, segButtonClass, segButtonActiveClass } from '@stagecraft/react/components/ui/Primitives.jsx';
+import { IconButton, Seg } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 
@@ -43,24 +42,27 @@ export default function TweaksPanel({ state, setState }) {
       </h5>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Theme</span>
-        <div className={segClass} style={{ width: 110 }}>
-          <button className={cn(segButtonClass, 'focus-ring', state.theme === 'light' && segButtonActiveClass)} onClick={() => update({ theme: 'light' })}>
-            <Icon name="sun" size={12}/>
-          </button>
-          <button className={cn(segButtonClass, 'focus-ring', state.theme === 'dark' && segButtonActiveClass)} onClick={() => update({ theme: 'dark' })}>
-            <Icon name="moon" size={12}/>
-          </button>
-        </div>
+        <Seg
+          style={{ width: 110 }}
+          value={state.theme}
+          onChange={v => update({ theme: v })}
+          options={[
+            { v: 'light', ico: 'sun', title: 'Light theme' },
+            { v: 'dark', ico: 'moon', title: 'Dark theme' },
+          ]}
+        />
       </div>
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Accent</span>
         <div className="flex gap-1.5">
           {Object.entries(ACCENTS).map(([k, v]) => (
-            <div
+            <button
+              type="button"
               key={k}
+              aria-pressed={state.accent === k}
               className={cn(
-                'box-border size-4.5 cursor-pointer rounded-full border-[1.5px] border-muted outline-solid',
-                state.accent === k ? 'outline-[1.5px] outline-offset-1 outline-foreground' : 'outline-1 outline-border',
+                'control-reset focus-ring box-border size-4.5 rounded-full',
+                state.accent === k ? 'border-2 border-solid border-foreground shadow-[inset_0_0_0_2px_var(--sc-card)]' : 'border border-solid border-border',
               )}
               style={{ background: `oklch(0.62 ${v.chroma} ${v.hue})` }}
               title={v.name}
