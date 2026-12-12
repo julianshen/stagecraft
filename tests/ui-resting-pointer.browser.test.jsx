@@ -70,5 +70,37 @@ describe('lists opened under a resting pointer', () => {
     await userEvent.hover(option('Duplicate slide'));
     expect(option('Duplicate slide')).toHaveAttribute('aria-selected', 'true');
   });
-});
 
+  // A pointer that only shifts inside the row it is already over hasn't chosen anything new.
+  const nudge = async element => {
+    const box = element.getBoundingClientRect();
+    await userEvent.hover(element, { position: { x: box.width / 2 + 3, y: box.height / 2 } });
+  };
+
+  it('keeps a context menu arrow move when the pointer only shifts within its row', async () => {
+    menu();
+    const list = screen.getByRole('menu', { name: 'Element' });
+    const row = name => screen.getByRole('menuitem', { name });
+    await userEvent.hover(row('Copy'));
+    expect(list).toHaveAttribute('aria-activedescendant', row('Copy').id);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(list).toHaveAttribute('aria-activedescendant', row('Paste').id);
+    await nudge(row('Copy'));
+    expect(list).toHaveAttribute('aria-activedescendant', row('Paste').id);
+    await userEvent.hover(row('Delete'));
+    expect(list).toHaveAttribute('aria-activedescendant', row('Delete').id);
+  });
+
+  it('keeps a command palette arrow move when the pointer only shifts within its row', async () => {
+    palette();
+    const option = name => screen.getByRole('option', { name });
+    await userEvent.hover(await screen.findByRole('option', { name: 'Duplicate slide' }));
+    expect(option('Duplicate slide')).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(option('Delete slide')).toHaveAttribute('aria-selected', 'true');
+    await nudge(option('Duplicate slide'));
+    expect(option('Delete slide')).toHaveAttribute('aria-selected', 'true');
+    await userEvent.hover(option('Present'));
+    expect(option('Present')).toHaveAttribute('aria-selected', 'true');
+  });
+});
