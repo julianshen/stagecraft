@@ -84,7 +84,12 @@ export default function TableSizePicker({ onPick }) {
                 data-row={ri}
                 data-column={ci}
                 className={on ? `${CELL} border-primary bg-primary` : `${CELL} bg-muted hover:border-input`}
-                onMouseEnter={() => setHover({ r: ri + 1, c: ci + 1 })}
+                onPointerMove={event => {
+                  // Chromium replays a move at a resting pointer when the grid opens beneath it, with no
+                  // movement; only a pointer that actually moved may take over the keyboard's size.
+                  if (!event.movementX && !event.movementY) return;
+                  if (hover.r !== ri + 1 || hover.c !== ci + 1) setHover({ r: ri + 1, c: ci + 1 });
+                }}
                 onClick={() => commit(ri + 1, ci + 1)}
               />
             );
