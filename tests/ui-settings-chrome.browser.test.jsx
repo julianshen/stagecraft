@@ -86,6 +86,21 @@ describe('SettingsView ported chrome', () => {
     expect(getComputedStyle(shortcutRow).borderBottomWidth).toBe('1px');
   });
 
+  it('keeps a toggle row\'s padding and full width as a switch button, and rings it on keyboard focus', async () => {
+    const user = userEvent.setup();
+    const { container } = renderSettings();
+    const row = container.querySelector('.toggle-row');
+    const style = getComputedStyle(row);
+    expect(row.getAttribute('role')).toBe('switch');
+    expect(style.paddingTop).toBe('11px');
+    expect(style.paddingBottom).toBe('11px');
+    expect(row.getBoundingClientRect().width).toBe(row.parentElement.getBoundingClientRect().width);
+    expect(style.textAlign).toBe('left');
+    await user.keyboard('{Tab}');
+    row.focus();
+    expectAccentRing(row);
+  });
+
   it('styles the range slider thumb and rings keyboard-focused Settings selects', async () => {
     const user = userEvent.setup();
     const { container } = renderSettings();

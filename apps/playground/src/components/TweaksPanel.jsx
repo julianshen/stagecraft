@@ -44,10 +44,10 @@ export default function TweaksPanel({ state, setState }) {
       <div className={TWEAK_ROW}>
         <span className="text-muted-foreground">Theme</span>
         <div className={segClass} style={{ width: 110 }}>
-          <button className={cn(segButtonClass, 'focus-ring', state.theme === 'light' && segButtonActiveClass)} onClick={() => update({ theme: 'light' })}>
+          <button type="button" aria-label="Light theme" aria-pressed={state.theme === 'light'} className={cn(segButtonClass, 'focus-ring', state.theme === 'light' && segButtonActiveClass)} onClick={() => update({ theme: 'light' })}>
             <Icon name="sun" size={12}/>
           </button>
-          <button className={cn(segButtonClass, 'focus-ring', state.theme === 'dark' && segButtonActiveClass)} onClick={() => update({ theme: 'dark' })}>
+          <button type="button" aria-label="Dark theme" aria-pressed={state.theme === 'dark'} className={cn(segButtonClass, 'focus-ring', state.theme === 'dark' && segButtonActiveClass)} onClick={() => update({ theme: 'dark' })}>
             <Icon name="moon" size={12}/>
           </button>
         </div>
@@ -56,11 +56,14 @@ export default function TweaksPanel({ state, setState }) {
         <span className="text-muted-foreground">Accent</span>
         <div className="flex gap-1.5">
           {Object.entries(ACCENTS).map(([k, v]) => (
-            <div
+            <button
+              type="button"
               key={k}
+              aria-label={v.name}
+              aria-pressed={state.accent === k}
               className={cn(
-                'box-border size-4.5 cursor-pointer rounded-full border-[1.5px] border-muted outline-solid',
-                state.accent === k ? 'outline-[1.5px] outline-offset-1 outline-foreground' : 'outline-1 outline-border',
+                'control-reset focus-ring box-border size-4.5 rounded-full',
+                state.accent === k ? 'border-2 border-solid border-foreground shadow-[inset_0_0_0_2px_var(--sc-card)]' : 'border border-solid border-border',
               )}
               style={{ background: `oklch(0.62 ${v.chroma} ${v.hue})` }}
               title={v.name}

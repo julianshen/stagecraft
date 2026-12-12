@@ -111,6 +111,21 @@ describe('C5 chrome', () => {
     expect(getComputedStyle(screen.getByText('Density', { exact: true }).parentElement).borderBottomWidth).toBe('0px');
   });
 
+  it('marks the selected Tweaks accent with a border, leaving the outline for the focus ring', async () => {
+    mount(<TweaksPanel state={TWEAK_DEFAULTS} setState={() => {}}/>);
+    window.postMessage({ type: '__activate_edit_mode' }, '*');
+    const selected = await screen.findByRole('button', { name: 'Indigo' });
+    const other = screen.getByRole('button', { name: 'Amber' });
+    expect(getComputedStyle(selected).borderTopWidth).toBe('2px');
+    expect(getComputedStyle(selected).borderTopColor).toBe(tokenColor(selected, '--ink'));
+    expect(getComputedStyle(other).borderTopWidth).toBe('1px');
+    expect(getComputedStyle(selected).outlineStyle).toBe('none');
+    expect(selected.getBoundingClientRect().width).toBe(18);
+    await userEvent.keyboard('{Tab}');
+    other.focus();
+    expectAccentRing(other);
+  });
+
   it('keeps the AI prompt focus and aligns the drafted outline', async () => {
     draftOutline.mockResolvedValue({ title: 'Roadmap', slides: [{ layout: 'cover', title: 'Opening', brief: 'Overview' }] });
     mount(<AiDeckModal onClose={() => {}} onCreate={() => {}}/>);

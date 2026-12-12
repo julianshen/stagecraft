@@ -138,6 +138,9 @@ export const styleRecipes = [
   { backgroundColor: ACCENT, fontSize: "11px", color: "rgb(255, 255, 255)", outline: ring(2), wrapper: ring(1), paddingBlock: "0px", paddingInline: "8px" },
   { fontSize: "13px", lineHeight: "18.2px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
   { fontSize: "13px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
+  // Settings toggle rows are switch buttons: the first row in a section has no divider, later rows a dashed one.
+  { fontSize: "13px", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
+  { borderTopWidth: "1px", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "dashed", fontSize: "13px", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
 ];
 
 // Focus changes only the border color on the editor-frame textarea and the outlines.
@@ -188,10 +191,10 @@ export const surfaceStyles = {
   "Slide rail": [58, 59, 59, 60, 40, 61, 62],
   "Slide rail rename": [63],
   "Sorter rename": [64],
-  "Settings: AI & Co-pilot": [65, 65, 66, 65, 65, 67, 68, 68, 68, 68, 68, 69, 70, 26, 71, 72, 73, 74, 74, 74, 75, 76, 77, 77, 77, 77, 48, 78],
+  "Settings: AI & Co-pilot": [65, 65, 66, 65, 65, 67, 68, 68, 68, 68, 68, 69, 70, 26, 71, 72, 73, 74, 74, 74, 75, 76, 77, 77, 77, 77, 97, 98, 98, 98, 48, 78],
   "Settings: Appearance": [65, 66, 65, 65, 65, 79, 80, 81, 82, 83, 84, 85, 76, 75, 76, 76, 76, 76],
-  "Settings: General": [66, 65, 65, 65, 65, 45],
-  "Settings: Export defaults": [65, 65, 65, 66, 65, 77],
+  "Settings: General": [66, 65, 65, 65, 65, 97, 98, 98, 98, 45],
+  "Settings: Export defaults": [65, 65, 65, 66, 65, 77, 97, 98, 98],
   "Settings: Shortcuts": [65, 65, 65, 65, 66],
   "Export": [86, 87, 88, 87, 87, 87, 89, 89, 37, 48, 78, 90],
   "Templates": [45, 91, 92, 92, 92, 92, 92, 92, 92, 93, 93, 93, 93, 93, 93, 93, 93, 93, 48, 78, 90],
