@@ -326,7 +326,7 @@ describe('SorterView — keyboard', () => {
     expect(cards(getAllByRole).map(c => c.tabIndex)).toEqual([0, -1, -1]);
   });
 
-  it('reaches the grid with Tab, selects with Space and opens with Enter', async () => {
+  it('moves to a card with the arrows, selects it with Space and opens it with Enter', async () => {
     const user = userEvent.setup();
     const onOpenSlide = vi.fn();
     const { getByRole } = renderSorter({ onOpenSlide });
@@ -409,5 +409,15 @@ describe('SorterView — keyboard', () => {
     expect(onOpenSlide).toHaveBeenCalledWith(2);
     await user.keyboard(' ');
     expect(onOpenSlide).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves Mod+Enter on an outline row to the app instead of opening the row', async () => {
+    const user = userEvent.setup();
+    const onOpenSlide = vi.fn();
+    const { getByText, getByRole } = renderSorter({ onOpenSlide });
+    fireEvent.click(getByText('Outline'));
+    getByRole('button', { name: 'Slide 1: A' }).focus();
+    await user.keyboard('{Meta>}{Enter}{/Meta}{Control>}{Enter}{/Control}');
+    expect(onOpenSlide).not.toHaveBeenCalled();
   });
 });

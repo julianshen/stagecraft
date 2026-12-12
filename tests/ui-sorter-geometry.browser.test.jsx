@@ -168,6 +168,24 @@ describe('sorter geometry', () => {
     expect(getComputedStyle(card).outlineStyle).toBe('none');
   });
 
+  it.each(['Meta', 'Control'])('does not open a card or outline row on %s+Enter', async modifier => {
+    const opened = [];
+    const { container } = render(
+      <div className="stagecraft-editor" data-theme="light" data-density="default" style={{ height: 900 }}>
+        <SorterView deck={SAMPLE_DECK} onBack={() => {}} onOpenSlide={index => opened.push(index)} />
+      </div>,
+    );
+    const press = async element => {
+      element.focus();
+      await userEvent.keyboard(`{${modifier}>}{Enter}{/${modifier}}`);
+    };
+    await press(container.querySelector('.sorter-card'));
+    [...container.querySelectorAll('button')].find(button => /Outline/.test(button.textContent)).click();
+    await waitFor(() => expect(container.querySelector('.outline-section')).toBeTruthy());
+    await press(container.querySelector('.outline-section'));
+    expect(opened).toEqual([]);
+  });
+
   it('moves ArrowDown to the card drawn below, across a section break', async () => {
     const container = mount();
     const cards = [...container.querySelectorAll('.sorter-card')];
