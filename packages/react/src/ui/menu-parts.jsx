@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 
 import { cn } from './utils.js';
 import { Kbd } from './kbd.jsx';
@@ -22,6 +22,34 @@ export const menuRowClass = (selected = false) => cn(
   'hover:bg-accent focus-visible:bg-accent data-[highlighted]:bg-accent',
   selected && 'bg-accent-wash text-primary hover:bg-accent-wash',
 );
+
+/**
+ * Pointer hover for a list whose keyboard row lives in state. `rowPointer(key)` returns a row's handlers;
+ * `onRow(key)` runs when a moving pointer reaches a new row. Chromium sends only boundary events (mouseover),
+ * never pointermove, when a list opens or redraws under a resting pointer, so that can't steal the keyboard's
+ * row; and a pointer shifting within the row it is already over leaves an arrow key's choice alone.
+ * `scope` names what the list is showing (an open, a filter): a row removed without a pointerleave and
+ * shown again under the pointer counts as new once the scope changes.
+ */
+export function useRowPointer(onRow, scope) {
+  const over = useRef(null);
+  return key => ({
+    onPointerMove: () => {
+      if (over.current?.key === key && over.current.scope === scope) return;
+      over.current = { key, scope };
+      onRow(key);
+    },
+    onPointerLeave: () => {
+      if (over.current?.key === key) over.current = null;
+    },
+  });
+}
+
+/**
+ * An idle row in a list whose highlight lives in state (`useRowPointer`): no hover fill, because the pointer
+ * moves the highlight itself, and a row under a resting pointer must not look chosen beside the keyboard's.
+ */
+export const menuRowIdleClass = menuRowBase;
 
 /** A menu's current keyboard row: neutral, never the accent. */
 export const menuRowHighlightedClass = cn(menuRowBase, 'bg-accent');

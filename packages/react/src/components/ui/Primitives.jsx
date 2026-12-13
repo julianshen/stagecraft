@@ -5,7 +5,7 @@ import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
-import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
+import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -200,6 +200,7 @@ export function Menu({ items, style, onClose, label }) {
   const returnTo = useRef(null);
   const [active, setActive] = useState(() => items.findIndex(it => it && it !== '-' && !it.header));
   const actionable = items.map((it, i) => (it && it !== '-' && !it.header ? i : -1)).filter(i => i >= 0);
+  const rowPointer = useRowPointer(setActive);
 
   useEffect(() => {
     returnTo.current = document.activeElement;
@@ -272,8 +273,8 @@ export function Menu({ items, style, onClose, label }) {
           role="menuitem"
           tabIndex={-1}
           data-highlighted={i === active ? '' : undefined}
-          className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowClass()}`}
-          onMouseEnter={() => setActive(i)}
+          className={`ctx-item ${i === active ? menuRowHighlightedClass : menuRowIdleClass}`}
+          {...rowPointer(i)}
           onClick={() => { it.onClick && it.onClick(); onClose && onClose(); }}
         >
           {it.icon && <span className="ico shrink-0 text-muted-foreground"><Icon name={it.icon} size={13} /></span>}

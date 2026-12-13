@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { menuRowClass, menuRowHighlightedClass } from '../../ui/menu-parts.jsx';
+import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog.jsx';
 
@@ -16,6 +16,10 @@ export function CommandPalette({ getCommands, onClose }) {
   const inputRef = useRef(null);
   // Recomputed per query, not per hover (hover only moves the highlight).
   const commands = useMemo(() => getCommands(query), [getCommands, query]);
+  // Keyed by command, so a filter that slides another command under the pointer counts as a new row; scoped
+  // to the filter edit, so a command a filter hid and brought back counts as new too.
+  const [edits, setEdits] = useState(0);
+  const rowPointer = useRowPointer(id => setActive(commands.findIndex(c => c.id === id)), edits);
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
   // The Dialog primitive returns focus to its trigger; the palette is opened from a shortcut, so it has no
@@ -52,7 +56,7 @@ export function CommandPalette({ getCommands, onClose }) {
             aria-activedescendant={commands[current] ? `${paletteId}-${commands[current].id}` : undefined}
             placeholder="Type a command…"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); setEdits(n => n + 1); }}
             onKeyDown={onKeyDown}
           />
         </div>
@@ -64,8 +68,8 @@ export function CommandPalette({ getCommands, onClose }) {
               id={`${paletteId}-${c.id}`}
               role="option"
               aria-selected={i === current}
-              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowClass()}`}
-              onMouseEnter={() => setActive(i)}
+              className={`ctx-item ${i === current ? menuRowHighlightedClass : menuRowIdleClass}`}
+              {...rowPointer(c.id)}
               onClick={() => run(c)}
             >
               <span className="ico">{c.icon && <Icon name={c.icon} size={13} />}</span>

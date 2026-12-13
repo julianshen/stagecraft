@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { page } from 'vitest/browser';
+import { page, userEvent as browserUserEvent } from 'vitest/browser';
 
 import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
@@ -236,6 +236,113 @@ describe('table size picker keyboard grid', () => {
     expect(screen.queryByRole('grid')).toBeNull();
     expect(onPick).not.toHaveBeenCalled();
     expect(trigger).toHaveFocus();
+  });
+
+  it('keeps the keyboard size when the grid opens under a resting pointer, and follows the pointer once it moves', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const box = (await screen.findByRole('gridcell', { name: '4 columns by 3 rows' })).getBoundingClientRect();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('grid')).toBeNull());
+    // Rest the pointer where that cell will be drawn, then reopen from the keyboard.
+    await browserUserEvent.hover(document.documentElement, {
+      position: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      force: true,
+    });
+    await user.keyboard('{Enter}');
+    const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    await waitFor(() => expect(first).toHaveFocus());
+    // Chromium replays a mouse move at the resting pointer after the layout change; give it a frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');
+    expect(screen.getByRole('gridcell', { name: '4 columns by 3 rows' })).toHaveAttribute('aria-selected', 'false');
+
+    await browserUserEvent.hover(screen.getByRole('gridcell', { name: '2 columns by 2 rows' }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 × 2 table');
+    await user.keyboard('{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+  });
+
+  it('inserts the clicked size when the grid opened under the pointer and the click came without a move', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const box = (await screen.findByRole('gridcell', { name: '3 columns by 3 rows' })).getBoundingClientRect();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('grid')).toBeNull());
+    const position = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    await browserUserEvent.hover(document.documentElement, { position, force: true });
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('gridcell', { name: '1 column by 1 row' })).toHaveFocus());
+    await browserUserEvent.click(screen.getByRole('gridcell', { name: '3 columns by 3 rows' }));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(3, 3);
+  });
+
+  it('inserts the size a drag ends on', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const from = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    const to = screen.getByRole('gridcell', { name: '4 columns by 2 rows' });
+    await browserUserEvent.dragAndDrop(from, to);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4); // rows, then columns
+  });
+
+  it('inserts the last size a drag reached when it ends between cells', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const from = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    const to = screen.getByRole('gridcell', { name: '4 columns by 2 rows' });
+    // Playwright's drag goes to its target in one move, so it can't pass over a cell on the way to a gap;
+    // the press, the move over 4 × 2 and the release on the grid itself are sent directly.
+    fireEvent.mouseDown(from, { button: 0 });
+    fireEvent.pointerMove(to);
+    expect(screen.getByRole('status')).toHaveTextContent('4 × 2 table');
+    fireEvent.mouseUp(to.parentElement, { button: 0 });
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 4);
+  });
+
+  it('follows the pointer onto the cell it last picked once the grid reopens', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await browserUserEvent.click(await screen.findByRole('gridcell', { name: '3 columns by 1 row' }));
+    expect(onPick).toHaveBeenLastCalledWith(1, 3);
+    await user.keyboard('{Enter}');
+    const cell = await screen.findByRole('gridcell', { name: '3 columns by 1 row' });
+    await waitFor(() => expect(screen.getByRole('gridcell', { name: '1 column by 1 row' })).toHaveFocus());
+    const box = cell.getBoundingClientRect();
+    await browserUserEvent.hover(cell, { position: { x: box.width / 2 + 3, y: box.height / 2 } });
+    expect(screen.getByRole('status')).toHaveTextContent('3 × 1 table');
+  });
+
+  it('inserts nothing on a right-click or on a click between cells', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    await browserUserEvent.click(screen.getByRole('gridcell', { name: '3 columns by 2 rows' }), { button: 'right' });
+    expect(onPick).not.toHaveBeenCalled();
+    const grid = first.parentElement;
+    const [a, b] = [first, screen.getByRole('gridcell', { name: '2 columns by 1 row' })].map(cell => cell.getBoundingClientRect());
+    const gridBox = grid.getBoundingClientRect();
+    await browserUserEvent.click(grid, { position: { x: (a.right + b.left) / 2 - gridBox.left, y: a.top + a.height / 2 - gridBox.top } });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(screen.getByRole('grid', { name: 'Insert table size' })).toBeTruthy();
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
