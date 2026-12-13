@@ -358,8 +358,8 @@ function paintedLeftEdge(layer, frameNode) {
 async function dragAnchor(canvas, transformer, anchorName, dx, dy, { shiftKey = false, altKey = false } = {}) {
   const stage = transformer.getStage();
   const anchor = transformer.findOne(`.${anchorName}`);
-  let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-  pos = await waitForHit(stage, anchor, { timeout: 5000 });
+  await revealPoint(canvas, () => anchor.getAbsolutePosition());
+  const pos = await waitForHit(stage, anchor, { timeout: 5000 });
   const rect = canvas.getBoundingClientRect();
   const startX = rect.left + pos.x;
   const startY = rect.top + pos.y;
@@ -930,8 +930,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
     const anchor = tr.findOne('.bottom-right');
-    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-    pos = await waitForHit(stage, anchor);
+    await revealPoint(canvas, () => anchor.getAbsolutePosition());
+    const pos = await waitForHit(stage, anchor);
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + pos.x;
     const startY = rect.top + pos.y;
@@ -1184,8 +1184,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
 
     // Blur cancels active transform and makes late mouseup inert
     const anchor = tr.findOne('.bottom-right');
-    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-    pos = await waitForHit(stage, anchor);
+    await revealPoint(canvas, () => anchor.getAbsolutePosition());
+    let pos = await waitForHit(stage, anchor);
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + pos.x;
     const startY = rect.top + pos.y;
@@ -1317,8 +1317,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
 
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1357,8 +1357,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const tr = stage.findOne('Transformer');
     const node = stage.findOne('.r1');
 
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1402,8 +1402,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.rotation).toBe(33.3333);
 
     // 3. Delete / Backspace ignored during active transform
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1516,11 +1516,10 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
 
     // 1. Click-and-drag an UNSELECTED object (r2) in a single gesture
     const r2StartX = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
-    let r2Pos;
     await revealPoint(canvas, () => r2Node.getAbsolutePosition());
     stage.draw();
     const beforePixels = canvas.toDataURL();
-    r2Pos = await waitForHit(stage, r2Node);
+    const r2Pos = await waitForHit(stage, r2Node);
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
     });
@@ -1623,8 +1622,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     selectObject(container, 'ghost-target');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
 
-    let pos = await revealPoint(canvas, () => shapeNode.getAbsolutePosition());
-    pos = await waitForHit(stage, shapeNode);
+    await revealPoint(canvas, () => shapeNode.getAbsolutePosition());
+    const pos = await waitForHit(stage, shapeNode);
 
     // Overlay (Layer 1) points on the start frame's perimeter, at 25%/75% of each edge to
     // stay clear of the corner and mid-edge anchors. The drag moves the frame off them.
@@ -1781,9 +1780,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     };
     expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
 
-    let r2Pos;
     await revealPoint(canvas, () => r2Node.getAbsolutePosition());
-    r2Pos = await waitForHit(stage, r2Node);
+    const r2Pos = await waitForHit(stage, r2Node);
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
     });
@@ -2681,8 +2679,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const rect = canvas.getBoundingClientRect();
     const startDrag = async () => {
       stage.draw();
-      let pos = await revealPoint(canvas, () => r2Node.getAbsolutePosition());
-      pos = await waitForHit(stage, r2Node);
+      await revealPoint(canvas, () => r2Node.getAbsolutePosition());
+      const pos = await waitForHit(stage, r2Node);
       act(() => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));

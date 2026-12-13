@@ -75,10 +75,13 @@ function makeEditor(objects) {
   return createEditor({ document: makeDoc(objects), validateDocument, plugins: [documentPlugin, presentationPlugin] });
 }
 
+// The node origin scaled into stage pixels, leaving out the stage offset.
+const scaledOrigin = (stage, node) => ({ x: node.x() * stage.scaleX(), y: node.y() * stage.scaleY() });
+
 async function startShapeDrag(konvaCanvas, shapeNode, dx = 60, dy = 40) {
   const stage = shapeNode.getStage();
-  let stagePt = await revealPoint(konvaCanvas, () => shapeNode.getAbsolutePosition());
-  stagePt = await waitForHit(stage, shapeNode, {
+  await revealPoint(konvaCanvas, () => shapeNode.getAbsolutePosition());
+  const stagePt = await waitForHit(stage, shapeNode, {
     point: () => {
       const rect = konvaCanvas.getBoundingClientRect();
       if (!(rect.width > 0 && rect.height > 0)) throw new Error('Konva canvas has zero size');
@@ -1009,9 +1012,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    const stagePt = await waitForHit(stage, shapeNode, {
-      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
-    });
+    const stagePt = await waitForHit(stage, shapeNode, { point: () => scaledOrigin(stage, shapeNode) });
     const box = konvaCanvas.getBoundingClientRect();
     const startX = Math.round(box.left + stagePt.x);
     const startY = Math.round(box.top + stagePt.y);
@@ -1230,9 +1231,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    const stagePt = await waitForHit(stage, shapeNode, {
-      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
-    });
+    const stagePt = await waitForHit(stage, shapeNode, { point: () => scaledOrigin(stage, shapeNode) });
     const box = konvaCanvas.getBoundingClientRect();
     const x1 = box.left + stagePt.x + 20;
     const y1 = box.top + stagePt.y + 20;
@@ -1325,9 +1324,7 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    const stagePt = await waitForHit(stage, shapeNode, {
-      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
-    });
+    const stagePt = await waitForHit(stage, shapeNode, { point: () => scaledOrigin(stage, shapeNode) });
 
     const box = konvaCanvas.getBoundingClientRect();
     const startX = box.left + stagePt.x + 20;
