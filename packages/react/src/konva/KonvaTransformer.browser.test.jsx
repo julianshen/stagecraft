@@ -2490,6 +2490,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const toCanvas = vi.spyOn(activeNode.getLayer(), 'toCanvas');
       const rect = canvas.getBoundingClientRect();
       const start = activeNode.getAbsolutePosition();
+      await waitFor(() => {
+        if (stage.getIntersection(start) !== activeNode) throw new Error('active hit not ready');
+      });
       act(() => {
         canvas.dispatchEvent(new PointerEvent('pointerdown', {
           bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', isPrimary: true,
