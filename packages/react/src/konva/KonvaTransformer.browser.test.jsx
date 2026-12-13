@@ -2490,6 +2490,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const toCanvas = vi.spyOn(activeNode.getLayer(), 'toCanvas');
       const rect = canvas.getBoundingClientRect();
       const start = activeNode.getAbsolutePosition();
+      await waitFor(() => {
+        if (stage.getIntersection(start) !== activeNode) throw new Error('active hit not ready');
+      });
       act(() => {
         canvas.dispatchEvent(new PointerEvent('pointerdown', {
           bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', isPrimary: true,
@@ -2506,13 +2509,9 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       });
 
       // Identify the gesture's cache image, so a clear-and-recapture cannot look like survival.
-      let cacheImage = null;
-      // The capture at zoom 400 is a large canvas, so allow the first drag frame room to land.
-      await waitFor(() => {
-        const images = stage.find('.__konva-static-cache');
-        expect(images).toHaveLength(1);
-        cacheImage = images[0];
-      }, { timeout: 5000 });
+      const gestureCache = stage.find('.__konva-static-cache');
+      expect(gestureCache).toHaveLength(1);
+      const [cacheImage] = gestureCache;
       const capturesBeforePen = toCanvas.mock.calls.length;
 
       // The reduced slice leaves this node live, which is what a real pen press could hit; the press
