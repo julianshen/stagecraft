@@ -123,6 +123,25 @@ export function stageOriginMatchesPaper(stage, container) {
 /** Two animation frames: long enough for a commit and the paint it schedules. */
 export const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+const read = value => (typeof value === 'function' ? value() : value);
+const nodeLabel = node => (node ? `${node.className}:${node.name()}` : 'nothing');
+
+/**
+ * Wait until a press at the node reaches it, and resolve with the point to press. Konva draws the hit graph
+ * in an animation frame after the scene, so a press sent before that frame finds nothing or a stale shape.
+ * `node` and `point` may be getters, read on every poll; the point defaults to the node's absolute position.
+ */
+export function waitForHit(stage, node, { point = () => read(node).getAbsolutePosition(), ...options } = {}) {
+  return waitFor(() => {
+    const target = read(node);
+    if (!target) throw new Error('node to hit not found');
+    const at = read(point);
+    const hit = stage.getIntersection(at);
+    if (hit !== target) throw new Error(`hit ${nodeLabel(hit)} at ${at.x},${at.y}, expected ${nodeLabel(target)}`);
+    return at;
+  }, options);
+}
+
 /** Wait until the stage exists, the canvas has settled its viewport-sized layout, and a frame passed. */
 export async function waitForStage(container, scene, showRulers = true) {
   await waitForKonvaCanvas(container, scene, showRulers);

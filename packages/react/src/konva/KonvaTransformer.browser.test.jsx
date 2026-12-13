@@ -10,7 +10,7 @@ import { isNativeImageAppearanceValid, nativeImageAppearanceProof, nativeObjectA
 import { EditorProvider } from '../EditorProvider.jsx';
 import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../../test/presentationSheets.js';
-import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, fakeDisplayRatio, getStageForContainer, revealPoint, waitForHit, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import { buildPptx, NS, tree, xfrm } from '../../../../tests/helpers/pptxFixture.js';
 
 const PT = 12700;
@@ -214,7 +214,7 @@ async function mountPointerCacheStage({ selectionId = 'active', canMove = () => 
     return [...backing.getContext('2d').getImageData(0, 0, backing.width, backing.height).data];
   };
   const point = activeNode.getAbsolutePosition();
-  await waitFor(() => expect(stage.getIntersection(point)).toBe(activeNode));
+  await waitForHit(stage, activeNode, { point });
   const rect = canvas.getBoundingClientRect();
   const pointerId = nextSyntheticPointerId++;
   const pointer = (type, x = point.x, y = point.y, extra = {}) => new PointerEvent(type, {
@@ -358,13 +358,8 @@ function paintedLeftEdge(layer, frameNode) {
 async function dragAnchor(canvas, transformer, anchorName, dx, dy, { shiftKey = false, altKey = false } = {}) {
   const stage = transformer.getStage();
   const anchor = transformer.findOne(`.${anchorName}`);
-  let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-  await waitFor(() => {
-    if (!anchor) throw new Error(`Anchor ${anchorName} not found`);
-    pos = anchor.getAbsolutePosition();
-    const hit = stage.getIntersection(pos);
-    if (hit !== anchor) throw new Error(`Hit=${hit?.className}:${hit?.name()} expected=${anchorName} at ${pos.x},${pos.y}`);
-  }, { timeout: 5000 });
+  await revealPoint(canvas, () => anchor.getAbsolutePosition());
+  const pos = await waitForHit(stage, anchor, { timeout: 5000 });
   const rect = canvas.getBoundingClientRect();
   const startX = rect.left + pos.x;
   const startY = rect.top + pos.y;
@@ -935,12 +930,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
     const anchor = tr.findOne('.bottom-right');
-    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-    await waitFor(() => {
-      if (!anchor) throw new Error('bottom-right not found');
-      pos = anchor.getAbsolutePosition();
-      if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => anchor.getAbsolutePosition());
+    const pos = await waitForHit(stage, anchor);
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + pos.x;
     const startY = rect.top + pos.y;
@@ -1193,11 +1184,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
 
     // Blur cancels active transform and makes late mouseup inert
     const anchor = tr.findOne('.bottom-right');
-    let pos = await revealPoint(canvas, () => anchor.getAbsolutePosition());
-    await waitFor(() => {
-      pos = anchor.getAbsolutePosition();
-      if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => anchor.getAbsolutePosition());
+    let pos = await waitForHit(stage, anchor);
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + pos.x;
     const startY = rect.top + pos.y;
@@ -1212,11 +1200,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // pointercancel on stage content cancels active transform
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      pos = tr.findOne('.bottom-right').getAbsolutePosition();
-      if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 25, clientY: rect.top + pos.y + 15 }));
@@ -1228,11 +1213,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // Selection change mid-transform cancels active transform
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      pos = tr.findOne('.bottom-right').getAbsolutePosition();
-      if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 25, clientY: rect.top + pos.y + 15 }));
@@ -1247,11 +1229,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(stage.findOne('.r1').height()).toBeCloseTo(100 * PT / 9525, 2);
 
     // Stale snapshot mutation mid-transform cancels and reports error
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      pos = tr.findOne('.bottom-right').getAbsolutePosition();
-      if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 25, clientY: rect.top + pos.y + 15 }));
@@ -1338,12 +1317,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
     const tr = stage.findOne('Transformer');
 
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      const anchor = tr.findOne('.bottom-right');
-      pos = anchor.getAbsolutePosition();
-      if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1382,12 +1357,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const tr = stage.findOne('Transformer');
     const node = stage.findOne('.r1');
 
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      const anchor = tr.findOne('.bottom-right');
-      pos = anchor.getAbsolutePosition();
-      if (stage.getIntersection(pos) !== anchor) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1431,11 +1402,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(editor.getSnapshot().document.slides[0].objects[0].geometry.rotation).toBe(33.3333);
 
     // 3. Delete / Backspace ignored during active transform
-    let pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
-    await waitFor(() => {
-      pos = tr.findOne('.bottom-right').getAbsolutePosition();
-      if (stage.getIntersection(pos) !== tr.findOne('.bottom-right')) throw new Error('hit not ready');
-    });
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    const pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     const rect = canvas.getBoundingClientRect();
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1548,14 +1516,10 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
 
     // 1. Click-and-drag an UNSELECTED object (r2) in a single gesture
     const r2StartX = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
-    let r2Pos;
     await revealPoint(canvas, () => r2Node.getAbsolutePosition());
     stage.draw();
     const beforePixels = canvas.toDataURL();
-    await waitFor(() => {
-      r2Pos = r2Node.getAbsolutePosition();
-      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-    });
+    const r2Pos = await waitForHit(stage, r2Node);
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
     });
@@ -1658,11 +1622,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     selectObject(container, 'ghost-target');
     await waitFor(() => expect(stage.findOne('Transformer').nodes().length).toBe(1));
 
-    let pos = await revealPoint(canvas, () => shapeNode.getAbsolutePosition());
-    await waitFor(() => {
-      pos = shapeNode.getAbsolutePosition();
-      if (stage.getIntersection(pos) !== shapeNode) throw new Error('ghost-target hit not ready');
-    });
+    await revealPoint(canvas, () => shapeNode.getAbsolutePosition());
+    const pos = await waitForHit(stage, shapeNode);
 
     // Overlay (Layer 1) points on the start frame's perimeter, at 25%/75% of each edge to
     // stay clear of the corner and mid-edge anchors. The drag moves the frame off them.
@@ -1819,12 +1780,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     };
     expect(countRedPixelsBelowFrame()).toBeGreaterThan(0);
 
-    let r2Pos;
     await revealPoint(canvas, () => r2Node.getAbsolutePosition());
-    await waitFor(() => {
-      r2Pos = r2Node.getAbsolutePosition();
-      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-    });
+    const r2Pos = await waitForHit(stage, r2Node);
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
     });
@@ -1872,11 +1829,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const rect = canvas.getBoundingClientRect();
 
     stage.draw();
-    let r2Pos;
-    await waitFor(() => {
-      r2Pos = r2Node.getAbsolutePosition();
-      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-    });
+    const r2Pos = await waitForHit(stage, r2Node);
 
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
@@ -1934,11 +1887,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const bigR2 = bigStage.findOne('.r2');
       const bigRect = bigCanvas.getBoundingClientRect();
       bigStage.draw();
-      let bigPos;
-      await waitFor(() => {
-        bigPos = bigR2.getAbsolutePosition();
-        if (bigStage.getIntersection(bigPos) !== bigR2) throw new Error('big r2 hit not ready');
-      });
+      const bigPos = await waitForHit(bigStage, bigR2);
       act(() => {
         bigCanvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: bigRect.left + bigPos.x, clientY: bigRect.top + bigPos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: bigRect.left + bigPos.x + 16, clientY: bigRect.top + bigPos.y + 8 }));
@@ -1986,11 +1935,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const r2Node = stage.findOne('.r2');
     const rect = canvas.getBoundingClientRect();
     stage.draw();
-    let r2Pos;
-    await waitFor(() => {
-      r2Pos = r2Node.getAbsolutePosition();
-      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-    });
+    const r2Pos = await waitForHit(stage, r2Node);
 
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
@@ -2045,11 +1990,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     });
     const rect = canvas.getBoundingClientRect();
     stage.draw();
-    let r2Pos;
-    await waitFor(() => {
-      r2Pos = r2Node.getAbsolutePosition();
-      if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-    });
+    let r2Pos = await waitForHit(stage, r2Node);
 
     try {
       act(() => {
@@ -2073,10 +2014,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       throw new Error('synthetic layer.add failure');
     });
     try {
-      await waitFor(() => {
-        r2Pos = r2Node.getAbsolutePosition();
-        if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready after first drag');
-      });
+      r2Pos = await waitForHit(stage, r2Node);
       act(() => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
@@ -2175,11 +2113,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const r2Node = stage.findOne('.r2');
       const rect = canvas.getBoundingClientRect();
       stage.draw();
-      let r2Pos;
-      await waitFor(() => {
-        r2Pos = r2Node.getAbsolutePosition();
-        if (stage.getIntersection(r2Pos) !== r2Node) throw new Error('r2 hit not ready');
-      });
+      const r2Pos = await waitForHit(stage, r2Node);
       act(() => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r2Pos.x, clientY: rect.top + r2Pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r2Pos.x + 20, clientY: rect.top + r2Pos.y + 10 }));
@@ -2285,7 +2219,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       await waitFor(() => expect(transformer.findOne('.top-left')).toBeTruthy());
       const anchor = transformer.findOne('.top-left');
       const position = anchor.getAbsolutePosition();
-      await waitFor(() => expect(view.stage.getIntersection(position)).toBe(anchor));
+      await waitForHit(view.stage, anchor, { point: position });
       act(() => { view.canvas.dispatchEvent(view.pointer('pointerdown', position.x, position.y)); });
       expect(view.stage.find('.__konva-static-cache')).toHaveLength(1);
       act(() => { window.dispatchEvent(view.pointer('pointerup', position.x, position.y)); });
@@ -2419,11 +2353,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     try {
       const rect = view.canvas.getBoundingClientRect();
       const staticNode = view.stage.findOne('.static');
-      let pressed;
-      await waitFor(() => {
-        pressed = staticNode.getAbsolutePosition();
-        if (view.stage.getIntersection(pressed) !== staticNode) throw new Error('static hit not ready');
-      });
+      const pressed = await waitForHit(view.stage, staticNode);
       act(() => {
         view.canvas.dispatchEvent(view.pointer('pointerdown', pressed.x, pressed.y));
         view.canvas.dispatchEvent(new MouseEvent('mousedown', {
@@ -2490,9 +2420,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const toCanvas = vi.spyOn(activeNode.getLayer(), 'toCanvas');
       const rect = canvas.getBoundingClientRect();
       const start = activeNode.getAbsolutePosition();
-      await waitFor(() => {
-        if (stage.getIntersection(start) !== activeNode) throw new Error('active hit not ready');
-      });
+      await waitForHit(stage, activeNode, { point: start });
       act(() => {
         canvas.dispatchEvent(new PointerEvent('pointerdown', {
           bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', isPrimary: true,
@@ -2569,11 +2497,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     try {
       const rect = view.canvas.getBoundingClientRect();
       const staticNode = view.stage.findOne('.static');
-      let pressed;
-      await waitFor(() => {
-        pressed = staticNode.getAbsolutePosition();
-        if (view.stage.getIntersection(pressed) !== staticNode) throw new Error('static hit not ready');
-      });
+      const pressed = await waitForHit(view.stage, staticNode);
       act(() => {
         view.canvas.dispatchEvent(view.pointer('pointerdown', pressed.x, pressed.y));
         view.canvas.dispatchEvent(new MouseEvent('mousedown', {
@@ -2701,11 +2625,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
       const r4Node = stage.findOne('.r4');
       const rect = canvas.getBoundingClientRect();
       stage.draw();
-      let r3Pos;
-      await waitFor(() => {
-        r3Pos = r3Node.getAbsolutePosition();
-        if (stage.getIntersection(r3Pos) !== r3Node) throw new Error('r3 hit not ready');
-      });
+      const r3Pos = await waitForHit(stage, r3Node);
       act(() => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + r3Pos.x, clientY: rect.top + r3Pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + r3Pos.x + 20, clientY: rect.top + r3Pos.y + 10 }));
@@ -2759,11 +2679,8 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     const rect = canvas.getBoundingClientRect();
     const startDrag = async () => {
       stage.draw();
-      let pos = await revealPoint(canvas, () => r2Node.getAbsolutePosition());
-      await waitFor(() => {
-        pos = r2Node.getAbsolutePosition();
-        if (stage.getIntersection(pos) !== r2Node) throw new Error('r2 hit not ready');
-      });
+      await revealPoint(canvas, () => r2Node.getAbsolutePosition());
+      const pos = await waitForHit(stage, r2Node);
       act(() => {
         canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
         window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, buttons: 1, clientX: rect.left + pos.x + 12, clientY: rect.top + pos.y }));
