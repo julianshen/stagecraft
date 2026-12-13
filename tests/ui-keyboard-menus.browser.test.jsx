@@ -266,6 +266,25 @@ describe('table size picker keyboard grid', () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
   });
 
+  it('moves arrow keys on from the size the pointer picked, not from the cell focus was left on', async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('gridcell', { name: '1 column by 1 row' })).toHaveFocus());
+    await browserUserEvent.hover(screen.getByRole('gridcell', { name: '3 columns by 2 rows' }));
+    expect(screen.getByRole('status')).toHaveTextContent('3 × 2 table');
+
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('status')).toHaveTextContent('4 × 2 table');
+    expect(screen.getByRole('gridcell', { name: '4 columns by 2 rows' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('status')).toHaveTextContent('4 × 3 table');
+    await user.keyboard('{Enter}');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(3, 4);
+  });
+
   it('inserts the clicked size when the grid opened under the pointer and the click came without a move', async () => {
     const user = userEvent.setup();
     const onPick = vi.fn();
