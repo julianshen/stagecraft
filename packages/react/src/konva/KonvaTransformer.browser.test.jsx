@@ -1200,7 +1200,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // pointercancel on stage content cancels active transform
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1213,7 +1213,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(dispatchCount).toBe(0);
 
     // Selection change mid-transform cancels active transform
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));
@@ -1229,7 +1229,7 @@ describe('KONVA-4 Transformer resize, rotate, and cancellation', () => {
     expect(stage.findOne('.r1').height()).toBeCloseTo(100 * PT / 9525, 2);
 
     // Stale snapshot mutation mid-transform cancels and reports error
-    pos = await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
+    await revealPoint(canvas, () => tr.findOne('.bottom-right').getAbsolutePosition());
     pos = await waitForHit(stage, () => tr.findOne('.bottom-right'));
     act(() => {
       canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: rect.left + pos.x, clientY: rect.top + pos.y }));

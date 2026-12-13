@@ -134,6 +134,7 @@ const nodeLabel = node => (node ? `${node.className}:${node.name()}` : 'nothing'
 export function waitForHit(stage, node, { point = () => read(node).getAbsolutePosition(), ...options } = {}) {
   return waitFor(() => {
     const target = read(node);
+    if (!target) throw new Error('node to hit not found');
     const at = read(point);
     const hit = stage.getIntersection(at);
     if (hit !== target) throw new Error(`hit ${nodeLabel(hit)} at ${at.x},${at.y}, expected ${nodeLabel(target)}`);

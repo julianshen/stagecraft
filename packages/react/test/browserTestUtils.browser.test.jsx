@@ -36,11 +36,20 @@ describe('waitForHit', () => {
   it('presses an explicit point and re-reads a node getter on every poll', async () => {
     const layer = mountStage();
     const node = new Rect({ name: 'target', x: 40, y: 50, width: 60, height: 40, fill: 'red' });
-    layer.add(node);
-    layer.batchDraw();
+    const replaced = new Rect({ name: 'replaced', x: 150, y: 150, width: 20, height: 20, fill: 'blue' });
+    layer.add(node, replaced);
+    layer.draw();
+    let reads = 0;
+    const current = () => { reads += 1; return reads < 3 ? replaced : node; };
 
-    await expect(waitForHit(stage, () => stage.findOne('.target'), { point: () => ({ x: 70, y: 70 }) }))
-      .resolves.toEqual({ x: 70, y: 70 });
+    await expect(waitForHit(stage, current, { point: () => ({ x: 70, y: 70 }) })).resolves.toEqual({ x: 70, y: 70 });
+    expect(reads).toBeGreaterThanOrEqual(3);
+  });
+
+  it('rejects naming a node getter that finds nothing', async () => {
+    mountStage();
+
+    await expect(waitForHit(stage, () => stage.findOne('.missing'), { timeout: 100 })).rejects.toThrow('node to hit not found');
   });
 
   it('rejects naming the shape that the press would reach instead', async () => {
