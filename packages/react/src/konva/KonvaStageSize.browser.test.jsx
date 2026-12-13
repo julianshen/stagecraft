@@ -12,7 +12,7 @@ import { PresentationEditor } from '../PresentationEditor.jsx';
 import '../../test/presentationSheets.js';
 import KonvaSurfaceShell from './KonvaSurfaceShell.jsx';
 import { stageViewportLayout } from './stageViewportLayout.js';
-import { expectedStageLayout, getStageForContainer, mountKonvaShell, stageOriginMatchesPaper, stageViewport } from '../../test/browserTestUtils.js';
+import { expectedStageLayout, getStageForContainer, mountKonvaShell, stageOriginMatchesPaper, stageViewport, waitForHit } from '../../test/browserTestUtils.js';
 
 const PX = 9525;
 
@@ -428,7 +428,7 @@ describe('Konva viewport-sized stage', () => {
 
       const node = view.stage.findOne('.near-bottom-right');
       const point = node.getAbsolutePosition();
-      await waitFor(() => expect(view.stage.getIntersection(point)).toBe(node));
+      await waitForHit(view.stage, node, { point });
       act(() => pointerAt(view.canvas, point));
       expect(selected).toContain('near-bottom-right');
     } finally {
@@ -488,7 +488,7 @@ describe('Konva viewport-sized stage', () => {
       const target = view.stage.findOne('.target');
       const start = target.position();
       const point = target.getAbsolutePosition();
-      await waitFor(() => expect(view.stage.getIntersection(point)).toBe(target));
+      await waitForHit(view.stage, target, { point });
       act(() => {
         pointerAt(view.canvas, point);
         window.dispatchEvent(new MouseEvent('mousemove', {
@@ -585,7 +585,7 @@ describe('Konva viewport-sized stage', () => {
       viewport.scrollTop = 250;
       act(() => viewport.dispatchEvent(new Event('scroll')));
       const target = stage.findOne('.target');
-      await waitFor(() => expect(stage.getIntersection(target.getAbsolutePosition())).toBe(target));
+      await waitForHit(stage, target);
       fireEvent.click(view.getByRole('button', { name: 'Select object target' }));
       const beforeNudge = editor.getSnapshot().document.slides[0].objects[1].geometry.x;
       canvasSection.focus();
@@ -605,7 +605,7 @@ describe('Konva viewport-sized stage', () => {
       await waitFor(() => expect(stageOriginMatchesPaper(view.stage, view.container)).toBe(true));
       const target = view.stage.findOne('.target');
       const point = target.getAbsolutePosition();
-      await waitFor(() => expect(view.stage.getIntersection(point)).toBe(target));
+      await waitForHit(view.stage, target, { point });
       act(() => {
         pointerAt(view.canvas, point);
         window.dispatchEvent(new MouseEvent('mousemove', {
@@ -706,10 +706,7 @@ describe('Konva viewport-sized stage', () => {
           view.viewport.scrollLeft = Math.max(0, Math.min(maxLeft, initial.x - view.viewport.clientWidth / 2));
           view.viewport.scrollTop = Math.max(0, Math.min(maxTop, initial.y - view.viewport.clientHeight / 2));
           act(() => view.viewport.dispatchEvent(new Event('scroll')));
-          await waitFor(() => {
-            const point = target.getAbsolutePosition();
-            expect(view.stage.getIntersection(point)).toBe(target);
-          });
+          await waitForHit(view.stage, target);
           const point = target.getAbsolutePosition();
           act(() => {
             pointerAt(view.canvas, point);

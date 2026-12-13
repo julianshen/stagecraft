@@ -6,7 +6,7 @@ import { buildCanonicalScene } from '@stagecraft/renderer/canonical';
 import { EditorProvider } from '../EditorProvider.jsx';
 import { AttributePanel, PresentationCanvas, PresentationEditor, PresentationEditorProvider } from '../PresentationEditor.jsx';
 import '../../test/presentationSheets.js';
-import { getStageForContainer, revealPoint, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
+import { getStageForContainer, revealPoint, waitForHit, waitForKonvaCanvas } from '../../test/browserTestUtils.js';
 import { provedPicture } from '../../../../tests/helpers/pptxFixture.js';
 import { RULER_GUTTER_PX } from './rulerGeometry.js';
 
@@ -78,13 +78,14 @@ function makeEditor(objects) {
 async function startShapeDrag(konvaCanvas, shapeNode, dx = 60, dy = 40) {
   const stage = shapeNode.getStage();
   let stagePt = await revealPoint(konvaCanvas, () => shapeNode.getAbsolutePosition());
-  await waitFor(() => {
-    const rect = konvaCanvas.getBoundingClientRect();
-    if (!(rect.width > 0 && rect.height > 0)) throw new Error('Konva canvas has zero size');
-    stagePt = shapeNode.getAbsolutePosition();
-    const hit = stage?.getIntersection(stagePt);
-    if (hit !== shapeNode) throw new Error(`Konva hit=${hit?.className}:${hit?.name()} pt=${stagePt.x},${stagePt.y}`);
-  }, { timeout: 5000 });
+  stagePt = await waitForHit(stage, shapeNode, {
+    point: () => {
+      const rect = konvaCanvas.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) throw new Error('Konva canvas has zero size');
+      return shapeNode.getAbsolutePosition();
+    },
+    timeout: 5000,
+  });
   const box = konvaCanvas.getBoundingClientRect();
   const startX = Math.round(box.left + stagePt.x);
   const startY = Math.round(box.top + stagePt.y);
@@ -1008,10 +1009,8 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    let stagePt = { x: 0, y: 0 };
-    await waitFor(() => {
-      stagePt = { x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() };
-      if (stage.getIntersection(stagePt) !== shapeNode) throw new Error('hit not ready');
+    const stagePt = await waitForHit(stage, shapeNode, {
+      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
     });
     const box = konvaCanvas.getBoundingClientRect();
     const startX = Math.round(box.left + stagePt.x);
@@ -1231,10 +1230,8 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    let stagePt = { x: 0, y: 0 };
-    await waitFor(() => {
-      stagePt = { x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() };
-      if (stage.getIntersection(stagePt) !== shapeNode) throw new Error('hit not ready');
+    const stagePt = await waitForHit(stage, shapeNode, {
+      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
     });
     const box = konvaCanvas.getBoundingClientRect();
     const x1 = box.left + stagePt.x + 20;
@@ -1328,10 +1325,8 @@ describe('KONVA-2b real Chromium stage, interactions, and fallback', () => {
     const stage = getStageForContainer(Konva, container);
     const shapeNode = stage.findOne('.r1');
 
-    let stagePt = { x: 0, y: 0 };
-    await waitFor(() => {
-      stagePt = { x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() };
-      if (stage.getIntersection(stagePt) !== shapeNode) throw new Error('hit not ready');
+    const stagePt = await waitForHit(stage, shapeNode, {
+      point: () => ({ x: shapeNode.x() * stage.scaleX(), y: shapeNode.y() * stage.scaleY() }),
     });
 
     const box = konvaCanvas.getBoundingClientRect();
