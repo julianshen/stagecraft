@@ -49,9 +49,10 @@ export default function TableSizePicker({ onPick }) {
             commit(hover.r, hover.c);
             return;
           }
+          // Keys move on from the highlighted size, which the pointer may have moved away from the focused cell.
           const cell = event.target.closest('[role="gridcell"]');
-          const row = Number(cell?.dataset.row ?? 0);
-          const col = Number(cell?.dataset.column ?? 0);
+          const row = hover.r ? hover.r - 1 : Number(cell?.dataset.row ?? 0);
+          const col = hover.c ? hover.c - 1 : Number(cell?.dataset.column ?? 0);
           const nextRow = event.key === 'Home' || event.key === 'End' ? row
             : event.key === 'ArrowDown' ? Math.min(TSP_MAX_R - 1, row + 1)
             : event.key === 'ArrowUp' ? Math.max(0, row - 1) : row;
