@@ -40,6 +40,7 @@ export default defineConfig({
       include: [
         'scripts/ui-css-scope.mjs',
         'vitest.testerFrame.js',
+        'vitest.pointer.js',
         'scripts/build-ui-css.mjs',
         'packages/core/src/lib/jsonEqual.js',
         'packages/core/src/lib/authoredText.js',
