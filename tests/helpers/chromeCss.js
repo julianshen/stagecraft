@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
 import { expect } from 'vitest';
-import { userEvent as browserUserEvent } from 'vitest/browser';
+import { commands } from 'vitest/browser';
 import { editorChromeCss } from './editorChromeCss.js';
 import uiCss from '../../packages/react/src/styles/ui.css?raw';
 
@@ -51,13 +51,9 @@ export function expectAccentRing(element, offset = '2px') {
 }
 
 // Chromium replays a mouse move at the pointer's last position after a layout change, so a pointer
-// left by an earlier test can hover whatever opens beneath it.
-export async function parkPointer() {
-  await browserUserEvent.hover(document.documentElement, {
-    position: { x: window.innerWidth - 2, y: window.innerHeight - 2 },
-    force: true,
-  });
-}
+// left by an earlier test can hover whatever opens beneath it. Every file starts parked (browserSetup.js);
+// this parks between tests in one file.
+export const parkPointer = () => commands.parkPointer();
 
 export function nativeControlStyles(control, properties) {
   if (!properties.length) return {};
