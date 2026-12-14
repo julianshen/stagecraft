@@ -1,6 +1,7 @@
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { waitForTesterFrame } from './vitest.testerFrame.js';
+import { touchGesture } from './vitest.touch.js';
 
 // Vitest browser mode in headless Chromium via Playwright, shared by the
 // workspace's `chromium` project and the on-demand spikes (spikes/*/).
@@ -16,7 +17,7 @@ export const chromiumBrowser = ({ deviceScaleFactor = 1 } = {}) => ({
   headless: true,
   screenshotFailures: false,
   // Called before each test file by CHROMIUM_SETUP; see vitest.testerFrame.js.
-  commands: { waitForTesterFrame },
+  commands: { waitForTesterFrame, touchGesture },
   provider: playwright({
     contextOptions: { deviceScaleFactor },
     ...(process.env.CHROMIUM_PATH && { launchOptions: { executablePath: process.env.CHROMIUM_PATH } }),
