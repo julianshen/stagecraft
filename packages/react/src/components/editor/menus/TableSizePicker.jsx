@@ -30,6 +30,14 @@ export default function TableSizePicker({ onPick }) {
     setHover({ r: 0, c: 0 });
   }
 
+  // A press ends on the cell it comes up on (a tap or a click that didn't move has no hover), or on the last
+  // highlighted size when it ends between cells.
+  function commitAt(event) {
+    const cell = event.target.closest('[role="gridcell"]');
+    if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
+    else commit(hover.r, hover.c);
+  }
+
   return (
     <Popover mode="grid" label="Insert table size" open={open} onOpenChange={next => {
       setOpen(next);
@@ -87,19 +95,12 @@ export default function TableSizePicker({ onPick }) {
             const current = press.current;
             press.current = null;
             // A tap is picked by the click that follows it. A drag gets no click, so its lift picks the size.
-            if (current?.id !== event.pointerId || !current.moved) return;
-            const cell = event.target.closest('[role="gridcell"]');
-            if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
-            else commit(hover.r, hover.c);
+            if (current?.id === event.pointerId && current.moved) commitAt(event);
           }}
           onPointerCancel={() => { press.current = null; }}
           onMouseUp={event => {
-            // A pick is a left press that began on a cell. Its size is the cell the button comes up on (a tap or a
-            // click that didn't move has no hover), or the last hovered one when a drag ends between cells.
-            if (!dragging || event.button !== 0) return;
-            const cell = event.target.closest('[role="gridcell"]');
-            if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
-            else commit(hover.r, hover.c);
+            // A pick is a left press that began on a cell.
+            if (dragging && event.button === 0) commitAt(event);
           }}
         >
           {Array.from({ length: TSP_MAX_R * TSP_MAX_C }).map((_, i) => {

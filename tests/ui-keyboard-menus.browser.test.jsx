@@ -13,6 +13,8 @@ import ThemeMenu from '../packages/react/src/components/editor/menus/ThemeMenu.j
 import ChartTypePicker from '../packages/react/src/components/editor/menus/ChartTypePicker.jsx';
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
+const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
 beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanup);
 
@@ -256,7 +258,7 @@ describe('table size picker keyboard grid', () => {
     const first = await screen.findByRole('gridcell', { name: '1 column by 1 row' });
     await waitFor(() => expect(first).toHaveFocus());
     // Chromium replays a mouse move at the resting pointer after the layout change; give it a frame.
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await frames();
     expect(screen.getByRole('status')).toHaveTextContent('1 × 1 table');
     expect(screen.getByRole('gridcell', { name: '4 columns by 3 rows' })).toHaveAttribute('aria-selected', 'false');
 
@@ -369,7 +371,6 @@ describe('table size picker keyboard grid', () => {
       const box = screen.getByRole('gridcell', { name }).getBoundingClientRect();
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     };
-    const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     async function openPicker(onPick, behind) {
       const user = userEvent.setup();
