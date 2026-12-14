@@ -428,6 +428,32 @@ describe('table size picker keyboard grid', () => {
       expect(behind).not.toHaveBeenCalled();
     });
 
+    // Cells are 16 px with 4 px gaps, so a finger often lands between cells; it counts for the nearest one.
+    const gapRightOf = name => {
+      const box = screen.getByRole('gridcell', { name }).getBoundingClientRect();
+      return { x: box.right + 1, y: box.top + box.height / 2 };
+    };
+
+    it('inserts the nearest size for a tap that lands between cells', async () => {
+      const onPick = vi.fn();
+      const behind = vi.fn();
+      await openPicker(onPick, behind);
+      await commands.touchGesture([gapRightOf('2 columns by 2 rows')]);
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+      expect(behind).not.toHaveBeenCalled();
+    });
+
+    it('follows a drag that starts between cells and inserts the nearest size to a lift between cells', async () => {
+      const onPick = vi.fn();
+      await openPicker(onPick);
+      await commands.touchGesture([gapRightOf('1 column by 1 row'), cellCenter('2 columns by 2 rows'), gapRightOf('3 columns by 2 rows')]);
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 3);
+    });
+
     it('inserts nothing when the finger lifts off the grid, and the next tap still inserts', async () => {
       const onPick = vi.fn();
       await openPicker(onPick);
