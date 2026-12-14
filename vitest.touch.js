@@ -17,7 +17,10 @@ export async function touchGesture({ page, context, frame }, points, { end = 'li
     for (const point of rest) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
     await cdp.send('Input.dispatchTouchEvent', { type: end === 'cancel' ? 'touchCancel' : 'touchEnd', touchPoints: [] });
   } finally {
-    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    await cdp.detach();
+    try {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    } finally {
+      await cdp.detach();
+    }
   }
 }

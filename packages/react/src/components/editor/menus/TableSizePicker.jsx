@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
@@ -13,6 +13,8 @@ const TSP_MAX_R = 8;
 
 const CELL = 'control-reset focus-ring size-4 rounded-sm border border-border transition-colors';
 
+const cancel = event => event.preventDefault();
+
 export default function TableSizePicker({ onPick }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ r: 0, c: 0 });
@@ -20,8 +22,11 @@ export default function TableSizePicker({ onPick }) {
   // Counts opens, so a cell the pointer was over when the grid last closed counts as new in the next one.
   const [opens, setOpens] = useState(0);
   const cellPointer = useRowPointer(i => setHover({ r: Math.floor(i / TSP_MAX_C) + 1, c: (i % TSP_MAX_C) + 1 }), opens);
-  // The finger or pen pressing the grid: the cell it went down on and whether it has crossed to another one.
+  // The finger pressing the grid. Touch is handled by the pointer events alone: the grid cancels each touch's
+  // compatibility mouse events and click, so a lift that closes the grid can't click what the grid uncovered.
   const press = useRef(null);
+  // React listens for touchstart passively, where preventDefault is ignored.
+  const cancelTouchMouse = useCallback(node => node?.addEventListener('touchstart', cancel, { passive: false }), []);
 
   function commit(r, c) {
     if (r > 0 && c > 0 && onPick) onPick(r, c);
@@ -32,10 +37,22 @@ export default function TableSizePicker({ onPick }) {
 
   // A press ends on the cell it comes up on (a tap or a click that didn't move has no hover), or on the last
   // highlighted size when it ends between cells.
-  function commitAt(event) {
-    const cell = event.target.closest('[role="gridcell"]');
+  function commitCell(cell) {
     if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
     else commit(hover.r, hover.c);
+  }
+
+  function highlightCell(cell) {
+    const r = Number(cell.dataset.row) + 1;
+    const c = Number(cell.dataset.column) + 1;
+    setHover(current => (current.r === r && current.c === c ? current : { r, c }));
+  }
+
+  // A touch stays captured by the cell it pressed, so its events name that cell; the cell that counts is the
+  // one under the finger.
+  function cellUnder(event) {
+    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role="gridcell"]');
+    return cell && event.currentTarget.contains(cell) ? cell : null;
   }
 
   return (
@@ -78,29 +95,33 @@ export default function TableSizePicker({ onPick }) {
           {hover.r && hover.c ? `${hover.c} × ${hover.r} table` : 'Pick size'}
         </div>
         <div
-          className="grid touch-none grid-cols-8 gap-1"
+          ref={cancelTouchMouse}
+          className="grid grid-cols-8 gap-1"
           onMouseDown={event => setDragging(event.button === 0 && Boolean(event.target.closest('[role="gridcell"]')))}
           onPointerDown={event => {
             const cell = event.target.closest('[role="gridcell"]');
-            if (event.pointerType === 'mouse' || !cell) return;
-            // A touch stays captured by the cell it pressed; released, the cells it crosses see it.
-            cell.releasePointerCapture(event.pointerId);
-            press.current = { id: event.pointerId, start: cell, moved: false };
+            if (event.pointerType !== 'touch' || !event.isPrimary || !cell) return;
+            press.current = event.pointerId;
+            highlightCell(cell);
           }}
           onPointerMove={event => {
-            const current = press.current;
-            if (current?.id === event.pointerId && event.target.closest('[role="gridcell"]') !== current.start) current.moved = true;
+            if (event.pointerId !== press.current) return;
+            const cell = cellUnder(event);
+            if (cell) highlightCell(cell);
           }}
           onPointerUp={event => {
-            const current = press.current;
+            if (event.pointerId !== press.current) return;
             press.current = null;
-            // A tap is picked by the click that follows it. A drag gets no click, so its lift picks the size.
-            if (current?.id === event.pointerId && current.moved) commitAt(event);
+            // A lift off the grid inserts nothing, as a mouse released outside it does.
+            const cell = cellUnder(event);
+            const box = event.currentTarget.getBoundingClientRect();
+            const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+            if (cell || inside) commitCell(cell);
           }}
-          onPointerCancel={() => { press.current = null; }}
+          onPointerCancel={event => { if (event.pointerId === press.current) press.current = null; }}
           onMouseUp={event => {
             // A pick is a left press that began on a cell.
-            if (dragging && event.button === 0) commitAt(event);
+            if (dragging && event.button === 0) commitCell(event.target.closest('[role="gridcell"]'));
           }}
         >
           {Array.from({ length: TSP_MAX_R * TSP_MAX_C }).map((_, i) => {
