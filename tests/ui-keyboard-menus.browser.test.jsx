@@ -371,9 +371,14 @@ describe('table size picker keyboard grid', () => {
     };
     const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    async function openPicker(onPick) {
+    async function openPicker(onPick, behind) {
       const user = userEvent.setup();
-      render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+      render(
+        <>
+          <div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>
+          {behind && <button type="button" aria-label="Under the picker" style={{ position: 'fixed', inset: 0 }} onClick={behind} />}
+        </>,
+      );
       await user.tab();
       await user.keyboard('{Enter}');
       await screen.findByRole('gridcell', { name: '1 column by 1 row' });
@@ -397,13 +402,15 @@ describe('table size picker keyboard grid', () => {
       expect(onPick).not.toHaveBeenCalled();
     });
 
-    it('inserts the tapped size once', async () => {
+    it('inserts the tapped size once, and its click does not land on what the closed grid uncovers', async () => {
       const onPick = vi.fn();
-      await openPicker(onPick);
+      const behind = vi.fn();
+      await openPicker(onPick, behind);
       await commands.touchGesture([cellCenter('2 columns by 2 rows')]);
       await waitFor(() => expect(onPick).toHaveBeenCalled());
       await frames();
       expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+      expect(behind).not.toHaveBeenCalled();
     });
   });
 
