@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { page, userEvent as browserUserEvent } from 'vitest/browser';
+import { commands, page, userEvent as browserUserEvent } from 'vitest/browser';
 
 import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
@@ -362,6 +362,49 @@ describe('table size picker keyboard grid', () => {
     await browserUserEvent.click(grid, { position: { x: (a.right + b.left) / 2 - gridBox.left, y: a.top + a.height / 2 - gridBox.top } });
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.getByRole('grid', { name: 'Insert table size' })).toBeTruthy();
+  });
+
+  describe('with a finger', () => {
+    const cellCenter = name => {
+      const box = screen.getByRole('gridcell', { name }).getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    };
+    const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    async function openPicker(onPick) {
+      const user = userEvent.setup();
+      render(<div className="stagecraft-editor" data-theme="light"><TableSizePicker onPick={onPick} /></div>);
+      await user.tab();
+      await user.keyboard('{Enter}');
+      await screen.findByRole('gridcell', { name: '1 column by 1 row' });
+    }
+
+    it('follows a drag across the grid and inserts the size it lifts on', async () => {
+      const onPick = vi.fn();
+      await openPicker(onPick);
+      await commands.touchGesture(['1 column by 1 row', '2 columns by 1 row', '3 columns by 2 rows'].map(cellCenter));
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 3);
+    });
+
+    it('keeps the size under the finger and inserts nothing when the touch is cancelled', async () => {
+      const onPick = vi.fn();
+      await openPicker(onPick);
+      await commands.touchGesture(['1 column by 1 row', '2 columns by 1 row', '3 columns by 2 rows'].map(cellCenter), { end: 'cancel' });
+      await frames();
+      expect(screen.getByRole('status')).toHaveTextContent('3 × 2 table');
+      expect(onPick).not.toHaveBeenCalled();
+    });
+
+    it('inserts the tapped size once', async () => {
+      const onPick = vi.fn();
+      await openPicker(onPick);
+      await commands.touchGesture([cellCenter('2 columns by 2 rows')]);
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+    });
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
