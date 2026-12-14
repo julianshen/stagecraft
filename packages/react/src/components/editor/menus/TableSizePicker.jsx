@@ -15,6 +15,26 @@ const CELL = 'control-reset focus-ring size-4 rounded-sm border border-border tr
 
 const cancel = event => event.preventDefault();
 
+// The cell a touch on the grid counts for: the one under it, or the nearest when it lands in a gap between cells,
+// which a fingertip often does on 16 px cells. None once the touch is off the grid.
+function cellNear(event) {
+  const grid = event.currentTarget;
+  const { clientX: x, clientY: y } = event;
+  const box = grid.getBoundingClientRect();
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null;
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const cell of grid.querySelectorAll('[role="gridcell"]')) {
+    const r = cell.getBoundingClientRect();
+    const distance = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (distance < nearestDistance) {
+      nearest = cell;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
 export default function TableSizePicker({ onPick }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ r: 0, c: 0 });
@@ -48,18 +68,11 @@ export default function TableSizePicker({ onPick }) {
     setHover(current => (current.r === r && current.c === c ? current : { r, c }));
   }
 
-  // A touch stays captured by the cell it pressed, so its events name that cell; the cell that counts is the
-  // one under the finger.
-  function cellUnder(event) {
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role="gridcell"]');
-    return cell && event.currentTarget.contains(cell) ? cell : null;
-  }
-
   return (
     <Popover mode="grid" label="Insert table size" open={open} onOpenChange={next => {
       setOpen(next);
       if (next) { setHover({ r: 1, c: 1 }); setOpens(n => n + 1); }
-      else { setDragging(false); setHover({ r: 0, c: 0 }); }
+      else { setDragging(false); setHover({ r: 0, c: 0 }); press.current = null; }
     }}>
       <PopoverTrigger>
         <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table">
@@ -99,24 +112,23 @@ export default function TableSizePicker({ onPick }) {
           className="grid grid-cols-8 gap-1"
           onMouseDown={event => setDragging(event.button === 0 && Boolean(event.target.closest('[role="gridcell"]')))}
           onPointerDown={event => {
-            const cell = event.target.closest('[role="gridcell"]');
-            if (event.pointerType !== 'touch' || !event.isPrimary || !cell) return;
+            if (event.pointerType !== 'touch' || !event.isPrimary) return;
+            const cell = cellNear(event);
+            if (!cell) return;
             press.current = event.pointerId;
             highlightCell(cell);
           }}
           onPointerMove={event => {
             if (event.pointerId !== press.current) return;
-            const cell = cellUnder(event);
+            const cell = cellNear(event);
             if (cell) highlightCell(cell);
           }}
           onPointerUp={event => {
             if (event.pointerId !== press.current) return;
             press.current = null;
             // A lift off the grid inserts nothing, as a mouse released outside it does.
-            const cell = cellUnder(event);
-            const box = event.currentTarget.getBoundingClientRect();
-            const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-            if (cell || inside) commitCell(cell);
+            const cell = cellNear(event);
+            if (cell) commitCell(cell);
           }}
           onPointerCancel={event => { if (event.pointerId === press.current) press.current = null; }}
           onMouseUp={event => {
