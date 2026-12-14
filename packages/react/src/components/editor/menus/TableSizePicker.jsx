@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
@@ -20,6 +20,8 @@ export default function TableSizePicker({ onPick }) {
   // Counts opens, so a cell the pointer was over when the grid last closed counts as new in the next one.
   const [opens, setOpens] = useState(0);
   const cellPointer = useRowPointer(i => setHover({ r: Math.floor(i / TSP_MAX_C) + 1, c: (i % TSP_MAX_C) + 1 }), opens);
+  // The finger or pen pressing the grid: the cell it went down on and whether it has crossed to another one.
+  const press = useRef(null);
 
   function commit(r, c) {
     if (r > 0 && c > 0 && onPick) onPick(r, c);
@@ -68,8 +70,29 @@ export default function TableSizePicker({ onPick }) {
           {hover.r && hover.c ? `${hover.c} × ${hover.r} table` : 'Pick size'}
         </div>
         <div
-          className="grid grid-cols-8 gap-1"
+          className="grid touch-none grid-cols-8 gap-1"
           onMouseDown={event => setDragging(event.button === 0 && Boolean(event.target.closest('[role="gridcell"]')))}
+          onPointerDown={event => {
+            const cell = event.target.closest('[role="gridcell"]');
+            if (event.pointerType === 'mouse' || !cell) return;
+            // A touch stays captured by the cell it pressed; released, the cells it crosses see it.
+            cell.releasePointerCapture(event.pointerId);
+            press.current = { id: event.pointerId, start: cell, moved: false };
+          }}
+          onPointerMove={event => {
+            const current = press.current;
+            if (current?.id === event.pointerId && event.target.closest('[role="gridcell"]') !== current.start) current.moved = true;
+          }}
+          onPointerUp={event => {
+            const current = press.current;
+            press.current = null;
+            // A tap is picked by the click that follows it. A drag gets no click, so its lift picks the size.
+            if (current?.id !== event.pointerId || !current.moved) return;
+            const cell = event.target.closest('[role="gridcell"]');
+            if (cell) commit(Number(cell.dataset.row) + 1, Number(cell.dataset.column) + 1);
+            else commit(hover.r, hover.c);
+          }}
+          onPointerCancel={() => { press.current = null; }}
           onMouseUp={event => {
             // A pick is a left press that began on a cell. Its size is the cell the button comes up on (a tap or a
             // click that didn't move has no hover), or the last hovered one when a drag ends between cells.
