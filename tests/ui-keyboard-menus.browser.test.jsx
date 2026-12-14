@@ -413,6 +413,37 @@ describe('table size picker keyboard grid', () => {
       expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
       expect(behind).not.toHaveBeenCalled();
     });
+
+    it('inserts once for a tap that drifts across a cell border, without clicking what is under the grid', async () => {
+      const onPick = vi.fn();
+      const behind = vi.fn();
+      await openPicker(onPick, behind);
+      const left = screen.getByRole('gridcell', { name: '2 columns by 2 rows' }).getBoundingClientRect();
+      const right = screen.getByRole('gridcell', { name: '3 columns by 2 rows' }).getBoundingClientRect();
+      const y = left.top + left.height / 2;
+      await commands.touchGesture([{ x: left.right - 1, y }, { x: right.left + 1, y }]);
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 3);
+      expect(behind).not.toHaveBeenCalled();
+    });
+
+    it('inserts nothing when the finger lifts off the grid, and the next tap still inserts', async () => {
+      const onPick = vi.fn();
+      await openPicker(onPick);
+      const footer = screen.getByText(/Drag or click to size/).getBoundingClientRect();
+      await commands.touchGesture([
+        ...['1 column by 1 row', '3 columns by 2 rows', '5 columns by 4 rows'].map(cellCenter),
+        { x: footer.left + footer.width / 2, y: footer.top + footer.height / 2 },
+      ]);
+      await frames();
+      expect(onPick).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent('5 × 4 table');
+      await commands.touchGesture([cellCenter('2 columns by 2 rows')]);
+      await waitFor(() => expect(onPick).toHaveBeenCalled());
+      await frames();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
+    });
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
