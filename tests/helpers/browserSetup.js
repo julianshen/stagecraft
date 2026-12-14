@@ -1,5 +1,10 @@
-// Browser-project setup: no test command runs until Playwright sees this file's tester frame (B15).
+// Browser-project setup, run before every browser test file.
 import { beforeAll } from 'vitest';
 import { commands } from 'vitest/browser';
 
-beforeAll(() => commands.waitForTesterFrame());
+// No test command runs until Playwright sees this file's tester frame (B15).
+export async function startFile() {
+  await commands.waitForTesterFrame();
+}
+
+beforeAll(startFile);
