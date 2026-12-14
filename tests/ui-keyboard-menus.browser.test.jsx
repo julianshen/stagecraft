@@ -470,6 +470,13 @@ describe('table size picker keyboard grid', () => {
       await frames();
       expect(onPick).toHaveBeenCalledExactlyOnceWith(2, 2);
     });
+
+    it('leaves the page reporting a mouse that can hover', async () => {
+      await openPicker(vi.fn());
+      await commands.touchGesture([cellCenter('2 columns by 2 rows'), cellCenter('3 columns by 3 rows')]);
+      expect(matchMedia('(hover: hover)').matches).toBe(true);
+      expect(matchMedia('(pointer: fine)').matches).toBe(true);
+    });
   });
 
   it('uses Home and End to focus the first and last table size cells', async () => {
