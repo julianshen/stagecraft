@@ -66,8 +66,8 @@ describe.each([
   it('gives every bar and toolbar control a 44 px target that a press reaches', () => {
     const { root, host } = open(width, height);
     const controls = [...bar().querySelectorAll('button'), ...root.querySelectorAll('.toolbar button')];
-    // Insert, Edit, Slides, Present; Undo, Redo, Export.
-    expect(controls).toHaveLength(7);
+    // Insert, Edit, Slides, Present; Undo, Redo, Delete, Export.
+    expect(controls).toHaveLength(8);
     for (const control of controls) {
       const box = boxOf(control);
       expect(box.width, control.title || control.textContent).toBeGreaterThanOrEqual(44);
@@ -122,6 +122,20 @@ describe.each([
     expect(boxOf(close).width).toBeGreaterThanOrEqual(44);
     await user.click(close);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('gives the Edit sheet tabs a 44 px target each, all reachable', async () => {
+    const user = userEvent.setup();
+    const { host } = open(width, height);
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const tabs = within(await screen.findByRole('dialog', { name: 'Edit' })).getAllByRole('tab');
+    expect(tabs).toHaveLength(5);
+    for (const tab of tabs) {
+      tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      expect(boxOf(tab).height, tab.textContent).toBeGreaterThanOrEqual(44);
+      expect(inside(boxOf(tab), host), tab.textContent).toBe(true);
+      expect(pressable(tab), tab.textContent).toBe(true);
+    }
   });
 
   it('gives fields in the Edit sheet a 16 px font, so the phone does not zoom the page on focus', async () => {

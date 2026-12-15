@@ -73,6 +73,27 @@ describe.each(['phone', 'landscape'])('the editor on a %s', (size) => {
 });
 
 describe('the phone editor', () => {
+  it('deletes the selection from the toolbar, and only when there is one', async () => {
+    const onDeleteElements = vi.fn();
+    const { user, unmount } = open('phone', { onDeleteElements }, { selectedElementCount: 2 });
+    await user.click(screen.getByTitle('Delete'));
+    expect(onDeleteElements).toHaveBeenCalledOnce();
+    unmount();
+    open('phone', { onDeleteElements });
+    expect(screen.getByTitle('Delete')).toBeDisabled();
+    cleanup();
+    open('phone');
+    expect(screen.queryByTitle('Delete')).toBeNull();
+  });
+
+  it('does not offer the Co-pilot drawer, which is not laid out for a phone yet', () => {
+    open('phone', {}, { renderAIDrawer: () => <div>drawer</div> });
+    expect(screen.queryByTitle('Co-pilot')).toBeNull();
+    cleanup();
+    open('tablet', {}, { renderAIDrawer: () => <div>drawer</div> });
+    expect(screen.getByRole('button', { name: 'Co-pilot' })).toBeInTheDocument();
+  });
+
   it('presents from the bottom bar, and offers no Present without a presenter', async () => {
     const onPresent = vi.fn();
     const { user, unmount } = open('phone', { onPresent });
