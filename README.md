@@ -27,7 +27,7 @@ import '@stagecraft/react/styles.css';
 <StagecraftEditor defaultDeck={SAMPLE_DECK} style={{ height: 720 }} />
 ```
 
-Use `deck` plus `onDeckChange` for controlled state. `defaultDeck` creates an internal undoable deck. The wrapper scopes theme/accent/density tokens and keyboard handling to its focused editor by default. Optional presentation/export callbacks and AI drawer rendering are host-owned. Existing localStorage-backed settings are still shared; this is not complete multi-editor state isolation. The source packages are private and require a JSX/TypeScript-capable bundler; they are not published distribution bundles or a stable SDK.
+Use `deck` plus `onDeckChange` for controlled state. `onDeckChange(updater, options)` may carry `{ isolated: true }` for an edit that must be its own undo step (inserting a table, committing a table cell); a host whose history coalesces rapid edits should not merge that edit with its neighbours. `defaultDeck` creates an internal undoable deck. The wrapper scopes theme/accent/density tokens and keyboard handling to its focused editor by default. Optional presentation/export callbacks and AI drawer rendering are host-owned. Existing localStorage-backed settings are still shared; this is not complete multi-editor state isolation. The source packages are private and require a JSX/TypeScript-capable bundler; they are not published distribution bundles or a stable SDK.
 
 For headless native editing, keep the canonical document paired with its source session:
 

@@ -32,6 +32,10 @@ export interface LegacyElement {
   rot?: number;
   content?: string;
   fill?: string;
+  /** A `table` element's first row (the header). */
+  columns?: string[];
+  /** A `table` element's other rows, each as long as `columns`. */
+  rows?: string[][];
   [key: string]: unknown;
 }
 

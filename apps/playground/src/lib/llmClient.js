@@ -207,8 +207,8 @@ stays required); "shadow" ({"color" hex, "blur","x","y"}); "opacity" (0-100);
 "rot" (rotation in degrees); and "flipH"/"flipV" (true to mirror the element —
 text stays readable, flipV turns it upside down). Setting "elements" REPLACES the
 text/shape/line overlay, so include every text/shape/line element you want to keep;
-omit "elements" to leave the overlay unchanged. Do NOT list "image" elements — any
-existing images on the slide are preserved automatically.`;
+omit "elements" to leave the overlay unchanged. Do NOT list "image" or "table"
+elements — any existing images and tables on the slide are preserved automatically.`;
 
   const messages = [
     { role: 'user', content: `Current slide:\n${JSON.stringify(slide)}\n\nInstruction: ${instruction}\n\nPatch (JSON only):` },

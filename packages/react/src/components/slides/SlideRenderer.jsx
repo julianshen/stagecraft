@@ -11,6 +11,7 @@ import { headingPx } from '@stagecraft/core/lib/headingScale.js';
 import { shapeDef, hasVisibleStroke, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
+import TableElement from './TableElement.jsx';
 import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, lineSpacingOf, fontStack, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS } from '@stagecraft/core/lib/elements.js';
 
 // The deck fields the slide render tree reads (chrome + cover/divider fallbacks,
@@ -416,6 +417,8 @@ function StrokeSvg({ points, closed = false, style, stroke, strokeWidth, strokeD
 const FLEX_FOR_VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' };
 
 function ElementView({ el }) {
+  // A table has no rotation, opacity or shadow, so it does not take the shared base style below.
+  if (el.type === 'table') return <TableElement el={el} />;
   const base = {
     position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h,
     transform: elementTransform(el), // undefined (no style) when unrotated and unflipped

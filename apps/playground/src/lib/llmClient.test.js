@@ -453,6 +453,12 @@ describe('editSlide prompt — element vocabulary (Co-pilot authoring)', () => {
     }
   });
 
+  it('tells the model to leave images and tables out of the overlay it writes', async () => {
+    const sys = (await promptOf()).replace(/\s+/g, ' ');
+    expect(sys).toContain('Do NOT list "image" or "table" elements');
+    expect(sys).toContain('existing images and tables on the slide are preserved');
+  });
+
   it('lists every SHAPES registry type (single-sourced — no drift)', async () => {
     const sys = await promptOf();
     for (const id of Object.keys(SHAPES)) {

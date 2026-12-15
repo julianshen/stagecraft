@@ -1,6 +1,7 @@
 import { isFormattableKey, isFmtRecord } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
+import { TABLE_KEYS, isTableData } from './tableData.js';
 import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
 
@@ -149,7 +150,7 @@ const BUILD_FIELD_OK = {
 const isValidBuild = (b) => isPlainObject(b)
   && Object.entries(BUILD_FIELD_OK).every(([k, ok]) => ok(b[k]))
   && Object.keys(b).every((k) => Object.prototype.hasOwnProperty.call(BUILD_FIELD_OK, k));
-const isKnownElementType = (t) => typeof t === 'string' && (t === 'text' || t === 'image' || t === 'path' || !!shapeDef(t));
+const isKnownElementType = (t) => typeof t === 'string' && (t === 'text' || t === 'image' || t === 'path' || t === 'table' || !!shapeDef(t));
 // An overlay image must be an embedded data URL — the app never fetches remote
 // images (privacy/offline), and the exporter passes `src` straight to addImage.
 // A remote/other URL would trigger a network load on the canvas and break export.
@@ -211,7 +212,11 @@ const ELEMENT_FIELD_OK = {
   valign: (v) => TEXT_VALIGNS.includes(v),
   // An image's fit mode (absent = cover).
   fit: (v) => IMAGE_FITS.includes(v),
+  // A table's cells. A field check sees one key at a time; isValidTable checks the two together.
+  columns: Array.isArray, rows: Array.isArray,
 };
+const isValidTable = (el) => isTableData(el) && el.w > 0 && el.h > 0
+  && Object.keys(el).every((k) => TABLE_KEYS.includes(k));
 // Own-guarded lookup into the element-field table (see ownValidate) — a
 // JSON-parsed patch can carry an own `__proto__`/`constructor` key that must
 // reject, not resolve up the prototype chain.
@@ -224,7 +229,7 @@ const ownFieldOk = (k, v) => ownValidate(ELEMENT_FIELD_OK, k, v);
 // so it's rejected rather than persisted invisibly). image carries a `src` and
 // path is stroked, not filled. Exported so the inspector's Fill control and this
 // gate share one rule (single-sourced, like the shape predicates).
-export const requiresFill = (type) => isKnownElementType(type) && type !== 'image' && type !== 'path' && type !== 'text';
+export const requiresFill = (type) => isKnownElementType(type) && type !== 'image' && type !== 'path' && type !== 'text' && type !== 'table';
 export const isValidElement = (el) => isPlainObject(el)
   && isStr(el.id)                                                 // id required — every consumer keys/selects by it
   && isKnownElementType(el.type)                                  // type present + known
@@ -233,6 +238,7 @@ export const isValidElement = (el) => isPlainObject(el)
   && (el.type === 'text' ? isHexColor(el.color) && el.fill === undefined : el.color === undefined) // text ink is `color`, and only text has one
   && (el.type !== 'text' || (isStr(el.content) && el.content.length > 0)) // a text element needs visible content
   && (el.type !== 'path' || (isPoints(el.points) && isHexColor(el.stroke))) // a path needs a valid polyline + a stroke colour (its only colour; canvas == export)
+  && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined) // cells belong to a table, and a table is whole
   && Object.entries(el).every(([k, v]) => ownFieldOk(k, v));      // every key known (own) + correctly typed
 
 // Accept a patch field only if its value matches the slide schema's shape for

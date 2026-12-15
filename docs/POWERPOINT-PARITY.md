@@ -46,7 +46,7 @@ missing · **P2** less common or polish. ✅ = fixed in this change.
 | 8 | P1 | **Single-style text.** A text element has one font/size/colour; PowerPoint text is paragraphs → runs with per-run style and per-paragraph level/bullets/spacing. Import flattens to the first run's style | `elements.js`, `ElementView` | A rich-text value (`paragraphs[].runs[]`) shared by canvas + export (pptxgenjs accepts run arrays) |
 | 9 | P1 | Fixed 16:9 canvas; 4:3 / custom sizes letterbox on import | `SLIDE_W/H` | `deck.size` (16:9, 4:3, custom); the 1920-wide authoring space generalises to a width × height |
 | 10 | P1 | Imported charts are placeholders | `pptxImport.js` | Parse `c:chartSpace` (categories + series) into the existing `chart` model — the export already writes native charts |
-| 11 | P1 | Imported tables become cell grids, not an editable table | `pptxImport.js` | A `table` element type (the `table` layout's model, positioned freely); apply table styles |
+| 11 | P1 | Imported tables become cell grids, not an editable table | `pptxImport.js` | The `table` element type now exists for inserted tables (TABLE-EL); the importer does not emit it yet. Next: import unmerged, equal-track tables as that element; apply table styles |
 | 12 | P2 | Transitions/animations don't export (pptxgenjs has no API). ✅ Shape gradients and groups now do, via the post-processor (A4) | `pptxExport.js`, `pptxPost.js` | `lib/pptxPost.js` (A4) patches the generated zip with JSZip; next it injects `<p:transition>` (E1) and `<p:timing>` (E3) |
 | 13 | P2 | Text insets / autofit not modelled (imported text sits flush to its box edge) | `ElementView`, import | `inset` on text elements (PowerPoint default 0.1″ / 0.05″), honoured on both surfaces |
 | 14 | P2 | Hidden slides, slide numbers/footers/date, hyperlinks, comments, media, SmartArt, equations not modelled | — | See matrix §3; import warns rather than drops silently |
@@ -114,7 +114,7 @@ remaining gaps cluster in four places, which phase 2–3 target:
 | | Fit (Fill / Fit / Stretch) | 🟢 Properties → Picture | 🟡 stretch only | 🟢 cover/contain via pptx sizing (A3) | — |
 | | Crop | 🔴 | 🔴 imported uncropped (warned) | 🔴 | P2 |
 | | EMF/WMF | 🔴 | 🔴 skipped (warned) | — | rasterise |
-| **Tables** | Insert / edit cells / rows / cols | 🟢 table layout | 🟡 as cell grid | 🟢 native | #11 |
+| **Tables** | Insert / edit cells / rows / cols | 🟢 a `table` element inserted on the current slide (cells edited in Properties; equal tracks, no cell formatting or merges yet), plus the table layout | 🟡 as cell grid | 🟢 native (element and layout) | #11 |
 | | Table styles / merged cells | 🔴 | 🟡 spans, cell fills/borders (incl. transparency) kept; styles dropped (warned) | 🔴 | #11 |
 | **Charts** | Bar / line / area / pie-donut | 🟢 | 🔴 placeholder (warned) | 🟢 native, editable | #10 |
 | **SmartArt / equations / media** | — | 🔴 | 🔴 placeholder (warned) | 🔴 | later |

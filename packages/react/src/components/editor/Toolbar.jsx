@@ -29,7 +29,7 @@ function Group({ children, className, divider = true }) {
 }
 
 export default function Toolbar({
-  canUndo, canRedo, tools, tool, setTool, insertElement, imageInputRef, onImageFile, penTools,
+  canUndo, canRedo, tools, tool, setTool, insertElement, insertTable, imageInputRef, onImageFile, penTools,
   comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange,
   deck, currentLayout, slots, callbacks,
 }) {
@@ -78,7 +78,7 @@ export default function Toolbar({
 
       <Group>
         <TextMenu onPick={(style) => callbacks.onAddText && callbacks.onAddText(style)} />
-        <TableSizePicker onPick={(rows, cols) => callbacks.onAddTable && callbacks.onAddTable(rows, cols)} />
+        <TableSizePicker onPick={insertTable} disabled={!insertTable} />
         <ChartTypePicker onPick={(type) => callbacks.onAddChart && callbacks.onAddChart(type)} />
       </Group>
 

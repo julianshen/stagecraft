@@ -35,7 +35,7 @@ function cellNear(event) {
   return nearest;
 }
 
-export default function TableSizePicker({ onPick }) {
+export default function TableSizePicker({ onPick, disabled = false }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ r: 0, c: 0 });
   const [dragging, setDragging] = useState(false);
@@ -75,7 +75,7 @@ export default function TableSizePicker({ onPick }) {
       else { setDragging(false); setHover({ r: 0, c: 0 }); press.current = null; }
     }}>
       <PopoverTrigger>
-        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table">
+        <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table" disabled={disabled}>
           <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
         </Button>
       </PopoverTrigger>

@@ -15,7 +15,8 @@ import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets
 
 const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
 /** The text a slide's scene shows, in z-order — the canvas's accessible label. */
-export const sceneText = (scene) => scene.nodes.filter((n) => n.kind === 'text').map((n) => n.content.trim()).filter(Boolean).join('. ');
+const nodeText = (n) => (n.kind === 'text' ? [n.content] : n.kind === 'table' && n.lines ? n.lines.flat() : []);
+export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
 
 export default function SlideCanvas({ slide, deck, width, env = sharedPaintEnv, label, className, style }) {
   const canvasRef = useRef(null);

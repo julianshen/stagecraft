@@ -6,6 +6,7 @@ import { paintSlide, createPaintEnv, canvasFont } from './paint.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { pixelAt, near } from '../../../../tests/helpers/pixels.js';
 import { SHADOW_OPACITY, FONT_SANS } from '@stagecraft/core/lib/elements.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
 
 const SCALE = 0.25;
 const scene = (elements, extra = {}) => buildScene({ layout: 'blank', elements, ...extra });
@@ -239,5 +240,33 @@ describe('text', () => {
     env.fontEpoch += 1;
     paint(sc, env);
     expect(env.prepared.get(sc.nodes[0]).layout).not.toBe(before);
+  });
+});
+
+describe('a table element', () => {
+  const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const table = (over = {}) => ({ id: 't', type: 'table', ...box, columns: ['', ''], rows: [['', '']], ...over });
+
+  it('paints its header band and its body over the slide, whatever the slide colour', () => {
+    const at = paint(scene([table()], { bgColor: '#101010' }));
+    expect(near(at(600, 300), hexRgb(TABLE_STYLE.headerFill))).toBe(true);
+    expect(near(at(1000, 500), hexRgb(TABLE_STYLE.bodyFill))).toBe(true);
+    expect(near(at(300, 300), [0x10, 0x10, 0x10])).toBe(true);
+  });
+
+  it('keeps a long cell inside its own column', () => {
+    const at = paint(scene([table({ columns: ['W'.repeat(300), ''] })]));
+    const header = hexRgb(TABLE_STYLE.headerFill);
+    const inked = (from, to) => {
+      for (let x = from; x < to; x += 2) if (!near(at(x, 300), header)) return true;
+      return false;
+    };
+    expect(inked(box.x + 20, box.x + box.w / 2 - 20)).toBe(true);
+    expect(inked(box.x + box.w / 2 + 4, box.x + box.w - 4)).toBe(false);
+  });
+
+  it('paints the placeholder for a table whose stored data is malformed', () => {
+    const at = paint(scene([table({ rows: [['only one']] })]));
+    expect(near(at(box.x + 10, box.y + 10), hexRgb(TABLE_PLACEHOLDER.fill))).toBe(true);
   });
 });

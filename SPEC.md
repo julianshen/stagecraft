@@ -158,9 +158,12 @@ Common optional fields: `id` (required), `eyebrow?` (small label above the title
 type Element = {
   id: string;
   type: 'text' | 'rect' | 'rounded' | 'ellipse' | 'circle'
-      | 'triangle' | 'diamond' | 'pentagon' | 'hexagon' | 'star' | 'line' | 'arrow';
+      | 'triangle' | 'diamond' | 'pentagon' | 'hexagon' | 'star' | 'line' | 'arrow'
+      | 'table';        // carries `columns` + `rows` (below) and only its box: no rot/opacity/fill/shadow
   x, y, w, h: number;   // 1920×1080 coordinate space
   content?: string;     // text elements
+  columns?: string[];   // table elements: the first row (the header), 1–10 cells
+  rows?: string[][];    // table elements: the other rows (0–20), each as long as `columns`
 };
 ```
 Elements live on `slide.elements?: Element[]` and render in `ElementsLayer` over the layout template. The editor tracks a **selection set** of element ids (`Editor.selElIds`); geometry helpers are in `lib/elements.js`. See §9. (Multi-select, rotate, rotate-aware resize, opacity, and shift-add-to-marquee are all wired.)
@@ -267,20 +270,21 @@ The core surface. Composed of toolbar, left thumbs, canvas, right inspector.
 #### 7.2.1 Editor wrapper (`Editor.jsx`) 🟢
 Owns a deep-cloned working `deck` and the current slide id. Exposes mutation callbacks and **syncs `deck → PUT /api/deck`** on every change.
 
-Mutations: `addComponent(id)`, `addText(style)`, `addTable(rows,cols)`, `addChart(type)`, `changeLayout(layout)`, `changeTheme(theme)`, `deleteSlide(id)`, `onNewSlide`, `duplicateSlide(id)`. 🟢 **Duplicate slide** deep-clones the current slide with fresh slide + element ids, inserts the copy right after it in its section (`duplicateSlide` in `lib/deckOrder.js`), and selects it. 🟢 **`changeLayout`** routes through `applySlidePatch` (the same gate the Co-pilot/inline edits use), so switching layout drops collections that don't fit the new layout — a list slide never keeps agenda object items, so the canvas and the Data-tab editor never see a mismatched shape.
+Mutations: `addComponent(id)`, `addText(style)`, `addTable(rows,cols)` (adds a table **element** to the current slide, not a slide), `addChart(type)`, `changeLayout(layout)`, `changeTheme(theme)`, `deleteSlide(id)`, `onNewSlide`, `duplicateSlide(id)`. 🟢 **Duplicate slide** deep-clones the current slide with fresh slide + element ids, inserts the copy right after it in its section (`duplicateSlide` in `lib/deckOrder.js`), and selects it. 🟢 **`changeLayout`** routes through `applySlidePatch` (the same gate the Co-pilot/inline edits use), so switching layout drops collections that don't fit the new layout — a list slide never keeps agenda object items, so the canvas and the Data-tab editor never see a mismatched shape.
 
 #### 7.2.2 Toolbar (`SlideEditor.jsx`)
 | Group | Control | Status |
 |---|---|---|
 | History | Undo, Redo | 🟢 call `onUndo`/`onRedo`; disabled via `canUndo`/`canRedo` (§11.7) |
 | Tools | Select / Pen / Image, 10 Shapes | 🟢 a **shape tool draws** on the canvas — drag to size (or click for a default), creating an on-slide `slide.elements` shape (grid-snapped + bounds-clamped via `snapDrawnBox`/`clampElement`), then reverting to Select; **Text Box** & **Image** insert an element (Image via the file picker), and all element-creating actions exit draw mode. 🟢 **Pen** draws a freehand stroke → a `path` element |
-| Insert | Component menu, Text menu, Table size-picker, Chart-type picker | 🟢 add real slides |
+| Insert | Component menu, Text menu, Chart-type picker | 🟢 add real slides |
+| Insert | Table size-picker | 🟢 inserts a `table` element on the current slide (see below) |
 | Slide | Layout menu, Theme menu | 🟢 mutate current slide / deck |
 | Arrange | align (L/C/R + T/M/B), distribute, z-order | 🟢 horizontal + vertical align act on a 2+ selection; 🟢 distribute evens the gaps of a 3+ selection (axis auto-picked from the bbox); 🟢 **bring to front / send to back** reorder the single selected element within `slide.elements` (`reorderElement`) — paint order is array order, so the canvas and export follow automatically |
 | Misc | auto-arrange (✨), timeline toggle, version history | 🟢 auto-arrange packs a 2+ selection into a centred grid (`autoArrangeElements`); 🔴 timeline and version history are disabled `soon` icon buttons (the mock timeline drawer was removed; the real one arrives with F-MOT-2) |
 | Right | Co-pilot, Export, Present | 🟢 |
 
-Menus (`ShapeMenu`, `ComponentMenu`, `TextMenu`, `TableSizePicker`, `ChartTypePicker`, `LayoutMenu`, `ThemeMenu`) are dismiss-on-outside-click popovers. The table picker supports drag/click sizing up to 8×8.
+Menus (`ShapeMenu`, `ComponentMenu`, `TextMenu`, `TableSizePicker`, `ChartTypePicker`, `LayoutMenu`, `ThemeMenu`) are dismiss-on-outside-click popovers. The table picker supports drag/click sizing up to 8×8 (columns × total rows, the first row being the header). 🟢 **Picking a size inserts a `table` element on the current slide**, selected, as PowerPoint's Insert → Table does — it never adds a slide (`Editor.addTable` → `addElement('table')`); the tool returns to Select and the inspector shows **Properties**, where the table's cells are edited (a draft per cell, committed on blur or Enter; add/delete row and column up to 10 columns × 21 rows). Each insert, cell commit and row/column edit is its own undo step (`useDeckHistory` `commit(updater, { isolated: true })`). A table has no rotation, opacity, fill, stroke or shadow. In the left-only layout a floating inspector appears while a table is selected. The `table` **slide layout** is unchanged and still offered by the Layout grid. ⚪ Typing into cells on the canvas, per-column widths, cell formatting and merged cells are not built.
 
 #### 7.2.3 Left thumbnails pane (`ThumbsPane`) 🟡
 Section-grouped live thumbnails (real `<Slide>` via `ScaledSlide`), active-state, click-to-select, per-slide comment badge, **＋ New slide** wired. 🟢 **drag-to-reorder** — thumbs are draggable; dropping a thumb inserts the dragged slide just before it (within or across sections), updating `sections[].slides` via the pure `moveSlide` helper (`lib/deckOrder.js`). 🟢 section-collapse chevrons and **New section** are wired (`ThumbsPane.jsx`). 🔴 the outline toggle and "more" buttons are disabled `soon` icon buttons (`IconButton soon`).
@@ -431,7 +435,7 @@ The app-owned deck state is wrapped in **`useDeckHistory`** (`src/hooks/useDeckH
 | risks | text representation 🟡 — each row is labelled `● {SEV}` (the severity spelled out, so the export reads without relying on colour — the traffic-light ramp is the classic red-green colour-blind case), coloured from the shared `SEVERITY_HEX` (`lib/riskSpec.js`, the exact sRGB of the canvas `SEVERITY_OKLCH`), so the export matches the on-screen severity colours; unknown severities fall back to grey on both surfaces. |
 | **roadmap** | 🟢 **native PPTX timeline** — month axis, status-coloured lane bars, optional TODAY marker, and a legend, built from the same `roadmapModel` (`lib/roadmapSpec.js`) the canvas uses, so they match. |
 | **chart** | 🟢 **native PPTX chart** (`addChart`) — editable in PowerPoint. Both the canvas SVG renderers and the export read the slide's `chart: { categories, series }` through the shared **`chartData`** helper (`lib/chartSpec.js`), so they show the same numbers; `chartSpec` maps the type (bar→vertical columns, line, area, pie/donut→doughnut, default line) for pptxgenjs. Both fall back to matching demo data when a slide carries none. |
-| **elements overlay** | 🟢 the free-form `slide.elements` layer (text / shapes / line / image) is drawn over every layout via `addElements`: px→inch at a single 192 px/in scale (font px×0.375→pt), rotation + opacity (→ `transparency`), shape-type → `pptxgenjs` `ShapeType` (rect/roundRect/ellipse/triangle/diamond/pentagon/hexagon/star5/rightArrow), a line as a rect at its real (adjustable) thickness, and images embedded from their data URL, honouring their fit (cover/contain → pptx `sizing` from the image's natural size; stretch, or an unreadable size, → stretched). 🟡 text auto-fit isn't reproduced exactly. |
+| **elements overlay** | 🟢 a `table` element exports as one native PowerPoint table at its box (equal columns and rows, the canvas's header band, rules and text size; a line break in a cell is a space; left out of a PowerPoint group, which cannot hold a table). 🟢 the free-form `slide.elements` layer (text / shapes / line / image) is drawn over every layout via `addElements`: px→inch at a single 192 px/in scale (font px×0.375→pt), rotation + opacity (→ `transparency`), shape-type → `pptxgenjs` `ShapeType` (rect/roundRect/ellipse/triangle/diamond/pentagon/hexagon/star5/rightArrow), a line as a rect at its real (adjustable) thickness, and images embedded from their data URL, honouring their fit (cover/contain → pptx `sizing` from the image's natural size; stretch, or an unreadable size, → stretched). 🟡 text auto-fit isn't reproduced exactly. |
 
 🟢 **Multi-series on the canvas** — `LineChart`/`BarChart`/`AreaChart` render every series (N lines / grouped bars / overlaid areas) on one shared axis (scaled to the max across all series), with a swatch legend naming each. A single series keeps the original look (area fill + value badge, no legend) so the demo is unchanged; a donut still composes a single series over its categories.
 

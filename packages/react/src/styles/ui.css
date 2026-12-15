@@ -1198,6 +1198,9 @@
 .stagecraft-editor .overflow-hidden, .stagecraft-presentation .overflow-hidden {
     overflow: hidden;
   }
+.stagecraft-editor .overflow-x-auto, .stagecraft-presentation .overflow-x-auto {
+    overflow-x: auto;
+  }
 .stagecraft-editor .overflow-x-clip, .stagecraft-presentation .overflow-x-clip {
     overflow-x: clip;
   }

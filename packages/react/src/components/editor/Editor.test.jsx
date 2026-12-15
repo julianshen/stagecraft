@@ -101,6 +101,19 @@ describe('Editor element grouping', () => {
     expect('groupId' in byId.z).toBe(false);      // unselected, untouched
   });
 
+  it('moves a table through the table\'s own check, which drops what a table cannot carry', () => {
+    const table = { id: 't', type: 'table', x: 104, y: 104, w: 480, h: 192, columns: ['A', 'B'], rows: [['1', '2']], rot: 30 };
+    const deck = deckWith([table]);
+    const onDeckChange = vi.fn();
+    const { container } = renderEditor(deck, onDeckChange);
+    click(container.querySelectorAll('.el-hit')[0]);
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    const [moved] = onDeckChange.mock.calls.at(-1)[0](deck).slides[0].elements;
+    expect(moved.x).toBeGreaterThan(104);
+    expect('rot' in moved).toBe(false);
+    expect(moved).toMatchObject({ columns: ['A', 'B'], rows: [['1', '2']] });
+  });
+
   it('⌘⇧G ungroups (clicking a member selects the group, then strips the groupId)', () => {
     const deck = deckWith([E('a', 100, 'g1'), E('b', 400, 'g1'), E('z', 800)]);
     const onDeckChange = vi.fn();

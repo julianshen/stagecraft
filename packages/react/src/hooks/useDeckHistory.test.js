@@ -168,4 +168,54 @@ describe('useDeckHistory', () => {
     expect(result.current.redo).toBe(redo);
     expect(result.current.reset).toBe(reset);
   });
+
+  describe('an isolated commit (an edit that is always its own undo step)', () => {
+    const D = { title: 'D' };
+
+    it('does not join the burst before it', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      act(() => result.current.commit(B));
+      act(() => result.current.commit(C, { isolated: true }));
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(B);
+    });
+
+    it('is not joined by the edit after it, however soon', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      act(() => result.current.commit(B, { isolated: true }));
+      act(() => result.current.commit(C));
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(B);
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(A);
+    });
+
+    it('gives three undo steps for three isolated commits in the same instant', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      for (const next of [B, C, D]) act(() => result.current.commit(next, { isolated: true }));
+      for (const expected of [C, B, A]) {
+        act(() => result.current.undo());
+        expect(result.current.deck).toBe(expected);
+      }
+      expect(result.current.canUndo).toBe(false);
+    });
+
+    it('takes null or no options as an ordinary commit', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      act(() => result.current.commit(B, null));
+      act(() => result.current.commit(C, undefined));
+      expect(result.current.deck).toBe(C);
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(A);
+    });
+
+    it('records nothing for an isolated commit that changes nothing, and leaves the burst open', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      act(() => result.current.commit(B));
+      act(() => result.current.commit((deck) => deck, { isolated: true }));
+      act(() => result.current.commit(C));
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(A);
+    });
+  });
 });

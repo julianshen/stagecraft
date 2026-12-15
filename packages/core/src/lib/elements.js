@@ -2,6 +2,9 @@
 // All coordinates are in the slide's 1920×1080 authoring space.
 import { shapeDef } from './shapes.js';
 import { toHex, isHexColor } from './color.js';
+import {
+  TABLE_DEFAULT_ROW_H, TABLE_DEFAULT_W, createTableData, isTableData, tableMinSize, tableRowCount,
+} from './tableData.js';
 
 export const SLIDE_W = 1920;
 export const SLIDE_H = 1080;
@@ -89,7 +92,11 @@ export const isRenderableGradient = (g) => !!g && isHexColor(g.from) && isHexCol
 // A line's thickness (its height) floors at MIN_LINE_THICKNESS — deliberately
 // lower than the caller's `min` (a rule may be a hairline). Non-lines use `min`.
 const isLine = (el) => !!shapeDef(el.type)?.line;
-const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : min);
+// A table keeps a minimum track per column and per row; a stored table whose data is malformed has no tracks
+// to count, so it falls back to the common minimum.
+const tableMin = (el) => (el.type === 'table' && isTableData(el) ? tableMinSize(el) : null);
+const widthMin = (el, min) => Math.max(min, tableMin(el)?.w ?? 0);
+const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : Math.max(min, tableMin(el)?.h ?? 0));
 
 // Element centre (slide coords).
 const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
@@ -113,6 +120,7 @@ const DEFAULTS = {
   image: { w: 480, h: 360 }, // a 4:3 box; carries `src` (a data URL), not a fill
   line: { w: 320, h: 8 }, // a thin rule by default; its height is an adjustable stroke thickness
   path: { w: 320, h: 200, stroke: INK, strokeWidth: 2 }, // a freehand pen stroke; carries `points` (0..1, relative to the box), stroked not filled
+  table: { w: TABLE_DEFAULT_W }, // carries `columns` + `rows`; its height follows its row count
 };
 
 // Build a new element of `type`, centered by default, with snapped position.
@@ -123,17 +131,22 @@ const DEFAULTS = {
 // opts verbatim; it is read here, never stamped onto the element.
 export function createElement(type, opts = {}) {
   const d = DEFAULTS[type] || DEFAULTS.rect;
-  const w = opts.w ?? d.w;
-  const h = opts.h ?? d.h;
+  const table = type === 'table' ? createTableData(opts.rowCount, opts.columnCount) : null;
+  // A table is always created whole: a box value that is not a finite number falls back to its default.
+  const given = (value) => (table && !Number.isFinite(value) ? undefined : value);
+  const w = given(opts.w) ?? d.w;
+  const h = given(opts.h) ?? (table ? Math.min(SLIDE_H, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
   const el = {
     id: opts.id ?? `el-${type}`,
     type,
-    x: snap(opts.x ?? (SLIDE_W - w) / 2, opts.grid),
-    y: snap(opts.y ?? (SLIDE_H - h) / 2, opts.grid),
+    x: snap(given(opts.x) ?? (SLIDE_W - w) / 2, opts.grid),
+    y: snap(given(opts.y) ?? (SLIDE_H - h) / 2, opts.grid),
     w,
     h,
   };
-  if (type === 'image') {
+  if (table) {
+    Object.assign(el, table); // a table paints its own cells (TABLE_STYLE): no `fill`
+  } else if (type === 'image') {
     el.src = opts.src ?? ''; // an image carries a `src` (data URL) instead of a colour fill
   } else if (type === 'path') {
     // A freehand stroke: 0..1 points relative to the box (see pathFromStroke),
@@ -399,10 +412,23 @@ export function elementsInMarquee(els, x1, y1, x2, y2) {
     .map((e) => e.id);
 }
 
+// An element's box and turn, and nothing else of it: what a move, a resize or a rotation changes. A gesture
+// holds the element as it was when the press began, so it sends this, never the element's content.
+const GEOMETRY_KEYS = Object.freeze(['x', 'y', 'w', 'h', 'rot']);
+export const geometryOf = (el) => Object.fromEntries(GEOMETRY_KEYS.filter((key) => el[key] !== undefined).map((key) => [key, el[key]]));
+
+// What an element type can carry beyond its box. A table can be neither turned nor given opacity or a shadow:
+// the exported PowerPoint table has none of them. The canvas handles, the Properties panel and the rotate
+// helpers below all ask here.
+export const canRotate = (el) => el?.type !== 'table';
+export const canRotateTogether = (elements) => elements.every(canRotate);
+export const takesEffects = (el) => el?.type !== 'table';
+
 // Rotation (whole degrees, normalized to [0,360)) of element `el` so its top
 // points toward the pointer (px, py) in slide coords. The +90 puts 0° at
 // "pointer straight up" (the rotate handle sits above the element).
 export function rotateElement(el, px, py) {
+  if (!canRotate(el)) return el;
   const [cx, cy] = centerOf(el);
   const deg = Math.round(Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90);
   return { ...el, rot: ((deg % 360) + 360) % 360 };
@@ -513,7 +539,7 @@ export function resizeGroup(elements, ids, handle, dx, dy, { min = MIN_SIZE } = 
   // Floor each axis at the largest min/size ratio among the children, so every
   // child stays >= its own min — heightMin keeps a thin line at MIN_LINE_THICKNESS
   // rather than forcing the group up to MIN_SIZE. Zero-size children are skipped.
-  const floorX = group.reduce((m, e) => (e.w > 0 ? Math.max(m, min / e.w) : m), 0);
+  const floorX = group.reduce((m, e) => (e.w > 0 ? Math.max(m, widthMin(e, min) / e.w) : m), 0);
   const floorY = group.reduce((m, e) => (e.h > 0 ? Math.max(m, heightMin(e, min) / e.h) : m), 0);
   let sx = 1, sy = 1, ax = b.x1, ay = b.y1;
   if (bw > 0 && edge.r) { sx = Math.max(floorX, (bw + dx) / bw); }              // drag right → left edge anchored
@@ -537,6 +563,8 @@ export function resizeGroup(elements, ids, handle, dx, dy, { min = MIN_SIZE } = 
 // the total delta doesn't compound. Fewer than two → still valid (rotates one).
 export function rotateGroup(elements, ids, angleDelta, center) {
   const sel = new Set(ids || []);
+  // A selection that holds an element that cannot turn does not turn: the rest would orbit away from it.
+  if (!canRotateTogether((elements || []).filter((el) => el && sel.has(el.id)))) return elements;
   const [cx, cy] = center;
   const t = (angleDelta * Math.PI) / 180;
   return (elements || []).map((el) => {
@@ -617,7 +645,7 @@ function resizeRotated(el, edge, dx, dy, grid, min) {
   // Snap only the resized dimension; the other stays exact (it may be off-grid
   // from a Properties-panel edit). Min-size always applies (height uses the
   // line floor so a rotated rule can still be thinned).
-  if (signX) w = Math.max(min, snap(w, grid));
+  if (signX) w = Math.max(widthMin(el, min), snap(w, grid));
   if (signY) h = Math.max(heightMin(el, min), snap(h, grid));
   // Hold the anchored local edge's screen point fixed across the size change.
   const [ax0, ay0] = rotateVec((signX * el.w) / 2, (signY * el.h) / 2, t);
@@ -635,6 +663,7 @@ export function resizeElement(el, handle, dx, dy, { grid = GRID, min = MIN_SIZE,
   if (el.rot) return resizeRotated(el, edge, dx, dy, grid, min);
   // A line's height is its stroke thickness — it floors lower than other elements
   // so a rule can be thinned to a hairline. Width still uses the normal min.
+  const wMin = widthMin(el, min);
   const hMin = heightMin(el, min);
   const right = el.x + el.w, bottom = el.y + el.h;
   let { x, y, w, h } = el;
@@ -644,8 +673,8 @@ export function resizeElement(el, handle, dx, dy, { grid = GRID, min = MIN_SIZE,
   // derive the size from the anchored opposite edge — so the opposite edge never
   // drifts, even when dragged past the slide boundary. For an end-edge, clamp the
   // size into [min, bounds - start]. Height uses hMin (the line floor).
-  if (edge.l) { x = clamp(snap(el.x + dx, grid), 0, right - min); w = right - x; }
-  else if (edge.r) { w = clamp(snap(el.w + dx, grid), min, bounds.w - el.x); }
+  if (edge.l) { x = clamp(snap(el.x + dx, grid), 0, right - wMin); w = right - x; }
+  else if (edge.r) { w = clamp(snap(el.w + dx, grid), wMin, bounds.w - el.x); }
   if (edge.t) { y = clamp(snap(el.y + dy, grid), 0, bottom - hMin); h = bottom - y; }
   else if (edge.b) { h = clamp(snap(el.h + dy, grid), hMin, bounds.h - el.y); }
 
@@ -658,7 +687,7 @@ export function clampElement(el, { bounds = { w: SLIDE_W, h: SLIDE_H }, min = MI
   // A line's height is its stroke thickness — a real dimension (model == visual
   // == export), just floored lower than other elements so a rule can be a
   // hairline. Width always honors the normal min/bounds.
-  const w = clamp(el.w, min, bounds.w);
+  const w = clamp(el.w, widthMin(el, min), bounds.w);
   const h = clamp(el.h, heightMin(el, min), bounds.h);
   const out = {
     ...el,
@@ -700,34 +729,35 @@ export function assignElementIds(elements, genId) {
   );
 }
 
-// Merge an AI-authored overlay (`incoming`) over the slide's existing elements,
-// PRESERVING existing image elements (the Co-pilot can't round-trip an image's
-// large data URL) and dropping any image in `incoming`. Existing images keep
-// their stack position — `slide.elements` order is paint order, so an image the
-// user brought to the front must stay in front. Images hold their slots while
-// the incoming text/shape/line elements fill the non-image slots in order; any
-// extras land on top (end). Images are never lost or duplicated.
+// The elements the Co-pilot neither authors nor replaces: an image (it can't round-trip the data URL) and a
+// table (the user's cells are not in its vocabulary).
+export const isProtectedOverlay = (el) => el?.type === 'image' || el?.type === 'table';
+
+// Merge an AI-authored overlay (`incoming`) over the slide's existing elements, PRESERVING the existing
+// protected elements (images and tables) and dropping any in `incoming`. Protected elements keep their stack
+// position — `slide.elements` order is paint order, so an image the user brought to the front must stay in
+// front. They hold their slots while the incoming text/shape/line elements fill the other slots in order; any
+// extras land on top (end). Protected elements are never lost or duplicated.
 export function mergeOverlay(existing, incoming) {
   // Coerce non-array inputs to [] (a malformed deck/MCP write could leave a
   // slide's `elements` as {} or a string) — matches how the renderer/exporter
   // tolerate it, so a merge can't throw on bad stored data.
   const ex = Array.isArray(existing) ? existing : [];
   const inc = Array.isArray(incoming) ? incoming : [];
-  const nonImages = inc.filter((el) => el?.type !== 'image');
-  // An all-image slide (e.g. a lone image from the image button) has no overlay
-  // the image was deliberately fronted over, so a new overlay is visible content
-  // — paint it on top of the images, not behind them.
-  if (!ex.some((el) => el?.type !== 'image')) return [...ex, ...nonImages];
-  // Otherwise foreground images — the trailing run of images — stay frontmost: a
-  // growing overlay must fill in behind them, never on top. Split them off the tail.
+  const replaceable = inc.filter((el) => !isProtectedOverlay(el));
+  // A slide holding only protected elements (e.g. a lone image from the image button) has no overlay they were
+  // deliberately fronted over, so a new overlay is visible content — paint it on top of them, not behind.
+  if (ex.every(isProtectedOverlay)) return [...ex, ...replaceable];
+  // Otherwise foreground protected elements — the trailing run — stay frontmost: a growing overlay must fill in
+  // behind them, never on top. Split them off the tail.
   let cut = ex.length;
-  while (cut > 0 && ex[cut - 1]?.type === 'image') cut--;
+  while (cut > 0 && isProtectedOverlay(ex[cut - 1])) cut--;
   const out = [];
   let ni = 0;
   for (const el of ex.slice(0, cut)) {
-    if (el?.type === 'image') out.push(el);                 // keep a mid-stack image at its slot
-    else if (ni < nonImages.length) out.push(nonImages[ni++]); // fill a former non-image slot
+    if (isProtectedOverlay(el)) out.push(el);                        // keep a mid-stack protected element at its slot
+    else if (ni < replaceable.length) out.push(replaceable[ni++]);   // fill a former replaceable slot
   }
-  while (ni < nonImages.length) out.push(nonImages[ni++]);  // extras → top of the overlay, still behind foreground images
-  return [...out, ...ex.slice(cut)];                        // trailing (foreground) images stay frontmost
+  while (ni < replaceable.length) out.push(replaceable[ni++]);       // extras → top of the overlay, still behind the foreground run
+  return [...out, ...ex.slice(cut)];                                 // the trailing (foreground) run stays frontmost
 }

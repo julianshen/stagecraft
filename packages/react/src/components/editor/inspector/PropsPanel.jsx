@@ -5,8 +5,9 @@ import { cn } from '../../../ui/utils.js';
 import { inspectorTextareaClass } from './classes.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
-import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf } from '@stagecraft/core/lib/elements.js';
+import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf, canRotate, takesEffects } from '@stagecraft/core/lib/elements.js';
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
+import TableElementEditor from './TableElementEditor.jsx';
 
 // Line-spacing presets for the dropdown (the field itself is a continuous
 // multiplier — the gate accepts any positive, a non-preset value is shown too).
@@ -65,13 +66,19 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             <InputGroup icoLeft="H" value={selected.h} onChange={v => setSelected({ ...selected, h: +v || 0 })} unit="px" />
           </div>
         </FieldRow>
-        <FieldRow label="ANGLE">
-          <InputGroup icoLeft="°" value={selected.rot ?? 0} onChange={v => setSelected({ ...selected, rot: +v || 0 })} unit="deg" />
-        </FieldRow>
-        <FieldRow label="OPACITY">
-          <InputGroup value={selected.opacity ?? 100} onChange={v => setSelected({ ...selected, opacity: Math.max(0, Math.min(100, +v || 0)) })} unit="%" />
-        </FieldRow>
+        {canRotate(selected) && (
+          <FieldRow label="ANGLE">
+            <InputGroup icoLeft="°" value={selected.rot ?? 0} onChange={v => setSelected({ ...selected, rot: +v || 0 })} unit="deg" />
+          </FieldRow>
+        )}
+        {takesEffects(selected) && (
+          <FieldRow label="OPACITY">
+            <InputGroup value={selected.opacity ?? 100} onChange={v => setSelected({ ...selected, opacity: Math.max(0, Math.min(100, +v || 0)) })} unit="%" />
+          </FieldRow>
+        )}
       </div>
+
+      {selected.type === 'table' && <TableElementEditor key={selected.id} table={selected} onChange={setSelected} />}
 
       {selected.type === 'text' && (
         <div className="pane-section">
@@ -178,6 +185,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       )}
       {/* Drop shadow applies to any element (the CSS filter follows the shape). A
           toggle seeds the default; the colour/blur/offset edit the shadow object. */}
+      {takesEffects(selected) && (
       <div className="pane-section">
         <h4>Shadow</h4>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
@@ -201,6 +209,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
           </div>
         )}
       </div>
+      )}
       {selected.type === 'text' && (
         <div className="pane-section">
           <h4>Type</h4>

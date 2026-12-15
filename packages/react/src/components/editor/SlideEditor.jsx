@@ -110,7 +110,7 @@ export default function SlideEditor(props) {
   const onSelectElement = props.onSelectElement || (() => {});
   // Properties-panel edits hand back the full element; clamp to bounds (typed
   // values bypass the drag clamps) before forwarding as a patch.
-  const updateSelEl = (el) => { if (el?.id) callbacks.onUpdateElement?.(el.id, clampElement(el)); };
+  const updateSelEl = (el, options) => { if (el?.id) callbacks.onUpdateElement?.(el.id, clampElement(el), options); };
 
   // Transient notifications (image-insert errors today; reusable surface).
   const { toasts, notify, dismiss } = useToasts();
@@ -175,6 +175,13 @@ export default function SlideEditor(props) {
   // insert never leaves the canvas stuck in a shape draw mode (which hides the
   // selection frame + disables hit boxes — the inserted element couldn't be moved).
   const insertElement = (type, opts) => { callbacks.onAddElement?.(type, opts); setTool('select'); };
+  // A table goes through the host's own `onAddTable(rows, cols)`, then leaves any draw tool like every other
+  // insert and shows Properties, where its cells are edited.
+  const insertTable = (rows, cols) => { callbacks.onAddTable?.(rows, cols); setTool('select'); setInspectorTab('props'); };
+  // The left-only layout shows an inspector only for a selected table (below), and it is there for the table's
+  // cells: it opens on Properties whenever a table becomes the selection.
+  const leftOnlyTableId = layoutVariant === 'left-only' && selectedElement?.type === 'table' ? selectedElement.id : null;
+  useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -302,6 +309,7 @@ export default function SlideEditor(props) {
         tool={tool}
         setTool={setTool}
         insertElement={insertElement}
+        insertTable={cur && callbacks.onAddTable ? insertTable : null}
         imageInputRef={imageInputRef}
         onImageFile={onImageFile}
         penTools={PEN_TOOLS}
@@ -414,7 +422,9 @@ export default function SlideEditor(props) {
             onChangeHeadingScale={callbacks.onChangeHeadingScale}
           />
         )}
-        {layoutVariant === 'floating' && (
+        {/* The left-only layout has no inspector, so a selected table brings a floating one: its cells are
+            edited in Properties. The saved layout is not changed. */}
+        {(layoutVariant === 'floating' || leftOnlyTableId) && (
           <FloatingInspector
             tab={inspectorTab}
             setTab={setInspectorTab}

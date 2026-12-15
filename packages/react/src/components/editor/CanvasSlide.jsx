@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ScaledSlide } from '../ui/Primitives.jsx';
-import { moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
+import { canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 
@@ -25,6 +25,7 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 // group). The enclosing frame positions/rotates the box; this fills it.
 // onResize(handle, event) and onRotate(event) wire the gesture to either the
 // single-element (resizeElement/rotateElement) or group (resizeGroup/rotateGroup) path.
+// Without `onRotate` there is no knob (see canRotate).
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
     <>
@@ -37,13 +38,17 @@ function TransformHandles({ w, h, onResize, onRotate }) {
           onPointerDown={(e) => onResize(hk, e)}
         />
       ))}
-      {/* stem from the top-center handle up to the rotate knob */}
-      <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: 'oklch(0.62 0.2 265)' }} />
-      <div
-        className="rotate-handle"
-        style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: '1.5px solid oklch(0.62 0.2 265)', background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
-        onPointerDown={onRotate}
-      />
+      {onRotate && (
+        <>
+          {/* stem from the top-center handle up to the rotate knob */}
+          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: 'oklch(0.62 0.2 265)' }} />
+          <div
+            className="rotate-handle"
+            style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: '1.5px solid oklch(0.62 0.2 265)', background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+            onPointerDown={onRotate}
+          />
+        </>
+      )}
     </>
   );
 }
@@ -69,6 +74,12 @@ function caretRangeAt(x, y) {
 }
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
+  // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
+  // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
+  // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
+  // outlives its slide: see the effect on `slide.id` below.
+  const commitElements = useRef(onUpdateElements);
+  useLayoutEffect(() => { commitElements.current = onUpdateElements; });
   const frameRef = useRef(null);
   const [scale, setScale] = useState(0.5);
   const scaleRef = useRef(scale);
@@ -111,7 +122,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
   // Active alignment guide lines (slide coords) while dragging a single element.
   const [guides, setGuides] = useState([]);
   const dragCleanup = useRef(null);
-  useEffect(() => () => dragCleanup.current?.(), []);
+  // A gesture belongs to the slide it began on. When the slide changes under a held pointer (a key, a thumbnail,
+  // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
+  // now the new slide's. This also runs on unmount.
+  const slideId = slide?.id;
+  useEffect(() => () => {
+    dragCleanup.current?.();
+    setDrag(null); setFrameTilt(null); setMarquee(null); setPenStroke(null); setGuides([]);
+  }, [slideId]);
 
   // Coerce + drop falsy entries at the source so every downstream use (drag map,
   // selection, hit boxes) gets real elements — matches the export's filtering and
@@ -214,7 +232,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
         const o = origin.get(id);
         if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h) moved.set(id, el);
       });
-      if (moved.size) onUpdateElements?.(moved);
+      if (moved.size) commitElements.current?.(moved);
       else onClick?.();
     }
     window.addEventListener('pointermove', move);
@@ -286,7 +304,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
       // rot means the default 0°, so normalize before comparing.
       const p = toSlide(rect, ev.clientX, ev.clientY);
       const rotated = rotateElement(el, p.x, p.y);
-      if (rotated.rot !== (el.rot ?? 0)) onUpdateElements?.(new Map([[el.id, rotated]]));
+      if (rotated.rot !== (el.rot ?? 0)) commitElements.current?.(new Map([[el.id, rotated]]));
     }
     function cancel() { removeListeners(); setDrag(null); }
     window.addEventListener('pointermove', move);
@@ -353,7 +371,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
         // element — 0 == "no rot", not a change), like the single-element path.
         if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h || (el.rot ?? 0) !== (o.rot ?? 0)) moved.set(id, el);
       });
-      if (moved.size) onUpdateElements?.(moved);
+      if (moved.size) commitElements.current?.(moved);
     }
     function cancel() { removeListeners(); setDrag(null); }
     window.addEventListener('pointermove', move);
@@ -631,7 +649,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, resizeTarget, h)} onRotate={(e) => startRotate(e, resizeTarget)} />
+            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, resizeTarget, h)} onRotate={canRotate(resizeTarget) ? (e) => startRotate(e, resizeTarget) : null} />
           </div>
         )}
 
@@ -649,7 +667,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={startGroupRotate} />
+            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={canRotateTogether(selected) ? startGroupRotate : null} />
           </div>
         )}
 

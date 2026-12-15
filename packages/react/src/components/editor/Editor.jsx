@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
-import { createTableSlide, createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
+import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch } from '@stagecraft/core/lib/deckUtils.js';
-import { createElement, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
+import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
+import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
 
 export default function Editor({ deck, onDeckChange, accent, layoutVariant, density, onPresent, onOpenExport, onUndo, onRedo, canUndo, canRedo, keysEnabled = true, keyboardScope = 'window', keyboardTargetRef, renderAIDrawer, slots }) {
   // Open on the first slide — for a freshly created deck that's the cover the
@@ -34,7 +35,9 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     setCurId(slide.id);
   }
 
-  function addTable(rows, cols) { pushSlide(createTableSlide(rows, cols)); }
+  // The size picker puts a table on the current slide (PowerPoint's Insert → Table); it never adds a slide.
+  // Always its own undo step, however soon after another edit.
+  function addTable(rows, cols) { addElement('table', { rowCount: rows, columnCount: cols }, { isolated: true }); }
   function addChart(type) { pushSlide(createChartSlide(type)); }
   function addText(style) { pushSlide(createTextSlide(style)); }
   function addComponent(id) { pushSlide(createComponentSlide(id)); }
@@ -158,10 +161,11 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // StrictMode double-run is deterministic. randomUUID with a time+random fallback.
   const genId = (prefix) => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
   const genElId = () => genId('el');
-  function addElement(type, opts = {}) {
+  // `options` reach the host's history (`{ isolated: true }`: this edit is its own undo step).
+  function addElement(type, opts = {}, options) {
     if (!curId) return;
     const id = genElId();
-    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]), options);
     setSelElIds([id]);
   }
   // Duplicate the selection: offset clones with fresh ids, then select them.
@@ -207,15 +211,23 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     });
     updateElements(updates);
   }
-  function updateElement(id, patch) {
-    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? { ...e, ...patch } : e))));
+  // The same array when no element changed (the element is gone, or a table refused the patch), so an edit that
+  // does nothing is not a deck change and leaves no undo step.
+  const patchElements = (els, patchFor) => {
+    const next = els.map(e => { const patch = patchFor(e); return patch ? mergeElementPatch(e, patch) : e; });
+    return next.some((e, i) => e !== els[i]) ? next : els;
+  };
+  function updateElement(id, patch, options) {
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (e.id === id ? patch : null))), options);
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
-  // whole gesture. `updates` is a Map id→element.
+  // whole gesture. `updates` is a Map id→element. Only each element's geometry is
+  // taken from it: a gesture and a nudge hold the element as it was when they
+  // began, and its content may have been edited since (a table cell committed by
+  // the very press that starts a drag).
   function updateElements(updates) {
     if (!updates || updates.size === 0) return;
-    onDeckChange(prev => updateSlideElements(prev, curId, els =>
-      els.map(e => (updates.has(e.id) ? { ...e, ...updates.get(e.id) } : e))));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (updates.has(e.id) ? geometryOf(updates.get(e.id)) : null))));
   }
   function deleteSelectedElements() {
     if (!selElIds.length) return;

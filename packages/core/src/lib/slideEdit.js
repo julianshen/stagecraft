@@ -1,5 +1,5 @@
 import { sanitizeSlidePatch, applySlidePatch } from './deckUtils.js';
-import { assignElementIds, clampElement, mergeOverlay } from './elements.js';
+import { assignElementIds, clampElement, isProtectedOverlay, mergeOverlay } from './elements.js';
 
 // Prepare an AI slide patch for application. For a patch that sets `elements`
 // (the free-form overlay), the order is **mint ids → validate → clamp**: ids are
@@ -18,21 +18,20 @@ export function prepareAIPatch(rawPatch, layout, genId) {
   const patch = Array.isArray(safe.elements)
     ? { ...safe, elements: safe.elements.map((el) => clampElement(el)) }
     : safe;
-  // A non-empty all-image elements array is no overlay edit — the model can't
-  // author images and the merge drops them, so applying it would only wipe the
-  // existing text/shape/line overlay. Drop the field (an empty array stays a
-  // genuine clear). Avoids both the data loss and a phantom "applied" report.
+  // A non-empty elements array of only images and tables is no overlay edit — the model can't author either and
+  // the merge drops them, so applying it would only wipe the existing text/shape/line overlay. Drop the field
+  // (an empty array stays a genuine clear). Avoids both the data loss and a phantom "applied" report.
   if (Array.isArray(patch.elements) && patch.elements.length > 0
-      && patch.elements.every((el) => el.type === 'image')) {
+      && patch.elements.every(isProtectedOverlay)) {
     delete patch.elements;
   }
   return { patch, applied: Object.keys(patch) };
 }
 
 // Apply a prepared patch to slide `targetId` in `deck` (no-op if it's gone).
-// When the patch sets `elements`, existing image elements are preserved
-// (`mergeOverlay`) — the Co-pilot can't round-trip their data URLs — so the AI
-// overlay replaces only the text/shape/line layer. Returns a new deck.
+// When the patch sets `elements`, existing images and tables are preserved
+// (`mergeOverlay`), so the AI overlay replaces only the text/shape/line layer.
+// Returns a new deck.
 export function applyPreparedPatch(deck, targetId, patch) {
   if (!(deck?.slides || []).some((s) => s.id === targetId)) return deck;
   const merged = Array.isArray(patch.elements)

@@ -4,10 +4,19 @@ import type { EditorSurfaceProps } from './EditorProvider.js';
 
 export type DeckUpdater<Deck = Record<string, unknown>> = Deck | ((prev: Deck) => Deck);
 
+/**
+ * How the host's history should record a change. `isolated: true` marks an edit that must be its own undo step
+ * (inserting a table, committing a table cell): a host that coalesces rapid edits must not merge it with the
+ * edit before or after it. A host with no coalescing can ignore it.
+ */
+export interface DeckChangeOptions {
+  isolated?: boolean;
+}
+
 export interface StagecraftEditorProps<Deck = Record<string, unknown>> {
   deck?: Deck;
   defaultDeck?: Deck;
-  onDeckChange?: (updater: DeckUpdater<Deck>) => void;
+  onDeckChange?: (updater: DeckUpdater<Deck>, options?: DeckChangeOptions) => void;
   theme?: 'light' | 'dark';
   accent?: string;
   density?: Density;
@@ -30,7 +39,7 @@ export function StagecraftEditor<Deck = Record<string, unknown>>(props: Stagecra
 
 export interface LegacyEditorProps<Deck = Record<string, unknown>> {
   deck: Deck;
-  onDeckChange: (updater: DeckUpdater<Deck>) => void;
+  onDeckChange: (updater: DeckUpdater<Deck>, options?: DeckChangeOptions) => void;
   accent?: string;
   layoutVariant?: string;
   density?: Density;

@@ -12,7 +12,9 @@ export const COALESCE_MS = 500;
 // the stack stores references, no cloning needed.
 //
 // Two setters by design (see App wiring):
-//   - `commit`  records an edit (undoable), coalescing rapid bursts.
+//   - `commit`  records an edit (undoable), coalescing rapid bursts. `commit(updater, { isolated: true })`
+//               is always its own undo step: it joins neither the burst before it nor the edit after it
+//               (inserting a table, committing a cell), however close in time.
 //   - `reset`   replaces the deck WITHOUT history (deck open / external MCP
 //               adoption) — you can't sanely undo across a different document.
 export function useDeckHistory(initial) {
@@ -25,17 +27,18 @@ export function useDeckHistory(initial) {
 
   // `now` is read once per call (outside the updater) so the updater stays pure
   // and StrictMode's double-invocation is identical.
-  const commit = useCallback((updater) => {
+  const commit = useCallback((updater, options) => {
+    const isolated = options?.isolated === true;
     const now = Date.now();
     setHist((h) => {
       const next = typeof updater === 'function' ? updater(h.present) : updater;
       if (next === h.present) return h; // no-op edit — don't record
-      const sameStep = h.at !== null && now - h.at <= COALESCE_MS;
+      const sameStep = !isolated && h.at !== null && now - h.at <= COALESCE_MS;
       return {
         past: sameStep ? h.past : [...h.past, h.present].slice(-MAX_HISTORY),
         present: next,
         future: [],
-        at: now,
+        at: isolated ? null : now,
       };
     });
   }, []);
