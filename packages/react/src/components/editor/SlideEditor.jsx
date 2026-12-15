@@ -114,9 +114,16 @@ export default function SlideEditor(props) {
   const paneless = phone || tablet;
   const variant = paneless ? 'default' : layoutVariant;
   const [sheet, setSheet] = useState(null);
-  // A sheet belongs to the layout that offers it: after a rotation or a resize it is not carried over.
-  const openSheet = (phone && sheet) || (tablet && sheet === 'edit' ? sheet : null);
+  // A sheet belongs to the layout that offers it. When the layout changes, a sheet the new one does not have is
+  // closed for good, so it is not there again when the first layout comes back.
+  const offers = (name) => (phone && Boolean(name)) || (tablet && name === 'edit');
+  const openSheet = offers(sheet) ? sheet : null;
+  useEffect(() => { setSheet((name) => (offers(name) ? name : null)); }, [phone, tablet]);
   const closeSheet = (open) => { if (!open) setSheet(null); };
+  // Edit can open without a press on its own button (a table was inserted from another sheet, or selected on
+  // the canvas), so on closing, focus has that button to go to.
+  const shellRef = useRef(null);
+  const editOpener = () => shellRef.current?.parentElement?.querySelector('[data-sheet-opener="edit"]');
 
   const flat = useMemo(() => flattenDeck(deck), [deck]);
 
@@ -173,6 +180,9 @@ export default function SlideEditor(props) {
   };
 
   const [tool, setTool] = useState('select');
+  // A phone's toolbar has no tools, so a drawing tool chosen while there was room is put down: left active it
+  // would turn every press on the canvas into a stroke, with no Select to go back to.
+  useEffect(() => { if (phone) setTool('select'); }, [phone]);
   const [inspectorTab, setInspectorTab] = useState('design');
   const [zoom, setZoom] = useState(62);
   const [showAI, setShowAI] = useState(false);
@@ -268,7 +278,7 @@ export default function SlideEditor(props) {
       duplicateSlide: cb.onDuplicateSlide,
       deleteSlide: wired(cb.onDeleteSlide, () => cb.onDeleteSlide(curId)),
       selectTool: () => setTool('select'),
-      penTool: () => setTool('pen'),
+      penTool: phone ? undefined : () => setTool('pen'),
       insertTextBox: () => insertElement('text'),
       insertImage: () => imageInputRef.current?.click(),
       copilot: hasAIDrawer ? () => setShowAI(true) : undefined,
@@ -396,7 +406,7 @@ export default function SlideEditor(props) {
       />
 
       {/* ---------------- Body ---------------- */}
-      <div className={cn('body', variant === 'floating' && 'layout-floating', variant === 'left-only' && 'layout-left',
+      <div ref={shellRef} className={cn('body', variant === 'floating' && 'layout-floating', variant === 'left-only' && 'layout-left',
         phone && 'size-phone', phone && layoutSize.short && 'size-short', tablet && 'size-medium')}>
         {variant !== 'floating' && (
           <ThumbsPane {...thumbsProps} />
@@ -427,7 +437,7 @@ export default function SlideEditor(props) {
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
-                drawTool={DRAW_TOOL_IDS.has(tool) ? tool : null}
+                drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}
                 zoom={zoom}
                 fit={phone}
@@ -484,7 +494,7 @@ export default function SlideEditor(props) {
           onNewSlide={callbacks.onNewSlide && (() => { callbacks.onNewSlide(); setSheet(null); })}
         />
       </Sheet>
-      <Sheet open={openSheet === 'edit'} onOpenChange={closeSheet} title="Edit" side={tablet ? 'right' : 'bottom'}>
+      <Sheet open={openSheet === 'edit'} onOpenChange={closeSheet} title="Edit" side={tablet ? 'right' : 'bottom'} fallbackFocus={editOpener}>
         <InspectorBody labels={INSPECTOR_LABELS} tabFocusClass="focus-ring-inset" {...inspectorProps} />
       </Sheet>
       <Sheet open={openSheet === 'slides'} onOpenChange={closeSheet} title="Slides">

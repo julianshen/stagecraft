@@ -22,7 +22,15 @@ const FRAME = {
 // A phone zooms the page when a focused field's text is under 16 px.
 const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px]';
 
-function SheetFrame({ title, side, className, children }) {
+// Where focus goes when the sheet closes: back to what opened it, unless that has left the page (a control in
+// another sheet that closed) or never held focus (the page body), and then to the caller's fallback.
+function returnTarget(opener, fallbackFocus) {
+  const from = opener?.current;
+  if (from?.isConnected && from !== from.ownerDocument.body) return from;
+  return fallbackFocus?.() ?? null;
+}
+
+function SheetFrame({ title, side, className, fallbackFocus, children }) {
   const opener = useDialogOpener();
   return (
     <DialogPrimitive.Content
@@ -31,8 +39,12 @@ function SheetFrame({ title, side, className, children }) {
       className={cn('sheet absolute z-50 flex flex-col border-border bg-popover text-popover-foreground shadow-lg outline-none', FRAME[side], className)}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        opener?.current?.focus?.({ preventScroll: true });
+        returnTarget(opener, fallbackFocus)?.focus({ preventScroll: true });
       }}
+      // A sheet is modal: a key pressed in it is not a shortcut for the editor or the page behind (the host's
+      // undo, its Present). Typing, the field's own undo and Escape are untouched: those are not listeners
+      // above this element.
+      onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-border pl-4 pr-1">
         <DialogPrimitive.Title className="text-[14px] font-semibold text-foreground">{title}</DialogPrimitive.Title>
@@ -48,13 +60,13 @@ function SheetFrame({ title, side, className, children }) {
   );
 }
 
-export function Sheet({ open, onOpenChange, title, side = 'bottom', className, children }) {
+export function Sheet({ open, onOpenChange, title, side = 'bottom', className, fallbackFocus, children }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <ScopedPortal>
           <DialogPrimitive.Overlay data-sheet-backdrop="" className="absolute inset-0 z-40 bg-scrim" />
-          <SheetFrame title={title} side={side} className={className}>{children}</SheetFrame>
+          <SheetFrame title={title} side={side} className={className} fallbackFocus={fallbackFocus}>{children}</SheetFrame>
         </ScopedPortal>
       </DialogPrimitive.Portal>
     </Dialog>

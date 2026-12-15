@@ -9,7 +9,7 @@ export default function CompactBar({ items }) {
   return (
     <nav className="compact-bar" aria-label="Editor">
       {items.filter((item) => item.onPress).map((item) => (
-        <button key={item.id} type="button" className="control-reset compact-bar-item focus-ring-inset" onClick={item.onPress}>
+        <button key={item.id} type="button" data-sheet-opener={item.id} className="control-reset compact-bar-item focus-ring-inset" onClick={item.onPress}>
           <Icon name={item.icon} size={20} />
           <span>{item.label}</span>
         </button>

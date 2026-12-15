@@ -134,7 +134,7 @@ export default function Toolbar({
             )}
           </Button>
         )}
-        {layout === 'tablet' && <Button variant="ghost" icon="sidebar" onClick={onOpenInspector}>Properties</Button>}
+        {layout === 'tablet' && <Button variant="ghost" icon="sidebar" data-sheet-opener="edit" onClick={onOpenInspector}>Properties</Button>}
         {hasAIDrawer && <Button variant="ghost" icon="ai" onClick={() => setShowAI(v => !v)}>Co-pilot</Button>}
         {callbacks.onExport && <Button variant="ghost" icon="download" onClick={callbacks.onExport}>Export</Button>}
         {callbacks.onPresent && <Button variant="accent" icon="play" onClick={callbacks.onPresent}>Present</Button>}

@@ -57,8 +57,8 @@ describe('Sheet', () => {
       render(<Demo />);
       await user.click(screen.getByRole('button', { name: 'Open tools' }));
       await screen.findByRole('dialog', { name: 'Insert' });
-      await user.keyboard('{Control>}z{/Control}{Meta>}{Enter}{/Meta}b');
-      expect(heard.filter((key) => key === 'z' || key === 'Enter' || key === 'b')).toEqual([]);
+      await user.keyboard('{Control>}z{/Control}{Meta>}y{/Meta}b');
+      expect(heard.filter((key) => ['z', 'y', 'b'].includes(key))).toEqual([]);
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     } finally {
