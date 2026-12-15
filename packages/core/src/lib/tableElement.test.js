@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import {
+  TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
+  addTableColumn, addTableRow, createTableData, deleteTableColumn, deleteTableRow,
+  isTableData, setTableCell, tableMinSize, tableRowCount,
+} from './tableElement.js';
+import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup } from './elements.js';
+
+const table = (rowCount, columnCount, extra = {}) => createElement('table', { id: 't1', rowCount, columnCount, ...extra });
+
+describe('createTableData', () => {
+  it('counts the header in the row count, as the picker shows it', () => {
+    expect(createTableData(3, 4)).toEqual({
+      columns: ['', '', '', ''],
+      rows: [['', '', '', ''], ['', '', '', '']],
+    });
+  });
+
+  it('makes a header-only table for one row', () => {
+    expect(createTableData(1, 1)).toEqual({ columns: [''], rows: [] });
+  });
+
+  it('gives every body row its own array', () => {
+    const { rows } = createTableData(3, 2);
+    expect(rows[0]).not.toBe(rows[1]);
+  });
+
+  it.each([
+    [0, 0, 1, 1], [-3, 2.5, 1, 1], [NaN, Infinity, 1, 1], ['4', null, 1, 1],
+    [1e9, 1e9, TABLE_MAX_ROWS, TABLE_MAX_COLUMNS],
+  ])('bounds counts %s x %s before allocating', (rowCount, columnCount, rows, columns) => {
+    const data = createTableData(rowCount, columnCount);
+    expect(data.columns).toHaveLength(columns);
+    expect(data.rows).toHaveLength(rows - 1);
+  });
+});
+
+// `every` skips holes, so a sparse array has to be rejected on purpose.
+const holed = (array) => { delete array[0]; return array; };
+
+describe('isTableData', () => {
+  const ok = { columns: ['a', 'b'], rows: [['1', '2']] };
+  it('accepts a rectangular table of strings, with or without body rows', () => {
+    expect(isTableData(ok)).toBe(true);
+    expect(isTableData({ columns: ['a'], rows: [] })).toBe(true);
+  });
+
+  it.each([
+    ['no columns', { rows: [] }],
+    ['no rows', { columns: ['a'] }],
+    ['an empty header', { columns: [], rows: [] }],
+    ['a ragged row', { columns: ['a', 'b'], rows: [['1']] }],
+    ['a row that is not an array', { columns: ['a'], rows: ['1'] }],
+    ['a number in a cell', { columns: ['a'], rows: [[1]] }],
+    ['null in the header', { columns: [null], rows: [] }],
+    ['a hole in the header', { columns: holed(['a', 'b']), rows: [] }],
+    ['a hole in a row', { columns: ['a', 'b'], rows: [holed(['1', '2'])] }],
+    ['a hole in the rows', { columns: ['a'], rows: holed([['1'], ['2']]) }],
+    ['too many columns', { columns: Array(TABLE_MAX_COLUMNS + 1).fill(''), rows: [] }],
+    ['too many rows', { columns: ['a'], rows: Array.from({ length: TABLE_MAX_ROWS }, () => ['']) }],
+    ['a count stored as rows', { columns: ['a'], rows: 3 }],
+  ])('rejects %s', (_, value) => {
+    expect(isTableData(value)).toBe(false);
+  });
+
+  it('accepts the largest table', () => {
+    expect(isTableData(createTableData(TABLE_MAX_ROWS, TABLE_MAX_COLUMNS))).toBe(true);
+  });
+});
+
+describe('a table element', () => {
+  it('is centred, 1280 wide and 64 per row high, with empty cells and no fill', () => {
+    expect(table(3, 4)).toEqual({
+      id: 't1', type: 'table', x: 320, y: 444, w: 1280, h: 192,
+      columns: ['', '', '', ''], rows: [['', '', '', ''], ['', '', '', '']],
+    });
+  });
+
+  it('is never taller than the slide', () => {
+    const tall = createElement('table', { rowCount: TABLE_MAX_ROWS, columnCount: 2 });
+    expect(tall.h).toBe(SLIDE_H);
+    expect(tall.y).toBe(0);
+  });
+
+  it('reports its total rows and its minimum box', () => {
+    const t = table(3, 4);
+    expect(tableRowCount(t)).toBe(3);
+    expect(tableMinSize(t)).toEqual({ w: 4 * TABLE_MIN_TRACK, h: 3 * TABLE_MIN_TRACK });
+  });
+
+  it('cannot be clamped below a track per column and row', () => {
+    expect(clampElement({ ...table(3, 4), w: 10, h: 10 })).toMatchObject({ w: 96, h: 72 });
+  });
+
+  it('stops resizing at its minimum from either side, keeping the opposite edge', () => {
+    const t = table(3, 4); // x 320..1600, y 444..636
+    expect(resizeElement(t, 'e', -5000, 0, { grid: 1 })).toMatchObject({ x: 320, w: 96 });
+    expect(resizeElement(t, 'w', 5000, 0, { grid: 1 })).toMatchObject({ x: 1504, w: 96 });
+    expect(resizeElement(t, 's', 0, -5000, { grid: 1 })).toMatchObject({ y: 444, h: 72 });
+    expect(resizeElement(t, 'n', 0, 5000, { grid: 1 })).toMatchObject({ y: 564, h: 72 });
+  });
+
+  it('holds a group resize at the table minimum', () => {
+    const t = { ...table(3, 4), x: 0, y: 0, w: 960, h: 720 };
+    const box = { id: 'r', type: 'rect', x: 0, y: 0, w: 960, h: 720, fill: '#000000' };
+    const [shrunk] = resizeGroup([t, box], ['t1', 'r'], 'se', -5000, -5000);
+    expect(shrunk).toMatchObject({ w: 96, h: 72 });
+  });
+});
+
+describe('editing a table', () => {
+  const t = () => ({ ...table(3, 2), columns: ['A', 'B'], rows: [['1', '2'], ['3', '4']] });
+
+  it('sets a header cell (row 0) or a body cell without touching the original', () => {
+    const before = t();
+    expect(setTableCell(before, 0, 1, 'Name').columns).toEqual(['A', 'Name']);
+    expect(setTableCell(before, 2, 0, 'x').rows).toEqual([['1', '2'], ['x', '4']]);
+    expect(before.rows[1][0]).toBe('3');
+  });
+
+  it('returns the same element for a cell that is unchanged or out of range', () => {
+    const before = t();
+    expect(setTableCell(before, 1, 1, '2')).toBe(before);
+    expect(setTableCell(before, 9, 0, 'x')).toBe(before);
+    expect(setTableCell(before, 0, 9, 'x')).toBe(before);
+    expect(setTableCell(before, 0, 0, 5)).toBe(before);
+  });
+
+  it('adds an empty row at the end', () => {
+    expect(addTableRow(t()).rows).toEqual([['1', '2'], ['3', '4'], ['', '']]);
+  });
+
+  it('adds an empty column to the header and every row, and none to a header-only table', () => {
+    expect(addTableColumn(t())).toMatchObject({ columns: ['A', 'B', ''], rows: [['1', '2', ''], ['3', '4', '']] });
+    expect(addTableColumn(table(1, 1)).rows).toEqual([]);
+  });
+
+  it('deletes a body row, down to a header-only table, but never the header', () => {
+    expect(deleteTableRow(t(), 1).rows).toEqual([['3', '4']]);
+    expect(deleteTableRow(deleteTableRow(t(), 1), 1).rows).toEqual([]);
+    const before = t();
+    expect(deleteTableRow(before, 0)).toBe(before);
+    expect(deleteTableRow(before, 7)).toBe(before);
+  });
+
+  it('deletes a column, but never the last one', () => {
+    expect(deleteTableColumn(t(), 0)).toMatchObject({ columns: ['B'], rows: [['2'], ['4']] });
+    const one = table(2, 1);
+    expect(deleteTableColumn(one, 0)).toBe(one);
+  });
+
+  it('stops growing at the limits', () => {
+    const widest = table(1, TABLE_MAX_COLUMNS);
+    expect(addTableColumn(widest)).toBe(widest);
+    const tallest = table(TABLE_MAX_ROWS, 1);
+    expect(addTableRow(tallest)).toBe(tallest);
+  });
+
+  it('grows the box to fit a new track and keeps it on the slide', () => {
+    const small = { ...table(3, 4), x: SLIDE_W - 96, y: SLIDE_H - 72, w: 96, h: 72 };
+    expect(addTableColumn(small)).toMatchObject({ w: 120, x: SLIDE_W - 120 });
+    expect(addTableRow(small)).toMatchObject({ h: 96, y: SLIDE_H - 96 });
+  });
+});
