@@ -397,6 +397,7 @@ export default function SlideEditor(props) {
         canAlign={canAlign}
         canDistribute={canDistribute}
         canArrange={canArrange}
+        canDelete={selCount >= 1}
         deck={deck}
         currentLayout={cur?.layout}
         slots={slots}

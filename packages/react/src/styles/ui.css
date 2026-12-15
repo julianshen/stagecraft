@@ -975,6 +975,8 @@
     border-top-style: solid;
     border-top-color: var(--line);
     padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 .stagecraft-editor .block, .stagecraft-presentation .block {
     display: block;
@@ -1628,6 +1630,12 @@
 .stagecraft-editor .pr-10, .stagecraft-presentation .pr-10 {
     padding-right: calc(var(--spacing) * 10);
   }
+.stagecraft-editor .pr-\[env\(safe-area-inset-right\)\], .stagecraft-presentation .pr-\[env\(safe-area-inset-right\)\] {
+    padding-right: env(safe-area-inset-right);
+  }
+.stagecraft-editor .pr-\[max\(4px\,env\(safe-area-inset-right\)\)\], .stagecraft-presentation .pr-\[max\(4px\,env\(safe-area-inset-right\)\)\] {
+    padding-right: max(4px, env(safe-area-inset-right));
+  }
 .stagecraft-editor .pb-1, .stagecraft-presentation .pb-1 {
     padding-bottom: var(--spacing);
   }
@@ -1639,6 +1647,12 @@
   }
 .stagecraft-editor .pl-4, .stagecraft-presentation .pl-4 {
     padding-left: calc(var(--spacing) * 4);
+  }
+.stagecraft-editor .pl-\[env\(safe-area-inset-left\)\], .stagecraft-presentation .pl-\[env\(safe-area-inset-left\)\] {
+    padding-left: env(safe-area-inset-left);
+  }
+.stagecraft-editor .pl-\[max\(4px\,env\(safe-area-inset-left\)\)\], .stagecraft-presentation .pl-\[max\(4px\,env\(safe-area-inset-left\)\)\] {
+    padding-left: max(4px, env(safe-area-inset-left));
   }
 .stagecraft-editor .text-center, .stagecraft-presentation .text-center {
     text-align: center;
@@ -1939,6 +1953,12 @@
   }
 .stagecraft-editor .data-\[state\=on\]\:text-white[data-state="on"], .stagecraft-presentation .data-\[state\=on\]\:text-white[data-state="on"] {
     color: var(--color-white);
+  }
+.stagecraft-editor .\[\&_\[role\=tab\]\]\:min-h-11 [role=tab], .stagecraft-presentation .\[\&_\[role\=tab\]\]\:min-h-11 [role=tab] {
+    min-height: calc(var(--spacing) * 11);
+  }
+.stagecraft-editor .\[\&_\[role\=tab\]\]\:px-2 [role=tab], .stagecraft-presentation .\[\&_\[role\=tab\]\]\:px-2 [role=tab] {
+    padding-inline: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .\[\&_button\]\:min-h-11 button, .stagecraft-presentation .\[\&_button\]\:min-h-11 button {
     min-height: calc(var(--spacing) * 11);

@@ -30,7 +30,7 @@ function Group({ children, className, divider = true }) {
 
 export default function Toolbar({
   canUndo, canRedo, tools, tool, setTool, insertElement, insertTable, imageInputRef, onImageFile, penTools,
-  comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange,
+  comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange, canDelete = false,
   deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector,
 }) {
   const history = (
@@ -43,14 +43,16 @@ export default function Toolbar({
   const imageInput = <input ref={imageInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onImageFile} />;
 
   // On a phone the row keeps what is wanted at any moment; inserting, editing and presenting are in the bottom
-  // bar and its sheets, and the tools that need a drag (shapes, pen) wait for the touch gestures.
+  // bar and its sheets, and the tools that need a drag (shapes, pen) wait for the touch gestures. Delete is
+  // here because a phone has no Delete key and no right-click menu. The Co-pilot drawer is not laid out for a
+  // phone yet, so it is not offered.
   if (layout === 'phone') {
     return (
-      <div className="toolbar size-phone flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-1 [&_button]:min-h-11 [&_button]:min-w-11">
+      <div className="toolbar size-phone flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background pl-[max(4px,env(safe-area-inset-left))] pr-[max(4px,env(safe-area-inset-right))] [&_button]:min-h-11 [&_button]:min-w-11">
         {history}
+        {callbacks.onDeleteElements && <IconButton name="trash" title="Delete" disabled={!canDelete} onClick={() => callbacks.onDeleteElements()}/>}
         {imageInput}
         <div className="spacer flex-1" />
-        {hasAIDrawer && <IconButton name="ai" title="Co-pilot" onClick={() => setShowAI(v => !v)}/>}
         {callbacks.onExport && <IconButton name="download" title="Export" onClick={callbacks.onExport}/>}
       </div>
     );
