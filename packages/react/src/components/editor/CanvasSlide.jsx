@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
@@ -75,10 +75,11 @@ function caretRangeAt(x, y) {
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
-  // table cell committed by the same press). Its commit goes through the callback of the latest render, which
-  // a host that checks revisions needs.
+  // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
+  // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
+  // outlives its slide: see the effect on `slide.id` below.
   const commitElements = useRef(onUpdateElements);
-  commitElements.current = onUpdateElements;
+  useLayoutEffect(() => { commitElements.current = onUpdateElements; });
   const frameRef = useRef(null);
   const [scale, setScale] = useState(0.5);
   const scaleRef = useRef(scale);
@@ -121,7 +122,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
   // Active alignment guide lines (slide coords) while dragging a single element.
   const [guides, setGuides] = useState([]);
   const dragCleanup = useRef(null);
-  useEffect(() => () => dragCleanup.current?.(), []);
+  // A gesture belongs to the slide it began on. When the slide changes under a held pointer (a key, a thumbnail,
+  // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
+  // now the new slide's. This also runs on unmount.
+  const slideId = slide?.id;
+  useEffect(() => () => {
+    dragCleanup.current?.();
+    setDrag(null); setFrameTilt(null); setMarquee(null); setPenStroke(null); setGuides([]);
+  }, [slideId]);
 
   // Coerce + drop falsy entries at the source so every downstream use (drag map,
   // selection, hit boxes) gets real elements — matches the export's filtering and

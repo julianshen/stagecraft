@@ -35,19 +35,34 @@ export default function TableElementEditor({ table, onChange }) {
   // leaves: by then the table may be gone (deleted, or undone by the host), and a change sent for it would be
   // against a document that has moved on.
   const pressOutside = useRef(null);
+  // Whether the click that the last press turns into is held back with it.
+  const holdClick = useRef(false);
   pressOutside.current = (event) => {
+    holdClick.current = false;
     if (!draft || root.current?.contains(event.target)) return;
     commitDraft();
     if (!composing) return;
-    // The text is not final yet. This press only ends the composition: it goes no further, so the selection
-    // stays and the field is still here when the final text arrives. Ending the focus ends the composition.
+    // The text is not final yet. This press only ends the composition: neither it nor the click it turns into
+    // goes any further, so the selection and this panel stay and the field is still here when the final text
+    // arrives. Ending the focus ends the composition. The next press is an ordinary one.
     event.stopPropagation();
+    holdClick.current = true;
     if (root.current?.contains(document.activeElement)) document.activeElement.blur();
   };
   useEffect(() => {
     const onPress = (event) => pressOutside.current(event);
+    const onClick = (event) => {
+      if (!holdClick.current) return;
+      holdClick.current = false;
+      event.stopPropagation();
+      event.preventDefault();
+    };
     document.addEventListener('pointerdown', onPress, true);
-    return () => document.removeEventListener('pointerdown', onPress, true);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPress, true);
+      document.removeEventListener('click', onClick, true);
+    };
   }, []);
 
   if (!isTableData(table)) {
