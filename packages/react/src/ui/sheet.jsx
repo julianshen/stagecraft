@@ -41,9 +41,10 @@ function SheetFrame({ title, side, className, fallbackFocus, children }) {
         event.preventDefault();
         returnTarget(opener, fallbackFocus)?.focus({ preventScroll: true });
       }}
-      // A sheet is modal: a key pressed in it is not a shortcut for the editor or the page behind (the host's
-      // undo, its Present). Typing, the field's own undo and Escape are untouched: those are not listeners
-      // above this element.
+      // A sheet is modal: a key pressed in it is not a shortcut for the editor or the page behind (the deck's
+      // new-slide key, the host's undo and Present). React also listens on the portal host the sheet renders
+      // into, so stopping the key here stops it before the editor root and everything above. Typing, a
+      // field's own undo and Escape are untouched: none of them is a listener above this element.
       onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-border pl-4 pr-1">

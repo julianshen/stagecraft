@@ -293,7 +293,7 @@ export default function SlideEditor(props) {
   // One key handler for every editor shortcut, dispatched through the registry
   // (ignored while typing in a field, and while the palette is open).
   useEffect(() => {
-    if (showPalette || !keysEnabled || openSheet) return undefined;
+    if (showPalette || !keysEnabled) return undefined;
     const target = keyboardScope === 'focus' ? keyboardTargetRef?.current : window;
     if (!target) return undefined;
     const onKey = (e) => {
@@ -306,7 +306,7 @@ export default function SlideEditor(props) {
     };
     target.addEventListener('keydown', onKey);
     return () => target.removeEventListener('keydown', onKey);
-  }, [showPalette, keysEnabled, keyboardScope, keyboardTargetRef, openSheet]);
+  }, [showPalette, keysEnabled, keyboardScope, keyboardTargetRef]);
 
   // A thumbnail right-click makes that slide current and opens the slide menu
   // at the pointer (fixed-positioned: the thumbs pane is outside the canvas).
