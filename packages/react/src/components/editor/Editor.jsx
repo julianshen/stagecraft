@@ -35,7 +35,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     setCurId(slide.id);
   }
 
-  function addTable(rows, cols) { pushSlide(createTableSlide(rows, cols)); }
+  // The size picker puts a table on the current slide (PowerPoint's Insert → Table); it never adds a slide.
+  function addTable(rows, cols) { addElement('table', { rowCount: rows, columnCount: cols }); }
   function addChart(type) { pushSlide(createChartSlide(type)); }
   function addText(style) { pushSlide(createTextSlide(style)); }
   function addComponent(id) { pushSlide(createComponentSlide(id)); }
@@ -162,7 +163,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   function addElement(type, opts = {}) {
     if (!curId) return;
     const id = genElId();
-    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]));
+    // Inserting a table is always its own undo step, however soon after another edit.
+    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]), type === 'table' ? { isolated: true } : undefined);
     setSelElIds([id]);
   }
   // Duplicate the selection: offset clones with fresh ids, then select them.
@@ -208,8 +210,9 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     });
     updateElements(updates);
   }
-  function updateElement(id, patch) {
-    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? mergeElementPatch(e, patch) : e))));
+  // `options` reach the host's history (`{ isolated: true }`: this edit is its own undo step).
+  function updateElement(id, patch, options) {
+    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? mergeElementPatch(e, patch) : e))), options);
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
   // whole gesture. `updates` is a Map id→element.

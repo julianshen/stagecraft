@@ -72,9 +72,12 @@ describe('picking a table size', () => {
 
   it('returns to the Select tool when a shape tool was active, so the table can be moved at once', () => {
     const { container } = open(deckOf([textSlide('one')]));
-    fireEvent.click(screen.getByTitle('Shape'));
-    fireEvent.click(screen.getAllByRole('menuitem')[0]);
+    fireEvent.click(screen.getByTitle('Shapes'));
+    fireEvent.click(screen.getAllByRole('menuitemradio')[0]);
+    // A draw tool is on: elements take no presses and show no selection frame.
+    expect(container.querySelector('.elements-overlay').style.cursor).toBe('crosshair');
     pick(2, 2);
+    expect(container.querySelector('.elements-overlay').style.cursor).toBe('');
     expect(container.querySelectorAll('.el-hit')).toHaveLength(1);
     expect(container.querySelectorAll('.sel-handle').length).toBeGreaterThan(0);
   });

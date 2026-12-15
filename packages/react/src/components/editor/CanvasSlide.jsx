@@ -25,6 +25,7 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 // group). The enclosing frame positions/rotates the box; this fills it.
 // onResize(handle, event) and onRotate(event) wire the gesture to either the
 // single-element (resizeElement/rotateElement) or group (resizeGroup/rotateGroup) path.
+// Without `onRotate` there is no knob: a table, and a selection that holds one, cannot be turned.
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
     <>
@@ -38,12 +39,14 @@ function TransformHandles({ w, h, onResize, onRotate }) {
         />
       ))}
       {/* stem from the top-center handle up to the rotate knob */}
-      <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: 'oklch(0.62 0.2 265)' }} />
-      <div
-        className="rotate-handle"
-        style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: '1.5px solid oklch(0.62 0.2 265)', background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
-        onPointerDown={onRotate}
-      />
+      {onRotate && <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: 'oklch(0.62 0.2 265)' }} />}
+      {onRotate && (
+        <div
+          className="rotate-handle"
+          style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: '1.5px solid oklch(0.62 0.2 265)', background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+          onPointerDown={onRotate}
+        />
+      )}
     </>
   );
 }
@@ -631,7 +634,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, resizeTarget, h)} onRotate={(e) => startRotate(e, resizeTarget)} />
+            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, resizeTarget, h)} onRotate={resizeTarget.type === 'table' ? null : (e) => startRotate(e, resizeTarget)} />
           </div>
         )}
 
@@ -649,7 +652,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={startGroupRotate} />
+            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={selected.some((el) => el.type === 'table') ? null : startGroupRotate} />
           </div>
         )}
 

@@ -1,0 +1,84 @@
+import React, { useState } from 'react';
+import { Button, IconButton } from '../../ui/Primitives.jsx';
+import { cellInputClass } from './classes.js';
+import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from '@stagecraft/core/lib/tableData.js';
+import { addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, setTableCell } from '@stagecraft/core/lib/tableElement.js';
+
+// Each committed cell and each added or deleted row or column is its own undo step (useDeckHistory).
+const OWN_STEP = Object.freeze({ isolated: true });
+
+// The cells of a selected table element. Row 1 is the header. A cell is a local draft while it is typed in: it
+// is committed once, when the field loses focus or on Enter, and given up on Escape; an unchanged cell commits
+// nothing. A draft is committed before a row or column is added or deleted, so the structural edit never
+// restores an older cell. `onChange(table, options)` receives the whole edited element.
+export default function TableElementEditor({ table, onChange }) {
+  const [draft, setDraft] = useState(null); // { row, column, text }
+
+  if (!isTableData(table)) {
+    return <div className="pane-section text-[12px] text-muted-foreground">This table's stored cells are damaged, so they can't be edited here. It can still be moved, resized or deleted.</div>;
+  }
+
+  // Returns the table with the draft in it, having sent that on if it changed anything.
+  const commitDraft = () => {
+    if (!draft) return table;
+    const next = setTableCell(table, draft.row, draft.column, draft.text);
+    setDraft(null);
+    if (next !== table) onChange(next, OWN_STEP);
+    return next;
+  };
+  const restructure = (edit) => {
+    const base = commitDraft();
+    const next = edit(base);
+    if (next !== base) onChange(next, OWN_STEP);
+  };
+  const field = (row, column, text) => {
+    const editing = draft && draft.row === row && draft.column === column;
+    return (
+      <input
+        key={`${row}:${column}`}
+        className={cellInputClass}
+        aria-label={`Row ${row + 1}, column ${column + 1}`}
+        style={row === 0 ? { fontWeight: 600 } : undefined}
+        value={editing ? draft.text : text}
+        onChange={(event) => { if (draft && !editing) commitDraft(); setDraft({ row, column, text: event.target.value }); }}
+        onBlur={() => { if (editing) commitDraft(); }}
+        onKeyDown={(event) => {
+          // Enter that ends an input method's composition belongs to the composition, not to the cell.
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) commitDraft();
+          else if (event.key === 'Escape' && editing) { event.stopPropagation(); setDraft(null); }
+        }}
+      />
+    );
+  };
+
+  const columnCount = table.columns.length;
+  return (
+    <div className="pane-section">
+      <h4>Cells</h4>
+      <div className="overflow-x-auto">
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columnCount}, minmax(56px, 1fr)) 22px`, gap: 4, alignItems: 'center' }}>
+          {table.columns.map((_, column) => (
+            <IconButton key={`dc${column}`} name="trash" size={11} title={`Delete column ${column + 1}`}
+              disabled={columnCount <= 1} onClick={() => restructure((base) => deleteTableColumn(base, column))} />
+          ))}
+          <span />
+          {table.columns.map((text, column) => field(0, column, text))}
+          <span />
+          {table.rows.map((line, body) => (
+            <React.Fragment key={body}>
+              {line.map((text, column) => field(body + 1, column, text))}
+              <IconButton name="trash" size={11} title={`Delete row ${body + 2}`}
+                onClick={() => restructure((base) => deleteTableRow(base, body + 1))} />
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+        <Button variant="outline" style={{ height: 26, fontSize: 11 }} disabled={columnCount >= TABLE_MAX_COLUMNS}
+          onClick={() => restructure(addTableColumn)}>Add column</Button>
+        <Button variant="outline" style={{ height: 26, fontSize: 11 }} disabled={tableRowCount(table) >= TABLE_MAX_ROWS}
+          onClick={() => restructure(addTableRow)}>Add row</Button>
+      </div>
+    </div>
+  );
+}

@@ -141,6 +141,7 @@ export default defineConfig({
         'packages/react/src/components/ui/Toaster.jsx',
         'packages/react/src/components/slides/SlideRenderer.jsx',
         'packages/react/src/components/slides/TableElement.jsx',
+        'packages/react/src/components/editor/inspector/TableElementEditor.jsx',
         'packages/react/src/components/editor/inspector/DataPanel.jsx',
         'packages/react/src/components/editor/inspector/DesignPanel.jsx',
         'packages/react/src/components/editor/inspector/NotesPanel.jsx',
