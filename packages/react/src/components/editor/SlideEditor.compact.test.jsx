@@ -216,10 +216,14 @@ describe('a drawing tool chosen where there was room for it', () => {
     expect(overlay(container).style.cursor).not.toBe('crosshair');
   });
 
-  it('cannot be picked up on a phone with its shortcut', async () => {
-    const { user, container } = open('phone', { onAddElement: () => {} });
+  it('cannot be picked up on a phone with its shortcut: nothing is drawing when there is room again', async () => {
+    const { user, container, resize } = open('phone', { onAddElement: () => {} });
     await user.keyboard('p');
     expect(overlay(container).style.cursor).not.toBe('crosshair');
+    resize('desktop');
+    expect(overlay(container).style.cursor).not.toBe('crosshair');
+    await user.keyboard('p');
+    expect(overlay(container).style.cursor).toBe('crosshair');
   });
 });
 
@@ -252,6 +256,27 @@ describe('a sheet and a change of layout', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     resize('phone');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not reopen a closed Edit for a table that was already selected when the layout changed', async () => {
+    const { user, resize } = open('tablet', {}, { selectedElement: table, selectedElementCount: 1 });
+    await sheet('Edit');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    resize('desktop');
+    resize('tablet');
+    resize('phone');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('has no right-click menu on the Slides sheet, whose menu would open behind it', async () => {
+    const onCurrentSlideChange = vi.fn();
+    const { user } = open('phone', { onNewSlide: () => {} }, { onCurrentSlideChange });
+    await user.click(within(bar()).getByRole('button', { name: 'Slides' }));
+    const slides = await sheet('Slides');
+    await user.pointer({ keys: '[MouseRight]', target: within(slides).getByRole('button', { name: 'Slide 2' }) });
+    expect(onCurrentSlideChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('keeps Edit open from portrait to landscape', async () => {
@@ -316,5 +341,23 @@ describe('the tablet editor', () => {
     await user.click(await screen.findByRole('gridcell', { name: '2 columns by 2 rows' }));
     expect(onAddTable).toHaveBeenCalledWith(2, 2);
     expect(await sheet('Edit')).toHaveAttribute('data-side', 'right');
+  });
+});
+
+describe('an editor that takes keys only while it has focus', () => {
+  it('runs no deck shortcut from inside an open sheet', async () => {
+    const { StagecraftEditor } = await import('../../StagecraftEditor.jsx');
+    const onDeckChange = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<StagecraftEditor deck={{ ...deck, title: 'Deck' }} onDeckChange={onDeckChange} style={{ width: 390, height: 800 }} />);
+    const root = container.querySelector('.stagecraft-editor');
+    await waitFor(() => expect(root).toHaveAttribute('data-sc-layout-size', 'compact'));
+    await user.click(root.querySelector('button.thumb[data-sid="sl2"]'));
+    await user.keyboard('{Control>}m{/Control}');
+    expect(onDeckChange).toHaveBeenCalledOnce();
+    await user.click(within(bar()).getByRole('button', { name: 'Slides' }));
+    await sheet('Slides');
+    await user.keyboard('{Control>}m{/Control}');
+    expect(onDeckChange).toHaveBeenCalledOnce();
   });
 });

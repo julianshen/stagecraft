@@ -13,6 +13,7 @@ function Demo({ side }) {
       <button type="button" onClick={() => setOpen(true)}>Open tools</button>
       <Sheet open={open} onOpenChange={setOpen} title="Insert" side={side}>
         <button type="button">First</button>
+        <input aria-label="Name" />
         <button type="button">Last</button>
       </Sheet>
     </div>
@@ -57,8 +58,12 @@ describe('Sheet', () => {
       render(<Demo />);
       await user.click(screen.getByRole('button', { name: 'Open tools' }));
       await screen.findByRole('dialog', { name: 'Insert' });
-      await user.keyboard('{Control>}z{/Control}{Meta>}y{/Meta}b');
-      expect(heard.filter((key) => ['z', 'y', 'b'].includes(key))).toEqual([]);
+      await user.keyboard('{Control>}z{/Control}');
+      // In a field, where Enter presses nothing: the host's Present is Mod+Enter.
+      await user.click(screen.getByRole('textbox', { name: 'Name' }));
+      await user.keyboard('{Meta>}{Enter}{/Meta}b');
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('b');
+      expect(heard.filter((key) => ['z', 'Enter', 'b'].includes(key))).toEqual([]);
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     } finally {

@@ -24,7 +24,7 @@ import LayoutMenu from './menus/LayoutMenu.jsx';
 import { LAYOUT_OPTIONS } from './menus/LayoutGrid.jsx';
 import ThemeMenu, { THEME_OPTIONS } from './menus/ThemeMenu.jsx';
 import ComponentMenu from './menus/ComponentMenu.jsx';
-import InspectorPane from './inspector/InspectorPane.jsx';
+import InspectorPane, { INSPECTOR_LABELS } from './inspector/InspectorPane.jsx';
 import FloatingInspector from './inspector/FloatingInspector.jsx';
 import InspectorBody from './inspector/InspectorBody.jsx';
 import CompactBar from './compact/CompactBar.jsx';
@@ -40,9 +40,6 @@ export const TIPS = {
   back: tooltip('Send to back', 'arrange.back'),
   newSlide: tooltip('New slide', 'slide.new'),
 };
-
-// The Edit sheet and drawer have the docked pane's room for full tab names.
-const INSPECTOR_LABELS = Object.freeze({ design: 'Design', props: 'Properties', data: 'Data', notes: 'Notes', anim: 'Animate' });
 
 const DEFAULT_TOOLS = [
   { id:'select', icon:'cursor',  title: tooltip('Select', 'tool.select') },
@@ -221,13 +218,16 @@ export default function SlideEditor(props) {
   // or drawer below wide. It opens on Properties whenever a table becomes the selection.
   const selectedTableId = selectedElement?.type === 'table' ? selectedElement.id : null;
   const leftOnlyTableId = variant === 'left-only' ? selectedTableId : null;
-  const panelessTableId = paneless ? selectedTableId : null;
   useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
+  // Below wide the sheet opens when a table *becomes* the selection, not when the layout changes around a
+  // table that is already selected: a drawer the user closed stays closed through a rotation.
+  const panelessRef = useRef(paneless);
+  panelessRef.current = paneless;
   useEffect(() => {
-    if (!panelessTableId) return;
+    if (!selectedTableId || !panelessRef.current) return;
     setInspectorTab('props');
     setSheet('edit');
-  }, [panelessTableId]);
+  }, [selectedTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -478,9 +478,9 @@ export default function SlideEditor(props) {
         {!paneless && (variant === 'floating' || leftOnlyTableId) && <FloatingInspector {...inspectorProps} />}
         {phone && (
           <CompactBar items={[
-            { id: 'insert', label: 'Insert', icon: 'plus', onPress: () => setSheet('insert') },
-            { id: 'edit', label: 'Edit', icon: 'pen', onPress: () => setSheet('edit') },
-            { id: 'slides', label: 'Slides', icon: 'layers', onPress: () => setSheet('slides') },
+            { id: 'insert', label: 'Insert', icon: 'plus', opensSheet: true, onPress: () => setSheet('insert') },
+            { id: 'edit', label: 'Edit', icon: 'pen', opensSheet: true, onPress: () => setSheet('edit') },
+            { id: 'slides', label: 'Slides', icon: 'layers', opensSheet: true, onPress: () => setSheet('slides') },
             { id: 'present', label: 'Present', icon: 'play', onPress: callbacks.onPresent },
           ]} />
         )}
@@ -498,7 +498,8 @@ export default function SlideEditor(props) {
         <InspectorBody labels={INSPECTOR_LABELS} tabFocusClass="focus-ring-inset" {...inspectorProps} />
       </Sheet>
       <Sheet open={openSheet === 'slides'} onOpenChange={closeSheet} title="Slides">
-        <ThumbsPane {...thumbsProps} onPick={(id) => { setCurId(id); setSheet(null); }} />
+        {/* No right-click menu here: it opens on the canvas, which is behind this sheet. */}
+        <ThumbsPane {...thumbsProps} onThumbContextMenu={undefined} onPick={(id) => { setCurId(id); setSheet(null); }} />
       </Sheet>
       {showPalette && (
         <CommandPalette
