@@ -35,7 +35,7 @@ export default function TableElementEditor({ table, onChange }) {
   // leaves: by then the table may be gone (deleted, or undone by the host), and a change sent for it would be
   // against a document that has moved on.
   const pressOutside = useRef(null);
-  // Whether the click that the last press turns into is held back with it.
+  // Whether the pointer click that the last press turns into is held back with it.
   const holdClick = useRef(false);
   pressOutside.current = (event) => {
     holdClick.current = false;
@@ -51,16 +51,23 @@ export default function TableElementEditor({ table, onChange }) {
   };
   useEffect(() => {
     const onPress = (event) => pressOutside.current(event);
+    // Only the click that a pointer made of that press is held: it carries a click count. An activation from
+    // the keyboard, assistive technology or a script carries none and always goes through; either way the guard
+    // is spent. A cancelled press makes no click, so it clears the guard itself.
     const onClick = (event) => {
       if (!holdClick.current) return;
       holdClick.current = false;
+      if (event.detail === 0) return;
       event.stopPropagation();
       event.preventDefault();
     };
+    const onCancel = () => { holdClick.current = false; };
     document.addEventListener('pointerdown', onPress, true);
+    document.addEventListener('pointercancel', onCancel, true);
     document.addEventListener('click', onClick, true);
     return () => {
       document.removeEventListener('pointerdown', onPress, true);
+      document.removeEventListener('pointercancel', onCancel, true);
       document.removeEventListener('click', onClick, true);
     };
   }, []);
