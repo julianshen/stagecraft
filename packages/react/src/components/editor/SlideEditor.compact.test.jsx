@@ -18,15 +18,21 @@ const table = { id: 't1', type: 'table', x: 0, y: 0, w: 400, h: 128, columns: ['
 const renderSlide = () => <div data-testid="slide" />;
 const SIZES = { phone: [390, 844], landscape: [844, 390], tablet: [768, 1024], desktop: [1440, 900] };
 
+const editorAt = (size, callbacks = {}, extra = {}) => (
+  <LayoutSizeProvider layout={layoutSizeFor(...SIZES[size])}>
+    <div className="stagecraft-editor">
+      <SlideEditor deck={deck} renderSlide={renderSlide} callbacks={callbacks} currentSlideId="sl1" {...extra} />
+    </div>
+  </LayoutSizeProvider>
+);
 function open(size, callbacks = {}, extra = {}) {
-  const view = render(
-    <LayoutSizeProvider layout={layoutSizeFor(...SIZES[size])}>
-      <div className="stagecraft-editor">
-        <SlideEditor deck={deck} renderSlide={renderSlide} callbacks={callbacks} currentSlideId="sl1" {...extra} />
-      </div>
-    </LayoutSizeProvider>
-  );
-  return { ...view, body: view.container.querySelector('.body'), user: userEvent.setup() };
+  const view = render(editorAt(size, callbacks, extra));
+  return {
+    ...view,
+    body: view.container.querySelector('.body'),
+    user: userEvent.setup(),
+    resize: (next) => view.rerender(editorAt(next, callbacks, extra)),
+  };
 }
 const bar = () => screen.getByRole('navigation', { name: 'Editor' });
 const sheet = (name) => screen.findByRole('dialog', { name });
@@ -194,6 +200,97 @@ describe('the phone editor', () => {
     await sheet('Slides');
     await user.keyboard('{Control>}m{/Control}');
     expect(onNewSlide).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a drawing tool chosen where there was room for it', () => {
+  const overlay = (container) => container.querySelector('.elements-overlay');
+
+  it('is put down when the editor becomes a phone, and stays down when it is wide again', async () => {
+    const { user, container, resize } = open('desktop', { onAddElement: () => {} });
+    await user.click(screen.getByTitle(/^Pen/));
+    expect(overlay(container).style.cursor).toBe('crosshair');
+    resize('landscape');
+    expect(overlay(container).style.cursor).not.toBe('crosshair');
+    resize('desktop');
+    expect(overlay(container).style.cursor).not.toBe('crosshair');
+  });
+
+  it('cannot be picked up on a phone with its shortcut', async () => {
+    const { user, container } = open('phone', { onAddElement: () => {} });
+    await user.keyboard('p');
+    expect(overlay(container).style.cursor).not.toBe('crosshair');
+  });
+});
+
+describe('a sheet and a change of layout', () => {
+  it.each(['Insert', 'Slides'])('does not bring %s back after the editor was wide in between', async (name) => {
+    const { user, resize } = open('phone', { onAddElement: () => {} });
+    await user.click(within(bar()).getByRole('button', { name }));
+    await sheet(name);
+    resize('desktop');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    resize('phone');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not bring the tablet drawer back after the editor was wide in between', async () => {
+    const { user, resize } = open('tablet');
+    await user.click(screen.getByRole('button', { name: 'Properties' }));
+    await sheet('Edit');
+    resize('desktop');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    resize('tablet');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes Insert when a phone becomes a tablet, which has no such sheet', async () => {
+    const { user, resize } = open('phone', { onAddElement: () => {} });
+    await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
+    await sheet('Insert');
+    resize('tablet');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    resize('phone');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Edit open from portrait to landscape', async () => {
+    const { user, resize } = open('phone');
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    await sheet('Edit');
+    resize('landscape');
+    expect(screen.getByRole('dialog', { name: 'Edit' })).toBeInTheDocument();
+  });
+});
+
+describe('focus after a sheet closes', () => {
+  it.each([
+    ['Escape', (user) => user.keyboard('{Escape}')],
+    ['its close button', (user) => user.click(screen.getByRole('button', { name: 'Close Edit' }))],
+  ])('goes to the Edit button when Edit opened from a table inserted in another sheet, closed by %s', async (_, close) => {
+    const { user } = open('phone', { onAddTable: () => {} });
+    await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
+    await user.click(within(await sheet('Insert')).getByRole('button', { name: /^Insert \d × \d table$/ }));
+    await sheet('Edit');
+    await close(user);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(bar()).getByRole('button', { name: 'Edit' })).toHaveFocus();
+  });
+
+  it('goes to the Edit button when Edit opened by itself for a selected table', async () => {
+    const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1 });
+    await sheet('Edit');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(bar()).getByRole('button', { name: 'Edit' })).toHaveFocus();
+  });
+
+  it('goes to the Properties button on a tablet', async () => {
+    const { user } = open('tablet', {}, { selectedElement: table, selectedElementCount: 1 });
+    await sheet('Edit');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Properties' })).toHaveFocus();
   });
 });
 
