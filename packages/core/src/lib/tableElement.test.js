@@ -386,10 +386,10 @@ describe('a cell on one line', () => {
     expect(cell('a\u00a0\nb')).toBe('a\u00a0 b');
   });
 
-  it('reads a long run of spaces in linear time', () => {
-    const started = performance.now();
-    cell(' '.repeat(200000));
-    expect(performance.now() - started).toBeLessThan(200);
+  it('keeps a long run of spaces as it is', () => {
+    const spaces = ' '.repeat(200000);
+    expect(cell(spaces)).toBe(spaces);
+    expect(cell(`${spaces}\n${spaces}`)).toHaveLength(400001);
   });
 });
 

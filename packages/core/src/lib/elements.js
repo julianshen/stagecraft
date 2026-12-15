@@ -145,7 +145,7 @@ export function createElement(type, opts = {}) {
     h,
   };
   if (table) {
-    Object.assign(el, table); // cells are drawn in the slide's own colours: no `fill`
+    Object.assign(el, table); // a table paints its own cells (TABLE_STYLE): no `fill`
   } else if (type === 'image') {
     el.src = opts.src ?? ''; // an image carries a `src` (data URL) instead of a colour fill
   } else if (type === 'path') {

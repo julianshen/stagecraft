@@ -178,5 +178,6 @@ describe('a table element in the exported file', () => {
   it('ignores a rotation, flip or opacity that a stored table should not carry', async () => {
     const [doc] = await exported([blank([table({ rot: 30, flipH: true, opacity: 40 })])]);
     expect(readFrame(framesOf(doc)[0]).turned).toBe(false);
+    expect(all(framesOf(doc)[0], A, 'alpha')).toHaveLength(0);
   });
 });
