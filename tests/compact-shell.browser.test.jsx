@@ -108,6 +108,8 @@ describe.each([
     await waitFor(() => expect(boxOf(sheet).height).toBeGreaterThan(100));
     expect(inside(boxOf(sheet), host)).toBe(true);
     expect(Math.abs(boxOf(sheet).bottom - host.bottom)).toBeLessThanOrEqual(0.5);
+    expect(getComputedStyle(sheet).maxWidth).toBe('none');
+    expect(Math.abs(boxOf(sheet).width - host.width)).toBeLessThanOrEqual(0.5);
     const actions = within(sheet).getAllByRole('button');
     for (const action of [actions[0], actions.at(-1)]) {
       action.scrollIntoView({ block: 'nearest' });

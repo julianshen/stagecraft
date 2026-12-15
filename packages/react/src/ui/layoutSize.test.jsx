@@ -142,6 +142,16 @@ describe('useLayoutSizeRoot', () => {
     expect(shell).not.toHaveAttribute('data-sc-layout-short');
   });
 
+  it('takes its class when a host that started hidden is shown', () => {
+    stubObserver();
+    render(<Shell name="shell" style={{ display: 'none' }}><Probe /></Shell>);
+    const shell = screen.getByTestId('shell');
+    expect(screen.getByTestId('probe')).toHaveTextContent('wide');
+    act(() => { shell.style.display = ''; });
+    resize(shell, 390, 844);
+    expect(screen.getByTestId('probe')).toHaveTextContent('compact');
+  });
+
   it('keeps its class while the host is hidden', () => {
     stubObserver();
     render(<Shell name="shell"><Probe /></Shell>);

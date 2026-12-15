@@ -1212,14 +1212,17 @@
 .stagecraft-editor .w-px, .stagecraft-presentation .w-px {
     width: 1px;
   }
+.stagecraft-editor .\!max-w-full, .stagecraft-presentation .\!max-w-full {
+    max-width: 100% !important;
+  }
+.stagecraft-editor .\!max-w-none, .stagecraft-presentation .\!max-w-none {
+    max-width: none !important;
+  }
 .stagecraft-editor .max-w-\[280px\], .stagecraft-presentation .max-w-\[280px\] {
     max-width: 280px;
   }
 .stagecraft-editor .max-w-\[min\(360px\,calc\(100vw-40px\)\)\], .stagecraft-presentation .max-w-\[min\(360px\,calc\(100vw-40px\)\)\] {
     max-width: min(360px, calc(100vw - 40px));
-  }
-.stagecraft-editor .max-w-full, .stagecraft-presentation .max-w-full {
-    max-width: 100%;
   }
 .stagecraft-editor .fmt-size, .stagecraft-presentation .fmt-size {
     min-width: 24px;

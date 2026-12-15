@@ -15,8 +15,9 @@ import { cn } from './utils.js';
  * window, so an editor embedded in part of a page keeps its sheets inside its own box.
  */
 const FRAME = {
-  bottom: 'inset-x-0 bottom-0 max-h-[85%] rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]',
-  right: 'inset-y-0 right-0 w-[320px] max-w-full border-l',
+  // `!`: every dialog is capped at 92vw for the centred ones; a sheet spans its editor edge to edge.
+  bottom: 'inset-x-0 bottom-0 max-h-[85%] !max-w-none rounded-t-xl border-t pb-[env(safe-area-inset-bottom)]',
+  right: 'inset-y-0 right-0 w-[320px] !max-w-full border-l',
 };
 // A phone zooms the page when a focused field's text is under 16 px.
 const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px]';
