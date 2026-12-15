@@ -5,7 +5,7 @@ import { cn } from '../../../ui/utils.js';
 import { inspectorTextareaClass } from './classes.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
-import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf } from '@stagecraft/core/lib/elements.js';
+import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf, canRotate, takesEffects } from '@stagecraft/core/lib/elements.js';
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
 import TableElementEditor from './TableElementEditor.jsx';
 
@@ -50,7 +50,6 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
   // Like spacing: an imported family (e.g. PowerPoint's Calibri) joins the list.
   const fam = selected.fontFamily ?? 'Inter';
   const famOpts = FONT_FAMILIES.includes(fam) ? FONT_FAMILIES : [...FONT_FAMILIES, fam];
-  const isTable = selected.type === 'table';
   return (
     <>
       <div className="pane-section">
@@ -67,20 +66,19 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             <InputGroup icoLeft="H" value={selected.h} onChange={v => setSelected({ ...selected, h: +v || 0 })} unit="px" />
           </div>
         </FieldRow>
-        {/* A table has no rotation or opacity: the exported PowerPoint table has neither. */}
-        {!isTable && (
-          <>
-            <FieldRow label="ANGLE">
-              <InputGroup icoLeft="°" value={selected.rot ?? 0} onChange={v => setSelected({ ...selected, rot: +v || 0 })} unit="deg" />
-            </FieldRow>
-            <FieldRow label="OPACITY">
-              <InputGroup value={selected.opacity ?? 100} onChange={v => setSelected({ ...selected, opacity: Math.max(0, Math.min(100, +v || 0)) })} unit="%" />
-            </FieldRow>
-          </>
+        {canRotate(selected) && (
+          <FieldRow label="ANGLE">
+            <InputGroup icoLeft="°" value={selected.rot ?? 0} onChange={v => setSelected({ ...selected, rot: +v || 0 })} unit="deg" />
+          </FieldRow>
+        )}
+        {takesEffects(selected) && (
+          <FieldRow label="OPACITY">
+            <InputGroup value={selected.opacity ?? 100} onChange={v => setSelected({ ...selected, opacity: Math.max(0, Math.min(100, +v || 0)) })} unit="%" />
+          </FieldRow>
         )}
       </div>
 
-      {isTable && <TableElementEditor key={selected.id} table={selected} onChange={setSelected} />}
+      {selected.type === 'table' && <TableElementEditor key={selected.id} table={selected} onChange={setSelected} />}
 
       {selected.type === 'text' && (
         <div className="pane-section">
@@ -187,7 +185,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       )}
       {/* Drop shadow applies to any element (the CSS filter follows the shape). A
           toggle seeds the default; the colour/blur/offset edit the shadow object. */}
-      {!isTable && (
+      {takesEffects(selected) && (
       <div className="pane-section">
         <h4>Shadow</h4>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>

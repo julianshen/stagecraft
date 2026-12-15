@@ -160,14 +160,16 @@ describe('a table on the slide', () => {
   });
 
   it('moves with the arrow keys and is deleted with Delete, each undoable', async () => {
-    const { view, pointer } = await inserted();
+    const { view } = await inserted();
     const before = view.tables('one')[0];
-    view.canvas().querySelector('.el-hit').focus?.();
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
     expect(view.tables('one')[0].x).toBeGreaterThan(before.x);
     fireEvent.keyDown(document.body, { key: 'Delete' });
     expect(view.tables('one')).toEqual([]);
     expect(view.slide('one')).toMatchObject({ title: 'Slide one', body: 'Body' });
-    await pointer.keyboard('{Escape}');
+    view.undo();
+    expect(view.tables('one')).toEqual([before]);
+    view.undo();
+    expect(view.tables('one')).toEqual([]);
   });
 });

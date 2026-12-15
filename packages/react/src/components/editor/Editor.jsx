@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
-import { createTableSlide, createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
+import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch } from '@stagecraft/core/lib/deckUtils.js';
 import { createElement, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
@@ -36,7 +36,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   }
 
   // The size picker puts a table on the current slide (PowerPoint's Insert → Table); it never adds a slide.
-  function addTable(rows, cols) { addElement('table', { rowCount: rows, columnCount: cols }); }
+  // Always its own undo step, however soon after another edit.
+  function addTable(rows, cols) { addElement('table', { rowCount: rows, columnCount: cols }, { isolated: true }); }
   function addChart(type) { pushSlide(createChartSlide(type)); }
   function addText(style) { pushSlide(createTextSlide(style)); }
   function addComponent(id) { pushSlide(createComponentSlide(id)); }
@@ -160,11 +161,11 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // StrictMode double-run is deterministic. randomUUID with a time+random fallback.
   const genId = (prefix) => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
   const genElId = () => genId('el');
-  function addElement(type, opts = {}) {
+  // `options` reach the host's history (`{ isolated: true }`: this edit is its own undo step).
+  function addElement(type, opts = {}, options) {
     if (!curId) return;
     const id = genElId();
-    // Inserting a table is always its own undo step, however soon after another edit.
-    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]), type === 'table' ? { isolated: true } : undefined);
+    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]), options);
     setSelElIds([id]);
   }
   // Duplicate the selection: offset clones with fresh ids, then select them.
@@ -210,7 +211,6 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     });
     updateElements(updates);
   }
-  // `options` reach the host's history (`{ isolated: true }`: this edit is its own undo step).
   function updateElement(id, patch, options) {
     onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? mergeElementPatch(e, patch) : e))), options);
   }

@@ -415,8 +415,15 @@ export function elementsInMarquee(els, x1, y1, x2, y2) {
 // Rotation (whole degrees, normalized to [0,360)) of element `el` so its top
 // points toward the pointer (px, py) in slide coords. The +90 puts 0° at
 // "pointer straight up" (the rotate handle sits above the element).
+// What an element type can carry beyond its box. A table can be neither turned nor given opacity or a shadow:
+// the exported PowerPoint table has none of them. The canvas handles, the Properties panel and the rotate
+// helpers below all ask here.
+export const canRotate = (el) => el?.type !== 'table';
+export const canRotateTogether = (elements) => elements.every(canRotate);
+export const takesEffects = (el) => el?.type !== 'table';
+
 export function rotateElement(el, px, py) {
-  if (el.type === 'table') return el; // a table stays upright: the exported PowerPoint table cannot turn
+  if (!canRotate(el)) return el;
   const [cx, cy] = centerOf(el);
   const deg = Math.round(Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90);
   return { ...el, rot: ((deg % 360) + 360) % 360 };
@@ -551,8 +558,8 @@ export function resizeGroup(elements, ids, handle, dx, dy, { min = MIN_SIZE } = 
 // the total delta doesn't compound. Fewer than two → still valid (rotates one).
 export function rotateGroup(elements, ids, angleDelta, center) {
   const sel = new Set(ids || []);
-  // A selection that holds a table does not turn: the table cannot, and the rest would orbit away from it.
-  if ((elements || []).some((el) => el && sel.has(el.id) && el.type === 'table')) return elements;
+  // A selection that holds an element that cannot turn does not turn: the rest would orbit away from it.
+  if (!canRotateTogether((elements || []).filter((el) => el && sel.has(el.id)))) return elements;
   const [cx, cy] = center;
   const t = (angleDelta * Math.PI) / 180;
   return (elements || []).map((el) => {
