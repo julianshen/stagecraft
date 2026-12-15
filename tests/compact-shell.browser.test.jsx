@@ -66,13 +66,15 @@ describe.each([
   it('gives every bar and toolbar control a 44 px target that a press reaches', () => {
     const { root, host } = open(width, height);
     const controls = [...bar().querySelectorAll('button'), ...root.querySelectorAll('.toolbar button')];
-    expect(controls.length).toBeGreaterThanOrEqual(8);
+    // Insert, Edit, Slides, Present; Undo, Redo, Export.
+    expect(controls).toHaveLength(7);
     for (const control of controls) {
       const box = boxOf(control);
       expect(box.width, control.title || control.textContent).toBeGreaterThanOrEqual(44);
       expect(box.height, control.title || control.textContent).toBeGreaterThanOrEqual(44);
       expect(inside(box, host), control.title || control.textContent).toBe(true);
-      expect(pressable(control), control.title || control.textContent).toBe(true);
+      // A disabled control (nothing to undo yet) takes no press; its place is still its own.
+      if (!control.disabled) expect(pressable(control), control.title || control.textContent).toBe(true);
     }
     const boxes = controls.map(boxOf);
     for (let a = 0; a < boxes.length; a += 1) for (let b = a + 1; b < boxes.length; b += 1) {
@@ -189,14 +191,18 @@ describe('on a tablet (768 × 1024)', () => {
   });
 
   it('lets the toolbar scroll to its last control instead of clipping it', async () => {
-    const { root } = open(768, 1024);
+    const { root, host } = open(768, 1024);
     const toolbar = root.querySelector('.toolbar');
+    expect(toolbar.scrollWidth).toBeGreaterThan(toolbar.clientWidth);
     const present = within(toolbar).getByRole('button', { name: 'Present' });
+    expect(inside(boxOf(present), host)).toBe(false);
     present.scrollIntoView({ inline: 'end', block: 'nearest' });
     await waitFor(() => expect(pressable(present)).toBe(true));
-    const first = within(toolbar).getByTitle('Undo');
-    first.scrollIntoView({ inline: 'start', block: 'nearest' });
-    await waitFor(() => expect(pressable(first)).toBe(true));
+    expect(inside(boxOf(present), host)).toBe(true);
+    const select = within(toolbar).getByTitle(/^Select/);
+    select.scrollIntoView({ inline: 'start', block: 'nearest' });
+    await waitFor(() => expect(pressable(select)).toBe(true));
+    expect(boxOf(select).width).toBeGreaterThanOrEqual(24);
   });
 
   it('opens the inspector as a drawer on the right, inside the box', async () => {

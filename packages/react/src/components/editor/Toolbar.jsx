@@ -31,14 +31,36 @@ function Group({ children, className, divider = true }) {
 export default function Toolbar({
   canUndo, canRedo, tools, tool, setTool, insertElement, insertTable, imageInputRef, onImageFile, penTools,
   comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange,
-  deck, currentLayout, slots, callbacks,
+  deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector,
 }) {
+  const history = (
+    <>
+      <IconButton name="undo" title="Undo" disabled={!canUndo} onClick={() => callbacks.onUndo && callbacks.onUndo()}/>
+      <IconButton name="redo" title="Redo" disabled={!canRedo} onClick={() => callbacks.onRedo && callbacks.onRedo()}/>
+    </>
+  );
+  // The image picker lives here on every layout: the Insert sheet and the `I` shortcut open it through the ref.
+  const imageInput = <input ref={imageInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onImageFile} />;
+
+  // On a phone the row keeps what is wanted at any moment; inserting, editing and presenting are in the bottom
+  // bar and its sheets, and the tools that need a drag (shapes, pen) wait for the touch gestures.
+  if (layout === 'phone') {
+    return (
+      <div className="toolbar size-phone flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-1 [&_button]:min-h-11 [&_button]:min-w-11">
+        {history}
+        {imageInput}
+        <div className="spacer flex-1" />
+        {hasAIDrawer && <IconButton name="ai" title="Co-pilot" onClick={() => setShowAI(v => !v)}/>}
+        {callbacks.onExport && <IconButton name="download" title="Export" onClick={callbacks.onExport}/>}
+      </div>
+    );
+  }
+
   return (
-    <div className="toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2">
-      <Group>
-        <IconButton name="undo" title="Undo" disabled={!canUndo} onClick={() => callbacks.onUndo && callbacks.onUndo()}/>
-        <IconButton name="redo" title="Redo" disabled={!canRedo} onClick={() => callbacks.onRedo && callbacks.onRedo()}/>
-      </Group>
+    <div className={cn('toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2',
+      // A tablet's row is narrower than its controls: it scrolls sideways and nothing is squeezed or clipped.
+      layout === 'tablet' && 'size-medium overflow-x-auto [&>*]:shrink-0')}>
+      <Group>{history}</Group>
 
       <Group>
         {tools.map(t => (
@@ -67,13 +89,7 @@ export default function Toolbar({
           />
         ))}
         <ComponentMenu onPick={(id) => callbacks.onAddComponent && callbacks.onAddComponent(id)}/>
-        <input
-          ref={imageInputRef}
-          type="file"
-          accept="image/*"
-          style={{ display: 'none' }}
-          onChange={onImageFile}
-        />
+        {imageInput}
       </Group>
 
       <Group>
@@ -118,6 +134,7 @@ export default function Toolbar({
             )}
           </Button>
         )}
+        {layout === 'tablet' && <Button variant="ghost" icon="sidebar" onClick={onOpenInspector}>Properties</Button>}
         {hasAIDrawer && <Button variant="ghost" icon="ai" onClick={() => setShowAI(v => !v)}>Co-pilot</Button>}
         {callbacks.onExport && <Button variant="ghost" icon="download" onClick={callbacks.onExport}>Export</Button>}
         {callbacks.onPresent && <Button variant="accent" icon="play" onClick={callbacks.onPresent}>Present</Button>}

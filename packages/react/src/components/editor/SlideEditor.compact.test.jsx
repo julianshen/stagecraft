@@ -171,7 +171,7 @@ describe('the phone editor', () => {
     const { user } = open('phone', {}, { onCurrentSlideChange });
     await user.click(within(bar()).getByRole('button', { name: 'Slides' }));
     const slides = await sheet('Slides');
-    expect(within(slides).getByText('Intro')).toBeInTheDocument();
+    expect(within(slides).getByText(/· Intro$/)).toBeInTheDocument();
     await user.click(within(slides).getByRole('button', { name: 'Slide 2' }));
     expect(onCurrentSlideChange).toHaveBeenCalledWith('sl2');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
