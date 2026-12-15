@@ -178,6 +178,10 @@ export default function SlideEditor(props) {
   // A table goes through the host's own `onAddTable(rows, cols)`, then leaves any draw tool like every other
   // insert and shows Properties, where its cells are edited.
   const insertTable = (rows, cols) => { callbacks.onAddTable?.(rows, cols); setTool('select'); setInspectorTab('props'); };
+  // The left-only layout shows an inspector only for a selected table (below), and it is there for the table's
+  // cells: it opens on Properties whenever a table becomes the selection.
+  const leftOnlyTableId = layoutVariant === 'left-only' && selectedElement?.type === 'table' ? selectedElement.id : null;
+  useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -420,7 +424,7 @@ export default function SlideEditor(props) {
         )}
         {/* The left-only layout has no inspector, so a selected table brings a floating one: its cells are
             edited in Properties. The saved layout is not changed. */}
-        {(layoutVariant === 'floating' || (layoutVariant === 'left-only' && selectedElement?.type === 'table')) && (
+        {(layoutVariant === 'floating' || leftOnlyTableId) && (
           <FloatingInspector
             tab={inspectorTab}
             setTab={setInspectorTab}

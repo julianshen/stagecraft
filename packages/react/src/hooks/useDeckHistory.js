@@ -27,7 +27,8 @@ export function useDeckHistory(initial) {
 
   // `now` is read once per call (outside the updater) so the updater stays pure
   // and StrictMode's double-invocation is identical.
-  const commit = useCallback((updater, { isolated = false } = {}) => {
+  const commit = useCallback((updater, options) => {
+    const isolated = options?.isolated === true;
     const now = Date.now();
     setHist((h) => {
       const next = typeof updater === 'function' ? updater(h.present) : updater;

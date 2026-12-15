@@ -222,7 +222,10 @@ describe('a selected table', () => {
   it('commits the cell being typed in when the table is deselected', () => {
     const view = start();
     type(cell(2, 2), 'kept');
-    fireEvent.keyDown(document.body, { key: 'Escape' });
+    const overlay = view.container.querySelector('.elements-overlay');
+    fireEvent(overlay, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 1, clientY: 1 }));
+    expect(view.container.querySelectorAll('.sel-handle')).toHaveLength(0);
     expect(table(view).rows[0][1]).toBe('kept');
   });
 
@@ -231,6 +234,8 @@ describe('a selected table', () => {
     type(cell(1, 1), 'gone');
     fireEvent.keyDown(document.body, { key: 'Delete' });
     expect(tablesOn(view.deck().slides[0])).toEqual([]);
+    view.undo();
+    expect(table(view).columns[0]).toBe('');
   });
 
   it('can lose every body row but not the header or its last column', () => {

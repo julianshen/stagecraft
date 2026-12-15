@@ -145,6 +145,19 @@ describe('a table on the slide', () => {
     expect(within(view.thumb('one')).getAllByRole('columnheader')[0].textContent).toBe('Region');
   });
 
+  it('keeps what was being typed in a cell when the empty slide is clicked', async () => {
+    const { view, pointer } = await inserted();
+    await pointer.click(screen.getByRole('textbox', { name: 'Row 2, column 2' }));
+    await pointer.keyboard('typed');
+    expect(view.tables('one')[0].rows[0][1]).toBe('');
+    const overlay = view.canvas().querySelector('.elements-overlay');
+    const box = overlay.getBoundingClientRect();
+    await pointer.pointer({ keys: '[MouseLeft]', target: overlay, coords: { clientX: box.left + 6, clientY: box.top + 6 } });
+    await waitFor(() => expect(view.canvas().querySelectorAll('.sel-handle')).toHaveLength(0));
+    expect(view.tables('one')[0].rows[0][1]).toBe('typed');
+    expect(within(view.canvas()).getAllByRole('cell')[1].textContent).toBe('typed');
+  });
+
   it('cannot be dragged smaller than a track per column and row', async () => {
     const { view } = await inserted(3, 2);
     const before = view.tables('one')[0];

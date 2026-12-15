@@ -277,7 +277,8 @@ Mutations: `addComponent(id)`, `addText(style)`, `addTable(rows,cols)` (adds a t
 |---|---|---|
 | History | Undo, Redo | 🟢 call `onUndo`/`onRedo`; disabled via `canUndo`/`canRedo` (§11.7) |
 | Tools | Select / Pen / Image, 10 Shapes | 🟢 a **shape tool draws** on the canvas — drag to size (or click for a default), creating an on-slide `slide.elements` shape (grid-snapped + bounds-clamped via `snapDrawnBox`/`clampElement`), then reverting to Select; **Text Box** & **Image** insert an element (Image via the file picker), and all element-creating actions exit draw mode. 🟢 **Pen** draws a freehand stroke → a `path` element |
-| Insert | Component menu, Text menu, Table size-picker, Chart-type picker | 🟢 add real slides |
+| Insert | Component menu, Text menu, Chart-type picker | 🟢 add real slides |
+| Insert | Table size-picker | 🟢 inserts a `table` element on the current slide (see below) |
 | Slide | Layout menu, Theme menu | 🟢 mutate current slide / deck |
 | Arrange | align (L/C/R + T/M/B), distribute, z-order | 🟢 horizontal + vertical align act on a 2+ selection; 🟢 distribute evens the gaps of a 3+ selection (axis auto-picked from the bbox); 🟢 **bring to front / send to back** reorder the single selected element within `slide.elements` (`reorderElement`) — paint order is array order, so the canvas and export follow automatically |
 | Misc | auto-arrange (✨), timeline toggle, version history | 🟢 auto-arrange packs a 2+ selection into a centred grid (`autoArrangeElements`); 🔴 timeline and version history are disabled `soon` icon buttons (the mock timeline drawer was removed; the real one arrives with F-MOT-2) |

@@ -211,15 +211,20 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     });
     updateElements(updates);
   }
+  // The same array when no element changed (the element is gone, or a table refused the patch), so an edit that
+  // does nothing is not a deck change and leaves no undo step.
+  const patchElements = (els, patchFor) => {
+    const next = els.map(e => { const patch = patchFor(e); return patch ? mergeElementPatch(e, patch) : e; });
+    return next.some((e, i) => e !== els[i]) ? next : els;
+  };
   function updateElement(id, patch, options) {
-    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? mergeElementPatch(e, patch) : e))), options);
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (e.id === id ? patch : null))), options);
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
   // whole gesture. `updates` is a Map id→element.
   function updateElements(updates) {
     if (!updates || updates.size === 0) return;
-    onDeckChange(prev => updateSlideElements(prev, curId, els =>
-      els.map(e => (updates.has(e.id) ? mergeElementPatch(e, updates.get(e.id)) : e))));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => updates.get(e.id))));
   }
   function deleteSelectedElements() {
     if (!selElIds.length) return;

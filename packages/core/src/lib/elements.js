@@ -412,9 +412,6 @@ export function elementsInMarquee(els, x1, y1, x2, y2) {
     .map((e) => e.id);
 }
 
-// Rotation (whole degrees, normalized to [0,360)) of element `el` so its top
-// points toward the pointer (px, py) in slide coords. The +90 puts 0° at
-// "pointer straight up" (the rotate handle sits above the element).
 // What an element type can carry beyond its box. A table can be neither turned nor given opacity or a shadow:
 // the exported PowerPoint table has none of them. The canvas handles, the Properties panel and the rotate
 // helpers below all ask here.
@@ -422,6 +419,9 @@ export const canRotate = (el) => el?.type !== 'table';
 export const canRotateTogether = (elements) => elements.every(canRotate);
 export const takesEffects = (el) => el?.type !== 'table';
 
+// Rotation (whole degrees, normalized to [0,360)) of element `el` so its top
+// points toward the pointer (px, py) in slide coords. The +90 puts 0° at
+// "pointer straight up" (the rotate handle sits above the element).
 export function rotateElement(el, px, py) {
   if (!canRotate(el)) return el;
   const [cx, cy] = centerOf(el);

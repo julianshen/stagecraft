@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, IconButton } from '../../ui/Primitives.jsx';
 import { cellInputClass } from './classes.js';
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from '@stagecraft/core/lib/tableData.js';
@@ -7,30 +7,32 @@ import { addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, setTabl
 // Each committed cell and each added or deleted row or column is its own undo step (useDeckHistory).
 const OWN_STEP = Object.freeze({ isolated: true });
 
+const withDraft = (table, draft) => (draft ? setTableCell(table, draft.row, draft.column, draft.text) : table);
+
 // The cells of a selected table element. Row 1 is the header. A cell is a local draft while it is typed in: it
 // is committed once, when the field loses focus or on Enter, and given up on Escape; an unchanged cell commits
-// nothing. A draft is committed before a row or column is added or deleted, so the structural edit never
-// restores an older cell. `onChange(table, options)` receives the whole edited element.
+// nothing. Adding or deleting a row or column carries a pending draft with it, as one change, so the structural
+// edit never restores an older cell. `onChange(table, options)` receives the whole edited element.
 export default function TableElementEditor({ table, onChange }) {
   const [draft, setDraft] = useState(null); // { row, column, text }
+
+  // A press on the canvas changes the selection without blurring the field, and this editor goes with it: what
+  // was being typed is committed as the editor leaves. The refs hold what the last render saw.
+  const latest = useRef({ table, draft, onChange });
+  latest.current = { table, draft, onChange };
+  useEffect(() => () => {
+    const { table: last, draft: pending, onChange: send } = latest.current;
+    const next = withDraft(last, pending);
+    if (next !== last) send(next, OWN_STEP);
+  }, []);
 
   if (!isTableData(table)) {
     return <div className="pane-section text-[12px] text-muted-foreground">This table's stored cells are damaged, so they can't be edited here. It can still be moved, resized or deleted.</div>;
   }
 
-  // Returns the table with the draft in it, having sent that on if it changed anything.
-  const commitDraft = () => {
-    if (!draft) return table;
-    const next = setTableCell(table, draft.row, draft.column, draft.text);
-    setDraft(null);
-    if (next !== table) onChange(next, OWN_STEP);
-    return next;
-  };
-  const restructure = (edit) => {
-    const base = commitDraft();
-    const next = edit(base);
-    if (next !== base) onChange(next, OWN_STEP);
-  };
+  const send = (next) => { setDraft(null); if (next !== table) onChange(next, OWN_STEP); };
+  const commitDraft = () => send(withDraft(table, draft));
+  const restructure = (edit) => send(edit(withDraft(table, draft)));
   const field = (row, column, text) => {
     const editing = draft && draft.row === row && draft.column === column;
     return (
