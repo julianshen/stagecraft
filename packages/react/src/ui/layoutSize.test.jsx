@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { LayoutSizeProvider, WIDE_LAYOUT, layoutSizeFor, useLayoutSize, useLayoutSizeRoot } from './layoutSize.jsx';
+import { StrictMode } from 'react';
 import { StagecraftEditor } from '../StagecraftEditor.jsx';
 
 const observers = new Set();
@@ -160,6 +161,16 @@ describe('useLayoutSizeRoot', () => {
     const removed = vi.spyOn(window, 'removeEventListener');
     view.unmount();
     expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
+  });
+
+  it('keeps one observer on its root under StrictMode, and none after unmount', () => {
+    stubObserver();
+    const view = render(<StrictMode><Shell name="shell" width={390} height={700}><Probe /></Shell></StrictMode>);
+    expect(observers.size).toBe(1);
+    resize(screen.getByTestId('shell'), 700, 700);
+    expect(screen.getByTestId('probe')).toHaveTextContent('medium');
+    view.unmount();
+    expect(observers.size).toBe(0);
   });
 
   it('stops observing when unmounted', () => {

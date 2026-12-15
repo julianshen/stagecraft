@@ -6,6 +6,7 @@ import SoonTag from './SoonTag.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
 import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
+import { observeResize } from '../../ui/observeResize.js';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -171,9 +172,7 @@ export function ScaledSlide({ children, fit = 'contain', className = '', style }
       }
     }
     tick();
-    const ro = new ResizeObserver(tick);
-    if (ref.current) ro.observe(ref.current);
-    return () => ro.disconnect();
+    return observeResize(ref.current, tick);
   }, [fit]);
   return (
     <div ref={ref} className={className} style={{ ...style, position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>

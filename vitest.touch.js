@@ -10,10 +10,15 @@
 // Linux CI later files on the page lost hover styles.
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
-const isPoint = (step) => step != null && !('down' in step || 'move' in step || 'up' in step || 'hold' in step || 'cancel' in step) && isNumber(step.x) && isNumber(step.y);
+const VERBS = ['down', 'move', 'up', 'hold', 'cancel'];
+const verbsOf = (step) => (step == null ? [] : VERBS.filter((verb) => verb in step));
+const isPoint = (step) => step != null && verbsOf(step).length === 0 && isNumber(step.x) && isNumber(step.y);
 
 function stepsFor(gesture, end) {
-  if (!gesture.some(isPoint)) return gesture;
+  if (!gesture.some(isPoint)) {
+    if (end !== 'lift') throw new TypeError('`end` belongs to a list of points; a list of steps ends itself');
+    return gesture;
+  }
   if (!gesture.every(isPoint)) throw new TypeError('touchGesture takes points or steps, not both');
   const [first, ...rest] = gesture;
   return [{ down: 0, ...first }, ...rest.map((point) => ({ move: 0, ...point })), end === 'cancel' ? { cancel: true } : { up: 0 }];
@@ -38,26 +43,27 @@ export function touchEvents(gesture, { end = 'lift' } = {}) {
     return down.get(name);
   };
   for (const step of stepsFor(gesture, end)) {
-    if (step != null && 'down' in step) {
+    if (verbsOf(step).length !== 1) throw new TypeError('a touch step is exactly one of down, move, up, hold or cancel');
+    if ('down' in step) {
       if (down.has(step.down)) throw new TypeError(`touch contact ${String(step.down)} is already down`);
       down.set(step.down, { id: nextId++, ...place(step) });
       emit('touchStart');
-    } else if (step != null && 'move' in step) {
+    } else if ('move' in step) {
       Object.assign(live(step.move), place(step));
       emit('touchMove');
-    } else if (step != null && 'up' in step) {
+    } else if ('up' in step) {
       const lifted = live(step.up);
       down.delete(step.up);
       emit('touchEnd', down.size ? [lifted] : []);
-    } else if (step != null && 'hold' in step) {
+    } else if ('hold' in step) {
       if (!isNumber(step.hold) || step.hold < 0) throw new TypeError('a hold needs a time in milliseconds');
       events.push({ hold: step.hold });
-    } else if (step != null && step.cancel === true) {
+    } else if (step.cancel === true) {
       if (!down.size) throw new TypeError('there is no touch to cancel');
       down.clear();
       emit('touchCancel', []);
     } else {
-      throw new TypeError('unknown touch step');
+      throw new TypeError('a cancel step is { cancel: true }');
     }
   }
   if (down.size) {
@@ -81,7 +87,6 @@ export async function touchGesture({ page, context, frame }, gesture, options) {
       if ('hold' in event) {
         await new Promise((resolve) => { setTimeout(resolve, event.hold); });
       } else {
-        down = true;
         await cdp.send('Input.dispatchTouchEvent', { type: event.type, touchPoints: event.touchPoints.map(toPage) });
         down = event.touchPoints.length > 0;
       }

@@ -70,9 +70,16 @@ describe('touchEvents', () => {
     ['a cancel with nothing down', [{ cancel: true }]],
     ['a step it does not know', [{ tap: 'a' }]],
     ['points mixed with steps', [at(1, 1), { up: 'a' }]],
+    ['a step that is two things', [{ down: 'a', move: 'b', x: 1, y: 1 }]],
+    ['a cancel that is not true', [{ down: 'a', x: 1, y: 1 }, { cancel: false }]],
+    ['nothing where a step should be', [null]],
   ])('refuses %s', (_, steps) => {
     expect(() => touchEvents(steps)).toThrow(TypeError);
   });
+});
+
+it('refuses an ending for a list of steps, which ends itself', () => {
+  expect(() => touchEvents([{ down: 'a', x: 1, y: 1 }], { end: 'cancel' })).toThrow(TypeError);
 });
 
 describe('touchGesture', () => {
@@ -127,6 +134,13 @@ describe('touchGesture', () => {
     const { ctx, sent } = harness({ failOn: 4 });
     await expect(touchGesture(ctx, [{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 2, y: 2 }, { up: 'a' }, { move: 'b', x: 3, y: 3 }])).rejects.toThrow('input refused');
     expect(sent.at(-1)).toEqual({ type: 'touchCancel', touchPoints: [] });
+  });
+
+  it('sends no cancel when the first press itself fails: nothing went down', async () => {
+    const { ctx, sent, cdp } = harness({ failOn: 1 });
+    await expect(touchGesture(ctx, [at(1, 1)])).rejects.toThrow('input refused');
+    expect(sent.map((event) => event.type)).toEqual(['touchStart']);
+    expect(cdp.detach).toHaveBeenCalledOnce();
   });
 
   it('cancels when the last lift itself fails', async () => {

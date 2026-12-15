@@ -258,7 +258,7 @@ export default function App() {
   // one-shot effect left the portal host pointing at a detached node — every shell dialog opened after
   // Present→exit portalled into nothing while Radix still blocked the page.
   const [shellHost, setShellHost] = useState(null);
-  // The same holds for the size class: it is measured on whichever root is mounted.
+  // The shell's size class is measured on this root too, and published on it for the CSS.
   const layoutRoot = useLayoutSizeRoot();
   const editorScope = {
     ref: layoutRoot.ref,

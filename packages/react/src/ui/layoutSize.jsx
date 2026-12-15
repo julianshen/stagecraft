@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useLayoutEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { observeResize } from './observeResize.js';
 
 /**
  * The size class of an editor shell, taken from the room the shell itself is given, not from the window: an
@@ -23,6 +24,29 @@ export function layoutSizeFor(width, height, previous = WIDE_LAYOUT) {
   return CLASSES[`${size}:${short}`];
 }
 
+const lengthOf = (value) => (/^-?[\d.]+px$/.test(value) ? parseFloat(value) : NaN);
+const EDGES = {
+  width: ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'],
+  height: ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'],
+};
+
+/**
+ * The room inside a shell: its content box, unrounded and in its own pixels. This is the box a ResizeObserver
+ * watches and a container query measures, so the class, the notifications and (later) the CSS agree at a
+ * threshold. `offsetWidth` rounds and includes the border; a bounding rectangle grows with a scaled ancestor.
+ * A box that is not laid out has no length to read and comes back as NaN.
+ */
+export function contentBoxOf(node) {
+  const computed = getComputedStyle(node);
+  const side = (axis) => {
+    if (computed.display === 'none') return NaN;
+    const length = lengthOf(computed[axis]);
+    if (computed.boxSizing !== 'border-box') return length;
+    return length - EDGES[axis].reduce((sum, edge) => sum + (lengthOf(computed[edge]) || 0), 0);
+  };
+  return { width: side('width'), height: side('height') };
+}
+
 const LayoutSizeContext = createContext(WIDE_LAYOUT);
 
 export const LayoutSizeProvider = ({ layout, children }) => (
@@ -34,29 +58,29 @@ export const useLayoutSize = () => useContext(LayoutSizeContext);
 
 /**
  * For a shell's root element: `ref` goes on it, `attrs` are spread on it (the hooks CSS keys on), and `layout`
- * goes to a `LayoutSizeProvider`. `ref` is a callback ref, so a shell that renders a different root element
- * (the playground's presenting branch) is measured on the one that is mounted.
+ * goes to a `LayoutSizeProvider`.
+ *
+ * The box is measured in the ref callback itself, which React calls while it commits the root and before the
+ * browser paints: a narrow host never shows a frame of the wide layout. It also means a shell that renders a
+ * different root element later is measured on that one.
  */
 export function useLayoutSizeRoot() {
-  const [node, setNode] = useState(null);
   const [layout, setLayout] = useState(WIDE_LAYOUT);
-
-  // A layout effect: the class is known before the first paint, so a narrow host never shows the wide layout.
-  useLayoutEffect(() => {
-    if (!node) return undefined;
-    const measure = () => setLayout((previous) => layoutSizeFor(node.offsetWidth, node.offsetHeight, previous));
+  const stop = useRef(null);
+  const ref = useCallback((node) => {
+    stop.current?.();
+    stop.current = null;
+    if (!node) return;
+    const measure = () => setLayout((previous) => {
+      const box = contentBoxOf(node);
+      return layoutSizeFor(box.width, box.height, previous);
+    });
     measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [node]);
+    stop.current = observeResize(node, measure);
+  }, []);
 
   return {
-    ref: setNode,
+    ref,
     layout,
     attrs: { 'data-sc-layout-size': layout.size, 'data-sc-layout-short': layout.short ? '' : undefined },
   };
