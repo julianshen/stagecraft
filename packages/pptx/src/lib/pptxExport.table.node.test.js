@@ -100,6 +100,23 @@ describe('a table element in the exported file', () => {
     expect(all(cells[1][0], A, 'tcPr')[0].getAttribute('marT')).toBe('0');
   });
 
+  it('writes a line break in a cell as a space in one paragraph', async () => {
+    const [doc] = await exported([blank([table({ columns: ['line1\nline2', 'Q1', 'Q2', 'Q3'] })])]);
+    const { cells, text } = readFrame(framesOf(doc)[0]);
+    expect(all(cells[0][0], A, 'p')).toHaveLength(1);
+    expect(text[0][0]).toBe('line1 line2');
+  });
+
+  it('stays out of a PowerPoint group, which cannot hold a table, while the rest of its group is kept', async () => {
+    const member = (id, x) => ({ id, type: 'rect', x, y: 0, w: 100, h: 100, fill: '#ff0000', groupId: 'g1' });
+    const [doc] = await exported([blank([member('a', 0), table({ groupId: 'g1' }), member('b', 200)])]);
+    const group = all(doc, P, 'grpSp')[0];
+    expect(group).toBeTruthy();
+    expect(all(group, P, 'sp')).toHaveLength(2);
+    expect(all(group, P, 'graphicFrame')).toHaveLength(0);
+    expect(framesOf(doc)).toHaveLength(1);
+  });
+
   it('never spills onto another slide, even at the largest size with long text', async () => {
     const big = createElement('table', { id: 'big', rowCount: TABLE_MAX_ROWS, columnCount: TABLE_MAX_COLUMNS });
     const filled = { ...big, columns: big.columns.map(() => 'word '.repeat(60)), rows: big.rows.map((row) => row.map(() => 'word '.repeat(60))) };

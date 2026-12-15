@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
-  createTableData, isTableData, tableMetrics, tableMinSize, tableRowCount,
+  createTableData, isTableData, tableLines, tableMetrics, tableMinSize, tableRowCount,
 } from './tableData.js';
 import {
   addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell,
 } from './tableElement.js';
-import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup } from './elements.js';
+import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup, rotateElement, rotateGroup } from './elements.js';
 
 const table = (rowCount, columnCount, extra = {}) => createElement('table', { id: 't1', rowCount, columnCount, ...extra });
 
@@ -225,5 +225,65 @@ describe('mergeElementPatch', () => {
 
   it('keeps a group tag', () => {
     expect(mergeElementPatch(t(), { groupId: 'g1' }).groupId).toBe('g1');
+  });
+});
+
+describe('tableLines', () => {
+  it('lists the header then the body', () => {
+    expect(tableLines({ columns: ['A', 'B'], rows: [['1', '2']] })).toEqual([['A', 'B'], ['1', '2']]);
+  });
+
+  it('reads a line break and the space round it as one space, since a cell shows one line', () => {
+    expect(tableLines({ columns: ['line1\nline2', 'a \r\n  b'], rows: [['x\n\ny', '\nz\n']] }))
+      .toEqual([['line1 line2', 'a b'], ['x y', ' z ']]);
+  });
+});
+
+describe('a table whose stored data is malformed', () => {
+  const broken = () => ({ ...table(3, 2), rows: 3 });
+
+  it('can still be moved and resized', () => {
+    expect(mergeElementPatch(broken(), { x: 104, y: 208, w: 640, h: 320 })).toMatchObject({ x: 104, y: 208, w: 640, h: 320, rows: 3 });
+  });
+
+  it('is left alone by every cell edit', () => {
+    const before = broken();
+    expect(setTableCell(before, 0, 0, 'x')).toBe(before);
+    expect(addTableRow(before)).toBe(before);
+    expect(addTableColumn(before)).toBe(before);
+    expect(deleteTableRow(before, 1)).toBe(before);
+    expect(deleteTableColumn(before, 0)).toBe(before);
+  });
+
+  it('takes a patch that makes it whole', () => {
+    expect(mergeElementPatch(broken(), { rows: [['1', '2']] }).rows).toEqual([['1', '2']]);
+  });
+});
+
+describe('a table and what it cannot carry', () => {
+  const t = () => table(3, 2);
+
+  it('returns the same table for a patch that changes nothing', () => {
+    const before = t();
+    expect(mergeElementPatch(before, { rot: 30, fill: '#ff0000' })).toBe(before);
+    expect(mergeElementPatch(before, { x: before.x })).toBe(before);
+    expect(mergeElementPatch(before, {})).toBe(before);
+  });
+
+  it('drops a rotation or opacity a stored table carries, on its next edit', () => {
+    const stored = { ...t(), rot: 30, opacity: 40 };
+    expect(mergeElementPatch(stored, { x: 8 })).toEqual({ ...t(), x: 8 });
+  });
+
+  it('is not turned by its rotate handle', () => {
+    const before = t();
+    expect(rotateElement(before, 0, 0)).toBe(before);
+  });
+
+  it('keeps a selection that includes it from being turned as a group', () => {
+    const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#000000' };
+    const elements = [t(), rect];
+    expect(rotateGroup(elements, ['t1', 'r'], 45, [500, 500])).toBe(elements);
+    expect(rotateGroup(elements, ['r'], 45, [50, 50])[1].rot).toBe(45);
   });
 });

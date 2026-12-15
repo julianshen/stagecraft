@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { elementNode } from './scene.js';
 import { createPaintEnv, fitText, paintNode } from './paint.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
+import { FONT_SANS } from '@stagecraft/core/lib/elements.js';
+import { sceneAssets } from './assets.js';
 
 const table = (over = {}) => ({
   id: 't', type: 'table', x: 100, y: 50, w: 400, h: 120,
@@ -112,5 +114,22 @@ describe('painting a table', () => {
     const ctx = paint(table({ rows: 3 }));
     expect(rects(ctx, TABLE_PLACEHOLDER.fill)).toEqual([[0, 0, 400, 120]]);
     expect(ctx.calls.filter(([name]) => name === 'fillText').map((call) => call.slice(2))).toEqual([[TABLE_PLACEHOLDER.label, 200, 60]]);
+  });
+});
+
+describe('what a table needs loaded', () => {
+  it('asks for the header and the body faces, so its text is measured in the font it is drawn in', () => {
+    const { fonts } = sceneAssets({ nodes: [elementNode(table())] });
+    expect(fonts).toEqual([`${TABLE_STYLE.headerWeight} 16px ${FONT_SANS}`, `${TABLE_STYLE.bodyWeight} 16px ${FONT_SANS}`]);
+  });
+
+  it('asks for nothing for a table with no lines', () => {
+    expect(sceneAssets({ nodes: [elementNode(table({ rows: 3 }))] }).fonts).toEqual([]);
+  });
+});
+
+describe('a line break in a cell', () => {
+  it('is a space in the scene, as the one-line cell shows it', () => {
+    expect(elementNode(table({ columns: ['a\nb', 'B'] })).lines[0]).toEqual(['a b', 'B']);
   });
 });
