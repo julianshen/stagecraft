@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
   addTableColumn, addTableRow, createTableData, deleteTableColumn, deleteTableRow,
-  isTableData, setTableCell, tableMinSize, tableRowCount,
+  isTableData, setTableCell, tableMetrics, tableMinSize, tableRowCount,
 } from './tableElement.js';
 import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup } from './elements.js';
 
@@ -160,5 +160,26 @@ describe('editing a table', () => {
     const small = { ...table(3, 4), x: SLIDE_W - 96, y: SLIDE_H - 72, w: 96, h: 72 };
     expect(addTableColumn(small)).toMatchObject({ w: 120, x: SLIDE_W - 120 });
     expect(addTableRow(small)).toMatchObject({ h: 96, y: SLIDE_H - 96 });
+  });
+});
+
+describe('tableMetrics', () => {
+  const sized = (w, h, rowCount = 3, columnCount = 4) => ({ ...table(rowCount, columnCount), w, h });
+
+  it('splits the box into equal tracks', () => {
+    expect(tableMetrics(sized(1280, 192))).toMatchObject({ rowH: 64, colW: 320 });
+  });
+
+  it('scales the text with the row, between 14 and 28 px', () => {
+    expect(tableMetrics(sized(1280, 150)).fontSize).toBeCloseTo(21);
+    expect(tableMetrics(sized(1280, 72)).fontSize).toBe(14);
+    expect(tableMetrics(sized(1280, 900)).fontSize).toBe(28);
+  });
+
+  it('pads a cell by a quarter of the row, between 4 and 16 px, and never more than a quarter of the column', () => {
+    expect(tableMetrics(sized(1280, 192)).padX).toBe(16);
+    expect(tableMetrics(sized(1280, 72)).padX).toBe(6);
+    expect(tableMetrics(sized(1280, 24, 3)).padX).toBe(4);
+    expect(tableMetrics(sized(96, 192)).padX).toBe(6);
   });
 });
