@@ -712,34 +712,35 @@ export function assignElementIds(elements, genId) {
   );
 }
 
-// Merge an AI-authored overlay (`incoming`) over the slide's existing elements,
-// PRESERVING existing image elements (the Co-pilot can't round-trip an image's
-// large data URL) and dropping any image in `incoming`. Existing images keep
-// their stack position — `slide.elements` order is paint order, so an image the
-// user brought to the front must stay in front. Images hold their slots while
-// the incoming text/shape/line elements fill the non-image slots in order; any
-// extras land on top (end). Images are never lost or duplicated.
+// The elements the Co-pilot neither authors nor replaces: an image (it can't round-trip the data URL) and a
+// table (the user's cells are not in its vocabulary).
+export const isProtectedOverlay = (el) => el?.type === 'image' || el?.type === 'table';
+
+// Merge an AI-authored overlay (`incoming`) over the slide's existing elements, PRESERVING the existing
+// protected elements (images and tables) and dropping any in `incoming`. Protected elements keep their stack
+// position — `slide.elements` order is paint order, so an image the user brought to the front must stay in
+// front. They hold their slots while the incoming text/shape/line elements fill the other slots in order; any
+// extras land on top (end). Protected elements are never lost or duplicated.
 export function mergeOverlay(existing, incoming) {
   // Coerce non-array inputs to [] (a malformed deck/MCP write could leave a
   // slide's `elements` as {} or a string) — matches how the renderer/exporter
   // tolerate it, so a merge can't throw on bad stored data.
   const ex = Array.isArray(existing) ? existing : [];
   const inc = Array.isArray(incoming) ? incoming : [];
-  const nonImages = inc.filter((el) => el?.type !== 'image');
-  // An all-image slide (e.g. a lone image from the image button) has no overlay
-  // the image was deliberately fronted over, so a new overlay is visible content
-  // — paint it on top of the images, not behind them.
-  if (!ex.some((el) => el?.type !== 'image')) return [...ex, ...nonImages];
-  // Otherwise foreground images — the trailing run of images — stay frontmost: a
-  // growing overlay must fill in behind them, never on top. Split them off the tail.
+  const replaceable = inc.filter((el) => !isProtectedOverlay(el));
+  // A slide holding only protected elements (e.g. a lone image from the image button) has no overlay they were
+  // deliberately fronted over, so a new overlay is visible content — paint it on top of them, not behind.
+  if (ex.every(isProtectedOverlay)) return [...ex, ...replaceable];
+  // Otherwise foreground protected elements — the trailing run — stay frontmost: a growing overlay must fill in
+  // behind them, never on top. Split them off the tail.
   let cut = ex.length;
-  while (cut > 0 && ex[cut - 1]?.type === 'image') cut--;
+  while (cut > 0 && isProtectedOverlay(ex[cut - 1])) cut--;
   const out = [];
   let ni = 0;
   for (const el of ex.slice(0, cut)) {
-    if (el?.type === 'image') out.push(el);                 // keep a mid-stack image at its slot
-    else if (ni < nonImages.length) out.push(nonImages[ni++]); // fill a former non-image slot
+    if (isProtectedOverlay(el)) out.push(el);                        // keep a mid-stack protected element at its slot
+    else if (ni < replaceable.length) out.push(replaceable[ni++]);   // fill a former replaceable slot
   }
-  while (ni < nonImages.length) out.push(nonImages[ni++]);  // extras → top of the overlay, still behind foreground images
-  return [...out, ...ex.slice(cut)];                        // trailing (foreground) images stay frontmost
+  while (ni < replaceable.length) out.push(replaceable[ni++]);       // extras → top of the overlay, still behind the foreground run
+  return [...out, ...ex.slice(cut)];                                 // the trailing (foreground) run stays frontmost
 }
