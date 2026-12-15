@@ -6,6 +6,7 @@ import TopBar from './components/TopBar.jsx';
 import HomeView     from './components/views/HomeView.jsx';
 import { StagecraftEditor } from '@stagecraft/react';
 import { EditorScopeProvider } from '@stagecraft/react/ui/scope.jsx';
+import { LayoutSizeProvider, useLayoutSizeRoot } from '@stagecraft/react/ui/layoutSize.jsx';
 import DefaultAIDrawer from './components/editor/drawers/DefaultAIDrawer.jsx';
 import SorterView   from './components/views/SorterView.jsx';
 import SettingsView from './components/views/SettingsView.jsx';
@@ -257,7 +258,11 @@ export default function App() {
   // one-shot effect left the portal host pointing at a detached node — every shell dialog opened after
   // Present→exit portalled into nothing while Radix still blocked the page.
   const [shellHost, setShellHost] = useState(null);
+  // The shell's size class is measured on this root too, and published on it for the CSS.
+  const layoutRoot = useLayoutSizeRoot();
   const editorScope = {
+    ref: layoutRoot.ref,
+    ...layoutRoot.attrs,
     className: 'app stagecraft-editor',
     'data-theme': tw.theme,
     'data-density': tw.density,
@@ -266,16 +271,19 @@ export default function App() {
   if (presenting) {
     return (
       <EditorScopeProvider host={shellHost}>
+        <LayoutSizeProvider layout={layoutRoot.layout}>
         <div {...editorScope}>
           <PresenterView deck={deck} onExit={() => setPresenting(false)} />
           <div ref={setShellHost} data-stagecraft-portal-host="" />
         </div>
+        </LayoutSizeProvider>
       </EditorScopeProvider>
     );
   }
 
   return (
     <EditorScopeProvider host={shellHost}>
+    <LayoutSizeProvider layout={layoutRoot.layout}>
     <div {...editorScope} data-screen-label={`${String(viewIdx(view)).padStart(2, '0')} ${viewName(view)}`}>
       <TopBar
         view={view}
@@ -353,6 +361,7 @@ export default function App() {
       <Toaster toasts={toasts} onDismiss={dismiss}/>
       <div ref={setShellHost} data-stagecraft-portal-host="" />
     </div>
+    </LayoutSizeProvider>
     </EditorScopeProvider>
   );
 }

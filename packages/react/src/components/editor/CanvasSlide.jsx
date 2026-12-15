@@ -3,6 +3,7 @@ import { ScaledSlide } from '../ui/Primitives.jsx';
 import { canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
+import { observeResize } from '../../ui/observeResize.js';
 
 const HANDLE_CURSOR = {
   nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
@@ -104,9 +105,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
       setScale(el.getBoundingClientRect().width / 1920);
     }
     update();
-    const ro = new ResizeObserver(update);
-    if (frameRef.current) ro.observe(frameRef.current);
-    return () => ro.disconnect();
+    return observeResize(frameRef.current, update);
   }, []);
 
   // Live drag preview: a map id→element while dragging (commits once on pointer-up).
