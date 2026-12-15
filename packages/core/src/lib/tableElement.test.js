@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
   addTableColumn, addTableRow, createTableData, deleteTableColumn, deleteTableRow,
-  isTableData, setTableCell, tableMetrics, tableMinSize, tableRowCount,
+  isTableData, mergeElementPatch, setTableCell, tableMetrics, tableMinSize, tableRowCount,
 } from './tableElement.js';
 import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup } from './elements.js';
 
@@ -181,5 +181,47 @@ describe('tableMetrics', () => {
     expect(tableMetrics(sized(1280, 72)).padX).toBe(6);
     expect(tableMetrics(sized(1280, 24, 3)).padX).toBe(4);
     expect(tableMetrics(sized(96, 192)).padX).toBe(6);
+  });
+});
+
+describe('mergeElementPatch', () => {
+  const t = () => ({ ...table(3, 2), columns: ['A', 'B'], rows: [['1', '2'], ['3', '4']] });
+  const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#000000' };
+
+  it('merges any patch into an element that is not a table', () => {
+    expect(mergeElementPatch(rect, { rot: 30, w: 4 })).toEqual({ ...rect, rot: 30, w: 4 });
+  });
+
+  it('moves and resizes a table', () => {
+    expect(mergeElementPatch(t(), { x: 10, y: 20, w: 600, h: 300 })).toMatchObject({ x: 10, y: 20, w: 600, h: 300 });
+  });
+
+  it('holds a typed size at a track per column and row, and the box on the slide', () => {
+    expect(mergeElementPatch(t(), { w: 1, h: 1 })).toMatchObject({ w: 48, h: 72 });
+    expect(mergeElementPatch(t(), { x: 5000, y: -40 })).toMatchObject({ x: SLIDE_W - 1280, y: 0 });
+  });
+
+  it('takes new cells that are a whole table', () => {
+    expect(mergeElementPatch(t(), { columns: ['X', 'Y'], rows: [] })).toMatchObject({ columns: ['X', 'Y'], rows: [] });
+  });
+
+  it.each([
+    ['a ragged row', { rows: [['1']] }],
+    ['a number in a cell', { columns: ['A', 2] }],
+    ['a size that is not a number', { w: '600' }],
+    ['a position that is not finite', { x: NaN }],
+    ['another type', { type: 'rect' }],
+  ])('returns the same table for a patch with %s', (_, patch) => {
+    const before = t();
+    expect(mergeElementPatch(before, patch)).toBe(before);
+  });
+
+  it('never stores what a table cannot carry', () => {
+    const merged = mergeElementPatch(t(), { x: 8, rot: 30, flipH: true, opacity: 40, fill: '#ff0000', shadow: { color: '#000000', blur: 4, x: 0, y: 2 }, stroke: '#000000' });
+    expect(merged).toEqual({ ...t(), x: 8 });
+  });
+
+  it('keeps a group tag', () => {
+    expect(mergeElementPatch(t(), { groupId: 'g1' }).groupId).toBe('g1');
   });
 });
