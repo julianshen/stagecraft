@@ -230,6 +230,33 @@ describe('a selected table', () => {
       expect(view.container.querySelectorAll('.sel-handle')).toHaveLength(0);
     });
 
+    it('keeps the field through a click on an inspector tab, then lets the next click through', () => {
+      const view = start();
+      cell(1, 1).focus();
+      compose(cell(1, 1), 'に');
+      const design = screen.getByRole('tab', { name: 'Design' });
+      fireEvent.pointerDown(design);
+      fireEvent.pointerUp(design);
+      fireEvent.click(design);
+      expect(screen.getByRole('tab', { name: 'Properties' }).getAttribute('aria-selected')).toBe('true');
+      expect(table(view).columns[0]).toBe('');
+      finish(cell(1, 1), '日本');
+      expect(table(view).columns[0]).toBe('日本');
+      fireEvent.pointerDown(design);
+      fireEvent.pointerUp(design);
+      fireEvent.click(design);
+      expect(design.getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('does not hold back a click that no press preceded', () => {
+      start();
+      compose(cell(1, 1), 'に');
+      fireEvent.pointerDown(document.body);
+      fireEvent.pointerDown(cell(1, 2));
+      fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+      expect(screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected')).toBe('true');
+    });
+
     it('leaves Escape to the input method', () => {
       const view = start();
       compose(cell(1, 1), 'に');
@@ -374,5 +401,38 @@ describe('a selected table', () => {
     fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
     fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
     expect(cell(1, 1)).toBeTruthy();
+  });
+});
+
+describe('a gesture and a change of slide', () => {
+  const stored = (x, header) => ({ id: 't1', type: 'table', x, y: 104, w: 1280, h: 64, columns: [header], rows: [] });
+  const twoSlides = () => deckOf([textSlide('a', [stored(320, 'A')]), textSlide('b', [stored(560, 'B')])]);
+  const at = (view, id) => view.deck().slides.find((slide) => slide.id === id).elements[0];
+  const pointer = (node, type, clientX) => fireEvent(node, new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY: 10, button: 0 }));
+
+  it('never writes the slide it was not started on, even when both hold an element with the same id', () => {
+    const view = open(twoSlides());
+    pointer(view.container.querySelector('.el-hit'), 'pointerdown', 10);
+    pointer(window, 'pointermove', 42);
+    fireEvent.keyDown(document.body, { key: 'PageDown' });
+    expect(view.container.querySelector('button.thumb.active').dataset.sid).toBe('b');
+    pointer(window, 'pointerup', 42);
+    expect(at(view, 'b')).toEqual(stored(560, 'B'));
+    expect(at(view, 'a')).toEqual(stored(320, 'A'));
+    expect(view.canUndo()).toBe(false);
+  });
+
+  it('leaves the next slide ready for a gesture of its own', () => {
+    const view = open(twoSlides());
+    pointer(view.container.querySelector('.el-hit'), 'pointerdown', 10);
+    pointer(window, 'pointermove', 42);
+    fireEvent.keyDown(document.body, { key: 'PageDown' });
+    pointer(window, 'pointerup', 42);
+    pointer(view.container.querySelector('.el-hit'), 'pointerdown', 10);
+    pointer(window, 'pointermove', 42);
+    pointer(window, 'pointerup', 42);
+    expect(at(view, 'b').x).toBeGreaterThan(560);
+    expect(at(view, 'b').columns).toEqual(['B']);
+    expect(at(view, 'a')).toEqual(stored(320, 'A'));
   });
 });
