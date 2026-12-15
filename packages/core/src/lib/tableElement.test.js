@@ -71,7 +71,7 @@ describe('isTableData', () => {
 describe('a table element', () => {
   it('is centred, 1280 wide and 64 per row high, with empty cells and no fill', () => {
     expect(table(3, 4)).toEqual({
-      id: 't1', type: 'table', x: 320, y: 444, w: 1280, h: 192,
+      id: 't1', type: 'table', x: 320, y: 448, w: 1280, h: 192,
       columns: ['', '', '', ''], rows: [['', '', '', ''], ['', '', '', '']],
     });
   });
@@ -93,11 +93,11 @@ describe('a table element', () => {
   });
 
   it('stops resizing at its minimum from either side, keeping the opposite edge', () => {
-    const t = table(3, 4); // x 320..1600, y 444..636
+    const t = table(3, 4); // x 320..1600, y 448..640 (the centre, snapped to the 8 px grid)
     expect(resizeElement(t, 'e', -5000, 0, { grid: 1 })).toMatchObject({ x: 320, w: 96 });
     expect(resizeElement(t, 'w', 5000, 0, { grid: 1 })).toMatchObject({ x: 1504, w: 96 });
-    expect(resizeElement(t, 's', 0, -5000, { grid: 1 })).toMatchObject({ y: 444, h: 72 });
-    expect(resizeElement(t, 'n', 0, 5000, { grid: 1 })).toMatchObject({ y: 564, h: 72 });
+    expect(resizeElement(t, 's', 0, -5000, { grid: 1 })).toMatchObject({ y: 448, h: 72 });
+    expect(resizeElement(t, 'n', 0, 5000, { grid: 1 })).toMatchObject({ y: 568, h: 72 });
   });
 
   it('holds a group resize at the table minimum', () => {

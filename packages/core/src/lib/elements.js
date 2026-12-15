@@ -2,6 +2,9 @@
 // All coordinates are in the slide's 1920×1080 authoring space.
 import { shapeDef } from './shapes.js';
 import { toHex, isHexColor } from './color.js';
+import {
+  TABLE_DEFAULT_ROW_H, TABLE_DEFAULT_W, createTableData, isTableData, tableMinSize, tableRowCount,
+} from './tableData.js';
 
 export const SLIDE_W = 1920;
 export const SLIDE_H = 1080;
@@ -89,7 +92,11 @@ export const isRenderableGradient = (g) => !!g && isHexColor(g.from) && isHexCol
 // A line's thickness (its height) floors at MIN_LINE_THICKNESS — deliberately
 // lower than the caller's `min` (a rule may be a hairline). Non-lines use `min`.
 const isLine = (el) => !!shapeDef(el.type)?.line;
-const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : min);
+// A table keeps a minimum track per column and per row; a stored table whose data is malformed has no tracks
+// to count, so it falls back to the common minimum.
+const tableMin = (el) => (el.type === 'table' && isTableData(el) ? tableMinSize(el) : null);
+const widthMin = (el, min) => Math.max(min, tableMin(el)?.w ?? 0);
+const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : Math.max(min, tableMin(el)?.h ?? 0));
 
 // Element centre (slide coords).
 const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
@@ -113,6 +120,7 @@ const DEFAULTS = {
   image: { w: 480, h: 360 }, // a 4:3 box; carries `src` (a data URL), not a fill
   line: { w: 320, h: 8 }, // a thin rule by default; its height is an adjustable stroke thickness
   path: { w: 320, h: 200, stroke: INK, strokeWidth: 2 }, // a freehand pen stroke; carries `points` (0..1, relative to the box), stroked not filled
+  table: { w: TABLE_DEFAULT_W }, // carries `columns` + `rows`; its height follows its row count
 };
 
 // Build a new element of `type`, centered by default, with snapped position.
@@ -123,8 +131,9 @@ const DEFAULTS = {
 // opts verbatim; it is read here, never stamped onto the element.
 export function createElement(type, opts = {}) {
   const d = DEFAULTS[type] || DEFAULTS.rect;
+  const table = type === 'table' ? createTableData(opts.rowCount, opts.columnCount) : null;
   const w = opts.w ?? d.w;
-  const h = opts.h ?? d.h;
+  const h = opts.h ?? (table ? Math.min(SLIDE_H, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
   const el = {
     id: opts.id ?? `el-${type}`,
     type,
@@ -133,7 +142,9 @@ export function createElement(type, opts = {}) {
     w,
     h,
   };
-  if (type === 'image') {
+  if (table) {
+    Object.assign(el, table); // cells are drawn in the slide's own colours: no `fill`
+  } else if (type === 'image') {
     el.src = opts.src ?? ''; // an image carries a `src` (data URL) instead of a colour fill
   } else if (type === 'path') {
     // A freehand stroke: 0..1 points relative to the box (see pathFromStroke),
@@ -513,7 +524,7 @@ export function resizeGroup(elements, ids, handle, dx, dy, { min = MIN_SIZE } = 
   // Floor each axis at the largest min/size ratio among the children, so every
   // child stays >= its own min — heightMin keeps a thin line at MIN_LINE_THICKNESS
   // rather than forcing the group up to MIN_SIZE. Zero-size children are skipped.
-  const floorX = group.reduce((m, e) => (e.w > 0 ? Math.max(m, min / e.w) : m), 0);
+  const floorX = group.reduce((m, e) => (e.w > 0 ? Math.max(m, widthMin(e, min) / e.w) : m), 0);
   const floorY = group.reduce((m, e) => (e.h > 0 ? Math.max(m, heightMin(e, min) / e.h) : m), 0);
   let sx = 1, sy = 1, ax = b.x1, ay = b.y1;
   if (bw > 0 && edge.r) { sx = Math.max(floorX, (bw + dx) / bw); }              // drag right → left edge anchored
@@ -617,7 +628,7 @@ function resizeRotated(el, edge, dx, dy, grid, min) {
   // Snap only the resized dimension; the other stays exact (it may be off-grid
   // from a Properties-panel edit). Min-size always applies (height uses the
   // line floor so a rotated rule can still be thinned).
-  if (signX) w = Math.max(min, snap(w, grid));
+  if (signX) w = Math.max(widthMin(el, min), snap(w, grid));
   if (signY) h = Math.max(heightMin(el, min), snap(h, grid));
   // Hold the anchored local edge's screen point fixed across the size change.
   const [ax0, ay0] = rotateVec((signX * el.w) / 2, (signY * el.h) / 2, t);
@@ -635,6 +646,7 @@ export function resizeElement(el, handle, dx, dy, { grid = GRID, min = MIN_SIZE,
   if (el.rot) return resizeRotated(el, edge, dx, dy, grid, min);
   // A line's height is its stroke thickness — it floors lower than other elements
   // so a rule can be thinned to a hairline. Width still uses the normal min.
+  const wMin = widthMin(el, min);
   const hMin = heightMin(el, min);
   const right = el.x + el.w, bottom = el.y + el.h;
   let { x, y, w, h } = el;
@@ -644,8 +656,8 @@ export function resizeElement(el, handle, dx, dy, { grid = GRID, min = MIN_SIZE,
   // derive the size from the anchored opposite edge — so the opposite edge never
   // drifts, even when dragged past the slide boundary. For an end-edge, clamp the
   // size into [min, bounds - start]. Height uses hMin (the line floor).
-  if (edge.l) { x = clamp(snap(el.x + dx, grid), 0, right - min); w = right - x; }
-  else if (edge.r) { w = clamp(snap(el.w + dx, grid), min, bounds.w - el.x); }
+  if (edge.l) { x = clamp(snap(el.x + dx, grid), 0, right - wMin); w = right - x; }
+  else if (edge.r) { w = clamp(snap(el.w + dx, grid), wMin, bounds.w - el.x); }
   if (edge.t) { y = clamp(snap(el.y + dy, grid), 0, bottom - hMin); h = bottom - y; }
   else if (edge.b) { h = clamp(snap(el.h + dy, grid), hMin, bounds.h - el.y); }
 
@@ -658,7 +670,7 @@ export function clampElement(el, { bounds = { w: SLIDE_W, h: SLIDE_H }, min = MI
   // A line's height is its stroke thickness — a real dimension (model == visual
   // == export), just floored lower than other elements so a rule can be a
   // hairline. Width always honors the normal min/bounds.
-  const w = clamp(el.w, min, bounds.w);
+  const w = clamp(el.w, widthMin(el, min), bounds.w);
   const h = clamp(el.h, heightMin(el, min), bounds.h);
   const out = {
     ...el,
