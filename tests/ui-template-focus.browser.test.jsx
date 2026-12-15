@@ -5,9 +5,12 @@ import userEvent from '@testing-library/user-event';
 
 import App from '../apps/playground/src/App.jsx';
 import { injectChromeSheets } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
 beforeAll(() => injectChromeSheets(slidesCss));
+// These assert the desktop layout, so the editor gets a desktop's room.
+useDesktopPage();
 
 afterEach(() => {
   cleanup();

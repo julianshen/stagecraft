@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Editor from './components/editor/Editor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { useDeckHistory } from './hooks/useDeckHistory.js';
 import { accentTokens } from './lib/accentTokens.js';
 import { normalizeDensity } from './lib/density.js';
 import { EditorScopeProvider } from './ui/scope.jsx';
+import { LayoutSizeProvider, useLayoutSizeRoot } from './ui/layoutSize.jsx';
 
 /**
  * Styled, self-contained Stagecraft slide editor wrapper.
@@ -34,6 +35,12 @@ export function StagecraftEditor({
   style,
 }) {
   const rootRef = useRef(null);
+  const layoutRoot = useLayoutSizeRoot();
+  const observeRoot = layoutRoot.ref;
+  const setRoot = useCallback((node) => {
+    rootRef.current = node;
+    observeRoot(node);
+  }, [observeRoot]);
   // A callback ref: portalled UI renders into a host inside *this* root, so it inherits the theme, density
   // and accent instead of copying them (and never points at a node that has been swapped out).
   const [scopeHost, setScopeHost] = useState(null);
@@ -47,8 +54,9 @@ export function StagecraftEditor({
 
   return (
     <EditorScopeProvider host={scopeHost}>
+    <LayoutSizeProvider layout={layoutRoot.layout}>
     <div
-      ref={rootRef}
+      ref={setRoot}
       tabIndex={-1}
       onPointerDownCapture={() => {
         const root = rootRef.current;
@@ -57,6 +65,7 @@ export function StagecraftEditor({
       className={['stagecraft-editor', className].filter(Boolean).join(' ')}
       data-theme={theme}
       data-density={normalizeDensity(density)}
+      {...layoutRoot.attrs}
       style={{
         ...accentTokens(accent, theme),
         ...style,
@@ -82,6 +91,7 @@ export function StagecraftEditor({
       />
       <div ref={setScopeHost} data-stagecraft-portal-host="" />
     </div>
+    </LayoutSizeProvider>
     </EditorScopeProvider>
   );
 }

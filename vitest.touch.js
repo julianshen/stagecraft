@@ -1,27 +1,94 @@
 // Real touch input for browser tests. A touch pointer is captured by the element it pressed, and `touch-action`
 // decides whether the browser takes the gesture over; synthetic PointerEvents do neither, so a test of a finger
 // drag has to go through Chromium's input pipeline. Points are client coordinates in the tester frame.
-// `end: 'cancel'` finishes the gesture the way the browser does when it claims it, with a touchcancel.
-// Touch emulation is left off: it is page state, and on Linux CI later files on the page lost hover styles.
-export async function touchGesture({ page, context, frame }, points, { end = 'lift' } = {}) {
-  if (!Array.isArray(points) || points.length === 0) throw new TypeError('touchGesture needs at least one point');
+//
+// A gesture is either a list of points (one finger pressed on the first, dragged through the rest and lifted;
+// `end: 'cancel'` finishes it the way the browser does when it claims the gesture, with a touchcancel), or a list
+// of steps for several fingers, each named by the test:
+//   { down: 'a', x, y }   { move: 'a', x, y }   { up: 'a' }   { hold: ms }   { cancel: true }
+// Fingers still down after the last step are lifted. Touch emulation is left off: it is page state, and on
+// Linux CI later files on the page lost hover styles.
+
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+const isPoint = (step) => step != null && !('down' in step || 'move' in step || 'up' in step || 'hold' in step || 'cancel' in step) && isNumber(step.x) && isNumber(step.y);
+
+function stepsFor(gesture, end) {
+  if (!gesture.some(isPoint)) return gesture;
+  if (!gesture.every(isPoint)) throw new TypeError('touchGesture takes points or steps, not both');
+  const [first, ...rest] = gesture;
+  return [{ down: 0, ...first }, ...rest.map((point) => ({ move: 0, ...point })), end === 'cancel' ? { cancel: true } : { up: 0 }];
+}
+
+// The input events a gesture comes to, in tester-frame coordinates: `{ type, touchPoints }` or `{ hold: ms }`.
+// Chromium wants every finger that is down with a touchStart or touchMove, and works out which one changed. A
+// touchEnd names the fingers that lift and leaves the others down (a touchMove without a finger does not lift
+// it); a touchEnd or touchCancel with no points ends them all.
+export function touchEvents(gesture, { end = 'lift' } = {}) {
+  if (!Array.isArray(gesture) || gesture.length === 0) throw new TypeError('touchGesture needs at least one point or step');
+  const down = new Map();
+  const events = [];
+  let nextId = 0;
+  const emit = (type, points = [...down.values()]) => events.push({ type, touchPoints: points.map((point) => ({ ...point })) });
+  const place = (step) => {
+    if (!isNumber(step.x) || !isNumber(step.y)) throw new TypeError('a touch step needs a finite x and y');
+    return { x: step.x, y: step.y };
+  };
+  const live = (name) => {
+    if (!down.has(name)) throw new TypeError(`touch contact ${String(name)} is not down`);
+    return down.get(name);
+  };
+  for (const step of stepsFor(gesture, end)) {
+    if (step != null && 'down' in step) {
+      if (down.has(step.down)) throw new TypeError(`touch contact ${String(step.down)} is already down`);
+      down.set(step.down, { id: nextId++, ...place(step) });
+      emit('touchStart');
+    } else if (step != null && 'move' in step) {
+      Object.assign(live(step.move), place(step));
+      emit('touchMove');
+    } else if (step != null && 'up' in step) {
+      const lifted = live(step.up);
+      down.delete(step.up);
+      emit('touchEnd', down.size ? [lifted] : []);
+    } else if (step != null && 'hold' in step) {
+      if (!isNumber(step.hold) || step.hold < 0) throw new TypeError('a hold needs a time in milliseconds');
+      events.push({ hold: step.hold });
+    } else if (step != null && step.cancel === true) {
+      if (!down.size) throw new TypeError('there is no touch to cancel');
+      down.clear();
+      emit('touchCancel', []);
+    } else {
+      throw new TypeError('unknown touch step');
+    }
+  }
+  if (down.size) {
+    down.clear();
+    emit('touchEnd', []);
+  }
+  return events;
+}
+
+export async function touchGesture({ page, context, frame }, gesture, options) {
+  const events = touchEvents(gesture, options);
   const tester = await frame();
   const box = await (await tester.frameElement()).boundingBox();
   const width = await tester.evaluate(() => window.innerWidth);
   const scale = box.width / width;
-  const toPage = ({ x, y }) => ({ x: box.x + x * scale, y: box.y + y * scale });
+  const toPage = ({ id, x, y }) => ({ id, x: box.x + x * scale, y: box.y + y * scale });
   const cdp = await context.newCDPSession(page);
   let down = false;
   try {
-    const [first, ...rest] = points.map(toPage);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
-    down = true;
-    for (const point of rest) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
-    await cdp.send('Input.dispatchTouchEvent', { type: end === 'cancel' ? 'touchCancel' : 'touchEnd', touchPoints: [] });
-    down = false;
+    for (const event of events) {
+      if ('hold' in event) {
+        await new Promise((resolve) => { setTimeout(resolve, event.hold); });
+      } else {
+        down = true;
+        await cdp.send('Input.dispatchTouchEvent', { type: event.type, touchPoints: event.touchPoints.map(toPage) });
+        down = event.touchPoints.length > 0;
+      }
+    }
   } finally {
     try {
-      // A gesture that failed part-way must not leave a finger down for the next test.
+      // A gesture that failed part-way must not leave a finger down for the next test; one cancel lifts them all.
       if (down) await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     } finally {
       await cdp.detach();

@@ -44,10 +44,12 @@ describe('touchGesture', () => {
       { up: 'a' }, { move: 'b', x: 200, y: 100 },
     ]);
     const [first, second] = of('pointerdown');
-    const order = seen.filter((event) => event.type !== 'pointerdown').map((event) => `${event.type}:${event.id}`);
-    expect(order.indexOf(`pointerup:${first.id}`)).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf(`pointerup:${first.id}`)).toBeLessThan(order.indexOf(`pointermove:${second.id}`));
-    expect(order.indexOf(`pointermove:${second.id}`)).toBeLessThan(order.indexOf(`pointerup:${second.id}`));
+    const index = (match) => seen.findIndex((event) => Object.entries(match).every(([key, value]) => event[key] === value));
+    const lifted = index({ type: 'pointerup', id: first.id });
+    expect(lifted).toBeGreaterThan(0);
+    expect(index({ type: 'pointermove', id: second.id, x: 200, y: 100 })).toBeGreaterThan(lifted);
+    expect(index({ type: 'pointerup', id: second.id })).toBe(seen.length - 1);
+    expect(of('pointercancel')).toHaveLength(0);
     expect(of('pointermove').at(-1)).toMatchObject({ id: second.id, x: 200, y: 100 });
   });
 

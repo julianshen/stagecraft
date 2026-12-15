@@ -3,12 +3,15 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 
 import { injectChromeSheets } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import ExportModal from '../apps/playground/src/components/modals/ExportModal.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
+// These assert the desktop layout, so the editor gets a desktop's room.
+useDesktopPage();
 afterEach(cleanup);
 
 const mount = () => {

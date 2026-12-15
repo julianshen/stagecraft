@@ -12,12 +12,15 @@ import React, { useState } from 'react';
 import { Menu } from '../packages/react/src/components/ui/Primitives.jsx';
 
 import { injectChromeSheets } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 // The editor's own stylesheets, in the shipped order — the geometry under test is theirs.
 beforeAll(() => injectChromeSheets(slidesCss));
+// These assert the desktop layout, so the editor gets a desktop's room.
+useDesktopPage();
 
 afterEach(cleanup);
 

@@ -105,7 +105,7 @@ describe('on a desktop-sized page', () => {
 });
 
 describe('the playground shell on the phone-sized harness page', () => {
-  it('reads compact, and still does on the root it renders after presenting', async () => {
+  it('reads compact, while presenting and after it', async () => {
     const user = userEvent.setup();
     localStorage.setItem('stagecraft.view', 'editor');
     vi.stubGlobal('fetch', vi.fn(async (url) => {
@@ -118,10 +118,10 @@ describe('the playground shell on the phone-sized harness page', () => {
     const shell = () => container.querySelector('.app.stagecraft-editor');
     expect(window.innerWidth).toBeLessThan(640);
     await waitFor(() => expect(sizeOf(shell())).toBe('compact'));
-    const editing = shell();
+    await waitFor(() => expect(shell().querySelector('.canvas-area')).not.toBeNull());
 
     await user.click(await screen.findByRole('button', { name: /^Present/ }));
-    await waitFor(() => expect(shell()).not.toBe(editing));
+    await waitFor(() => expect(shell().querySelector('.canvas-area')).toBeNull());
     expect(sizeOf(shell())).toBe('compact');
 
     await user.keyboard('{Escape}');

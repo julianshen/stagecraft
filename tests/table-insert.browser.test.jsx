@@ -1,22 +1,21 @@
 // TABLE-EL acceptance, in a real browser: picking a size in the toolbar's table grid puts a table on the slide
 // being edited, with a mouse, the keyboard and a finger, and the table is then edited and resized there.
 import React, { useImperativeHandle } from 'react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { commands, page } from 'vitest/browser';
+import { commands } from 'vitest/browser';
 
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 // A desktop-sized page: the whole toolbar is on screen, as it is for a user.
-const harness = { width: window.innerWidth, height: window.innerHeight };
-beforeAll(async () => { await page.viewport(1440, 900); });
-afterAll(async () => { await page.viewport(harness.width, harness.height); });
+useDesktopPage();
 beforeEach(parkPointer);
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 

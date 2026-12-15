@@ -35,7 +35,7 @@ describe('touchEvents', () => {
   it('lifts one contact and leaves the other down, then lifts the rest at the end', () => {
     const events = touchEvents([{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 9, y: 9 }, { up: 'a' }, { move: 'b', x: 8, y: 8 }]);
     expect(events.slice(2)).toEqual([
-      { type: 'touchMove', touchPoints: [{ id: 1, x: 9, y: 9 }] },
+      { type: 'touchEnd', touchPoints: [{ id: 0, x: 1, y: 1 }] },
       { type: 'touchMove', touchPoints: [{ id: 1, x: 8, y: 8 }] },
       { type: 'touchEnd', touchPoints: [] },
     ]);
@@ -121,6 +121,18 @@ describe('touchGesture', () => {
     await expect(touchGesture(ctx, [{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 2, y: 2 }, { up: 'a' }])).rejects.toThrow('input refused');
     expect(sent.at(-1)).toEqual({ type: 'touchCancel', touchPoints: [] });
     expect(cdp.detach).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the finger left down when the gesture fails after a partial lift', async () => {
+    const { ctx, sent } = harness({ failOn: 4 });
+    await expect(touchGesture(ctx, [{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 2, y: 2 }, { up: 'a' }, { move: 'b', x: 3, y: 3 }])).rejects.toThrow('input refused');
+    expect(sent.at(-1)).toEqual({ type: 'touchCancel', touchPoints: [] });
+  });
+
+  it('cancels when the last lift itself fails', async () => {
+    const { ctx, sent } = harness({ failOn: 2 });
+    await expect(touchGesture(ctx, [at(1, 1)])).rejects.toThrow('input refused');
+    expect(sent.filter((event) => event.type === 'touchCancel')).toHaveLength(1);
   });
 
   it('sends no cancel after a gesture that ended on its own', async () => {

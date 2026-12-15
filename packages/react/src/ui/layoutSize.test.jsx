@@ -59,14 +59,15 @@ describe('layoutSizeFor', () => {
   });
 });
 
+// Counted in the consumer: what a resize inside a class must not do is render the editor under the shell.
 let renders = 0;
 function Probe({ name = 'probe' }) {
   const layout = useLayoutSize();
+  renders += 1;
   return <output data-testid={name}>{`${layout.size}${layout.short ? ' short' : ''}`}</output>;
 }
 function Shell({ name, children }) {
   const root = useLayoutSizeRoot();
-  renders += 1;
   return (
     <LayoutSizeProvider layout={root.layout}>
       <div ref={root.ref} data-testid={name} {...root.attrs}>{children}</div>
@@ -94,7 +95,7 @@ describe('useLayoutSizeRoot', () => {
     expect(seen).toEqual(['wide', 'compact']);
   });
 
-  it('follows its box across the thresholds and renders again only when the class changes', () => {
+  it('follows its box across the thresholds and renders what is inside only when the class changes', () => {
     stubBoxes();
     stubObserver();
     render(<Shell name="shell"><Probe /></Shell>);
