@@ -67,7 +67,9 @@ describe('a table element on a slide', () => {
     const long = 'Supercalifragilisticexpialidocious'.repeat(8);
     show(table({ columns: [long, 'b', 'c', 'd'] }));
     const header = screen.getAllByRole('columnheader')[0];
-    expect(header.style).toMatchObject({ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' });
+    expect(header.style.overflow).toBe('hidden');
+    const { overflow, whiteSpace, textOverflow, minWidth } = header.firstElementChild.style;
+    expect({ overflow, whiteSpace, textOverflow, minWidth }).toEqual({ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', minWidth: '0' });
     expect(header.textContent).toBe(long);
   });
 
