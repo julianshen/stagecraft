@@ -3,8 +3,6 @@
 import { clampElement } from './elements.js';
 import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
 
-export * from './tableData.js';
-
 const replaceAt = (array, index, value) => array.map((item, i) => (i === index ? value : item));
 const removeAt = (array, index) => array.filter((_, i) => i !== index);
 const has = (array, index) => Number.isInteger(index) && index >= 0 && index < array.length;

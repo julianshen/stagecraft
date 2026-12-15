@@ -32,7 +32,6 @@ export default function TableElement({ el }) {
               display: 'flex', alignItems: 'center', minWidth: 0, minHeight: 0, boxSizing: 'border-box',
               padding: `0 ${padX}px`, overflow: 'hidden',
               background: row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
-              color: TABLE_STYLE.ink,
               fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
               borderRight: column < lastColumn ? RULE : undefined,
               borderBottom: row < lastRow ? RULE : undefined,

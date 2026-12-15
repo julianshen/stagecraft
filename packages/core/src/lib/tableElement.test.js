@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
-  addTableColumn, addTableRow, createTableData, deleteTableColumn, deleteTableRow,
-  isTableData, mergeElementPatch, setTableCell, tableMetrics, tableMinSize, tableRowCount,
+  createTableData, isTableData, tableMetrics, tableMinSize, tableRowCount,
+} from './tableData.js';
+import {
+  addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell,
 } from './tableElement.js';
 import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup } from './elements.js';
 

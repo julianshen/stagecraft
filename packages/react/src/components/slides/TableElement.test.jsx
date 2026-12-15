@@ -45,7 +45,7 @@ describe('a table element on a slide', () => {
     expect(header.style.background).toBe(rgb(TABLE_STYLE.headerFill));
     expect(header.style.fontWeight).toBe('600');
     expect(cell.style.background).toBe(rgb(TABLE_STYLE.bodyFill));
-    expect(cell.style.color).toBe(rgb(TABLE_STYLE.ink));
+    expect(screen.getByRole('table').style.color).toBe(rgb(TABLE_STYLE.ink));
     expect(screen.getByRole('table').style.border).toBe(`1px solid ${rgb(TABLE_STYLE.rule)}`);
   });
 

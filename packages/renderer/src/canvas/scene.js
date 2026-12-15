@@ -79,11 +79,12 @@ const textNode = (el) => ({
 
 // A table's lines of text (header first) and the size of its tracks and text; no lines when its stored data is
 // malformed, which the painter shows as a placeholder.
-const tableNode = (el) => (isTableData(el)
-  ? { kind: 'table', lines: [el.columns, ...el.rows].map((line) => [...line]), ...tableMetrics(el) }
-  : { kind: 'table', lines: null });
-// A table is never turned, flipped, faded or shadowed: the exported PowerPoint table has none of those.
+// A table is never turned, flipped, faded or shadowed (the exported PowerPoint table has none of those), so
+// its node overrides whatever a stored one carries.
 const UPRIGHT = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
+const tableNode = (el) => (isTableData(el)
+  ? { ...UPRIGHT, kind: 'table', lines: [el.columns, ...el.rows].map((line) => [...line]), ...tableMetrics(el) }
+  : { ...UPRIGHT, kind: 'table', lines: null });
 
 function contentOf(el) {
   if (el.type === 'text') return textNode(el);
@@ -101,7 +102,7 @@ export function elementNode(el) {
   if (!content) return null;
   return {
     id: el.id, x: el.x, y: el.y, w: el.w, h: el.h,
-    ...(content.kind === 'table' ? UPRIGHT : { ...orientation(el), opacity: opacityOf(el), shadow: shadowOf(el) }),
+    ...orientation(el), opacity: opacityOf(el), shadow: shadowOf(el),
     ...content,
   };
 }

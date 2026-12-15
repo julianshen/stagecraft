@@ -154,9 +154,20 @@ const RULE = 1;
 
 // A table: the header band and the body, a rule round the outside and between tracks, and one line of text
 // per cell, cut to the cell's width. Equal tracks, as the DOM surface and the export lay it out.
-function paintTable(ctx, node) {
+function paintTable(ctx, node, env) {
   const { w, h, lines, rowH, colW, fontSize, padX } = node;
   if (!lines) { paintPlaceholder(ctx, node, TABLE_PLACEHOLDER); return; }
+  const fonts = [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyWeight].map((weight) => `${weight} ${fontSize}px ${FONT_SANS}`);
+  // Each cell's text is cut to its width once per node, and again only when fonts arrive (as paintText lays out).
+  const p = prepared(env, node, () => ({ fitted: null, epoch: -1 }));
+  if (p.epoch !== env.fontEpoch) {
+    const measure = (text) => ctx.measureText(text).width;
+    p.fitted = lines.map((line, row) => {
+      ctx.font = fonts[Math.min(row, 1)];
+      return line.map((cell) => fitText(cell, colW - 2 * padX, measure));
+    });
+    p.epoch = env.fontEpoch;
+  }
   ctx.fillStyle = TABLE_STYLE.headerFill;
   ctx.fillRect(0, 0, w, rowH);
   ctx.fillStyle = TABLE_STYLE.bodyFill;
@@ -173,11 +184,9 @@ function paintTable(ctx, node) {
   ctx.fillStyle = TABLE_STYLE.ink;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  const measure = (text) => ctx.measureText(text).width;
-  lines.forEach((line, row) => {
-    ctx.font = `${row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight} ${fontSize}px ${FONT_SANS}`;
-    line.forEach((cell, column) => {
-      const text = fitText(cell, colW - 2 * padX, measure);
+  p.fitted.forEach((line, row) => {
+    ctx.font = fonts[Math.min(row, 1)];
+    line.forEach((text, column) => {
       if (text) ctx.fillText(text, column * colW + padX, (row + 0.5) * rowH);
     });
   });

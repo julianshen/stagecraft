@@ -90,6 +90,19 @@ describe('painting a table', () => {
     expect(first[2]).toBe(`${'x'.repeat(17)}…`);
   });
 
+  it('measures a table once, and again when a font arrives', () => {
+    const ctx = context(), env = createPaintEnv(), node = elementNode(table({ columns: ['x'.repeat(40), 'B'] }));
+    paintNode(ctx, node, env);
+    const once = ctx.measureText.mock.calls.length;
+    expect(once).toBeGreaterThan(0);
+    paintNode(ctx, node, env);
+    expect(ctx.measureText.mock.calls.length).toBe(once);
+    env.fontEpoch += 1;
+    paintNode(ctx, node, env);
+    expect(ctx.measureText.mock.calls.length).toBe(2 * once);
+    expect(ctx.calls.filter(([name]) => name === 'fillText')).toHaveLength(18);
+  });
+
   it('skips empty cells', () => {
     const ctx = paint(table({ columns: ['', ''], rows: [] }));
     expect(ctx.fillText).not.toHaveBeenCalled();
