@@ -38,8 +38,11 @@ export default function TableElementEditor({ table, onChange }) {
   pressOutside.current = (event) => {
     if (!draft || root.current?.contains(event.target)) return;
     commitDraft();
-    // Ending the focus ends the composition, which then commits its final text.
-    if (composing && root.current?.contains(document.activeElement)) document.activeElement.blur();
+    if (!composing) return;
+    // The text is not final yet. This press only ends the composition: it goes no further, so the selection
+    // stays and the field is still here when the final text arrives. Ending the focus ends the composition.
+    event.stopPropagation();
+    if (root.current?.contains(document.activeElement)) document.activeElement.blur();
   };
   useEffect(() => {
     const onPress = (event) => pressOutside.current(event);

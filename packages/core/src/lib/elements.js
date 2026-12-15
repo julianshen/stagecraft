@@ -412,6 +412,11 @@ export function elementsInMarquee(els, x1, y1, x2, y2) {
     .map((e) => e.id);
 }
 
+// An element's box and turn, and nothing else of it: what a move, a resize or a rotation changes. A gesture
+// holds the element as it was when the press began, so it sends this, never the element's content.
+const GEOMETRY_KEYS = Object.freeze(['x', 'y', 'w', 'h', 'rot']);
+export const geometryOf = (el) => Object.fromEntries(GEOMETRY_KEYS.filter((key) => el[key] !== undefined).map((key) => [key, el[key]]));
+
 // What an element type can carry beyond its box. A table can be neither turned nor given opacity or a shadow:
 // the exported PowerPoint table has none of them. The canvas handles, the Properties panel and the rotate
 // helpers below all ask here.

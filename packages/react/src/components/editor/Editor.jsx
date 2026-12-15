@@ -3,7 +3,7 @@ import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
 import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch } from '@stagecraft/core/lib/deckUtils.js';
-import { createElement, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
+import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
 import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
@@ -221,10 +221,13 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (e.id === id ? patch : null))), options);
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
-  // whole gesture. `updates` is a Map id→element.
+  // whole gesture. `updates` is a Map id→element. Only each element's geometry is
+  // taken from it: a gesture and a nudge hold the element as it was when they
+  // began, and its content may have been edited since (a table cell committed by
+  // the very press that starts a drag).
   function updateElements(updates) {
     if (!updates || updates.size === 0) return;
-    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => updates.get(e.id))));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (updates.has(e.id) ? geometryOf(updates.get(e.id)) : null))));
   }
   function deleteSelectedElements() {
     if (!selElIds.length) return;

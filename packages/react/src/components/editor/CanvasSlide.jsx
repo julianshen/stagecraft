@@ -74,6 +74,11 @@ function caretRangeAt(x, y) {
 }
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
+  // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
+  // table cell committed by the same press). Its commit goes through the callback of the latest render, which
+  // a host that checks revisions needs.
+  const commitElements = useRef(onUpdateElements);
+  commitElements.current = onUpdateElements;
   const frameRef = useRef(null);
   const [scale, setScale] = useState(0.5);
   const scaleRef = useRef(scale);
@@ -219,7 +224,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
         const o = origin.get(id);
         if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h) moved.set(id, el);
       });
-      if (moved.size) onUpdateElements?.(moved);
+      if (moved.size) commitElements.current?.(moved);
       else onClick?.();
     }
     window.addEventListener('pointermove', move);
@@ -291,7 +296,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
       // rot means the default 0°, so normalize before comparing.
       const p = toSlide(rect, ev.clientX, ev.clientY);
       const rotated = rotateElement(el, p.x, p.y);
-      if (rotated.rot !== (el.rot ?? 0)) onUpdateElements?.(new Map([[el.id, rotated]]));
+      if (rotated.rot !== (el.rot ?? 0)) commitElements.current?.(new Map([[el.id, rotated]]));
     }
     function cancel() { removeListeners(); setDrag(null); }
     window.addEventListener('pointermove', move);
@@ -358,7 +363,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
         // element — 0 == "no rot", not a change), like the single-element path.
         if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h || (el.rot ?? 0) !== (o.rot ?? 0)) moved.set(id, el);
       });
-      if (moved.size) onUpdateElements?.(moved);
+      if (moved.size) commitElements.current?.(moved);
     }
     function cancel() { removeListeners(); setDrag(null); }
     window.addEventListener('pointermove', move);
