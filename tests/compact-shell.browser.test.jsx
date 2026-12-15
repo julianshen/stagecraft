@@ -133,6 +133,7 @@ describe.each([
     for (const tab of tabs) {
       tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
       expect(boxOf(tab).height, tab.textContent).toBeGreaterThanOrEqual(44);
+      expect(boxOf(tab).width, tab.textContent).toBeGreaterThanOrEqual(44);
       expect(inside(boxOf(tab), host), tab.textContent).toBe(true);
       expect(pressable(tab), tab.textContent).toBe(true);
     }
