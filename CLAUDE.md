@@ -77,7 +77,7 @@ Every slide is authored in a **1920×1080 coordinate space** (absolute px, no vi
 
 ### State ownership
 - **`App.jsx`** owns view routing (`home`/`editor`/`sorter`/`settings` + presenter overlay) and the four theming axes (`tw`), persisted to `localStorage['stagecraft.tw']` and `['stagecraft.view']`.
-- **`StagecraftEditor.jsx`** supplies controlled or internal undoable state. **`Editor.jsx`** implements **all mutations** (`addComponent`, `addText`, `addTable`, `addChart`, `changeLayout`, `changeTheme`, `deleteSlide`). It passes these to `SlideEditor.jsx` as `callbacks`.
+- **`StagecraftEditor.jsx`** supplies controlled or internal undoable state. **`Editor.jsx`** implements **all mutations** (`addComponent`, `addText`, `addTable` — a table element on the current slide —, `addChart`, `changeLayout`, `changeTheme`, `deleteSlide`). It passes these to `SlideEditor.jsx` as `callbacks`.
 - **`SlideEditor.jsx`** is the large, mostly-presentational editor (toolbar, thumbs, canvas, inspector, popover menus, Co-pilot drawer). It receives a `renderSlide` function and `callbacks`; it does not own deck data.
 
 ### Theming: two independent accent systems
