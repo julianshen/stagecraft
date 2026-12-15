@@ -1957,6 +1957,9 @@
 .stagecraft-editor .\[\&_\[role\=tab\]\]\:min-h-11 [role=tab], .stagecraft-presentation .\[\&_\[role\=tab\]\]\:min-h-11 [role=tab] {
     min-height: calc(var(--spacing) * 11);
   }
+.stagecraft-editor .\[\&_\[role\=tab\]\]\:min-w-11 [role=tab], .stagecraft-presentation .\[\&_\[role\=tab\]\]\:min-w-11 [role=tab] {
+    min-width: calc(var(--spacing) * 11);
+  }
 .stagecraft-editor .\[\&_\[role\=tab\]\]\:px-2 [role=tab], .stagecraft-presentation .\[\&_\[role\=tab\]\]\:px-2 [role=tab] {
     padding-inline: calc(var(--spacing) * 2);
   }

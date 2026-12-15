@@ -20,7 +20,7 @@ const FRAME = {
   right: 'inset-y-0 right-0 w-[320px] !max-w-full border-l',
 };
 // A phone zooms the page when a focused field's text is under 16 px, and a tab strip is pressed with a thumb.
-const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px] [&_[role=tab]]:min-h-11 [&_[role=tab]]:px-2';
+const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px] [&_[role=tab]]:min-h-11 [&_[role=tab]]:min-w-11 [&_[role=tab]]:px-2';
 
 // Where focus goes when the sheet closes: back to what opened it, unless that has left the page (a control in
 // another sheet that closed) or never held focus (the page body), and then to the caller's fallback.
