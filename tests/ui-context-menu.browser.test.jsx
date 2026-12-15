@@ -24,8 +24,7 @@ useDesktopPage();
 
 afterEach(cleanup);
 
-// Pin the editor to the viewport origin: the browser harness page is small (414x896) and the assertions
-// are about the editor's own layout, not the harness's.
+// Pin the editor to the viewport origin: the assertions are about the editor's own layout, not the harness's.
 function mount() {
   const utils = render(
     <div style={{ position: 'fixed', inset: 0 }}>

@@ -90,6 +90,37 @@ describe('on a desktop-sized page', () => {
     expect(view.container.querySelector('button.thumb[data-sid="two"]')).toHaveAttribute('aria-current', 'true');
   });
 
+  it('reads the room inside the box, to a fraction of a pixel', async () => {
+    const view = render(<Host name="host" width={639.75} height={479.75}>{editorIn('host')}</Host>);
+    const root = rootIn('host');
+    expect([sizeOf(root), root.hasAttribute('data-sc-layout-short')]).toEqual(['compact', true]);
+    view.rerender(<Host name="host" width={1023.75} height={700}>{editorIn('host')}</Host>);
+    await waitFor(() => expect(sizeOf(root)).toBe('medium'));
+  });
+
+  it('follows the room left inside a fixed box when its border takes some of it', async () => {
+    const editor = (border) => (
+      <Host name="host" width={650}>
+        <StagecraftEditor defaultDeck={deck} style={{ height: '100%', boxSizing: 'border-box', border: `${border}px solid transparent` }} />
+      </Host>
+    );
+    const view = render(editor(0));
+    const root = rootIn('host');
+    expect(sizeOf(root)).toBe('medium');
+    view.rerender(editor(10));
+    await waitFor(() => expect(sizeOf(root)).toBe('compact'));
+    expect(root.offsetWidth).toBe(650);
+  });
+
+  it('is not misled by a scaled ancestor: a transform gives no room', () => {
+    render(
+      <div style={{ transform: 'scale(2)', transformOrigin: '0 0' }}>
+        <div data-testid="scaled" style={{ width: 390, height: 700 }}>{editorIn('scaled')}</div>
+      </div>
+    );
+    expect(sizeOf(rootIn('scaled'))).toBe('compact');
+  });
+
   it('leaves the editor where it was: the size class adds no layout of its own', () => {
     const boxes = (name) => [...rootIn(name).querySelectorAll('.toolbar, .thumbs, .canvas-area, .statusbar')].map((node) => {
       const box = node.getBoundingClientRect();

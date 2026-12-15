@@ -63,6 +63,7 @@ describe('touchGesture', () => {
   it('cancels every finger at once', async () => {
     mount();
     await commands.touchGesture([{ down: 'a', x: 50, y: 150 }, { down: 'b', x: 250, y: 150 }, { cancel: true }]);
+    expect(of('pointerdown')).toHaveLength(2);
     expect(of('pointercancel').map((event) => event.id).sort()).toEqual(of('pointerdown').map((event) => event.id).sort());
     expect(of('pointerup')).toHaveLength(0);
   });

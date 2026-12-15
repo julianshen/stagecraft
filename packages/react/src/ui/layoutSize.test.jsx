@@ -4,15 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { LayoutSizeProvider, WIDE_LAYOUT, layoutSizeFor, useLayoutSize, useLayoutSizeRoot } from './layoutSize.jsx';
 import { StagecraftEditor } from '../StagecraftEditor.jsx';
 
-const sizes = new WeakMap();
 const observers = new Set();
-// `mounted` sizes a node by its test id before it exists, for what the very first measurement reads.
-let mounted = {};
-const boxOf = (node) => sizes.get(node) ?? mounted[node.dataset.testid] ?? [0, 0];
-function stubBoxes() {
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width() { return boxOf(this)[0]; });
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() { return boxOf(this)[1]; });
-}
 function stubObserver() {
   vi.stubGlobal('ResizeObserver', class {
     constructor(notify) { this.notify = notify; this.nodes = new Set(); observers.add(this); }
@@ -20,11 +12,15 @@ function stubObserver() {
     disconnect() { this.nodes.clear(); observers.delete(this); }
   });
 }
+const px = (value) => (value ? `${value}px` : '');
+// jsdom lays nothing out; its computed width and height are the inline ones, which is what a shell reads.
 function resize(node, width, height) {
-  sizes.set(node, [width, height]);
-  act(() => { for (const observer of observers) if (observer.nodes.has(node)) observer.notify([]); });
+  act(() => {
+    Object.assign(node.style, { width: px(width), height: px(height) });
+    for (const observer of observers) if (observer.nodes.has(node)) observer.notify([]);
+  });
 }
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); observers.clear(); mounted = {}; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); observers.clear(); });
 
 describe('layoutSizeFor', () => {
   it.each([
@@ -66,11 +62,11 @@ function Probe({ name = 'probe' }) {
   renders += 1;
   return <output data-testid={name}>{`${layout.size}${layout.short ? ' short' : ''}`}</output>;
 }
-function Shell({ name, children }) {
+function Shell({ name, width, height, style, children }) {
   const root = useLayoutSizeRoot();
   return (
     <LayoutSizeProvider layout={root.layout}>
-      <div ref={root.ref} data-testid={name} {...root.attrs}>{children}</div>
+      <div ref={root.ref} data-testid={name} {...root.attrs} style={{ width, height, ...style }}>{children}</div>
     </LayoutSizeProvider>
   );
 }
@@ -83,20 +79,49 @@ describe('useLayoutSizeRoot', () => {
     expect(screen.getByTestId('shell')).not.toHaveAttribute('data-sc-layout-short');
   });
 
-  it('takes its class from its own box, not the window, on the first committed frame', () => {
-    stubBoxes();
+  it('takes its class from its own box, not the window', () => {
     stubObserver();
-    mounted = { shell: [390, 844] };
-    const seen = [];
-    const Spy = () => { seen.push(useLayoutSize().size); return null; };
-    render(<Shell name="shell"><Spy /><Probe /></Shell>);
+    render(<Shell name="shell" width={390} height={844}><Probe /></Shell>);
+    expect(window.innerWidth).toBeGreaterThanOrEqual(1024);
     expect(screen.getByTestId('shell')).toHaveAttribute('data-sc-layout-size', 'compact');
     expect(screen.getByTestId('probe')).toHaveTextContent('compact');
-    expect(seen).toEqual(['wide', 'compact']);
+  });
+
+  it('has measured before anything is painted: ahead of the passive effects of the same commit', () => {
+    stubObserver();
+    const computed = vi.spyOn(window, 'getComputedStyle');
+    const measuredBy = [];
+    function AfterPaint() {
+      React.useEffect(() => { measuredBy.push(computed.mock.calls.filter(([node]) => node.dataset?.testid === 'shell').length); }, []);
+      return null;
+    }
+    render(<Shell name="shell" width={390} height={844}><AfterPaint /></Shell>);
+    expect(measuredBy).toEqual([1]);
+  });
+
+  it('measures the room inside its padding and border, to a fraction of a pixel', () => {
+    stubObserver();
+    render(<Shell name="edge" width={639.75} height={479.75}><Probe /></Shell>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('compact short');
+    cleanup();
+    const boxed = { boxSizing: 'border-box', paddingLeft: 4, paddingRight: 4, borderLeft: '2px solid', borderRight: '2px solid', paddingTop: 6, borderBottom: '4px solid' };
+    render(<Shell name="boxed" width={650} height={489} style={boxed}><Probe /></Shell>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('compact short');
+    cleanup();
+    render(<Shell name="content" width={640} height={480} style={{ padding: 20, border: '3px solid' }}><Probe /></Shell>);
+    expect(screen.getByTestId('probe')).toHaveTextContent(/^medium$/);
+  });
+
+  it.each([
+    ['is not displayed', { display: 'none', width: 390 }],
+    ['has a width that is not a length yet', { width: '50%' }],
+  ])('keeps its class when its box %s', (_, style) => {
+    stubObserver();
+    render(<Shell name="shell" style={style}><Probe /></Shell>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('wide');
   });
 
   it('follows its box across the thresholds and renders what is inside only when the class changes', () => {
-    stubBoxes();
     stubObserver();
     render(<Shell name="shell"><Probe /></Shell>);
     const shell = screen.getByTestId('shell');
@@ -117,7 +142,6 @@ describe('useLayoutSizeRoot', () => {
   });
 
   it('keeps its class while the host is hidden', () => {
-    stubBoxes();
     stubObserver();
     render(<Shell name="shell"><Probe /></Shell>);
     const shell = screen.getByTestId('shell');
@@ -127,11 +151,10 @@ describe('useLayoutSizeRoot', () => {
   });
 
   it('follows window resizes where there is no ResizeObserver, and stops when unmounted', () => {
-    stubBoxes();
     vi.stubGlobal('ResizeObserver', undefined);
     const view = render(<Shell name="shell"><Probe /></Shell>);
     const shell = screen.getByTestId('shell');
-    sizes.set(shell, [700, 900]);
+    Object.assign(shell.style, { width: '700px', height: '900px' });
     act(() => { window.dispatchEvent(new Event('resize')); });
     expect(shell).toHaveAttribute('data-sc-layout-size', 'medium');
     const removed = vi.spyOn(window, 'removeEventListener');
@@ -148,7 +171,6 @@ describe('useLayoutSizeRoot', () => {
   });
 
   it('moves to the new root when the shell renders a different element', () => {
-    stubBoxes();
     stubObserver();
     function Swapping({ presenting }) {
       const root = useLayoutSizeRoot();
@@ -168,7 +190,6 @@ describe('useLayoutSizeRoot', () => {
   });
 
   it('gives each shell its own class, also when one is inside the other', () => {
-    stubBoxes();
     stubObserver();
     render(
       <Shell name="app">
@@ -191,10 +212,27 @@ describe('useLayoutSize', () => {
 });
 
 describe('StagecraftEditor', () => {
+  it('mounts, follows window resizes and unmounts where there is no ResizeObserver', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 's', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'text', title: 'One', body: 'Body' }] };
+    const view = render(<StagecraftEditor defaultDeck={deck} />);
+    const root = view.container.querySelector('.stagecraft-editor');
+    expect(root.querySelector('.canvas-area')).not.toBeNull();
+    Object.assign(root.style, { width: '390px', height: '700px' });
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(root).toHaveAttribute('data-sc-layout-size', 'compact');
+    const listening = added.mock.calls.filter(([type]) => type === 'resize').map(([, listener]) => listener);
+    expect(listening.length).toBeGreaterThanOrEqual(3);
+    view.unmount();
+    const stopped = removed.mock.calls.filter(([type]) => type === 'resize').map(([, listener]) => listener);
+    for (const listener of listening) expect(stopped).toContain(listener);
+  });
+
   const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 's', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'text', title: 'One', body: 'Body' }] };
 
   it('publishes its own size class on its root and keeps the root as the keyboard target', () => {
-    stubBoxes();
     stubObserver();
     const { container } = render(<StagecraftEditor defaultDeck={deck} slots={{ belowCanvas: <Probe name="inside" /> }} />);
     const root = container.querySelector('.stagecraft-editor');
