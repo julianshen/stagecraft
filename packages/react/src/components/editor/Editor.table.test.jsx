@@ -235,17 +235,41 @@ describe('a selected table', () => {
       cell(1, 1).focus();
       compose(cell(1, 1), 'に');
       const design = screen.getByRole('tab', { name: 'Design' });
-      fireEvent.pointerDown(design);
-      fireEvent.pointerUp(design);
-      fireEvent.click(design);
+      // A click made with a pointer carries a click count; one made with the keyboard carries none.
+      const pointerClick = () => { fireEvent.pointerDown(design); fireEvent.pointerUp(design); return fireEvent.click(design, { detail: 1 }); };
+      expect(pointerClick()).toBe(false);
       expect(screen.getByRole('tab', { name: 'Properties' }).getAttribute('aria-selected')).toBe('true');
       expect(table(view).columns[0]).toBe('');
       finish(cell(1, 1), '日本');
       expect(table(view).columns[0]).toBe('日本');
+      expect(pointerClick()).toBe(true);
+      expect(design.getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('lets a keyboard activation through after a press that was cancelled and never became a click', () => {
+      const view = start();
+      cell(1, 1).focus();
+      compose(cell(1, 1), 'に');
+      const design = screen.getByRole('tab', { name: 'Design' });
+      fireEvent.pointerDown(design, { pointerId: 7 });
+      fireEvent.pointerCancel(design, { pointerId: 7 });
+      finish(cell(1, 1), '日本');
+      expect(table(view).columns[0]).toBe('日本');
+      design.focus();
+      expect(fireEvent.click(design, { detail: 0 })).toBe(true);
+      expect(design.getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('never holds back a keyboard activation, even straight after the press that ended a composition', () => {
+      start();
+      cell(1, 1).focus();
+      compose(cell(1, 1), 'に');
+      const design = screen.getByRole('tab', { name: 'Design' });
       fireEvent.pointerDown(design);
       fireEvent.pointerUp(design);
-      fireEvent.click(design);
-      expect(design.getAttribute('aria-selected')).toBe('true');
+      expect(fireEvent.click(design, { detail: 0 })).toBe(true);
+      // The guard is spent: a pointer click after it is an ordinary one.
+      expect(fireEvent.click(screen.getByRole('tab', { name: 'Notes' }), { detail: 1 })).toBe(true);
     });
 
     it('does not hold back a click that no press preceded', () => {
