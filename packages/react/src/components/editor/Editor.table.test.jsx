@@ -177,12 +177,73 @@ describe('a selected table', () => {
     expect(table(view).columns[0]).toBe('');
   });
 
-  it('records nothing for a cell left as it was', () => {
+  it('records nothing for a cell typed in and put back as it was', () => {
     const view = start();
-    fireEvent.focus(cell(1, 1));
+    type(cell(1, 1), 'x');
+    type(cell(1, 1), '');
     fireEvent.blur(cell(1, 1));
     view.undo();
     expect(tablesOn(view.deck().slides[0])).toEqual([]);
+  });
+
+  describe('while an input method is composing', () => {
+    const compose = (input, preedit) => { fireEvent.focus(input); fireEvent.compositionStart(input); fireEvent.change(input, { target: { value: preedit } }); };
+    const finish = (input, text) => { fireEvent.change(input, { target: { value: text } }); fireEvent.compositionEnd(input); };
+
+    it('saves nothing when the field loses focus, then the finished text once', () => {
+      const view = start();
+      compose(cell(1, 1), 'に');
+      fireEvent.blur(cell(1, 1));
+      expect(table(view).columns[0]).toBe('');
+      finish(cell(1, 1), '日本');
+      expect(table(view).columns[0]).toBe('日本');
+      view.undo();
+      expect(table(view).columns[0]).toBe('');
+      view.undo();
+      expect(tablesOn(view.deck().slides[0])).toEqual([]);
+    });
+
+    it('saves nothing for a press outside until the composition ends', () => {
+      const view = start();
+      compose(cell(1, 1), 'に');
+      fireEvent.pointerDown(document.body);
+      expect(table(view).columns[0]).toBe('');
+      finish(cell(1, 1), '日本');
+      expect(table(view).columns[0]).toBe('日本');
+    });
+
+    it('leaves Escape to the input method', () => {
+      const view = start();
+      compose(cell(1, 1), 'に');
+      fireEvent.keyDown(cell(1, 1), { key: 'Escape' });
+      expect(cell(1, 1).value).toBe('に');
+      finish(cell(1, 1), '日本');
+      fireEvent.blur(cell(1, 1));
+      expect(table(view).columns[0]).toBe('日本');
+    });
+
+    it('holds row and column edits until the composition ends', () => {
+      start();
+      compose(cell(1, 1), 'に');
+      for (const name of ['Add row', 'Add column', 'Delete column 1', 'Delete row 2']) {
+        expect(screen.getByRole('button', { name }).disabled).toBe(true);
+      }
+      finish(cell(1, 1), '日本');
+      expect(screen.getByRole('button', { name: 'Add row' }).disabled).toBe(false);
+    });
+  });
+
+  it('has no rotate knob on a selection of a table and another element', () => {
+    const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#aabbcc' };
+    const { container } = open(deckOf([textSlide('one', [rect])]));
+    const shift = (node) => { fireEvent(node, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0, shiftKey: true })); fireEvent(window, new MouseEvent('pointerup', { bubbles: true })); };
+    fireEvent(container.querySelector('.el-hit'), new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
+    expect(container.querySelector('.rotate-handle')).toBeTruthy();
+    pick(2, 2);
+    shift(container.querySelectorAll('.el-hit')[0]);
+    expect(container.querySelectorAll('.sel-handle').length).toBeGreaterThan(0);
+    expect(container.querySelector('.rotate-handle')).toBeNull();
   });
 
   it('adds and deletes rows and columns, keeping the table a rectangle', () => {
