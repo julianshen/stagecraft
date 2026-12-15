@@ -104,6 +104,15 @@ describe('picking a table size', () => {
     expect(cell(1, 1)).toBeTruthy();
   });
 
+  it('shows Properties, not Design, when a table already on the slide is selected in the left-only layout', () => {
+    const stored = { id: 't', type: 'table', x: 104, y: 104, w: 480, h: 192, columns: ['A', 'B'], rows: [['1', '2']] };
+    const { container } = open(deckOf([textSlide('one', [stored])]), { layoutVariant: 'left-only' });
+    fireEvent(container.querySelector('.el-hit'), new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
+    expect(screen.getByRole('tab', { name: 'Props' }).getAttribute('aria-selected')).toBe('true');
+    expect(cell(1, 1).value).toBe('A');
+  });
+
   it('switches the floating inspector to Properties', () => {
     open(deckOf([textSlide('one')]), { layoutVariant: 'floating' });
     pick(2, 2);
@@ -187,15 +196,41 @@ describe('a selected table', () => {
     expect(isValidElement(table(view))).toBe(true);
   });
 
-  it('commits the cell being typed in before a row is added', () => {
+  it('keeps the cell being typed in when a row is added, as one change', () => {
     const view = start();
     type(cell(2, 1), 'North');
+    const before = view.deck();
     fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
     expect(table(view).rows).toEqual([['North', '', ''], ['', '', ''], ['', '', '']]);
+    expect(cell(2, 1).value).toBe('North');
     view.undo();
-    expect(table(view).rows).toEqual([['North', '', ''], ['', '', '']]);
-    view.undo();
-    expect(table(view).rows[0][0]).toBe('');
+    expect(view.deck()).toBe(before);
+  });
+
+  it('commits the cell being typed in when another element is pressed on the canvas', () => {
+    const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#aabbcc' };
+    const view = open(deckOf([textSlide('one', [rect])]));
+    pick(3, 3);
+    type(cell(1, 1), 'Region');
+    const [rectHit] = view.container.querySelectorAll('.el-hit');
+    fireEvent(rectHit, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
+    expect(screen.queryByRole('textbox', { name: 'Row 1, column 1' })).toBeNull();
+    expect(table(view).columns[0]).toBe('Region');
+  });
+
+  it('commits the cell being typed in when the table is deselected', () => {
+    const view = start();
+    type(cell(2, 2), 'kept');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(table(view).rows[0][1]).toBe('kept');
+  });
+
+  it('drops a draft whose table is deleted', () => {
+    const view = start();
+    type(cell(1, 1), 'gone');
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(tablesOn(view.deck().slides[0])).toEqual([]);
   });
 
   it('can lose every body row but not the header or its last column', () => {

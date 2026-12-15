@@ -1,7 +1,7 @@
 // TABLE-EL acceptance, in a real browser: picking a size in the toolbar's table grid puts a table on the slide
 // being edited, with a mouse, the keyboard and a finger, and the table is then edited and resized there.
 import React, { useImperativeHandle } from 'react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { commands, page } from 'vitest/browser';
@@ -18,7 +18,7 @@ const harness = { width: window.innerWidth, height: window.innerHeight };
 beforeAll(async () => { await page.viewport(1440, 900); });
 afterAll(async () => { await page.viewport(harness.width, harness.height); });
 beforeEach(parkPointer);
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const slide = (id) => ({ id, layout: 'text', title: `Slide ${id}`, body: 'Body' });
 const deckOf = (ids) => ({ theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ids }], slides: ids.map(slide) });
@@ -159,7 +159,9 @@ describe('a table on the slide', () => {
     expect(isValidElement(after)).toBe(true);
   });
 
-  it('moves with the arrow keys and is deleted with Delete, each undoable', async () => {
+  it('moves with the arrow keys and is deleted with Delete; undo brings back the table as it was inserted', async () => {
+    // A nudge and a delete in the same instant are one burst, so one undo step; the insert is always its own.
+    vi.useFakeTimers({ toFake: ['Date'] });
     const { view } = await inserted();
     const before = view.tables('one')[0];
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });

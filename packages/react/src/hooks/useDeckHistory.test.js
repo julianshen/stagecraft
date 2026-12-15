@@ -200,6 +200,15 @@ describe('useDeckHistory', () => {
       expect(result.current.canUndo).toBe(false);
     });
 
+    it('takes null or no options as an ordinary commit', () => {
+      const { result } = renderHook(() => useDeckHistory(A));
+      act(() => result.current.commit(B, null));
+      act(() => result.current.commit(C, undefined));
+      expect(result.current.deck).toBe(C);
+      act(() => result.current.undo());
+      expect(result.current.deck).toBe(A);
+    });
+
     it('records nothing for an isolated commit that changes nothing, and leaves the burst open', () => {
       const { result } = renderHook(() => useDeckHistory(A));
       act(() => result.current.commit(B));
