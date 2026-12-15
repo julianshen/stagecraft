@@ -12,10 +12,10 @@ const table = (over = {}) => ({
 });
 // Every character is 10 px wide.
 const context = () => {
-  const calls = [];
-  const record = (name) => vi.fn(function recorded(...args) { calls.push([name, this.fillStyle, ...args]); });
+  const calls = [], fonts = [];
+  const record = (name) => vi.fn(function recorded(...args) { calls.push([name, this.fillStyle, ...args]); fonts.push(this.font); });
   return {
-    calls, fillStyle: '', font: '', textAlign: '', textBaseline: '', globalAlpha: 1,
+    calls, fonts, fillStyle: '', font: '', textAlign: '', textBaseline: '', globalAlpha: 1,
     save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(),
     fillRect: record('fillRect'), fillText: record('fillText'),
     measureText: vi.fn((text) => ({ width: text.length * 10 })),
@@ -84,6 +84,9 @@ describe('painting a table', () => {
     ]);
     expect(ctx.textBaseline).toBe('middle');
     expect(ctx.textAlign).toBe('left');
+    const written = ctx.calls.map(([name], i) => (name === 'fillText' ? ctx.fonts[i] : null)).filter(Boolean);
+    expect(written.slice(0, 2)).toEqual(Array(2).fill(`${TABLE_STYLE.headerWeight} 16.8px ${FONT_SANS}`));
+    expect(written.slice(2)).toEqual(Array(4).fill(`${TABLE_STYLE.bodyWeight} 16.8px ${FONT_SANS}`));
   });
 
   it('cuts a cell\'s text to the width inside its padding', () => {
@@ -131,5 +134,18 @@ describe('what a table needs loaded', () => {
 describe('a line break in a cell', () => {
   it('is a space in the scene, as the one-line cell shows it', () => {
     expect(elementNode(table({ columns: ['a\nb', 'B'] })).lines[0]).toEqual(['a b', 'B']);
+  });
+});
+
+describe('a stored table with a bad box', () => {
+  it.each([
+    ['a negative width', { w: -96 }],
+    ['no width', { w: undefined }],
+    ['a height that is not a number', { h: 'tall' }],
+  ])('is a placeholder node in a visible box for %s, not a dropped node or a table', (_, bad) => {
+    const node = elementNode(table(bad));
+    expect(node).toMatchObject({ kind: 'table', lines: null });
+    expect(node.w).toBeGreaterThan(0);
+    expect(node.h).toBeGreaterThan(0);
   });
 });

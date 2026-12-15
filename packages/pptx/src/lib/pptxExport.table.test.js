@@ -157,6 +157,24 @@ describe('a table element in the exported file', () => {
     expect([attr(off, 'x'), attr(off, 'y')]).toEqual([320 * EMU_PER_PX, 448 * EMU_PER_PX]);
   });
 
+  it.each([
+    ['a negative width', { w: -96 }],
+    ['no width', { w: undefined }],
+    ['a height of zero', { h: 0 }],
+  ])('writes the labelled box, never a native table, for a stored table with %s', async (_, bad) => {
+    const [doc] = await exported([blank([table(bad)])]);
+    expect(framesOf(doc)).toHaveLength(0);
+    const shape = all(doc, P, 'sp').find((sp) => all(sp, A, 't').some((t) => t.textContent === TABLE_PLACEHOLDER.label));
+    const ext = all(shape, A, 'ext')[0];
+    expect(attr(ext, 'cx')).toBeGreaterThan(0);
+    expect(attr(ext, 'cy')).toBeGreaterThan(0);
+  });
+
+  it('keeps repeated spaces in a cell', async () => {
+    const [doc] = await exported([blank([table({ columns: ['c  d', 'Q1', 'Q2', 'Q3'] })])]);
+    expect(readFrame(framesOf(doc)[0]).text[0][0]).toBe('c  d');
+  });
+
   it('ignores a rotation, flip or opacity that a stored table should not carry', async () => {
     const [doc] = await exported([blank([table({ rot: 30, flipH: true, opacity: 40 })])]);
     expect(readFrame(framesOf(doc)[0]).turned).toBe(false);

@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement } from '@stagecraft/core/lib/elements.js';
+import { tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { ElementsLayer } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
@@ -45,17 +46,32 @@ describe('a table element in a browser', () => {
     }
   });
 
-  it('shows every cell boundary of an empty one-cell table', () => {
-    show(table({ columns: [''], rows: [] }));
-    const style = getComputedStyle(screen.getByRole('table'));
-    expect(style.borderTopWidth).toBe('1px');
-    expect(style.borderTopStyle).toBe('solid');
-    expect(size(screen.getByRole('table'))).toEqual([400, 120]);
-  });
-
-  it('stays legible at its smallest size', () => {
-    show(table({ w: 96, h: 72 }));
+  it('stays legible at its smallest size, with text inside its 24 px track', () => {
+    show(table({ w: 96, h: 72, columns: ['Ag', 'b', 'c', 'd'] }));
     expect(getComputedStyle(screen.getByRole('table')).fontSize).toBe('14px');
     expect(size(screen.getByRole('table'))).toEqual([96, 72]);
+    const header = screen.getAllByRole('columnheader')[0];
+    const cell = header.getBoundingClientRect(), text = header.firstElementChild.getBoundingClientRect();
+    expect(text.width).toBeGreaterThan(0);
+    expect(text.top).toBeGreaterThanOrEqual(cell.top);
+    expect(text.bottom).toBeLessThanOrEqual(cell.bottom);
+  });
+
+  it('gives every cell exactly the track the canvas and the export use', () => {
+    const el = table({ w: 400, h: 120, columns: ['a', 'b'], rows: [['1', '2'], ['3', '4']] });
+    show(el);
+    const { rowH, colW } = tableMetrics(el);
+    const origin = screen.getByRole('table').getBoundingClientRect();
+    [...screen.getAllByRole('columnheader'), ...screen.getAllByRole('cell')].forEach((cell, index) => {
+      const box = cell.getBoundingClientRect();
+      expect([box.left - origin.left, box.top - origin.top, box.width, box.height])
+        .toEqual([(index % 2) * colW, Math.floor(index / 2) * rowH, colW, rowH]);
+    });
+  });
+
+  it('draws the outside rule inside its box', () => {
+    show(table({ columns: [''], rows: [] }));
+    const style = getComputedStyle(screen.getByRole('table'));
+    expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(['solid', '1px', '-1px']);
   });
 });

@@ -48,7 +48,10 @@ describe('a table element on a slide', () => {
     expect(header.style.fontWeight).toBe('600');
     expect(cell.style.background).toBe(rgb(TABLE_STYLE.bodyFill));
     expect(screen.getByRole('table').style.color).toBe(rgb(TABLE_STYLE.ink));
-    expect(screen.getByRole('table').style.border).toBe(`1px solid ${rgb(TABLE_STYLE.rule)}`);
+    // The outside rule is an outline drawn inside the box, so it takes no space from the tracks.
+    expect(screen.getByRole('table').style.outline).toBe(`${rgb(TABLE_STYLE.rule)} solid 1px`);
+    expect(screen.getByRole('table').style.outlineOffset).toBe('-1px');
+    expect(screen.getByRole('table').style.border).toBe('');
   });
 
   it('rules between cells, even when every cell is empty', () => {
@@ -71,7 +74,7 @@ describe('a table element on a slide', () => {
     const header = screen.getAllByRole('columnheader')[0];
     expect(header.style.overflow).toBe('hidden');
     const { overflow, whiteSpace, textOverflow } = header.firstElementChild.style;
-    expect({ overflow, whiteSpace, textOverflow }).toEqual({ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' });
+    expect({ overflow, whiteSpace, textOverflow }).toEqual({ overflow: 'hidden', whiteSpace: 'pre', textOverflow: 'ellipsis' });
     expect(header.textContent).toBe(long);
   });
 
@@ -90,5 +93,27 @@ describe('a table element on a slide', () => {
     expect(screen.queryByRole('table')).toBeNull();
     const placeholder = screen.getByText(TABLE_PLACEHOLDER.label);
     expect(placeholder.style).toMatchObject({ left: '320px', top: '448px', width: '1280px', height: '192px' });
+  });
+});
+
+describe('a table element drawn from stored data', () => {
+  it('shows a line break as a space and keeps repeated spaces, as the canvas and the export do', () => {
+    show(table({ columns: ['a\nb', 'c  d', 'C', 'D'] }));
+    const [first, second] = screen.getAllByRole('columnheader');
+    expect(first.textContent).toBe('a b');
+    expect(second.textContent).toBe('c  d');
+    expect(second.firstElementChild.style.whiteSpace).toBe('pre');
+  });
+
+  it.each([
+    ['a negative width', { w: -96 }],
+    ['no width', { w: undefined }],
+    ['a height of zero', { h: 0 }],
+  ])('shows the placeholder in a visible box for %s', (_, bad) => {
+    show(table(bad));
+    expect(screen.queryByRole('table')).toBeNull();
+    const { width, height } = screen.getByText(TABLE_PLACEHOLDER.label).style;
+    expect(parseFloat(width)).toBeGreaterThan(0);
+    expect(parseFloat(height)).toBeGreaterThan(0);
   });
 });

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_MIN_TRACK,
-  createTableData, isTableData, tableLines, tableMetrics, tableMinSize, tableRowCount,
+  createTableData, isTableData, tableDisplay, tableLines, tableMetrics, tableMinSize, tableRowCount,
 } from './tableData.js';
 import {
   addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell,
 } from './tableElement.js';
-import { SLIDE_H, SLIDE_W, clampElement, createElement, resizeElement, resizeGroup, rotateElement, rotateGroup } from './elements.js';
+import { SLIDE_H, SLIDE_W, clampElement, createElement, moveElement, resizeElement, resizeGroup, rotateElement, rotateGroup } from './elements.js';
+import { isValidElement } from './deckUtils.js';
 
 const table = (rowCount, columnCount, extra = {}) => createElement('table', { id: 't1', rowCount, columnCount, ...extra });
 
@@ -233,9 +234,9 @@ describe('tableLines', () => {
     expect(tableLines({ columns: ['A', 'B'], rows: [['1', '2']] })).toEqual([['A', 'B'], ['1', '2']]);
   });
 
-  it('reads a line break and the space round it as one space, since a cell shows one line', () => {
-    expect(tableLines({ columns: ['line1\nline2', 'a \r\n  b'], rows: [['x\n\ny', '\nz\n']] }))
-      .toEqual([['line1 line2', 'a b'], ['x y', ' z ']]);
+  it('reads a line break as a space, since a cell shows one line', () => {
+    expect(tableLines({ columns: ['line1\nline2', 'x\n\ny'], rows: [['\nz\n', '']] }))
+      .toEqual([['line1 line2', 'x  y'], [' z ', '']]);
   });
 });
 
@@ -285,5 +286,109 @@ describe('a table and what it cannot carry', () => {
     const elements = [t(), rect];
     expect(rotateGroup(elements, ['t1', 'r'], 45, [500, 500])).toBe(elements);
     expect(rotateGroup(elements, ['r'], 45, [50, 50])[1].rot).toBe(45);
+  });
+});
+
+describe('a manual edit keeps a table the gate accepts', () => {
+  const t = () => ({ ...table(3, 2), columns: ['A', 'B'], rows: [['1', '2'], ['3', '4']] });
+  const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#000000' };
+
+  it.each([
+    ['a group tag that is not a string', { groupId: 42 }],
+    ['an empty group tag', { groupId: '' }],
+  ])('returns the same table for %s', (_, patch) => {
+    const before = t();
+    expect(mergeElementPatch(before, patch)).toBe(before);
+  });
+
+  it('never changes a table\'s id', () => {
+    expect(mergeElementPatch(t(), { id: null, x: 8 })).toMatchObject({ id: 't1', x: 8 });
+    expect(mergeElementPatch(t(), { id: 'other', x: 8 }).id).toBe('t1');
+  });
+
+  it('does not turn another element into a table', () => {
+    expect(mergeElementPatch(rect, { type: 'table', columns: ['A'], rows: [] })).toBe(rect);
+  });
+
+  it.each([
+    ['a move', (el) => moveElement(el, 8, 0)],
+    ['a resize', (el) => resizeElement(el, 'se', 16, 16)],
+    ['a cell edit', (el) => setTableCell(el, 1, 1, 'x')],
+    ['a new row', (el) => addTableRow(el)],
+    ['a group tag', (el) => ({ ...el, groupId: 'g1' })],
+  ])('stays valid for the gate after %s', (_, change) => {
+    const before = t();
+    const after = mergeElementPatch(before, change(before));
+    expect(after).not.toBe(before);
+    expect(isValidElement(after)).toBe(true);
+  });
+
+  it('ignores a size that is not a number when a table is created', () => {
+    const made = createElement('table', { id: 'n', rowCount: 2, columnCount: 2, w: NaN, h: '90', x: Infinity });
+    expect(made).toMatchObject({ w: 1280, h: 128 });
+    expect(isValidElement(made)).toBe(true);
+  });
+});
+
+describe('dragging a table whose stored data is malformed', () => {
+  const broken = () => ({ ...table(3, 2), rows: 3 });
+
+  it('commits the whole moved or resized element a gesture sends', () => {
+    const before = broken();
+    expect(mergeElementPatch(before, moveElement(before, 8, 0))).toMatchObject({ x: before.x + 8, rows: 3 });
+    expect(mergeElementPatch(before, resizeElement(before, 'se', 16, 16))).toMatchObject({ w: before.w + 16, h: before.h + 16 });
+  });
+
+  it('still refuses new cells that are not a whole table', () => {
+    const before = broken();
+    expect(mergeElementPatch(before, { rows: [['only one']] })).toBe(before);
+  });
+});
+
+describe('tableDisplay (what every surface draws)', () => {
+  const t = () => ({ ...table(3, 2), x: 100, y: 50, w: 400, h: 120 });
+
+  it('is the table\'s own box and lines when the table is whole', () => {
+    expect(tableDisplay(t())).toEqual({ box: { x: 100, y: 50, w: 400, h: 120 }, lines: [['', ''], ['', ''], ['', '']] });
+  });
+
+  it('has no lines for malformed cells, in the table\'s box', () => {
+    expect(tableDisplay({ ...t(), rows: 3 })).toEqual({ box: { x: 100, y: 50, w: 400, h: 120 }, lines: null });
+  });
+
+  it.each([
+    ['a negative width', { w: -96 }],
+    ['no width', { w: undefined }],
+    ['a zero height', { h: 0 }],
+    ['a position that is not a number', { x: 'left' }],
+  ])('has no lines for %s, in a visible box on the slide', (_, bad) => {
+    const { box, lines } = tableDisplay({ ...t(), ...bad });
+    expect(lines).toBeNull();
+    expect(box.w).toBeGreaterThan(0);
+    expect(box.h).toBeGreaterThan(0);
+    expect([box.x, box.y, box.w, box.h].every(Number.isFinite)).toBe(true);
+    expect(box.x + box.w).toBeLessThanOrEqual(SLIDE_W);
+  });
+
+  it('keeps what it can of a bad box', () => {
+    expect(tableDisplay({ ...t(), w: -96 }).box).toMatchObject({ x: 100, y: 50, h: 120 });
+  });
+});
+
+describe('a cell on one line', () => {
+  const cell = (text) => tableLines({ columns: [text], rows: [] })[0][0];
+  it('turns each line break into one space and keeps every other character', () => {
+    expect(cell('a\nb')).toBe('a b');
+    expect(cell('a\r\nb')).toBe('a b');
+    expect(cell('a\rb')).toBe('a b');
+    expect(cell('a  b')).toBe('a  b');
+    expect(cell('a \n b')).toBe('a   b');
+    expect(cell('a\u00a0\nb')).toBe('a\u00a0 b');
+  });
+
+  it('reads a long run of spaces in linear time', () => {
+    const started = performance.now();
+    cell(' '.repeat(200000));
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
