@@ -36,6 +36,11 @@ export function isTableData(value) {
 
 export const tableRowCount = (table) => table.rows.length + 1;
 
+// The header then the body, as each cell is shown: on one line, so a line break and the space round it read as
+// one space (what `white-space: nowrap` does in the DOM). The stored string keeps its line breaks.
+const oneLine = (text) => text.replace(/[^\S\r\n]*[\r\n]+\s*/g, ' ');
+export const tableLines = (table) => [table.columns, ...table.rows].map((line) => line.map(oneLine));
+
 export const tableMinSize = (table) => ({
   w: table.columns.length * TABLE_MIN_TRACK,
   h: tableRowCount(table) * TABLE_MIN_TRACK,

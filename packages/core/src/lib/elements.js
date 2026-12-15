@@ -414,6 +414,7 @@ export function elementsInMarquee(els, x1, y1, x2, y2) {
 // points toward the pointer (px, py) in slide coords. The +90 puts 0° at
 // "pointer straight up" (the rotate handle sits above the element).
 export function rotateElement(el, px, py) {
+  if (el.type === 'table') return el; // a table stays upright: the exported PowerPoint table cannot turn
   const [cx, cy] = centerOf(el);
   const deg = Math.round(Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90);
   return { ...el, rot: ((deg % 360) + 360) % 360 };
@@ -548,6 +549,8 @@ export function resizeGroup(elements, ids, handle, dx, dy, { min = MIN_SIZE } = 
 // the total delta doesn't compound. Fewer than two → still valid (rotates one).
 export function rotateGroup(elements, ids, angleDelta, center) {
   const sel = new Set(ids || []);
+  // A selection that holds a table does not turn: the table cannot, and the rest would orbit away from it.
+  if ((elements || []).some((el) => el && sel.has(el.id) && el.type === 'table')) return elements;
   const [cx, cy] = center;
   const t = (angleDelta * Math.PI) / 180;
   return (elements || []).map((el) => {

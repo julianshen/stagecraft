@@ -74,7 +74,8 @@ export function planFor(slide, objectNames = slideObjectNames(slide)) {
     if (isFillableShape(el.type) && isRenderableGradient(el.gradient)) {
       gradients[name] = { from: pptxHex(el.gradient.from), to: pptxHex(el.gradient.to), angle: el.gradient.angle };
     }
-    if (el.groupId) {
+    // A table stays out: PowerPoint cannot group a table (its frame is locked `noGrp`).
+    if (el.groupId && el.type !== 'table') {
       if (!groups.has(el.groupId)) groups.set(el.groupId, []);
       groups.get(el.groupId).push(name);
     }

@@ -152,12 +152,15 @@ export function fitText(text, maxWidth, measure) {
 
 const RULE = 1;
 
+/** A table's header and body CSS fonts at `size` px: what it paints with, and what `sceneAssets` loads. */
+export const tableFonts = (size) => [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyWeight].map((weight) => `${weight} ${size}px ${FONT_SANS}`);
+
 // A table: the header band and the body, a rule round the outside and between tracks, and one line of text
 // per cell, cut to the cell's width. Equal tracks, as the DOM surface and the export lay it out.
 function paintTable(ctx, node, env) {
   const { w, h, lines, rowH, colW, fontSize, padX } = node;
   if (!lines) { paintPlaceholder(ctx, node, TABLE_PLACEHOLDER); return; }
-  const fonts = [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyWeight].map((weight) => `${weight} ${fontSize}px ${FONT_SANS}`);
+  const fonts = tableFonts(fontSize);
   // Each cell's text is cut to its width once per node, and again only when fonts arrive (as paintText lays out).
   const p = prepared(env, node, () => ({ fitted: null, epoch: -1 }));
   if (p.epoch !== env.fontEpoch) {

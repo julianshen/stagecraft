@@ -68,8 +68,8 @@ describe('a table element on a slide', () => {
     show(table({ columns: [long, 'b', 'c', 'd'] }));
     const header = screen.getAllByRole('columnheader')[0];
     expect(header.style.overflow).toBe('hidden');
-    const { overflow, whiteSpace, textOverflow, minWidth } = header.firstElementChild.style;
-    expect({ overflow, whiteSpace, textOverflow, minWidth }).toEqual({ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', minWidth: '0' });
+    const { overflow, whiteSpace, textOverflow } = header.firstElementChild.style;
+    expect({ overflow, whiteSpace, textOverflow }).toEqual({ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' });
     expect(header.textContent).toBe(long);
   });
 

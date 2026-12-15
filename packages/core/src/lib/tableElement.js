@@ -1,7 +1,9 @@
 // Edits to a table element. Each returns a new element, or the SAME element when the edit does not apply (an
-// unchanged cell, a target that is not there, a limit reached), so a caller can skip the history entry.
+// unchanged cell, a target that is not there, a limit reached, a table whose stored data is malformed), so a
+// caller can skip the history entry.
 import { clampElement } from './elements.js';
 import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
+import { jsonEqual } from './jsonEqual.js';
 
 const replaceAt = (array, index, value) => array.map((item, i) => (i === index ? value : item));
 const removeAt = (array, index) => array.filter((_, i) => i !== index);
@@ -9,7 +11,7 @@ const has = (array, index) => Number.isInteger(index) && index >= 0 && index < a
 
 // `row` counts from the header: row 0 is `columns`, row n is `rows[n - 1]`.
 export function setTableCell(table, row, column, text) {
-  if (typeof text !== 'string' || !has(table.columns, column)) return table;
+  if (!isTableData(table) || typeof text !== 'string' || !has(table.columns, column)) return table;
   if (row === 0) {
     return table.columns[column] === text ? table : { ...table, columns: replaceAt(table.columns, column, text) };
   }
@@ -20,34 +22,41 @@ export function setTableCell(table, row, column, text) {
 
 // A table that gains a track grows to keep every track at its minimum, then moves back inside the slide.
 export function addTableRow(table) {
-  if (tableRowCount(table) >= TABLE_MAX_ROWS) return table;
+  if (!isTableData(table) || tableRowCount(table) >= TABLE_MAX_ROWS) return table;
   return clampElement({ ...table, rows: [...table.rows, table.columns.map(() => '')] });
 }
 
 export function addTableColumn(table) {
-  if (table.columns.length >= TABLE_MAX_COLUMNS) return table;
+  if (!isTableData(table) || table.columns.length >= TABLE_MAX_COLUMNS) return table;
   return clampElement({ ...table, columns: [...table.columns, ''], rows: table.rows.map((row) => [...row, '']) });
 }
 
 export function deleteTableRow(table, row) {
   const body = row - 1;
-  return has(table.rows, body) ? { ...table, rows: removeAt(table.rows, body) } : table;
+  return isTableData(table) && has(table.rows, body) ? { ...table, rows: removeAt(table.rows, body) } : table;
 }
 
 export function deleteTableColumn(table, column) {
-  if (table.columns.length <= 1 || !has(table.columns, column)) return table;
+  if (!isTableData(table) || table.columns.length <= 1 || !has(table.columns, column)) return table;
   return { ...table, columns: removeAt(table.columns, column), rows: table.rows.map((row) => removeAt(row, column)) };
 }
 
-// A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own:
-// only what a table carries is taken from `patch`, the result must still be a whole table with a finite box, and
-// the box keeps its minimum and stays on the slide. A patch that would break the table returns the SAME element.
-// Any other element merges the patch as it always has.
+// A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own.
+// Only what a table carries is kept, from the element and from `patch`; the box must be finite, keeps its
+// minimum and stays on the slide; and cells are taken only as a whole table. A table whose stored data is
+// malformed can still be moved and resized, and a patch may make it whole. A patch that would break the table,
+// or that changes nothing, returns the SAME element. Any other element merges the patch as it always has.
 export function mergeElementPatch(el, patch) {
   if (el.type !== 'table') return { ...el, ...patch };
   if (patch.type !== undefined && patch.type !== 'table') return el;
-  const merged = { ...el };
-  for (const key of TABLE_KEYS) if (patch[key] !== undefined) merged[key] = patch[key];
+  const merged = {};
+  for (const key of TABLE_KEYS) {
+    const value = patch[key] !== undefined ? patch[key] : el[key];
+    if (value !== undefined) merged[key] = value;
+  }
   const finiteBox = ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(merged[key]));
-  return finiteBox && isTableData(merged) ? clampElement(merged) : el;
+  const cellsChange = patch.columns !== undefined || patch.rows !== undefined;
+  if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
+  const next = clampElement(merged);
+  return jsonEqual(next, el) ? el : next;
 }

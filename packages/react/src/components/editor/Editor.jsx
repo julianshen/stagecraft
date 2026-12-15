@@ -6,6 +6,7 @@ import { getFlatSlideIds, reconcileCurId, applySlidePatch } from '@stagecraft/co
 import { createElement, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
+import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
 
 export default function Editor({ deck, onDeckChange, accent, layoutVariant, density, onPresent, onOpenExport, onUndo, onRedo, canUndo, canRedo, keysEnabled = true, keyboardScope = 'window', keyboardTargetRef, renderAIDrawer, slots }) {
   // Open on the first slide — for a freshly created deck that's the cover the
@@ -208,14 +209,14 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     updateElements(updates);
   }
   function updateElement(id, patch) {
-    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? { ...e, ...patch } : e))));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => els.map(e => (e.id === id ? mergeElementPatch(e, patch) : e))));
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
   // whole gesture. `updates` is a Map id→element.
   function updateElements(updates) {
     if (!updates || updates.size === 0) return;
     onDeckChange(prev => updateSlideElements(prev, curId, els =>
-      els.map(e => (updates.has(e.id) ? { ...e, ...updates.get(e.id) } : e))));
+      els.map(e => (updates.has(e.id) ? mergeElementPatch(e, updates.get(e.id)) : e))));
   }
   function deleteSelectedElements() {
     if (!selElIds.length) return;

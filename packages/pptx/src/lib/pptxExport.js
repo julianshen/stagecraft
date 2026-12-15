@@ -10,7 +10,7 @@ import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
-import { TABLE_PLACEHOLDER, TABLE_STYLE, isTableData, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE, isTableData, tableLines, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
@@ -145,8 +145,8 @@ function imageSizing(el, geo) {
 
 // A table element → one native PowerPoint table at the element's box: equal columns and rows, the header
 // band, rules and text size the canvas draws (TABLE_STYLE, tableMetrics). Inches are passed unrounded, since a
-// table's tracks must add up to its frame. `autoPage: false` keeps a large table on its own slide. A table has
-// no rotation, flip, opacity or shadow, so none is written even if a stored one carries them.
+// table's tracks must add up to its frame. A table has no rotation, flip, opacity or shadow, so none is written
+// even if a stored one carries them.
 function addTableElement(sld, el, objectName) {
   const inches = (px) => num(px) / PX_PER_IN;
   const box = { x: inches(el.x), y: inches(el.y), w: inches(el.w), h: inches(el.h), ...(el.id != null ? { objectName } : {}) };
@@ -168,9 +168,9 @@ function addTableElement(sld, el, objectName) {
       align: 'left', valign: 'middle', margin: [0, inches(padX), 0, inches(padX)], border,
     },
   });
-  const lines = [el.columns, ...el.rows];
+  const lines = tableLines(el); // a line break would be a second paragraph, and a taller row
   sld.addTable(lines.map((line, row) => line.map((text) => cell(text, row === 0))), {
-    ...box, autoPage: false,
+    ...box,
     colW: el.columns.map(() => inches(colW)),
     rowH: lines.map(() => inches(rowH)),
   });

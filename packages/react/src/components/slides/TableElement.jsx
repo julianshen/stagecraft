@@ -29,7 +29,7 @@ export default function TableElement({ el }) {
         <div role="row" key={row} style={{ display: 'contents' }}>
           {line.map((text, column) => (
             <div role={row === 0 ? 'columnheader' : 'cell'} key={column} style={{
-              display: 'flex', alignItems: 'center', minWidth: 0, minHeight: 0, boxSizing: 'border-box',
+              display: 'flex', alignItems: 'center', boxSizing: 'border-box',
               padding: `0 ${padX}px`, overflow: 'hidden',
               background: row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
               fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
@@ -37,7 +37,7 @@ export default function TableElement({ el }) {
               borderBottom: row < lastRow ? RULE : undefined,
             }}>
               {/* The ellipsis needs a block of its own: text placed straight in a flex container is not cut. */}
-              <span style={{ flex: 1, minWidth: 0, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+              <span style={{ flex: 1, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                 {text}
               </span>
             </div>

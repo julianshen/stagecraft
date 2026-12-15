@@ -35,11 +35,14 @@ describe('a table element in a browser', () => {
   });
 
   it('keeps one line for text with spaces, an emoji and a right-to-left word', () => {
-    show(table({ columns: ['one two three four five six seven', '😀 مرحبا', 'C', 'D'] }));
+    show(table({ columns: ['one two three four five six seven eight nine ten eleven twelve', '😀 مرحبا 😀 مرحبا 😀 مرحبا 😀 مرحبا', 'C', 'D'] }));
     const [first, second, plain] = screen.getAllByRole('columnheader').map((cell) => cell.getBoundingClientRect().height);
     expect(first).toBe(plain);
     expect(second).toBe(plain);
-    expect(screen.getAllByRole('columnheader')[0].firstElementChild.getClientRects()).toHaveLength(1);
+    for (const header of screen.getAllByRole('columnheader').slice(0, 2)) {
+      const text = header.firstElementChild;
+      expect(text.scrollHeight).toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(text).lineHeight)));
+    }
   });
 
   it('shows every cell boundary of an empty one-cell table', () => {

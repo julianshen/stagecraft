@@ -1,7 +1,5 @@
-// @vitest-environment node
 // A table element through the real pptxgenjs writer: what the file says, read back from its XML.
 import { describe, expect, it } from 'vitest';
-import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 import { writePptx } from './pptxExport.js';
 import { createElement } from '@stagecraft/core/lib/elements.js';
@@ -25,7 +23,7 @@ async function exported(slides) {
   const slideFiles = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).sort();
   const docs = [];
   for (const name of slideFiles) {
-    docs.push(new JSDOM(await zip.file(name).async('string'), { contentType: 'text/xml' }).window.document);
+    docs.push(new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml'));
   }
   return docs;
 }
@@ -109,11 +107,18 @@ describe('a table element in the exported file', () => {
 
   it('stays out of a PowerPoint group, which cannot hold a table, while the rest of its group is kept', async () => {
     const member = (id, x) => ({ id, type: 'rect', x, y: 0, w: 100, h: 100, fill: '#ff0000', groupId: 'g1' });
-    const [doc] = await exported([blank([member('a', 0), table({ groupId: 'g1' }), member('b', 200)])]);
+    const [doc] = await exported([blank([member('a', 0), member('b', 200), table({ groupId: 'g1' })])]);
     const group = all(doc, P, 'grpSp')[0];
     expect(group).toBeTruthy();
     expect(all(group, P, 'sp')).toHaveLength(2);
     expect(all(group, P, 'graphicFrame')).toHaveLength(0);
+    expect(framesOf(doc)).toHaveLength(1);
+  });
+
+  it('leaves its group apart when it sits between the members, since gathering them would restack the slide', async () => {
+    const member = (id, x) => ({ id, type: 'rect', x, y: 0, w: 100, h: 100, fill: '#ff0000', groupId: 'g1' });
+    const [doc] = await exported([blank([member('a', 0), table({ groupId: 'g1' }), member('b', 200)])]);
+    expect(all(doc, P, 'grpSp')).toHaveLength(0);
     expect(framesOf(doc)).toHaveLength(1);
   });
 

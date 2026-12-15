@@ -16,7 +16,7 @@
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
-import { isTableData, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { isTableData, tableLines, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import {
   INK, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint,
   lineSpacingOf, valignOf, fitOf, opacityOf, orientation, STROKE_DASHES,
@@ -83,7 +83,7 @@ const textNode = (el) => ({
 // its node overrides whatever a stored one carries.
 const UPRIGHT = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
 const tableNode = (el) => (isTableData(el)
-  ? { ...UPRIGHT, kind: 'table', lines: [el.columns, ...el.rows].map((line) => [...line]), ...tableMetrics(el) }
+  ? { ...UPRIGHT, kind: 'table', lines: tableLines(el), ...tableMetrics(el) }
   : { ...UPRIGHT, kind: 'table', lines: null });
 
 function contentOf(el) {
