@@ -45,7 +45,7 @@ export function deleteTableColumn(table, column) {
 // and what it returns is a table the gate accepts:
 //  - only what a table carries is kept, from the element and from `patch`; its id and type never change;
 //  - the box must be finite, keeps its minimum and stays on the slide;
-//  - a group tag must be a non-empty string;
+//  - a NEW group tag must be a non-empty string (a stored empty tag means ungrouped and is left as it is);
 //  - cells are taken only when they differ from the table's own and make a whole table. A gesture sends the whole
 //    moved element, so cells that have not changed are not an edit: a table whose stored data is malformed can
 //    still be moved and resized.
@@ -54,8 +54,8 @@ export function deleteTableColumn(table, column) {
 export function mergeElementPatch(el, patch) {
   if (el.type !== 'table') return patch.type === 'table' ? el : { ...el, ...patch };
   if (patch.type !== undefined && patch.type !== 'table') return el;
-  if (patch.groupId !== undefined && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
   const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
+  if (changed('groupId') && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
   const merged = {};
   for (const key of TABLE_KEYS) {
     const value = key !== 'id' && key !== 'type' && changed(key) ? patch[key] : el[key];
