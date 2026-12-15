@@ -21,12 +21,11 @@ export default function TableElement({ el }) {
   return (
     <div role="table" style={{
       ...box, display: 'grid', overflow: 'hidden',
-      gridTemplateColumns: `repeat(${el.columns.length}, minmax(0, 1fr))`,
       gridTemplateRows: `repeat(${tableRowCount(el)}, minmax(0, 1fr))`,
       border: RULE, fontSize, fontFamily: 'var(--f-sans)', color: TABLE_STYLE.ink,
     }}>
       {lines.map((line, row) => (
-        <div role="row" key={row} style={{ display: 'contents' }}>
+        <div role="row" key={row} style={{ display: 'grid', gridTemplateColumns: `repeat(${el.columns.length}, minmax(0, 1fr))` }}>
           {line.map((text, column) => (
             <div role={row === 0 ? 'columnheader' : 'cell'} key={column} style={{
               display: 'flex', alignItems: 'center', boxSizing: 'border-box',

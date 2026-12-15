@@ -27,9 +27,11 @@ describe('a table element on a slide', () => {
     expect(screen.getByRole('table').style).toMatchObject({
       position: 'absolute', left: '320px', top: '448px', width: '1280px', height: '192px',
       display: 'grid',
-      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
       gridTemplateRows: 'repeat(3, minmax(0, 1fr))',
     });
+    for (const row of screen.getAllByRole('row')) {
+      expect(row.style).toMatchObject({ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' });
+    }
   });
 
   it('draws a header-only table as one row', () => {
