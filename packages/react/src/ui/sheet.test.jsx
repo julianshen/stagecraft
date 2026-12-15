@@ -1,0 +1,63 @@
+import React, { useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Sheet } from './sheet.jsx';
+
+afterEach(cleanup);
+
+function Demo({ side }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="stagecraft-editor">
+      <button type="button" onClick={() => setOpen(true)}>Open tools</button>
+      <Sheet open={open} onOpenChange={setOpen} title="Insert" side={side}>
+        <button type="button">First</button>
+        <button type="button">Last</button>
+      </Sheet>
+    </div>
+  );
+}
+
+describe('Sheet', () => {
+  it('opens as a labelled modal dialog and holds focus inside', async () => {
+    const user = userEvent.setup();
+    render(<Demo />);
+    await user.click(screen.getByRole('button', { name: 'Open tools' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Insert' });
+    expect(sheet).toHaveAttribute('data-side', 'bottom');
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      expect(sheet.contains(document.activeElement)).toBe(true);
+    }
+  });
+
+  it.each([
+    ['the close button', (user) => user.click(screen.getByRole('button', { name: 'Close Insert' }))],
+    ['Escape', (user) => user.keyboard('{Escape}')],
+    ['a press on the backdrop', (user) => user.click(document.querySelector('[data-sheet-backdrop]'))],
+  ])('closes by %s and gives focus back to what opened it', async (_, close) => {
+    const user = userEvent.setup();
+    render(<Demo />);
+    const opener = screen.getByRole('button', { name: 'Open tools' });
+    await user.click(opener);
+    await screen.findByRole('dialog', { name: 'Insert' });
+    await close(user);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it('can sit on the right as a drawer', async () => {
+    const user = userEvent.setup();
+    render(<Demo side="right" />);
+    await user.click(screen.getByRole('button', { name: 'Open tools' }));
+    expect(await screen.findByRole('dialog', { name: 'Insert' })).toHaveAttribute('data-side', 'right');
+  });
+
+  it('renders nothing while closed', () => {
+    render(<Demo />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('First')).toBeNull();
+  });
+});
