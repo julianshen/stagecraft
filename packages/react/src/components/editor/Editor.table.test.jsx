@@ -212,6 +212,24 @@ describe('a selected table', () => {
       expect(table(view).columns[0]).toBe('日本');
     });
 
+    it('keeps the table selected through a press on the slide, so the finished text has a field to arrive in', () => {
+      const view = start();
+      cell(1, 1).focus();
+      compose(cell(1, 1), 'に');
+      const overlay = view.container.querySelector('.elements-overlay');
+      fireEvent(overlay, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+      fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 1, clientY: 1 }));
+      expect(table(view).columns[0]).toBe('');
+      finish(cell(1, 1), '日本');
+      expect(table(view).columns[0]).toBe('日本');
+      view.undo();
+      expect(table(view).columns[0]).toBe('');
+      // With the composition over, the next press deselects as usual.
+      fireEvent(overlay, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+      fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 1, clientY: 1 }));
+      expect(view.container.querySelectorAll('.sel-handle')).toHaveLength(0);
+    });
+
     it('leaves Escape to the input method', () => {
       const view = start();
       compose(cell(1, 1), 'に');
@@ -233,6 +251,23 @@ describe('a selected table', () => {
     });
   });
 
+  it.each([
+    ['dragged', (container) => container.querySelector('.el-hit'), 'x'],
+    ['resized from a corner', (container) => container.querySelector('.sel-handle[data-handle="se"]'), 'w'],
+  ])('keeps the cell being typed in when the table is %s in the same press; undoing the move keeps the text', (_, target, key) => {
+    const view = start();
+    type(cell(1, 1), 'new');
+    const before = table(view);
+    fireEvent(target(view.container), new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0 }));
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 42, clientY: 10 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 42, clientY: 10 }));
+    expect(table(view).columns[0]).toBe('new');
+    expect(table(view)[key]).toBeGreaterThan(before[key]);
+    vi.setSystemTime(Date.now() + 1000);
+    view.undo();
+    expect(table(view)).toEqual({ ...before, columns: ['new', '', ''] });
+  });
+
   it('has no rotate knob on a selection of a table and another element', () => {
     const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#aabbcc' };
     const { container } = open(deckOf([textSlide('one', [rect])]));
@@ -242,6 +277,7 @@ describe('a selected table', () => {
     expect(container.querySelector('.rotate-handle')).toBeTruthy();
     pick(2, 2);
     shift(container.querySelectorAll('.el-hit')[0]);
+    expect(screen.getByText(/2 elements selected/)).toBeTruthy();
     expect(container.querySelectorAll('.sel-handle').length).toBeGreaterThan(0);
     expect(container.querySelector('.rotate-handle')).toBeNull();
   });

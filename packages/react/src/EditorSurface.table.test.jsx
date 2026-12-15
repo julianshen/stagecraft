@@ -75,6 +75,26 @@ describe('a cell being typed in on a revision-checked host', () => {
     expect(view.onError).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['dragged', () => document.querySelector('.el-hit'), { x: 32 }],
+    ['resized from a corner', () => document.querySelector('.sel-handle[data-handle="se"]'), { w: 32 }],
+  ])('is kept when the table is %s in the same press, and the move is a change of its own', (_, target, grew) => {
+    const view = open();
+    insert();
+    type(cell(1, 1), 'new');
+    const before = view.tables()[0];
+    fireEvent(target(), new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0 }));
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 42, clientY: 10 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 42, clientY: 10 }));
+    const after = view.tables()[0];
+    expect(view.onError).not.toHaveBeenCalled();
+    expect(after.columns[0]).toBe('new');
+    const [key] = Object.keys(grew);
+    expect(after[key]).toBeGreaterThan(before[key]);
+    act(() => view.editor.undo());
+    expect(view.tables()[0]).toEqual({ ...before, columns: ['new', ''] });
+  });
+
   it('goes with a new row as one change', () => {
     const view = open();
     insert();
