@@ -1,7 +1,7 @@
 import { isFormattableKey, isFmtRecord } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
-import { isTableData } from './tableData.js';
+import { TABLE_KEYS, isTableData } from './tableData.js';
 import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
 
@@ -215,11 +215,8 @@ const ELEMENT_FIELD_OK = {
   // A table's cells. A field check sees one key at a time; isValidTable checks the two together.
   columns: Array.isArray, rows: Array.isArray,
 };
-// A table carries its cells and its box, nothing else: rotation, flips, opacity, shadow, fill and stroke have no
-// counterpart in the exported PowerPoint table, so they are not stored on one.
-const TABLE_KEYS = new Set(['id', 'type', 'x', 'y', 'w', 'h', 'groupId', 'columns', 'rows']);
 const isValidTable = (el) => isTableData(el) && el.w > 0 && el.h > 0
-  && Object.keys(el).every((k) => TABLE_KEYS.has(k));
+  && Object.keys(el).every((k) => TABLE_KEYS.includes(k));
 // Own-guarded lookup into the element-field table (see ownValidate) — a
 // JSON-parsed patch can carry an own `__proto__`/`constructor` key that must
 // reject, not resolve up the prototype chain.

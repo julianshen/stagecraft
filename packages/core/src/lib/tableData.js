@@ -9,6 +9,10 @@ export const TABLE_MIN_TRACK = 24;
 export const TABLE_DEFAULT_W = 1280;
 export const TABLE_DEFAULT_ROW_H = 64;
 
+// A table carries its cells and its box, nothing else: rotation, flips, opacity, shadow, fill and stroke have no
+// counterpart in the exported PowerPoint table, so they are never stored on one.
+export const TABLE_KEYS = Object.freeze(['id', 'type', 'x', 'y', 'w', 'h', 'groupId', 'columns', 'rows']);
+
 const boundedCount = (value, max) => (Number.isInteger(value) ? Math.min(Math.max(value, 1), max) : 1);
 const emptyRow = (columnCount) => Array.from({ length: columnCount }, () => '');
 

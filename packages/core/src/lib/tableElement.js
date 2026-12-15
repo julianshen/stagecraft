@@ -1,7 +1,7 @@
 // Edits to a table element. Each returns a new element, or the SAME element when the edit does not apply (an
 // unchanged cell, a target that is not there, a limit reached), so a caller can skip the history entry.
 import { clampElement } from './elements.js';
-import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, tableRowCount } from './tableData.js';
+import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
 
 export * from './tableData.js';
 
@@ -39,4 +39,17 @@ export function deleteTableRow(table, row) {
 export function deleteTableColumn(table, column) {
   if (table.columns.length <= 1 || !has(table.columns, column)) return table;
   return { ...table, columns: removeAt(table.columns, column), rows: table.rows.map((row) => removeAt(row, column)) };
+}
+
+// A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own:
+// only what a table carries is taken from `patch`, the result must still be a whole table with a finite box, and
+// the box keeps its minimum and stays on the slide. A patch that would break the table returns the SAME element.
+// Any other element merges the patch as it always has.
+export function mergeElementPatch(el, patch) {
+  if (el.type !== 'table') return { ...el, ...patch };
+  if (patch.type !== undefined && patch.type !== 'table') return el;
+  const merged = { ...el };
+  for (const key of TABLE_KEYS) if (patch[key] !== undefined) merged[key] = patch[key];
+  const finiteBox = ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(merged[key]));
+  return finiteBox && isTableData(merged) ? clampElement(merged) : el;
 }

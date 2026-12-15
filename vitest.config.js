@@ -81,6 +81,8 @@ export default defineConfig({
         'packages/core/src/lib/normalizeDeck.js',
         'packages/core/src/lib/imageSize.js',
         'packages/core/src/lib/elements.js',
+        'packages/core/src/lib/tableData.js',
+        'packages/core/src/lib/tableElement.js',
         'apps/playground/src/lib/llmClient.js',
         'apps/playground/src/lib/decksApi.js',
         'packages/core/src/lib/chartSpec.js',
