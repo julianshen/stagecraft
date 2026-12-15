@@ -1,10 +1,10 @@
 import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
 
 import { Dialog, useDialogOpener } from './dialog.jsx';
 import { ScopedPortal } from './portal.jsx';
 import { cn } from './utils.js';
+import Icon from '../components/ui/Icon.jsx';
 
 /**
  * A panel that slides over the editor from an edge: from the bottom on a phone, from the right as a drawer.
@@ -40,7 +40,7 @@ function SheetFrame({ title, side, className, children }) {
           aria-label={`Close ${title}`}
           className="control-reset focus-ring-inset flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
         >
-          <X size={18} aria-hidden="true" />
+          <Icon name="x" size={18} />
         </DialogPrimitive.Close>
       </div>
       <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', side === 'bottom' && PHONE_FIELDS)}>{children}</div>
