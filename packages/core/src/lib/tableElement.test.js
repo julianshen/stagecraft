@@ -392,3 +392,20 @@ describe('a cell on one line', () => {
     expect(performance.now() - started).toBeLessThan(200);
   });
 });
+
+describe('a table stored with an empty group tag (ungrouped, and valid for the gate)', () => {
+  const t = () => ({ ...table(3, 2), groupId: '' });
+
+  it('takes the whole-element edits a gesture and the cell editor send', () => {
+    const before = t();
+    expect(isValidElement(before)).toBe(true);
+    expect(mergeElementPatch(before, moveElement(before, 8, 0)).x).toBe(before.x + 8);
+    expect(mergeElementPatch(before, resizeElement(before, 'se', 16, 16))).toMatchObject({ w: before.w + 16, h: before.h + 16 });
+    expect(mergeElementPatch(before, setTableCell(before, 0, 0, 'new')).columns[0]).toBe('new');
+  });
+
+  it('still refuses an empty tag given to a table that had another', () => {
+    const grouped = { ...table(3, 2), groupId: 'g1' };
+    expect(mergeElementPatch(grouped, { groupId: '' })).toBe(grouped);
+  });
+});
