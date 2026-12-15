@@ -41,21 +41,28 @@ export function deleteTableColumn(table, column) {
   return { ...table, columns: removeAt(table.columns, column), rows: table.rows.map((row) => removeAt(row, column)) };
 }
 
-// A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own.
-// Only what a table carries is kept, from the element and from `patch`; the box must be finite, keeps its
-// minimum and stays on the slide; and cells are taken only as a whole table. A table whose stored data is
-// malformed can still be moved and resized, and a patch may make it whole. A patch that would break the table,
-// or that changes nothing, returns the SAME element. Any other element merges the patch as it always has.
+// A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own,
+// and what it returns is a table the gate accepts:
+//  - only what a table carries is kept, from the element and from `patch`; its id and type never change;
+//  - the box must be finite, keeps its minimum and stays on the slide;
+//  - a group tag must be a non-empty string;
+//  - cells are taken only when they differ from the table's own and make a whole table. A gesture sends the whole
+//    moved element, so cells that have not changed are not an edit: a table whose stored data is malformed can
+//    still be moved and resized.
+// A patch that would break the table, or that changes nothing, returns the SAME element. No patch turns another
+// element into a table; any other patch to another element merges as it always has.
 export function mergeElementPatch(el, patch) {
-  if (el.type !== 'table') return { ...el, ...patch };
+  if (el.type !== 'table') return patch.type === 'table' ? el : { ...el, ...patch };
   if (patch.type !== undefined && patch.type !== 'table') return el;
+  if (patch.groupId !== undefined && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
+  const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
   const merged = {};
   for (const key of TABLE_KEYS) {
-    const value = patch[key] !== undefined ? patch[key] : el[key];
+    const value = key !== 'id' && key !== 'type' && changed(key) ? patch[key] : el[key];
     if (value !== undefined) merged[key] = value;
   }
   const finiteBox = ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(merged[key]));
-  const cellsChange = patch.columns !== undefined || patch.rows !== undefined;
+  const cellsChange = changed('columns') || changed('rows');
   if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
   const next = clampElement(merged);
   return jsonEqual(next, el) ? el : next;

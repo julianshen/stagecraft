@@ -36,10 +36,29 @@ export function isTableData(value) {
 
 export const tableRowCount = (table) => table.rows.length + 1;
 
-// The header then the body, as each cell is shown: on one line, so a line break and the space round it read as
-// one space (what `white-space: nowrap` does in the DOM). The stored string keeps its line breaks.
-const oneLine = (text) => text.replace(/[^\S\r\n]*[\r\n]+\s*/g, ' ');
+// The header then the body, as each cell is shown: on one line, so each line break reads as a space. Every other
+// character is kept, repeated spaces included, and every surface draws these strings as they are. The stored
+// string keeps its line breaks.
+const oneLine = (text) => text.replace(/\r\n?|\n/g, ' ');
 export const tableLines = (table) => [table.columns, ...table.rows].map((line) => line.map(oneLine));
+
+const PLACEHOLDER_BOX = Object.freeze({ w: 320, h: 120 });
+const positive = (value) => Number.isFinite(value) && value > 0;
+
+// What every surface draws for a table: its box and its lines. A deck loaded from storage skips the gate, so a
+// stored table may have malformed cells or a box that cannot be drawn (a negative, zero or missing size, a
+// position that is not a number). It then has no lines, which each surface shows as a labelled placeholder, in
+// the table's own box where that is usable and a default-sized one where it is not. Storage is never changed.
+export function tableDisplay(table) {
+  const boxOk = Number.isFinite(table.x) && Number.isFinite(table.y) && positive(table.w) && positive(table.h);
+  const box = {
+    x: Number.isFinite(table.x) ? table.x : 0,
+    y: Number.isFinite(table.y) ? table.y : 0,
+    w: positive(table.w) ? table.w : PLACEHOLDER_BOX.w,
+    h: positive(table.h) ? table.h : PLACEHOLDER_BOX.h,
+  };
+  return { box, lines: boxOk && isTableData(table) ? tableLines(table) : null };
+}
 
 export const tableMinSize = (table) => ({
   w: table.columns.length * TABLE_MIN_TRACK,

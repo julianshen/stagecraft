@@ -1,31 +1,34 @@
 import React from 'react';
-import { TABLE_PLACEHOLDER, TABLE_STYLE, isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 
 const RULE = `1px solid ${TABLE_STYLE.rule}`;
 
 // A table element: a grid of equal tracks filling the element's box. A cell shows one line and cuts the rest
 // off with an ellipsis, so text can never change the table's size; the whole string stays in the deck.
 export default function TableElement({ el }) {
-  const box = { position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h, boxSizing: 'border-box' };
-  if (!isTableData(el)) {
+  const { box, lines } = tableDisplay(el);
+  const frame = { position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, boxSizing: 'border-box' };
+  if (!lines) {
     return (
-      <div style={{ ...box, display: 'grid', placeItems: 'center', background: TABLE_PLACEHOLDER.fill, color: TABLE_PLACEHOLDER.ink, fontFamily: 'var(--f-mono)', fontSize: TABLE_PLACEHOLDER.fontSize }}>
+      <div style={{ ...frame, display: 'grid', placeItems: 'center', background: TABLE_PLACEHOLDER.fill, color: TABLE_PLACEHOLDER.ink, fontFamily: 'var(--f-mono)', fontSize: TABLE_PLACEHOLDER.fontSize }}>
         {TABLE_PLACEHOLDER.label}
       </div>
     );
   }
   const { rowH, fontSize, padX } = tableMetrics(el);
-  const lines = [el.columns, ...el.rows];
+  const columns = `repeat(${lines[0].length}, minmax(0, 1fr))`;
   const lastRow = lines.length - 1;
-  const lastColumn = el.columns.length - 1;
+  const lastColumn = lines[0].length - 1;
   return (
+    // The outside rule is an outline inside the box: a border would take its width from the tracks, which the
+    // canvas and the exported table do not.
     <div role="table" style={{
-      ...box, display: 'grid', overflow: 'hidden',
-      gridTemplateRows: `repeat(${tableRowCount(el)}, minmax(0, 1fr))`,
-      border: RULE, fontSize, fontFamily: 'var(--f-sans)', color: TABLE_STYLE.ink,
+      ...frame, display: 'grid', overflow: 'hidden',
+      gridTemplateRows: `repeat(${lines.length}, minmax(0, 1fr))`,
+      outline: RULE, outlineOffset: -1, fontSize, fontFamily: 'var(--f-sans)', color: TABLE_STYLE.ink,
     }}>
       {lines.map((line, row) => (
-        <div role="row" key={row} style={{ display: 'grid', gridTemplateColumns: `repeat(${el.columns.length}, minmax(0, 1fr))` }}>
+        <div role="row" key={row} style={{ display: 'grid', gridTemplateColumns: columns }}>
           {line.map((text, column) => (
             <div role={row === 0 ? 'columnheader' : 'cell'} key={column} style={{
               display: 'flex', alignItems: 'center', boxSizing: 'border-box',
@@ -35,8 +38,9 @@ export default function TableElement({ el }) {
               borderRight: column < lastColumn ? RULE : undefined,
               borderBottom: row < lastRow ? RULE : undefined,
             }}>
-              {/* The ellipsis needs a block of its own: text placed straight in a flex container is not cut. */}
-              <span style={{ flex: 1, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+              {/* The ellipsis needs a block of its own: text placed straight in a flex container is not cut.
+                  `pre` keeps repeated spaces, as the canvas and the export do; the lines hold no line breaks. */}
+              <span style={{ flex: 1, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, overflow: 'hidden', whiteSpace: 'pre', textOverflow: 'ellipsis' }}>
                 {text}
               </span>
             </div>

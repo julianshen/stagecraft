@@ -49,7 +49,7 @@ describe('a table element on a slide', () => {
     expect(cell.style.background).toBe(rgb(TABLE_STYLE.bodyFill));
     expect(screen.getByRole('table').style.color).toBe(rgb(TABLE_STYLE.ink));
     // The outside rule is an outline drawn inside the box, so it takes no space from the tracks.
-    expect(screen.getByRole('table').style.outline).toBe(`${rgb(TABLE_STYLE.rule)} solid 1px`);
+    expect(screen.getByRole("table").style.outline).toBe(`1px solid ${TABLE_STYLE.rule}`);
     expect(screen.getByRole('table').style.outlineOffset).toBe('-1px');
     expect(screen.getByRole('table').style.border).toBe('');
   });

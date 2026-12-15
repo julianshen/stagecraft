@@ -16,7 +16,7 @@
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
-import { isTableData, tableLines, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import {
   INK, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint,
   lineSpacingOf, valignOf, fitOf, opacityOf, orientation, STROKE_DASHES,
@@ -82,9 +82,10 @@ const textNode = (el) => ({
 // A table is never turned, flipped, faded or shadowed (the exported PowerPoint table has none of those), so
 // its node overrides whatever a stored one carries.
 const UPRIGHT = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
-const tableNode = (el) => (isTableData(el)
-  ? { ...UPRIGHT, kind: 'table', lines: tableLines(el), ...tableMetrics(el) }
-  : { ...UPRIGHT, kind: 'table', lines: null });
+function tableNode(el) {
+  const { box, lines } = tableDisplay(el);
+  return { ...box, ...UPRIGHT, kind: 'table', lines, ...(lines && tableMetrics(el)) };
+}
 
 function contentOf(el) {
   if (el.type === 'text') return textNode(el);
@@ -97,7 +98,9 @@ function contentOf(el) {
 
 /** One element's draw node, or null when there is nothing to draw (junk, or a box that isn't finite). */
 export function elementNode(el) {
-  if (!el || typeof el !== 'object' || !finite(el.x, el.y, el.w, el.h)) return null;
+  if (!el || typeof el !== 'object') return null;
+  // A table always has a node: with a box that cannot be drawn it is a placeholder in a usable one (tableDisplay).
+  if (el.type !== 'table' && !finite(el.x, el.y, el.w, el.h)) return null;
   const content = contentOf(el);
   if (!content) return null;
   return {

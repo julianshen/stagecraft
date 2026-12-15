@@ -10,7 +10,7 @@ import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
-import { TABLE_PLACEHOLDER, TABLE_STYLE, isTableData, tableLines, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
@@ -148,10 +148,12 @@ function imageSizing(el, geo) {
 // table's tracks must add up to its frame. A table has no rotation, flip, opacity or shadow, so none is written
 // even if a stored one carries them.
 function addTableElement(sld, el, objectName) {
-  const inches = (px) => num(px) / PX_PER_IN;
-  const box = { x: inches(el.x), y: inches(el.y), w: inches(el.w), h: inches(el.h), ...(el.id != null ? { objectName } : {}) };
-  if (!isTableData(el)) {
-    // Malformed stored data: the same labelled box the canvas shows, never a repaired table.
+  const inches = (px) => px / PX_PER_IN;
+  const display = tableDisplay(el);
+  const { x, y, w, h } = display.box;
+  const box = { x: inches(x), y: inches(y), w: inches(w), h: inches(h), ...(el.id != null ? { objectName } : {}) };
+  if (!display.lines) {
+    // Malformed stored cells or box: the same labelled box the canvas shows, never a repaired table.
     sld.addText(TABLE_PLACEHOLDER.label, {
       ...box, fill: { color: pptxHex(TABLE_PLACEHOLDER.fill) }, color: pptxHex(TABLE_PLACEHOLDER.ink),
       fontFace: 'Courier New', fontSize: PT(TABLE_PLACEHOLDER.fontSize), align: 'center', valign: 'middle',
@@ -168,10 +170,10 @@ function addTableElement(sld, el, objectName) {
       align: 'left', valign: 'middle', margin: [0, inches(padX), 0, inches(padX)], border,
     },
   });
-  const lines = tableLines(el); // a line break would be a second paragraph, and a taller row
+  const { lines } = display; // on one line each: a line break would be a second paragraph, and a taller row
   sld.addTable(lines.map((line, row) => line.map((text) => cell(text, row === 0))), {
     ...box,
-    colW: el.columns.map(() => inches(colW)),
+    colW: lines[0].map(() => inches(colW)),
     rowH: lines.map(() => inches(rowH)),
   });
 }

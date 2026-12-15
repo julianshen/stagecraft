@@ -132,13 +132,15 @@ const DEFAULTS = {
 export function createElement(type, opts = {}) {
   const d = DEFAULTS[type] || DEFAULTS.rect;
   const table = type === 'table' ? createTableData(opts.rowCount, opts.columnCount) : null;
-  const w = opts.w ?? d.w;
-  const h = opts.h ?? (table ? Math.min(SLIDE_H, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
+  // A table is always created whole: a box value that is not a finite number falls back to its default.
+  const given = (value) => (table && !Number.isFinite(value) ? undefined : value);
+  const w = given(opts.w) ?? d.w;
+  const h = given(opts.h) ?? (table ? Math.min(SLIDE_H, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
   const el = {
     id: opts.id ?? `el-${type}`,
     type,
-    x: snap(opts.x ?? (SLIDE_W - w) / 2, opts.grid),
-    y: snap(opts.y ?? (SLIDE_H - h) / 2, opts.grid),
+    x: snap(given(opts.x) ?? (SLIDE_W - w) / 2, opts.grid),
+    y: snap(given(opts.y) ?? (SLIDE_H - h) / 2, opts.grid),
     w,
     h,
   };
