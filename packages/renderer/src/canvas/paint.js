@@ -12,6 +12,7 @@ import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
 import { paintTextBody, createTextBodyMeasurer } from '../vendor/officeview/drawing/text-paint.ts';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
 
 // The outline dashes as PowerPoint presets (what the export's dashType writes).
 const SHAPE_DASH = { solid: 'solid', dashed: 'dash', dotted: 'sysDot' };
@@ -124,14 +125,62 @@ function paintPath(ctx, node, env) {
   ctx.stroke();
 }
 
-function paintPlaceholder(ctx, { w, h }) {
-  ctx.fillStyle = IMAGE_PLACEHOLDER.fill;
+function paintPlaceholder(ctx, { w, h }, placeholder = IMAGE_PLACEHOLDER) {
+  ctx.fillStyle = placeholder.fill;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = IMAGE_PLACEHOLDER.ink;
-  ctx.font = `${IMAGE_PLACEHOLDER.fontSize}px ${FONT_MONO}`;
+  ctx.fillStyle = placeholder.ink;
+  ctx.font = `${placeholder.fontSize}px ${FONT_MONO}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(IMAGE_PLACEHOLDER.label, w / 2, h / 2);
+  ctx.fillText(placeholder.label, w / 2, h / 2);
+}
+
+/**
+ * `text` if it is at most `maxWidth` wide by `measure`, else its longest start that fits with an ellipsis
+ * after it; nothing when not even one character and the ellipsis fit. Cuts between whole characters.
+ */
+export function fitText(text, maxWidth, measure) {
+  if (measure(text) <= maxWidth) return text;
+  const characters = Array.from(text);
+  let low = 0, high = characters.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (measure(`${characters.slice(0, mid).join('')}…`) <= maxWidth) low = mid; else high = mid - 1;
+  }
+  return low > 0 ? `${characters.slice(0, low).join('')}…` : '';
+}
+
+const RULE = 1;
+
+// A table: the header band and the body, a rule round the outside and between tracks, and one line of text
+// per cell, cut to the cell's width. Equal tracks, as the DOM surface and the export lay it out.
+function paintTable(ctx, node) {
+  const { w, h, lines, rowH, colW, fontSize, padX } = node;
+  if (!lines) { paintPlaceholder(ctx, node, TABLE_PLACEHOLDER); return; }
+  ctx.fillStyle = TABLE_STYLE.headerFill;
+  ctx.fillRect(0, 0, w, rowH);
+  ctx.fillStyle = TABLE_STYLE.bodyFill;
+  ctx.fillRect(0, rowH, w, h - rowH);
+
+  ctx.fillStyle = TABLE_STYLE.rule;
+  ctx.fillRect(0, 0, w, RULE);
+  ctx.fillRect(0, h - RULE, w, RULE);
+  ctx.fillRect(0, 0, RULE, h);
+  ctx.fillRect(w - RULE, 0, RULE, h);
+  for (let row = 1; row < lines.length; row++) ctx.fillRect(0, row * rowH - RULE / 2, w, RULE);
+  for (let column = 1; column < lines[0].length; column++) ctx.fillRect(column * colW - RULE / 2, 0, RULE, h);
+
+  ctx.fillStyle = TABLE_STYLE.ink;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const measure = (text) => ctx.measureText(text).width;
+  lines.forEach((line, row) => {
+    ctx.font = `${row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight} ${fontSize}px ${FONT_SANS}`;
+    line.forEach((cell, column) => {
+      const text = fitText(cell, colW - 2 * padX, measure);
+      if (text) ctx.fillText(text, column * colW + padX, (row + 0.5) * rowH);
+    });
+  });
 }
 
 /** A decoded image, marked as just used — the image cache drops the least recently used first. */
@@ -198,7 +247,7 @@ function paintText(ctx, node, env) {
   paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
 }
 
-const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText };
+const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable };
 
 /** Paint one node in its frame: translated, turned about its centre, mirrored, faded and shadowed. */
 export function paintNode(ctx, node, env) {
