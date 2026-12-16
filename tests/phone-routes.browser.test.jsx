@@ -142,6 +142,44 @@ describe.each(SIZES)('on %s (%i × %i)', (_, width, height, phone) => {
     for (let a = 0; a < providers.length; a += 1) for (let b = a + 1; b < providers.length; b += 1) expect(disjoint(boxOf(providers[a]), boxOf(providers[b]))).toBe(true);
   });
 
+  it.each(['Anthropic', 'Local', 'Custom'])('fits the %s connection fields: readable, inside the screen, 16 px on a phone', async (provider) => {
+    const { user } = await openApp('settings');
+    await user.click(screen.getByRole('button', { name: 'AI & Co-pilot' }));
+    await user.click(within(document.querySelector('.provider-grid')).getByRole('button', { name: new RegExp(`^${provider}`) }));
+    const main = document.querySelector('.settings main');
+    const fields = [...main.querySelectorAll('.set-row input')];
+    expect(fields.length).toBeGreaterThanOrEqual(1);
+    for (const field of fields) {
+      if (phone) expect(parseFloat(getComputedStyle(field).fontSize), field.placeholder).toBeGreaterThanOrEqual(16);
+      expect(boxOf(field).right, field.placeholder).toBeLessThanOrEqual(boxOf(main).right + 0.5);
+    }
+    const test = within(main).getByRole('button', { name: /^Test/ });
+    expect(boxOf(test).right).toBeLessThanOrEqual(boxOf(main).right + 0.5);
+    expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  });
+
+  it('shows each Sorter card whole: its number and layout name inside the card', async () => {
+    await openApp('sorter');
+    const cards = await waitFor(() => { const all = [...document.querySelectorAll('.sorter-card')]; expect(all.length).toBeGreaterThan(4); return all; });
+    for (const card of cards) {
+      const [number, layout] = card.querySelectorAll('.foot > span');
+      const range = document.createRange();
+      range.selectNodeContents(layout);
+      const text = range.getBoundingClientRect();
+      expect(text.right, layout.textContent).toBeLessThanOrEqual(boxOf(card).right - 1);
+      expect(boxOf(number).right, layout.textContent).toBeLessThan(text.left);
+    }
+  });
+
+  it('gives a section being renamed in the Slides sheet a 16 px field on a phone', async () => {
+    if (!phone) return;
+    const { user } = await openApp('editor');
+    await user.click(within(screen.getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Slides' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Slides' });
+    await user.click(within(sheet).getAllByRole('button', { name: /^Rename: / })[0]);
+    expect(parseFloat(getComputedStyle(within(sheet).getByRole('textbox')).fontSize)).toBeGreaterThanOrEqual(16);
+  });
+
   it('reaches the first and last Sorter toolbar controls', async () => {
     await openApp('sorter');
     const toolbar = await waitFor(() => { const node = document.querySelector('.sorter .toolbar, .toolbar'); expect(node).not.toBeNull(); return node; });
