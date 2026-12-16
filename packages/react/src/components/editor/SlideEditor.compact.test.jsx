@@ -113,6 +113,22 @@ describe('the phone editor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('gives a text box placed on a dark slide light text, so it can be seen', async () => {
+    const onAddElement = vi.fn();
+    const dark = { ...deck, slides: [{ id: 'sl1', layout: 'cover', bg: 'ink', title: 'One' }, deck.slides[1]] };
+    const view = render(
+      <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
+        <div className="stagecraft-editor">
+          <SlideEditor deck={dark} renderSlide={renderSlide} callbacks={{ onAddElement }} currentSlideId="sl1" />
+        </div>
+      </LayoutSizeProvider>
+    );
+    const user = userEvent.setup();
+    await user.click(within(within(view.container).getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Insert' }));
+    await user.click(within(await sheet('Insert')).getByRole('button', { name: 'Text box' }));
+    expect(onAddElement).toHaveBeenCalledExactlyOnceWith('text', { color: '#F8F8F6' });
+  });
+
   it('places a shape by a tap, with no drawing', async () => {
     const onAddElement = vi.fn();
     const { user } = open('phone', { onAddElement });
