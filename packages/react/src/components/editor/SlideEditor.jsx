@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Icon from '../ui/Icon.jsx';
 import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
+import { textInkOn } from '@stagecraft/core/lib/slideScheme.js';
 import Ruler from './Ruler.jsx';
 import StatusBar from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
@@ -210,6 +211,11 @@ export default function SlideEditor(props) {
   // insert never leaves the canvas stuck in a shape draw mode (which hides the
   // selection frame + disables hit boxes — the inserted element couldn't be moved).
   const insertElement = (type, opts) => { callbacks.onAddElement?.(type, opts); setTool('select'); };
+  // A text box on a dark slide takes the slide's light ink: the default dark ink would not show there.
+  const insertTextBox = () => {
+    const color = textInkOn(cur);
+    insertElement('text', color ? { color } : undefined);
+  };
   // A table goes through the host's own `onAddTable(rows, cols)`, then leaves any draw tool like every other
   // insert and shows Properties, where its cells are edited.
   const insertTable = (rows, cols) => {
@@ -275,7 +281,7 @@ export default function SlideEditor(props) {
       deleteSlide: wired(cb.onDeleteSlide, () => cb.onDeleteSlide(curId)),
       selectTool: () => setTool('select'),
       penTool: phone ? undefined : () => setTool('pen'),
-      insertTextBox: () => insertElement('text'),
+      insertTextBox,
       insertImage: () => imageInputRef.current?.click(),
       copilot: hasAIDrawer && !phone ? () => setShowAI(true) : undefined,
       palette: () => setShowPalette(true),
@@ -383,6 +389,7 @@ export default function SlideEditor(props) {
         tool={tool}
         setTool={setTool}
         insertElement={insertElement}
+        insertTextBox={insertTextBox}
         insertTable={cur && callbacks.onAddTable ? insertTable : null}
         imageInputRef={imageInputRef}
         onImageFile={onImageFile}
@@ -485,7 +492,7 @@ export default function SlideEditor(props) {
       </div>
       <Sheet open={openSheet === 'insert'} onOpenChange={closeSheet} title="Insert">
         <InsertSheet
-          onText={callbacks.onAddElement && (() => { insertElement('text'); setSheet(null); })}
+          onText={callbacks.onAddElement && (() => { insertTextBox(); setSheet(null); })}
           onShape={callbacks.onAddElement && ((shape) => { insertElement(shape); setSheet(null); })}
           onImage={callbacks.onAddElement && (() => { setSheet(null); imageInputRef.current?.click(); })}
           onTable={cur && callbacks.onAddTable ? (rows, cols) => { insertTable(rows, cols); setSheet(null); } : undefined}
