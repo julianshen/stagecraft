@@ -2481,6 +2481,9 @@
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
   }
+.stagecraft-editor .w-\[280px\] {
+    width: 280px;
+  }
 .stagecraft-editor .max-w-80 {
     max-width: calc(var(--spacing) * 80);
   }
@@ -2489,6 +2492,9 @@
   }
 .stagecraft-editor .max-w-\[760px\] {
     max-width: 760px;
+  }
+.stagecraft-editor .max-w-full {
+    max-width: 100%;
   }
 .stagecraft-editor .min-w-7 {
     min-width: calc(var(--spacing) * 7);
@@ -2568,6 +2574,9 @@
   }
 .stagecraft-editor .items-end {
     align-items: flex-end;
+  }
+.stagecraft-editor .items-stretch {
+    align-items: stretch;
   }
 .stagecraft-editor .gap-3\.5 {
     gap: calc(var(--spacing) * 3.5);

@@ -126,7 +126,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
               {editingId === sec.id ? (
                 <input
                   autoFocus
-                  className="control-reset deck-rename focus-ring"
+                  className="control-reset deck-rename focus-ring text-[10px]"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commitRename(true)}
@@ -134,7 +134,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                     if (e.key === 'Enter') commitRename(true);
                     else if (e.key === 'Escape') commitRename(false);
                   }}
-                  style={{ flex: 1, minWidth: 0, font: 'inherit', fontSize: 10, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)', margin: '10px 4px 4px' }}
+                  style={{ flex: 1, minWidth: 0, fontFamily: 'inherit', fontWeight: 'inherit', lineHeight: 'inherit', padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)', margin: '10px 4px 4px' }}
                 />
               ) : (
                 <button

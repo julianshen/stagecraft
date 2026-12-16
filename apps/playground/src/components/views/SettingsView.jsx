@@ -62,6 +62,9 @@ const SETTINGS_NAV = [
 const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
 const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
 const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary range-thumb';
+// A connection field is 280 px on a wide screen and shares the row with its action on a narrow one. Its text size
+// is a class, not an inline style, so a phone's 16 px rule for fields can win.
+const CONNECTION_FIELD_CLS = 'w-[280px] max-w-full min-w-0 shrink';
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
 const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
@@ -88,14 +91,16 @@ function Section({ label, desc, children }) {
   );
 }
 
+// A narrow screen stacks the control under its label: side by side, a 280 px field pushes past the edge.
 function SetRow({ title, sub, children }) {
+  const narrow = useLayoutSize().size === 'compact';
   return (
-    <div className={`set-row flex items-center justify-between py-2.5 gap-6 ${DASHED_DIVIDER_CLS}`}>
+    <div className={cn('set-row flex py-2.5', DASHED_DIVIDER_CLS, narrow ? 'flex-col items-stretch gap-2' : 'items-center justify-between gap-6')}>
       <div>
         <div className="text-[12.5px] font-medium">{title}</div>
         {sub && <div className="text-[11.5px] text-muted-foreground mt-0.5">{sub}</div>}
       </div>
-      <div>{children}</div>
+      <div className={cn(narrow && 'min-w-0')}>{children}</div>
     </div>
   );
 }
@@ -251,15 +256,14 @@ function AISettings() {
         {prov?.needsKey && (
           <SetRow title="API key" sub="Stored locally in your browser, never sent to Stagecraft servers.">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className={inputGroupClass} style={{ width: 280 }}>
+              <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
                 <span className="ico"><Icon name="key" size={12}/></span>
                 <input
-                  className="control-reset"
+                  className="control-reset font-mono text-[11.5px]"
                   type={keyShown ? 'text' : 'password'}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
                   onChange={e => save({ apiKey: e.target.value })}
-                  style={{ fontFamily: 'var(--f-mono)', fontSize: 11.5 }}
                 />
                 <button className="control-reset iconbtn focus-ring" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
                   <Icon name={keyShown ? 'eye-off' : 'eye'} size={12}/>
@@ -272,14 +276,13 @@ function AISettings() {
         {prov?.hasBaseUrl && (
           <SetRow title="Base URL" sub={prov?.needsKey ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className={inputGroupClass} style={{ width: 280 }}>
+              <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
-                  className="control-reset"
+                  className="control-reset font-mono text-[11.5px]"
                   value={settings.baseUrl ?? ''}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
                   onChange={e => save({ baseUrl: e.target.value.trim() || undefined })}
-                  style={{ fontFamily: 'var(--f-mono)', fontSize: 11.5 }}
                 />
               </div>
               {/* Keyed providers (Custom) already have the button on the key row. */}

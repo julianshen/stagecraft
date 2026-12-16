@@ -41,6 +41,13 @@ export default function PresenterView({ deck, onExit }) {
   const [{ presentTarget }] = useState(readGeneralSettings);
   const [laser, setLaser] = useState(false);
   const [blackout, setBlackout] = useState(false);
+  // Blackout and the laser have their controls only in the full presenter. Left on when the screen turns
+  // narrow, a blackout would hide the slide with nothing to touch that brings it back.
+  useEffect(() => {
+    if (!simple) return;
+    setBlackout(false);
+    setLaser(false);
+  }, [simple]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -59,13 +66,13 @@ export default function PresenterView({ deck, onExit }) {
           exit: onExit,
           next: () => setIdx(i => Math.min(flat.length - 1, i + 1)),
           prev: () => setIdx(i => Math.max(0, i - 1)),
-          blackout: () => setBlackout(b => !b),
+          blackout: simple ? undefined : () => setBlackout(b => !b),
         },
       });
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flat.length, onExit]);
+  }, [flat.length, onExit, simple]);
 
   const cur = flat[idx];
   const next = flat[idx + 1];
@@ -89,8 +96,8 @@ export default function PresenterView({ deck, onExit }) {
           <ScaledSlide key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={anim ? { animation: anim } : undefined}>
             <Slide slide={cur} deck={deck} sectionName={cur.sectionName} num={idx + 1} total={flat.length}/>
           </ScaledSlide>
-          {laser && !blackout && <LaserLayer/>}
-          {blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}
+          {!simple && laser && !blackout && <LaserLayer/>}
+          {!simple && blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}
         </div>
       </div>
 
