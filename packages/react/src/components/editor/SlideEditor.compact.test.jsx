@@ -248,6 +248,27 @@ describe('a drawing tool chosen where there was room for it', () => {
   });
 });
 
+describe('the Co-pilot drawer', () => {
+  const drawer = () => <div data-testid="ai-drawer" />;
+
+  it('closes when the editor becomes a phone and stays closed when it is wide again', async () => {
+    const { user, resize } = open('desktop', {}, { renderAIDrawer: drawer });
+    await user.click(screen.getByRole('button', { name: 'Co-pilot' }));
+    expect(screen.getByTestId('ai-drawer')).toBeInTheDocument();
+    resize('phone');
+    expect(screen.queryByTestId('ai-drawer')).toBeNull();
+    resize('desktop');
+    expect(screen.queryByTestId('ai-drawer')).toBeNull();
+  });
+
+  it('is not offered by the command palette on a phone', async () => {
+    const { user } = open('phone', {}, { renderAIDrawer: drawer });
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog');
+    expect(within(palette).queryByText('Generate with AI')).toBeNull();
+  });
+});
+
 describe('a sheet and a change of layout', () => {
   it.each(['Insert', 'Slides'])('does not bring %s back after the editor was wide in between', async (name) => {
     const { user, resize } = open('phone', { onAddElement: () => {} });
