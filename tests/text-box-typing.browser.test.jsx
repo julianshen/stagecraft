@@ -111,3 +111,28 @@ describe('typing in a text box on the slide', () => {
     expect(view.text().content).toBe('Phone');
   });
 });
+
+describe("typing in a slide's own text on a phone", () => {
+  const cover = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['c'] }], slides: [{ id: 'c', layout: 'cover', title: 'Quarterly review' }] };
+  const Cover = React.forwardRef(function Cover(_, ref) {
+    const history = useDeckHistory(cover);
+    useImperativeHandle(ref, () => history, [history]);
+    return (
+      <div style={{ position: 'fixed', left: 0, top: 0, width: 390, height: 844 }}>
+        <StagecraftEditor deck={history.deck} onDeckChange={history.commit} style={{ height: '100%' }} />
+      </div>
+    );
+  });
+
+  it('puts the caret in the title on a tap, as a double press does with a mouse', async () => {
+    const live = React.createRef();
+    const view = render(<Cover ref={live} />);
+    const title = view.container.querySelector('.slide-frame h1');
+    const box = title.getBoundingClientRect();
+    await commands.touchGesture([{ x: box.left + 10, y: box.top + box.height / 2 }]);
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    await userEvent.setup().keyboard('{Control>}a{/Control}Year in review');
+    await commands.touchGesture([{ x: view.container.querySelector('.slide-frame').getBoundingClientRect().left + 6, y: view.container.querySelector('.slide-frame').getBoundingClientRect().top + 6 }]);
+    await waitFor(() => expect(live.current.deck.slides[0].title).toBe('Year in review'));
+  });
+});
