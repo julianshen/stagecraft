@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 
 import { expectAccentRing, expectWrapperRing, injectChromeSheets, parkPointer, renderChrome } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { Button } from '../packages/react/src/ui/button.jsx';
 import { Input } from '../packages/react/src/ui/input.jsx';
@@ -25,6 +26,8 @@ import PresenterControls from '../apps/playground/src/components/presenter/Prese
 import TableSizePicker from '../packages/react/src/components/editor/menus/TableSizePicker.jsx';
 
 beforeAll(() => injectChromeSheets(slidesCss));
+// These assert the desktop toolbar, rail and status bar, so the editor gets a desktop's room.
+useDesktopPage();
 afterEach(cleanupIfMounted);
 
 let utils;

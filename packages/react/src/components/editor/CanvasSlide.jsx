@@ -4,6 +4,7 @@ import { canRotate, canRotateTogether, moveElement, resizeElement, elementsInMar
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { observeResize } from '../../ui/observeResize.js';
+import { contentBoxOf } from '../../ui/layoutSize.jsx';
 
 const HANDLE_CURSOR = {
   nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
@@ -17,6 +18,8 @@ const HANDLE_POS = {
 // Min slide-px between kept freehand points — a pen stroke decimates to this gap
 // so a slow drag doesn't store one vertex per raw pointermove.
 const PEN_MIN_GAP = 4;
+// Screen px kept free around a fitted slide (both sides together), so its shadow and edge are seen.
+const FIT_MARGIN = 16;
 // Rotate a box about its centre — shared by the hit-box outline and the
 // selection frame so both track the rotated content identically (one source of
 // truth for the transform + origin).
@@ -74,7 +77,7 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
   // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
   // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
@@ -107,6 +110,20 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
     update();
     return observeResize(frameRef.current, update);
   }, []);
+
+  // `fit`: the whole slide in the room it has, whichever of width and height runs out first. A percentage width
+  // (the zoom below) follows only the width, so a short, wide area would cut the slide off.
+  const [fitWidth, setFitWidth] = useState(null);
+  useLayoutEffect(() => {
+    const area = fit ? frameRef.current?.parentElement : null;
+    if (!area) { setFitWidth(null); return undefined; }
+    const measure = () => {
+      const room = contentBoxOf(area);
+      if (room.width > 0 && room.height > 0) setFitWidth(Math.max(0, Math.floor(Math.min(room.width - FIT_MARGIN, (room.height - FIT_MARGIN) * 16 / 9))));
+    };
+    measure();
+    return observeResize(area, measure);
+  }, [fit]);
 
   // Live drag preview: a map id→element while dragging (commits once on pointer-up).
   const [drag, setDrag] = useState(null);
@@ -597,7 +614,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, selecte
   }
 
   return (
-    <div className="slide-frame" ref={frameRef} style={{ width: `${Math.min(92, zoom)}%`, aspectRatio: '16/9' }}>
+    <div className="slide-frame" ref={frameRef} style={{ width: fit ? (fitWidth ?? '100%') : `${Math.min(92, zoom)}%`, aspectRatio: '16/9' }}>
       <ScaledSlide>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>

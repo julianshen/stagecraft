@@ -30,6 +30,8 @@ export function Dialog({ open, onOpenChange, ...props }) {
     </DialogOpenerContext.Provider>
   );
 }
+/** What had focus when the surrounding `Dialog` opened: where focus goes back to when it closes. */
+export const useDialogOpener = () => useContext(DialogOpenerContext);
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 

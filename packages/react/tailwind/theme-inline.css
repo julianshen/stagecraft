@@ -648,6 +648,164 @@
   &.layout-left {
     grid-template-columns: var(--left-w) 1fr;
   }
+  /* Below wide (MOBILE). The classes come from SlideEditor, which reads the shell's size class. */
+  &.size-medium {
+    grid-template-columns: var(--left-w) minmax(0, 1fr);
+  }
+  &.size-phone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    & > .canvas-area {
+      order: 1;
+    }
+    & > .leftpane {
+      order: 2;
+      border-right-width: 0;
+      border-top-width: 1px;
+      border-top-style: solid;
+      border-top-color: var(--line);
+      & .pane-header, & .sec-row {
+        display: none;
+      }
+      & .thumbs {
+        display: flex;
+        overflow-x: auto;
+        overflow-y: hidden;
+        column-gap: 6px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+      & .thumb {
+        flex-grow: 0;
+        flex-shrink: 0;
+        flex-basis: auto;
+        width: 96px;
+        margin-bottom: 0;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .thumb-num {
+        display: none;
+      }
+    }
+    & > .compact-bar {
+      order: 3;
+    }
+    & .canvas-inner {
+      padding-left: 0;
+    }
+    & .slide-frame {
+      max-width: 100%;
+      max-height: 100%;
+    }
+    & .canvas-ruler, & .statusbar {
+      display: none;
+    }
+  }
+  &.size-short > .leftpane {
+    display: none;
+  }
+}
+
+@utility compact-bar {
+  display: flex;
+  align-items: stretch;
+  background-color: var(--bg);
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@utility compact-bar-item {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0%;
+  min-width: 44px;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  row-gap: 2px;
+  font-size: 11px;
+  color: var(--ink-2);
+  cursor: pointer;
+  &:active {
+    background-color: var(--bg-3);
+  }
+}
+
+@utility sheet-row {
+  display: flex;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  &:hover {
+    background-color: var(--bg-3);
+  }
+}
+
+@utility sheet-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  row-gap: 4px;
+  min-height: 64px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  color: var(--ink-2);
+  cursor: pointer;
+  &:hover {
+    background-color: var(--bg-3);
+  }
+}
+
+@utility sheet-step {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--line);
+  font-size: 18px;
+  color: var(--ink);
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+/* The Slides sheet shows the same list as the rail, two thumbnails to a row. */
+@utility sheet {
+  & .leftpane {
+    border-right-width: 0;
+    background-color: transparent;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0%;
+  }
+  & .thumbs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 6px;
+    align-content: start;
+    padding-bottom: 12px;
+  }
+  & .sec-row {
+    grid-column: 1 / -1;
+  }
 }
 
 @utility leftpane {

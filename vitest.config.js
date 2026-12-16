@@ -57,6 +57,7 @@ export default defineConfig({
 
         'packages/react/src/ui/**/*.{js,jsx}',
         'packages/react/src/StagecraftEditor.jsx',
+        'packages/react/src/components/editor/compact/**/*.{js,jsx}',
         'packages/react/src/EditorProvider.jsx',
         'packages/react/src/CanonicalEditorSurface.jsx',
         'packages/react/src/PresentationEditor.jsx',

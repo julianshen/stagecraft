@@ -24,8 +24,14 @@ import LayoutMenu from './menus/LayoutMenu.jsx';
 import { LAYOUT_OPTIONS } from './menus/LayoutGrid.jsx';
 import ThemeMenu, { THEME_OPTIONS } from './menus/ThemeMenu.jsx';
 import ComponentMenu from './menus/ComponentMenu.jsx';
-import InspectorPane from './inspector/InspectorPane.jsx';
+import InspectorPane, { INSPECTOR_LABELS } from './inspector/InspectorPane.jsx';
 import FloatingInspector from './inspector/FloatingInspector.jsx';
+import InspectorBody from './inspector/InspectorBody.jsx';
+import CompactBar from './compact/CompactBar.jsx';
+import InsertSheet from './compact/InsertSheet.jsx';
+import { Sheet } from '../../ui/sheet.jsx';
+import { useLayoutSize } from '../../ui/layoutSize.jsx';
+import { cn } from '../../ui/utils.js';
 
 // Toolbar tooltips naming each command's real, bound shortcut (from the registry).
 export const TIPS = {
@@ -95,6 +101,27 @@ export default function SlideEditor(props) {
   const aiDrawerSlot = renderAIDrawer ?? slots.aiDrawer;
   const hasAIDrawer = Boolean(aiDrawerSlot);
 
+  // Below the wide size class the editor has no room for three columns. A phone (compact, or any box too short
+  // for a slide strip, such as a phone held sideways) gets one column with a bottom bar and sheets; a tablet
+  // keeps the rail and opens the inspector as a drawer. The host's saved `layoutVariant` is a choice between
+  // wide layouts, so it is set aside here and not changed.
+  const layoutSize = useLayoutSize();
+  const phone = layoutSize.size === 'compact' || layoutSize.short;
+  const tablet = !phone && layoutSize.size === 'medium';
+  const paneless = phone || tablet;
+  const variant = paneless ? 'default' : layoutVariant;
+  const [sheet, setSheet] = useState(null);
+  // A sheet belongs to the layout that offers it. When the layout changes, a sheet the new one does not have is
+  // closed for good, so it is not there again when the first layout comes back.
+  const offers = (name) => (phone && Boolean(name)) || (tablet && name === 'edit');
+  const openSheet = offers(sheet) ? sheet : null;
+  useEffect(() => { setSheet((name) => (offers(name) ? name : null)); }, [phone, tablet]);
+  const closeSheet = (open) => { if (!open) setSheet(null); };
+  // Edit can open without a press on its own button (a table was inserted from another sheet, or selected on
+  // the canvas), so on closing, focus has that button to go to.
+  const shellRef = useRef(null);
+  const editOpener = () => shellRef.current?.parentElement?.querySelector('[data-sheet-opener="edit"]');
+
   const flat = useMemo(() => flattenDeck(deck), [deck]);
 
   const [internalCurId, setInternalCurId] = useState(props.currentSlideId || (flat[3] && flat[3].id) || flat[0]?.id);
@@ -150,6 +177,9 @@ export default function SlideEditor(props) {
   };
 
   const [tool, setTool] = useState('select');
+  // A phone's toolbar has no tools, so a drawing tool chosen while there was room is put down: left active it
+  // would turn every press on the canvas into a stroke, with no Select to go back to.
+  useEffect(() => { if (phone) setTool('select'); }, [phone]);
   const [inspectorTab, setInspectorTab] = useState('design');
   const [zoom, setZoom] = useState(62);
   const [showAI, setShowAI] = useState(false);
@@ -177,11 +207,27 @@ export default function SlideEditor(props) {
   const insertElement = (type, opts) => { callbacks.onAddElement?.(type, opts); setTool('select'); };
   // A table goes through the host's own `onAddTable(rows, cols)`, then leaves any draw tool like every other
   // insert and shows Properties, where its cells are edited.
-  const insertTable = (rows, cols) => { callbacks.onAddTable?.(rows, cols); setTool('select'); setInspectorTab('props'); };
-  // The left-only layout shows an inspector only for a selected table (below), and it is there for the table's
-  // cells: it opens on Properties whenever a table becomes the selection.
-  const leftOnlyTableId = layoutVariant === 'left-only' && selectedElement?.type === 'table' ? selectedElement.id : null;
+  const insertTable = (rows, cols) => {
+    callbacks.onAddTable?.(rows, cols);
+    setTool('select');
+    setInspectorTab('props');
+    if (paneless) setSheet('edit');
+  };
+  // A layout without an inspector pane (left-only, and everything below wide) brings one for a selected table,
+  // because its cells are edited in Properties: a floating inspector on the left-only layout, the Edit sheet
+  // or drawer below wide. It opens on Properties whenever a table becomes the selection.
+  const selectedTableId = selectedElement?.type === 'table' ? selectedElement.id : null;
+  const leftOnlyTableId = variant === 'left-only' ? selectedTableId : null;
   useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
+  // Below wide the sheet opens when a table *becomes* the selection, not when the layout changes around a
+  // table that is already selected: a drawer the user closed stays closed through a rotation.
+  const panelessRef = useRef(paneless);
+  panelessRef.current = paneless;
+  useEffect(() => {
+    if (!selectedTableId || !panelessRef.current) return;
+    setInspectorTab('props');
+    setSheet('edit');
+  }, [selectedTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -232,7 +278,7 @@ export default function SlideEditor(props) {
       duplicateSlide: cb.onDuplicateSlide,
       deleteSlide: wired(cb.onDeleteSlide, () => cb.onDeleteSlide(curId)),
       selectTool: () => setTool('select'),
-      penTool: () => setTool('pen'),
+      penTool: phone ? undefined : () => setTool('pen'),
       insertTextBox: () => insertElement('text'),
       insertImage: () => imageInputRef.current?.click(),
       copilot: hasAIDrawer ? () => setShowAI(true) : undefined,
@@ -299,6 +345,38 @@ export default function SlideEditor(props) {
     total: flat.length,
   }), [deck, cur, curIdx, flat.length]);
 
+  const inspectorProps = {
+    tab: inspectorTab,
+    setTab: setInspectorTab,
+    selection: selectedElement,
+    setSelection: updateSelEl,
+    count: props.selectedElementCount,
+    extras: slots.inspectorExtra,
+    slide: cur,
+    onApplyPatch: applyPatchToCurrent,
+    deck,
+    onChangeTheme: callbacks.onChangeTheme,
+    onChangeLayout: callbacks.onChangeLayout,
+    onAddComponent: callbacks.onAddComponent,
+    onChangeHeadingScale: callbacks.onChangeHeadingScale,
+  };
+  const thumbsProps = {
+    flat,
+    sections: deck.sections,
+    curId,
+    onPick: setCurId,
+    renderSlide,
+    deckCtx,
+    comments,
+    onNewSlide: callbacks.onNewSlide,
+    newSlideTitle: TIPS.newSlide,
+    onThumbContextMenu,
+    onAddSection: callbacks.onAddSection,
+    onRenameSection: callbacks.onRenameSection,
+    onDeleteSection: callbacks.onDeleteSection,
+    onReorder: callbacks.onReorderSlide,
+  };
+
   return (
     <>
       {/* ---------------- Toolbar ---------------- */}
@@ -319,31 +397,20 @@ export default function SlideEditor(props) {
         canAlign={canAlign}
         canDistribute={canDistribute}
         canArrange={canArrange}
+        canDelete={selCount >= 1}
         deck={deck}
         currentLayout={cur?.layout}
         slots={slots}
         callbacks={callbacks}
+        layout={phone ? 'phone' : tablet ? 'tablet' : 'wide'}
+        onOpenInspector={() => setSheet('edit')}
       />
 
       {/* ---------------- Body ---------------- */}
-      <div className={`body ${layoutVariant === 'floating' ? 'layout-floating' : layoutVariant === 'left-only' ? 'layout-left' : ''}`}>
-        {layoutVariant !== 'floating' && (
-          <ThumbsPane
-            flat={flat}
-            sections={deck.sections}
-            curId={curId}
-            onPick={setCurId}
-            renderSlide={renderSlide}
-            deckCtx={deckCtx}
-            comments={comments}
-            onNewSlide={callbacks.onNewSlide}
-            newSlideTitle={TIPS.newSlide}
-            onThumbContextMenu={onThumbContextMenu}
-            onAddSection={callbacks.onAddSection}
-            onRenameSection={callbacks.onRenameSection}
-            onDeleteSection={callbacks.onDeleteSection}
-            onReorder={callbacks.onReorderSlide}
-          />
+      <div ref={shellRef} className={cn('body', variant === 'floating' && 'layout-floating', variant === 'left-only' && 'layout-left',
+        phone && 'size-phone', phone && layoutSize.short && 'size-short', tablet && 'size-medium')}>
+        {variant !== 'floating' && (
+          <ThumbsPane {...thumbsProps} />
         )}
 
         <section ref={canvasAreaRef} className="canvas-area" onContextMenu={(e) => {
@@ -371,9 +438,10 @@ export default function SlideEditor(props) {
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
-                drawTool={DRAW_TOOL_IDS.has(tool) ? tool : null}
+                drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}
                 zoom={zoom}
+                fit={phone}
               />
             )}
             {showCollabCursors && <CollabLayer collaborators={collaborators}/>}
@@ -405,43 +473,35 @@ export default function SlideEditor(props) {
           {slots.belowCanvas}
         </section>
 
-        {layoutVariant !== 'floating' && layoutVariant !== 'left-only' && (
-          <InspectorPane
-            tab={inspectorTab}
-            setTab={setInspectorTab}
-            selection={selectedElement}
-            setSelection={updateSelEl}
-            count={props.selectedElementCount}
-            extras={slots.inspectorExtra}
-            slide={cur}
-            onApplyPatch={applyPatchToCurrent}
-            deck={deck}
-            onChangeTheme={callbacks.onChangeTheme}
-            onChangeLayout={callbacks.onChangeLayout}
-            onAddComponent={callbacks.onAddComponent}
-            onChangeHeadingScale={callbacks.onChangeHeadingScale}
-          />
-        )}
+        {!paneless && variant !== 'floating' && variant !== 'left-only' && <InspectorPane {...inspectorProps} />}
         {/* The left-only layout has no inspector, so a selected table brings a floating one: its cells are
             edited in Properties. The saved layout is not changed. */}
-        {(layoutVariant === 'floating' || leftOnlyTableId) && (
-          <FloatingInspector
-            tab={inspectorTab}
-            setTab={setInspectorTab}
-            selection={selectedElement}
-            setSelection={updateSelEl}
-            count={props.selectedElementCount}
-            extras={slots.inspectorExtra}
-            slide={cur}
-            onApplyPatch={applyPatchToCurrent}
-            deck={deck}
-            onChangeTheme={callbacks.onChangeTheme}
-            onChangeLayout={callbacks.onChangeLayout}
-            onAddComponent={callbacks.onAddComponent}
-            onChangeHeadingScale={callbacks.onChangeHeadingScale}
-          />
+        {!paneless && (variant === 'floating' || leftOnlyTableId) && <FloatingInspector {...inspectorProps} />}
+        {phone && (
+          <CompactBar items={[
+            { id: 'insert', label: 'Insert', icon: 'plus', opensSheet: true, onPress: () => setSheet('insert') },
+            { id: 'edit', label: 'Edit', icon: 'pen', opensSheet: true, onPress: () => setSheet('edit') },
+            { id: 'slides', label: 'Slides', icon: 'layers', opensSheet: true, onPress: () => setSheet('slides') },
+            { id: 'present', label: 'Present', icon: 'play', onPress: callbacks.onPresent },
+          ]} />
         )}
       </div>
+      <Sheet open={openSheet === 'insert'} onOpenChange={closeSheet} title="Insert">
+        <InsertSheet
+          onText={callbacks.onAddElement && (() => { insertElement('text'); setSheet(null); })}
+          onShape={callbacks.onAddElement && ((shape) => { insertElement(shape); setSheet(null); })}
+          onImage={callbacks.onAddElement && (() => { setSheet(null); imageInputRef.current?.click(); })}
+          onTable={cur && callbacks.onAddTable ? insertTable : undefined}
+          onNewSlide={callbacks.onNewSlide && (() => { callbacks.onNewSlide(); setSheet(null); })}
+        />
+      </Sheet>
+      <Sheet open={openSheet === 'edit'} onOpenChange={closeSheet} title="Edit" side={tablet ? 'right' : 'bottom'} fallbackFocus={editOpener}>
+        <InspectorBody labels={INSPECTOR_LABELS} tabFocusClass="focus-ring-inset" {...inspectorProps} />
+      </Sheet>
+      <Sheet open={openSheet === 'slides'} onOpenChange={closeSheet} title="Slides">
+        {/* No right-click menu here: it opens on the canvas, which is behind this sheet. */}
+        <ThumbsPane {...thumbsProps} onThumbContextMenu={undefined} onPick={(id) => { setCurId(id); setSheet(null); }} />
+      </Sheet>
       {showPalette && (
         <CommandPalette
           getCommands={(q) => paletteCommands(cmdCtx, q, { scopes: ['editor', 'app'] })}
