@@ -154,6 +154,23 @@ describe('an input method composing, and a press elsewhere', () => {
     expect(el(view, 'one', 't').columns).toEqual(['Name', 'Owner', 'Due']);
   });
 
+  it('holds a double press on another cell, too, until the composition ends', async () => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table()] }]));
+    await openCell(view, 1, 1);
+    const input = cellField();
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'work' } });
+    const header = tableCell(view, 0, 0);
+    const target = document.elementFromPoint(header.x, header.y);
+    await userEvent.setup().pointer([{ keys: '[MouseLeft]', target, coords: { clientX: header.x, clientY: header.y } }, { keys: '[MouseLeft]', target, coords: { clientX: header.x, clientY: header.y } }]);
+    fireEvent.doubleClick(target, { clientX: header.x, clientY: header.y });
+    expect(cellField()).toHaveAccessibleName('Cell, row 2, column 2');
+    fireEvent.change(input, { target: { value: 'final' } });
+    fireEvent.compositionEnd(input, { data: 'final' });
+    await waitFor(() => expect(el(view, 'one', 't').rows[0][1]).toBe('final'));
+    expect(el(view, 'one', 't').columns).toEqual(['Name', 'Owner', 'Due']);
+  });
+
   it('forgets a composition whose field went away, so the next field writes as usual', async () => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
     await openCell(view, 1, 1);
