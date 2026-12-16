@@ -216,23 +216,14 @@ export default function SlideEditor(props) {
     callbacks.onAddTable?.(rows, cols);
     setTool('select');
     setInspectorTab('props');
-    if (paneless) setSheet('edit');
   };
-  // A layout without an inspector pane (left-only, and everything below wide) brings one for a selected table,
-  // because its cells are edited in Properties: a floating inspector on the left-only layout, the Edit sheet
-  // or drawer below wide. It opens on Properties whenever a table becomes the selection.
+  // A table's cells are typed on the slide (a press on a cell of the selected table). Rows and columns are added
+  // and removed in Properties, so a selected table puts the inspector on Properties: the docked pane, the Edit
+  // sheet or drawer below wide (opened from its button, not over the slide being typed on), and on the left-only
+  // layout, which has no inspector, a floating one.
   const selectedTableId = selectedElement?.type === 'table' ? selectedElement.id : null;
   const leftOnlyTableId = variant === 'left-only' ? selectedTableId : null;
-  useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
-  // Below wide the sheet opens when a table *becomes* the selection, not when the layout changes around a
-  // table that is already selected: a drawer the user closed stays closed through a rotation.
-  const panelessRef = useRef(paneless);
-  panelessRef.current = paneless;
-  useEffect(() => {
-    if (!selectedTableId || !panelessRef.current) return;
-    setInspectorTab('props');
-    setSheet('edit');
-  }, [selectedTableId]);
+  useEffect(() => { if (selectedTableId) setInspectorTab('props'); }, [selectedTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -442,6 +433,7 @@ export default function SlideEditor(props) {
                 selectedIds={props.selectedElementIds}
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
+                onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
                 drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}
@@ -496,7 +488,7 @@ export default function SlideEditor(props) {
           onText={callbacks.onAddElement && (() => { insertElement('text'); setSheet(null); })}
           onShape={callbacks.onAddElement && ((shape) => { insertElement(shape); setSheet(null); })}
           onImage={callbacks.onAddElement && (() => { setSheet(null); imageInputRef.current?.click(); })}
-          onTable={cur && callbacks.onAddTable ? insertTable : undefined}
+          onTable={cur && callbacks.onAddTable ? (rows, cols) => { insertTable(rows, cols); setSheet(null); } : undefined}
           onNewSlide={callbacks.onNewSlide && (() => { callbacks.onNewSlide(); setSheet(null); })}
         />
       </Sheet>

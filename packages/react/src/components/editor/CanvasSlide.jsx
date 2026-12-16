@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { observeResize } from '../../ui/observeResize.js';
-import { contentBoxOf } from '../../ui/layoutSize.jsx';
+import { contentBoxOf, useLayoutSize } from '../../ui/layoutSize.jsx';
+import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
+import { setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
 const HANDLE_CURSOR = {
   nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
@@ -77,7 +80,7 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement }) {
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onMarqueeSelect, drawTool = null, onDrawElement }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
   // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
   // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
@@ -182,6 +185,67 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
 
   // Drag `targets` (array): each pointermove maps the screen delta to slide
   // coords and applies `apply(el, dx, dy)`; commits once on pointer-up.
+  // Typing in a table's cell on the slide (TABLE-EL T2): a field over the cell, with the cell's text. It is
+  // focused in the same event as the press that opens it, which is what lets a phone show its keyboard.
+  const [cellEdit, setCellEdit] = useState(null); // { id, row, column, text }
+  const layoutSize = useLayoutSize();
+  const cellFieldRef = useRef(null);
+  const cellOf = (el, clientX, clientY) => {
+    const frame = frameRef.current?.getBoundingClientRect();
+    if (!frame || !isTableData(el)) return null;
+    const s = scaleRef.current || 1;
+    const { rowH, colW } = tableMetrics(el);
+    const clampTo = (n, max) => Math.min(max - 1, Math.max(0, Math.floor(n)));
+    return {
+      row: clampTo(((clientY - frame.top) / s - el.y) / rowH, tableRowCount(el)),
+      column: clampTo(((clientX - frame.left) / s - el.x) / colW, el.columns.length),
+    };
+  };
+  const cellText = (el, row, column) => (row === 0 ? el.columns[column] : el.rows[row - 1][column]);
+  const openCell = (el, row, column) => {
+    flushSync(() => setCellEdit({ id: el.id, row, column, text: cellText(el, row, column) }));
+    const field = cellFieldRef.current;
+    field?.focus({ preventScroll: true });
+    field?.select();
+  };
+  function beginCellEdit(el, clientX, clientY) {
+    const cell = cellOf(el, clientX, clientY);
+    if (cell) openCell(el, cell.row, cell.column);
+  }
+  // Keeps what was typed (one undo step per cell); the table is read fresh, in case it changed meanwhile.
+  const commitCell = (edit = cellEdit) => {
+    const el = edit && baseElementsRef.current.find((x) => x.id === edit.id);
+    if (!el) return;
+    const next = setTableCell(el, edit.row, edit.column, edit.text);
+    if (next !== el) onChangeElement?.(next, { isolated: true });
+  };
+  const closeCell = (keep) => {
+    if (keep) commitCell();
+    setCellEdit(null);
+  };
+  // Enter goes down a row, Tab across (wrapping to the next row), Shift+Tab back; past the end, typing stops.
+  const stepCell = (by) => {
+    const el = baseElementsRef.current.find((x) => x.id === cellEdit.id);
+    commitCell();
+    const columns = el.columns.length;
+    const at = by === 'down' ? cellEdit.row * columns + cellEdit.column + columns
+      : cellEdit.row * columns + cellEdit.column + (by === 'next' ? 1 : -1);
+    if (at < 0 || at >= tableRowCount(el) * columns) { setCellEdit(null); return; }
+    const row = Math.floor(at / columns), column = at % columns;
+    // The table as it is after this commit: the next cell reads its own text, not a stale copy.
+    setCellEdit({ id: el.id, row, column, text: cellText(el, row, column) });
+    requestAnimationFrame(() => cellFieldRef.current?.select());
+  };
+  function onCellKeyDown(e) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
+    else if (e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCell(false); }
+  }
+  // Another slide, or the table gone: the field goes, keeping nothing it cannot place.
+  const editedTable = cellEdit && baseElements.find((x) => x.id === cellEdit.id && x.type === 'table' && isTableData(x));
+  useEffect(() => { if (cellEdit && !editedTable) setCellEdit(null); }, [cellEdit, editedTable]);
+
   function startDrag(e, targets, apply, onClick, snapOthers) {
     if (dragCleanup.current) return;
     e.stopPropagation();
@@ -249,7 +313,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
         if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h) moved.set(id, el);
       });
       if (moved.size) commitElements.current?.(moved);
-      else onClick?.();
+      else onClick?.(ev);
     }
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -274,7 +338,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     const grabIds = new Set(expandToGroups(baseElements, [el.id]));
     const grabbed = baseElements.filter((x) => grabIds.has(x.id));
     const targets = inSelection ? selected : additive ? [...new Set([...selected, ...grabbed])] : grabbed;
-    const onClick = additive && inSelection ? () => onSelectElement?.(el.id, true) : undefined;
+    const typesInCell = !additive && inSelection && selected.length === 1 && el.type === 'table' && onChangeElement;
+    const onClick = additive && inSelection ? () => onSelectElement?.(el.id, true)
+      : typesInCell ? (ev) => beginCellEdit(el, ev.clientX, ev.clientY) : undefined;
     // Snap a lone dragged element against the others (and the slide edges/centre).
     // The Settings toggle reads "8px grid with smart guides", so snapToGrid=false
     // disables the alignment guides along with the grid.
@@ -421,6 +487,16 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // field never reaches it. Hit-test through the overlay (briefly disabling its
   // own pointer events), and if the point lands on an editable field, focus it
   // and drop the caret where the user clicked — that starts an inline text edit.
+  // A double press types: in the table's cell under the pointer, or in the text under it.
+  function onDoublePress(e) {
+    const id = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+    const el = id && baseElementsRef.current.find((x) => x.id === id);
+    if (el?.type === 'table' && onChangeElement) {
+      beginCellEdit(el, e.clientX, e.clientY);
+      return;
+    }
+    focusTextUnder(e);
+  }
   function focusTextUnder(e) {
     const overlay = e.currentTarget;
     const prev = overlay.style.pointerEvents;
@@ -621,7 +697,11 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
 
       {/* Interaction overlay — drag empty space to marquee-select, click to deselect.
           With a draw tool active it becomes a drawing surface (crosshair). */}
-      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined }} onPointerDown={startMarquee} onDoubleClick={focusTextUnder}>
+      {/* `touch-action: manipulation`: a double tap on the slide is a double press (to type in a table or a text
+          box), not the browser zooming the page. */}
+      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'manipulation' }}
+        onPointerDownCapture={(e) => { if (cellEdit && e.target !== cellFieldRef.current) closeCell(true); }}
+        onPointerDown={startMarquee} onDoubleClick={onDoublePress}>
         {elements.map((el) => {
           // Click/selection target is padded to a minimum (hitBox) so a thin rule
           // is grabbable and shows a visible outline. Only the click+outline pads:
@@ -712,6 +792,44 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
             />
           </svg>
         )}
+
+        {editedTable && (() => {
+          const { rowH, colW, fontSize, padX } = tableMetrics(editedTable);
+          // On a phone layout or a touch screen the field is at least big enough to type in and 16 px, below which a
+          // phone zooms the page; with a mouse on a desktop it sits exactly on the cell, at the cell's own size.
+          const coarse = layoutSize.size === 'compact' || layoutSize.short
+            || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+          const frameW = frameRef.current?.clientWidth ?? 0;
+          const width = Math.max(colW * scale, coarse ? 140 : 0);
+          const height = Math.max(rowH * scale, coarse ? 40 : 0);
+          const left = Math.max(0, Math.min((editedTable.x + cellEdit.column * colW) * scale, frameW - width));
+          return (
+            <input
+              ref={cellFieldRef}
+              className="table-cell-field"
+              aria-label={`Cell, row ${cellEdit.row + 1}, column ${cellEdit.column + 1}`}
+              value={cellEdit.text}
+              onChange={(e) => setCellEdit({ ...cellEdit, text: e.target.value })}
+              onKeyDown={onCellKeyDown}
+              onBlur={() => closeCell(true)}
+              style={{
+                position: 'absolute',
+                left, top: (editedTable.y + cellEdit.row * rowH) * scale, width, height,
+                padding: `0 ${Math.max(4, padX * scale)}px`,
+                fontSize: Math.max(fontSize * scale, coarse ? 16 : 0),
+                fontWeight: cellEdit.row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
+                fontFamily: 'inherit',
+                color: TABLE_STYLE.ink,
+                background: cellEdit.row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
+                border: 'none',
+                outline: '2px solid oklch(0.62 0.2 265)',
+                borderRadius: 2,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
+                zIndex: 3,
+              }}
+            />
+          );
+        })()}
 
         {marqueeBox && (
           <div
