@@ -62,9 +62,11 @@ const SETTINGS_NAV = [
 const SCROLL_CLS = 'max-w-[760px] mx-auto px-10 pt-9 pb-20';
 const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:border-t-0';
 const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary range-thumb';
-// A connection field is 280 px on a wide screen and shares the row with its action on a narrow one. Its text size
-// is a class, not an inline style, so a phone's 16 px rule for fields can win.
+// A connection field is 280 px on a wide screen and shares the row with its action on a narrow one.
 const CONNECTION_FIELD_CLS = 'w-[280px] max-w-full min-w-0 shrink';
+// Its small monospaced text is set inline, which beats every rule; on a phone the size is left to the shell's
+// 16 px rule for fields, below which Safari zooms the page on focus.
+const connectionFieldStyleFor = (phone) => (phone ? { fontFamily: 'var(--f-mono)' } : { fontFamily: 'var(--f-mono)', fontSize: 11.5 });
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
 const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
@@ -213,6 +215,8 @@ function AISettings() {
   const allModels = Object.entries(MODELS).flatMap(([pid, list]) =>
     list.map(m => ({ ...m, providerName: PROVIDERS.find(p => p.id === pid)?.name || pid })));
 
+  const layout = useLayoutSize();
+  const connectionFieldStyle = connectionFieldStyleFor(layout.size === 'compact' || layout.short);
   const testButton = (
     <button className="control-reset focus-ring" onClick={testConn} disabled={test.phase === 'testing'} style={{ height: 30 }}>
       {test.phase === 'testing' ? <><Icon name="refresh" size={12} style={{ animation: 'stagecraft-spin .65s linear infinite' }}/> Testing…</>
@@ -259,8 +263,9 @@ function AISettings() {
               <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
                 <span className="ico"><Icon name="key" size={12}/></span>
                 <input
-                  className="control-reset font-mono text-[11.5px]"
+                  className="control-reset"
                   type={keyShown ? 'text' : 'password'}
+                  style={connectionFieldStyle}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
                   onChange={e => save({ apiKey: e.target.value })}
@@ -279,8 +284,9 @@ function AISettings() {
               <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
-                  className="control-reset font-mono text-[11.5px]"
+                  className="control-reset"
                   value={settings.baseUrl ?? ''}
+                  style={connectionFieldStyle}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
                   onChange={e => save({ baseUrl: e.target.value.trim() || undefined })}
                 />
