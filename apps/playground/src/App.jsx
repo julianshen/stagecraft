@@ -66,6 +66,8 @@ export default function App() {
   // after the show ended is given back (unless a newer show is on, which takes it).
   const show = useRef({ on: false, asked: false });
   const startPresenting = () => {
+    // Already on (Present pressed again): the show keeps what it has, including the full screen it asked for.
+    if (show.current.on) return;
     show.current = { on: true, asked: false };
     if (!fullscreenElement()) {
       show.current.asked = true;

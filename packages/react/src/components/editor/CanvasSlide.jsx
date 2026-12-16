@@ -271,13 +271,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // `keep` writes the draft back; while an input method is composing, closing waits for its final text.
   const closeText = (keep) => {
     if (discarding.current) return;
-    if (keep && composing.current) { closeWhenComposed.current = 'text'; return; }
+    if (keep && composing.current) { closeWhenComposed.current = textEdit; return; }
     if (keep) commitText(textEdit);
     setTextEdit(null);
   };
   const closeCell = (keep) => {
     if (discarding.current) return;
-    if (keep && composing.current) { closeWhenComposed.current = 'cell'; return; }
+    if (keep && composing.current) { closeWhenComposed.current = cellEdit; return; }
     if (keep) commitCell(cellEdit);
     setCellEdit(null);
   };
@@ -285,10 +285,16 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     onCompositionStart: () => { composing.current = true; },
     onCompositionEnd: (e) => {
       composing.current = false;
-      const text = e.currentTarget.value;
-      if (closeWhenComposed.current !== kind) return;
+      const pending = closeWhenComposed.current;
       closeWhenComposed.current = null;
-      if (kind === 'cell') { commitCell(cellEdit, text); setCellEdit(null); } else { commitText(textEdit, text); setTextEdit(null); }
+      // Only the field that was composing when its close was asked for is written, with its final text (the
+      // draft itself has moved on with every keystroke, so it is matched by what it edits, not by identity).
+      const current = kind === 'cell' ? cellEdit : textEdit;
+      const sameField = pending && current && pending.slideId === current.slideId && pending.id === current.id
+        && pending.row === current.row && pending.column === current.column;
+      if (!sameField) return;
+      const text = e.currentTarget.value;
+      if (kind === 'cell') { commitCell(current, text); setCellEdit(null); } else { commitText(current, text); setTextEdit(null); }
     },
   });
   // A press inside the field is the field's own (the caret, a selection): it neither starts a canvas gesture
@@ -327,6 +333,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     closeText(false);
     doneFromKeyboard();
   }
+  // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned
+  // without its end (its element removed meanwhile) must not hold back the next field's closing.
+  const fieldKey = cellEdit ? `cell:${cellEdit.slideId}:${cellEdit.id}:${cellEdit.row}:${cellEdit.column}` : textEdit ? `text:${textEdit.slideId}:${textEdit.id}` : '';
+  useEffect(() => {
+    composing.current = false;
+    closeWhenComposed.current = null;
+  }, [fieldKey]);
   // Another slide, or the element gone: the field goes, keeping nothing it cannot place.
   const editedText = textEdit && textEdit.slideId === slide.id && baseElements.find((x) => x.id === textEdit.id && x.type === 'text');
   useEffect(() => { if (textEdit && !editedText) setTextEdit(null); }, [textEdit, editedText]);
@@ -800,8 +813,16 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           box), not the browser zooming the page. */}
       <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'manipulation' }}
         onPointerDownCapture={(e) => {
-          if (cellEdit && e.target !== cellFieldRef.current) closeCell(true);
-          if (textEdit && e.target !== textFieldRef.current) closeText(true);
+          const inField = e.target === cellFieldRef.current || e.target === textFieldRef.current;
+          if (inField) return;
+          // While an input method composes, a press elsewhere only asks the field to close when the composition
+          // ends: it opens nothing and selects nothing, so the final text cannot land in another cell.
+          if (composing.current && (cellEdit || textEdit)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          if (cellEdit) closeCell(true);
+          if (textEdit) closeText(true);
         }}
         onPointerDown={startMarquee} onDoubleClick={onDoublePress}>
         {elements.map((el) => {
