@@ -475,3 +475,73 @@ describe('App — the slide show takes the whole screen where the browser allows
     expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
   });
 });
+
+describe('App — a full-screen request that is granted late', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+  function slowFullscreen() {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    const pending = [];
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => new Promise((resolve) => pending.push(resolve)));
+    document.exitFullscreen = vi.fn(() => { element = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    const grant = async (i = 0) => { element = document.documentElement; document.dispatchEvent(new Event('fullscreenchange')); pending[i](); await Promise.resolve(); await Promise.resolve(); };
+    return { grant, isFull: () => element !== null };
+  }
+  async function present() {
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+  }
+
+  it('leaves full screen when it arrives after the show has ended', async () => {
+    const screenState = slowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    await act(() => screenState.grant());
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(screenState.isFull()).toBe(false);
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps full screen that arrives for an earlier start when a new show is on', async () => {
+    const screenState = slowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    await present();
+    await act(() => screenState.grant(0));
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('leaves alone a full screen it did not ask for', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    Object.defineProperty(document, 'fullscreenElement', { get: () => document.body, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => Promise.resolve());
+    document.exitFullscreen = vi.fn(() => Promise.resolve());
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    expect(document.documentElement.requestFullscreen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+  });
+});
