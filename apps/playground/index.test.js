@@ -15,3 +15,15 @@ describe('the page viewport', () => {
     expect(viewport).not.toMatch(/user-scalable|maximum-scale/);
   });
 });
+
+describe('the page as a Home Screen app', () => {
+  it('links a manifest that opens the app on the whole screen, and lets iOS do the same', () => {
+    expect(html).toMatch(/<link rel="manifest" href="\.\/manifest\.webmanifest"/);
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-capable" content="yes"/);
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+    expect(html).toMatch(/<link rel="apple-touch-icon" href="\.\/icon-180\.png"/);
+    const manifest = JSON.parse(readFileSync(new URL('./public/manifest.webmanifest', import.meta.url), 'utf8'));
+    expect(manifest).toMatchObject({ name: 'Stagecraft', display: 'fullscreen', start_url: './' });
+    expect(manifest.icons.map((icon) => icon.sizes)).toEqual(['192x192', '512x512']);
+  });
+});

@@ -187,3 +187,26 @@ describe('PresenterView below the wide size', () => {
     expect(blackout(container)).toBeNull();
   });
 });
+
+describe('PresenterView where the browser cannot go full screen (an iPhone in Safari)', () => {
+  const phone = (props = {}) => (
+    <LayoutSizeProvider layout={layoutSizeFor(390, 844)}>
+      <PresenterView deck={deck} onExit={vi.fn()} {...props} />
+    </LayoutSizeProvider>
+  );
+
+  it('says how to get the whole screen, once, until dismissed', () => {
+    const view = render(phone({ fullscreen: false }));
+    expect(view.getByText(/Add to Home Screen/)).toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: 'Dismiss' }));
+    expect(view.queryByText(/Add to Home Screen/)).toBeNull();
+    view.unmount();
+    const again = render(phone({ fullscreen: false }));
+    expect(again.queryByText(/Add to Home Screen/)).toBeNull();
+  });
+
+  it('says nothing where the show is already full screen or runs as a Home Screen app', () => {
+    const view = render(phone({ fullscreen: true }));
+    expect(view.queryByText(/Add to Home Screen/)).toBeNull();
+  });
+});

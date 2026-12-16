@@ -422,3 +422,56 @@ describe('Start with AI', () => {
     expect(store.get('stagecraft.view')).toBe('editor');
   });
 });
+
+describe('App — the slide show takes the whole screen where the browser allows it', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+  function allowFullscreen() {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => { element = document.documentElement; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    document.exitFullscreen = vi.fn(() => { element = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    return { leave: () => { element = null; document.dispatchEvent(new Event('fullscreenchange')); } };
+  }
+
+  it('goes full screen on Present and back to the window on End', async () => {
+    allowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('ends the slide show when the browser leaves full screen (its own Escape)', async () => {
+    const screenState = allowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    act(() => screenState.leave());
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('presents in the window where full screen is not allowed', async () => {
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+  });
+});
