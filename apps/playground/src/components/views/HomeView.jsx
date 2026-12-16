@@ -3,6 +3,7 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { deckCardClasses } from '../deckCardClasses.js';
 import { themeTint, initials, relativeTime } from '../../lib/decksApi.js';
 
@@ -83,6 +84,11 @@ function greeting(now) {
 export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemplates, onStartWithAI, onImportPptx, onRenameDeck, onDeleteDeck, searchQuery = '' }) {
   const [sortDir, setSortDir] = useState(null); // null = incoming order · 'desc' | 'asc' by edited time
   const [view, setView] = useState('grid');
+  // Below the wide size the Library column goes (it has one working entry, and its room is the cards'); a
+  // narrow screen also puts the cards two to a row.
+  const layoutSize = useLayoutSize().size;
+  const narrow = layoutSize === 'compact';
+  const libraryShown = layoutSize === 'wide';
   const [menuId, setMenuId] = useState(null);   // card whose actions menu is open
   const [confirmingDelete, setConfirmingDelete] = useState(false); // delete armed in the open menu
   const [renaming, setRenaming] = useState(null); // card being renamed inline
@@ -159,8 +165,8 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   ];
 
   return (
-    <div className="home grid h-full min-h-0 grid-cols-[220px_1fr]">
-      <aside className="flex flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted px-2 py-3">
+    <div className={cn('home grid h-full min-h-0', libraryShown ? 'grid-cols-[220px_1fr]' : 'grid-cols-1')}>
+      <aside className={cn('flex flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted px-2 py-3', !libraryShown && 'hidden')}>
         <div className="px-2.5 pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-2)] uppercase">Library</div>
         {sections.map(s => (
           <div
@@ -177,7 +183,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
         ))}
       </aside>
 
-      <main className="home-main overflow-y-auto p-[28px_36px_60px]">
+      <main className={cn('home-main overflow-y-auto', narrow ? 'p-[20px_16px_40px] pb-[max(40px,env(safe-area-inset-bottom))]' : 'p-[28px_36px_60px]')}>
         <h1 className="m-0 mb-0.5 font-sans text-[22px] font-semibold tracking-[-0.02em]">{greeting(new Date())}</h1>
         <p className="home-sub mt-0 mb-6 text-[13px] text-muted-foreground">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.</p>
 
@@ -185,7 +191,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
           ref={fileRef} type="file" hidden onChange={onPickFile}
           accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
         />
-        <div className="home-actions mb-9 grid grid-cols-4 gap-2.5">
+        <div className={cn('home-actions mb-9 grid gap-2.5', narrow ? 'grid-cols-2' : 'grid-cols-4')}>
           {newCards.map(c => (
             <button
               key={c.id}
@@ -211,7 +217,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
           ))}
         </div>
 
-        <div className="mb-3.5 flex items-center justify-between">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-y-2">
           <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">Your decks · {cards.length}</h2>
           <div className="flex items-center gap-3">
             <Button variant="ghost" icon="filter" soon>Filter</Button>
@@ -243,7 +249,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="deck-grid mb-8 grid grid-cols-4 gap-3.5">
+          <div className={cn('deck-grid mb-8 grid gap-3.5', narrow ? 'grid-cols-2' : 'grid-cols-4')}>
             {cards.map((d) => (
               <div key={d.id} className={cn('deck-card', deckCardClasses.card, renaming === d.id && 'cursor-default')}>
                 <button
@@ -281,7 +287,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
             ))}
           </div>
         ) : (
-          <div className="deck-table rounded-lg border border-border bg-card">
+          <div className={cn('deck-table rounded-lg border border-border bg-card', narrow && 'overflow-x-auto [&>.row]:min-w-[560px]')}>
             <div className={cn(TABLE_ROW, 'header rounded-t-lg bg-muted font-mono text-[10.5px] font-medium tracking-[0.05em] text-muted-foreground uppercase')}>
               <div>Name</div>
               <div>Slides</div>

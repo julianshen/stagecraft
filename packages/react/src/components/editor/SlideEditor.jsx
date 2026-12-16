@@ -177,12 +177,17 @@ export default function SlideEditor(props) {
   };
 
   const [tool, setTool] = useState('select');
+  const [showAI, setShowAI] = useState(false);
   // A phone's toolbar has no tools, so a drawing tool chosen while there was room is put down: left active it
-  // would turn every press on the canvas into a stroke, with no Select to go back to.
-  useEffect(() => { if (phone) setTool('select'); }, [phone]);
+  // would turn every press on the canvas into a stroke, with no Select to go back to. The Co-pilot drawer is
+  // not laid out for a phone, so it closes too.
+  useEffect(() => {
+    if (!phone) return;
+    setTool('select');
+    setShowAI(false);
+  }, [phone]);
   const [inspectorTab, setInspectorTab] = useState('design');
   const [zoom, setZoom] = useState(62);
-  const [showAI, setShowAI] = useState(false);
   // Open right-click menu: { x, y, kind: 'canvas' | 'element' | 'slide', fixed? }.
   const [ctxMenu, setCtxMenu] = useState(null);
   const [showPalette, setShowPalette] = useState(false);
@@ -281,7 +286,7 @@ export default function SlideEditor(props) {
       penTool: phone ? undefined : () => setTool('pen'),
       insertTextBox: () => insertElement('text'),
       insertImage: () => imageInputRef.current?.click(),
-      copilot: hasAIDrawer ? () => setShowAI(true) : undefined,
+      copilot: hasAIDrawer && !phone ? () => setShowAI(true) : undefined,
       palette: () => setShowPalette(true),
       prevSlide: () => goToSlide(-1),
       nextSlide: () => goToSlide(1),

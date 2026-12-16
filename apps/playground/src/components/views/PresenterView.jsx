@@ -8,11 +8,16 @@ import { readGeneralSettings } from '@stagecraft/react/lib/generalSettings.js';
 import LaserLayer from '../presenter/LaserLayer.jsx';
 import PresenterSidePanel from '../presenter/PresenterSidePanel.jsx';
 import PresenterControls from '../presenter/PresenterControls.jsx';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 
 const EMPTY_DECK = { sections: [], slides: [] };
 
 export default function PresenterView({ deck, onExit }) {
   // Normalize once so a null or partially-populated deck can't crash the view.
+  // Below the wide size there is no room for the speaker's side panel next to the slide: the slide takes the
+  // screen, with Prev, Next and End under it. Notes, the next slide and the clock come back with the presenter
+  // work for touch (MOBILE M5).
+  const simple = useLayoutSize().size !== 'wide';
   const safeDeck = deck || EMPTY_DECK;
 
   const flat = useMemo(() => {
@@ -77,11 +82,11 @@ export default function PresenterView({ deck, onExit }) {
   const anim = transitionAnim(cur.transition);
 
   return (
-    <div className="presenter">
+    <div className={simple ? 'presenter presenter-simple' : 'presenter'}>
       <div className="presenter-main">
-        <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>
+        {!simple && <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>}
         <div className="presenter-current">
-          <ScaledSlide key={anim ? idx : 'none'} style={anim ? { animation: anim } : undefined}>
+          <ScaledSlide key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={anim ? { animation: anim } : undefined}>
             <Slide slide={cur} deck={deck} sectionName={cur.sectionName} num={idx + 1} total={flat.length}/>
           </ScaledSlide>
           {laser && !blackout && <LaserLayer/>}
@@ -89,15 +94,18 @@ export default function PresenterView({ deck, onExit }) {
         </div>
       </div>
 
-      <PresenterSidePanel
-        nextSlide={next}
-        notes={note}
-        deck={deck}
-        idx={idx}
-        flatLength={flat.length}
-      />
+      {!simple && (
+        <PresenterSidePanel
+          nextSlide={next}
+          notes={note}
+          deck={deck}
+          idx={idx}
+          flatLength={flat.length}
+        />
+      )}
 
       <PresenterControls
+        simple={simple}
         idx={idx}
         total={flat.length}
         elapsed={elapsed}

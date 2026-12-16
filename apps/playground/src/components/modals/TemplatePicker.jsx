@@ -6,6 +6,7 @@ import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { deckCardClasses } from '../deckCardClasses.js';
 
 function TemplatePreview({ vibe }) {
@@ -66,6 +67,8 @@ function TemplatePreview({ vibe }) {
 }
 
 export default function TemplatePicker({ onClose, onPick }) {
+  // Two to a row on a narrow screen: at three, a card's name and tag do not fit.
+  const narrow = useLayoutSize().size === 'compact';
   const [cat, setCat] = useState('All');
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
@@ -101,7 +104,7 @@ export default function TemplatePicker({ onClose, onPick }) {
               )} onClick={() => setCat(c)}>{c}</button>
             ))}
           </div>
-          <div className="tmpl-grid grid grid-cols-[repeat(3,1fr)] gap-[14px]">
+          <div className={cn('tmpl-grid grid gap-[14px]', narrow ? 'grid-cols-[repeat(2,minmax(0,1fr))]' : 'grid-cols-[repeat(3,1fr)]')}>
             {shown.map(t => (
               <button key={t.id} type="button" className={cn(deckCardClasses.card, 'control-reset block w-full text-left text-foreground focus-ring-inset')} onClick={() => onPick && onPick(t)} aria-label={`Use ${t.name} template`}>
                 <div className={deckCardClasses.cover}>

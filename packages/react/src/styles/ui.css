@@ -2457,6 +2457,9 @@
 .stagecraft-editor .h-\[var\(--topbar-h\)\] {
     height: var(--topbar-h);
   }
+.stagecraft-editor .min-h-11 {
+    min-height: calc(var(--spacing) * 11);
+  }
 .stagecraft-editor .w-1 {
     width: var(--spacing);
   }
@@ -2465,9 +2468,6 @@
   }
 .stagecraft-editor .w-65 {
     width: calc(var(--spacing) * 65);
-  }
-.stagecraft-editor .w-80 {
-    width: calc(var(--spacing) * 80);
   }
 .stagecraft-editor .w-\[15px\] {
     width: 15px;
@@ -2481,6 +2481,9 @@
 .stagecraft-editor .w-\[72px\] {
     width: 72px;
   }
+.stagecraft-editor .max-w-80 {
+    max-width: calc(var(--spacing) * 80);
+  }
 .stagecraft-editor .max-w-\[560px\] {
     max-width: 560px;
   }
@@ -2489,6 +2492,9 @@
   }
 .stagecraft-editor .min-w-7 {
     min-width: calc(var(--spacing) * 7);
+  }
+.stagecraft-editor .min-w-11 {
+    min-width: calc(var(--spacing) * 11);
   }
 .stagecraft-editor .min-w-14 {
     min-width: calc(var(--spacing) * 14);
@@ -2545,8 +2551,14 @@
 .stagecraft-editor .grid-cols-\[232px_1fr\] {
     grid-template-columns: 232px 1fr;
   }
+.stagecraft-editor .grid-cols-\[repeat\(2\,minmax\(0\,1fr\)\)\] {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
 .stagecraft-editor .grid-cols-\[repeat\(3\,1fr\)\] {
     grid-template-columns: repeat(3,1fr);
+  }
+.stagecraft-editor .grid-rows-\[auto_minmax\(0\,1fr\)\] {
+    grid-template-rows: auto minmax(0,1fr);
   }
 .stagecraft-editor .flex-row {
     flex-direction: row;
@@ -2577,6 +2589,9 @@
   }
 .stagecraft-editor .gap-y-0\.5 {
     row-gap: calc(var(--spacing) * 0.5);
+  }
+.stagecraft-editor .gap-y-2 {
+    row-gap: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .gap-y-\[18px\] {
     row-gap: 18px;
@@ -2665,6 +2680,9 @@
 .stagecraft-editor .p-\[10px_12px\] {
     padding: 10px 12px;
   }
+.stagecraft-editor .p-\[20px_16px_40px\] {
+    padding: 20px 16px 40px;
+  }
 .stagecraft-editor .p-\[28px_36px_60px\] {
     padding: 28px 36px 60px;
   }
@@ -2710,6 +2728,9 @@
 .stagecraft-editor .pb-20 {
     padding-bottom: calc(var(--spacing) * 20);
   }
+.stagecraft-editor .pb-\[max\(40px\,env\(safe-area-inset-bottom\)\)\] {
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
+  }
 .stagecraft-editor .pl-1 {
     padding-left: var(--spacing);
   }
@@ -2718,6 +2739,12 @@
   }
 .stagecraft-editor .pl-5 {
     padding-left: calc(var(--spacing) * 5);
+  }
+.stagecraft-editor .pl-\[max\(8px\,env\(safe-area-inset-left\)\)\] {
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+.stagecraft-editor .pl-\[max\(10px\,env\(safe-area-inset-left\)\)\] {
+    padding-left: max(10px, env(safe-area-inset-left));
   }
 .stagecraft-editor .font-sans {
     font-family: var(--sc-font-sans);
@@ -2881,6 +2908,39 @@
 .stagecraft-editor .focus-visible\:outline-none:focus-visible {
     --tw-outline-style: none;
     outline-style: none;
+  }
+.stagecraft-editor .\[\&_\.model-row\]\:grid-cols-\[18px_minmax\(0\,1fr\)_auto\] .model-row {
+    grid-template-columns: 18px minmax(0,1fr) auto;
+  }
+.stagecraft-editor .\[\&_\.model-row\>\:nth-child\(n\+4\)\]\:hidden .model-row > :nth-child(n+4) {
+    display: none;
+  }
+.stagecraft-editor .\[\&_\.param-grid\]\:grid-cols-1 .param-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+.stagecraft-editor .\[\&_\.provider-grid\]\:grid-cols-1 .provider-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+.stagecraft-editor .\[\&_\.shortcut-grid\]\:grid-cols-1 .shortcut-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+.stagecraft-editor .\[\&_\.task-row\]\:grid-cols-\[36px_minmax\(0\,1fr\)\] .task-row {
+    grid-template-columns: 36px minmax(0,1fr);
+  }
+.stagecraft-editor .\[\&_\.task-row\>\:last-child\]\:col-span-2 .task-row > :last-child {
+    grid-column: span 2 / span 2;
+  }
+.stagecraft-editor .\[\&\>\.row\]\:min-w-\[560px\] > .row {
+    min-width: 560px;
+  }
+.stagecraft-editor .\[\&\>div\]\:px-4 > div {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+.stagecraft-editor .\[\&\>div\]\:pt-5 > div {
+    padding-top: calc(var(--spacing) * 5);
+  }
+.stagecraft-editor .\[\&\>div\]\:pb-\[max\(40px\,env\(safe-area-inset-bottom\)\)\] > div {
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
   }
 @property --tw-duration {
   syntax: "*";

@@ -8,6 +8,8 @@ import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/c
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 
 // ---- provider + model catalog ----
 const PROVIDERS = [
@@ -297,7 +299,7 @@ function AISettings() {
               <button
                 key={m.id}
                 aria-pressed={active}
-                className={`control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
+                className={`model-row control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
                 onClick={() => save({ model: m.id })}
               >
                 <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
@@ -339,7 +341,7 @@ function AISettings() {
             { id: 'notes',    icon: 'document',  t: 'Speaker notes',     d: 'Per-slide talk track' },
             { id: 'data',     icon: 'chart-bar', t: 'Data → chart',      d: 'Turn a dataset into a visual' },
           ].map(task => (
-            <div key={task.id} className="grid grid-cols-[36px_1fr_220px] items-center gap-3 px-3 py-2.5 border border-border rounded-md bg-card">
+            <div key={task.id} className="task-row grid grid-cols-[36px_1fr_220px] items-center gap-3 px-3 py-2.5 border border-border rounded-md bg-card">
               <div className="w-9 h-9 rounded-lg bg-secondary text-secondary-foreground grid place-items-center"><Icon name={task.icon} size={14}/></div>
               <div>
                 <div className="text-[12.5px] font-[550]">{task.t}</div>
@@ -540,29 +542,41 @@ function ShortcutSettings() {
 // ---- main export ----
 export default function SettingsView({ tw, setTw }) {
   const [section, setSection] = useState('ai');
+  // A phone's nav items are finger-sized; a narrow screen puts them in a row above the section, which then
+  // takes the whole width, its two-column grids stacked.
+  const layout = useLayoutSize();
+  const phone = layout.size === 'compact' || layout.short;
+  const narrow = layout.size === 'compact';
   return (
-    <div className="settings grid grid-cols-[232px_1fr] h-full min-h-0 bg-background">
-      <aside className="settings-nav border-r border-border bg-muted flex flex-col px-2.5 py-3.5 gap-0.5">
-        <div className="font-mono text-[10px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5">Settings</div>
+    <div className={cn('settings grid h-full min-h-0 bg-background', narrow ? 'grid-cols-1 grid-rows-[auto_minmax(0,1fr)]' : 'grid-cols-[232px_1fr]')}>
+      <aside className={cn('settings-nav bg-muted flex gap-0.5', narrow
+        ? 'flex-row items-center overflow-x-auto border-b border-border px-2 py-1 pl-[max(8px,env(safe-area-inset-left))]'
+        : 'flex-col border-r border-border px-2.5 py-3.5')}>
+        <div className={cn('font-mono text-[10px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5', narrow && 'hidden')}>Settings</div>
         {SETTINGS_NAV.map(n => {
           const active = section === n.id;
           return (
             <button
               key={n.id}
               aria-current={active ? 'page' : undefined}
-              className={`control-reset settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
+              className={`control-reset settings-nav-item focus-ring-inset flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[12.5px] text-left ${phone ? 'min-h-11 shrink-0 whitespace-nowrap ' : ''}${active ? 'active bg-accent-wash text-primary font-medium' : 'text-secondary-foreground hover:bg-accent hover:text-foreground'}`}
               onClick={() => setSection(n.id)}
             >
               <Icon name={n.icon} size={14}/> <span>{n.label}</span>
             </button>
           );
         })}
-        <div style={{ flex: 1 }}/>
-        <div className="p-2.5 text-muted-foreground border-t border-border">
+        <div className={cn(narrow && 'hidden')} style={{ flex: 1 }}/>
+        <div className={cn('p-2.5 text-muted-foreground border-t border-border', narrow && 'hidden')}>
           <span className="font-mono text-[10px]">Stagecraft 2.4.0</span>
         </div>
       </aside>
-      <main className="overflow-y-auto min-h-0">
+      <main className={cn('overflow-y-auto min-h-0', narrow && [
+        '[&>div]:px-4 [&>div]:pt-5 [&>div]:pb-[max(40px,env(safe-area-inset-bottom))]',
+        '[&_.provider-grid]:grid-cols-1 [&_.param-grid]:grid-cols-1 [&_.shortcut-grid]:grid-cols-1',
+        '[&_.task-row]:grid-cols-[36px_minmax(0,1fr)] [&_.task-row>:last-child]:col-span-2',
+        '[&_.model-row]:grid-cols-[18px_minmax(0,1fr)_auto] [&_.model-row>:nth-child(n+4)]:hidden',
+      ])}>
         {section === 'ai'         && <AISettings/>}
         {section === 'appearance' && <AppearanceSettings tw={tw} setTw={setTw}/>}
         {section === 'general'    && <GeneralSettings/>}

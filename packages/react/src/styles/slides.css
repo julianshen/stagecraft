@@ -129,6 +129,40 @@
 .stagecraft-editor .presenter-bar button.active { background: rgba(255,255,255,0.16); color: white; }
 .stagecraft-editor .presenter-bar .spacer { flex: 1; }
 
+/* The presenter below the wide size (a phone or a tablet): the slide alone, fitted and centred on black, with
+   Prev / position / Next / End as finger-sized controls, inside the screen's safe area. */
+.stagecraft-editor .presenter.presenter-simple {
+  grid-template-columns: minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.stagecraft-editor .presenter-simple .presenter-main { padding: 8px; }
+.stagecraft-editor .presenter-simple .presenter-current {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.stagecraft-editor .presenter-simple .presenter-bar {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+}
+.stagecraft-editor .presenter-simple .presenter-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.stagecraft-editor .presenter-simple .presenter-bar button:disabled { opacity: 0.35; }
+.stagecraft-editor .presenter-simple .presenter-position {
+  font-size: 15px;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+
 .stagecraft-editor .progress-dots {
   display: flex; gap: 3px; align-items: center;
 }

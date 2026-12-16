@@ -20,7 +20,26 @@ export default function PresenterControls({
   onPrev,
   onNext,
   onExit,
+  simple = false,
 }) {
+  if (simple) {
+    return (
+      <div className="presenter-bar">
+        <button type="button" className="control-reset focus-ring" onClick={onPrev} disabled={idx === 0}>
+          <Icon name="chevron-left" size={16}/> Prev
+        </button>
+        <div className="presenter-position" aria-live="polite">
+          {pad2(idx + 1)} <span className="muted">/ {pad2(total)}</span>
+        </div>
+        <button type="button" className="control-reset focus-ring" onClick={onNext} disabled={idx >= total - 1}>
+          Next <Icon name="chevron-right" size={16}/>
+        </button>
+        <button type="button" className="control-reset focus-ring" onClick={onExit}>
+          <Icon name="x" size={16}/> End
+        </button>
+      </div>
+    );
+  }
   const clock = formatClock(elapsed);
   const over = target > 0 && elapsed > target * 60;
 
