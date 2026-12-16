@@ -2,7 +2,7 @@
 // (tests/compact-shell.browser.test.jsx); here, what each surface offers and what it calls.
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SlideEditor from './SlideEditor.jsx';
 import { LayoutSizeProvider, layoutSizeFor } from '../../ui/layoutSize.jsx';
@@ -414,5 +414,32 @@ describe('an editor that takes keys only while it has focus', () => {
     await sheet('Slides');
     await user.keyboard('{Control>}m{/Control}');
     expect(onDeckChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe('leaving a field typed on the slide', () => {
+  // Safari on an iPhone does not take focus away from a field when something that cannot take focus is
+  // pressed (the canvas around the slide, a label), so a press anywhere outside the field closes it itself.
+  const box = { id: 'x1', type: 'text', x: 100, y: 100, w: 400, h: 120, content: 'Hello' };
+  const withBox = { ...deck, slides: [{ ...deck.slides[0], layout: 'blank', elements: [box] }, deck.slides[1]] };
+
+  it.each([['the text box', box, 'Text box'], ['a table cell', table, /^Cell, row 1, column 1$/]])('closes %s and keeps the typing on a press outside it that moves no focus', async (_, element, name) => {
+    const onUpdateElement = vi.fn();
+    const slideDeck = { ...withBox, slides: [{ ...withBox.slides[0], elements: [element] }, withBox.slides[1]] };
+    render(
+      <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
+        <div className="stagecraft-editor">
+          <SlideEditor deck={slideDeck} renderSlide={renderSlide} callbacks={{ onUpdateElement }} currentSlideId="sl1"
+            selectedElement={element} selectedElementCount={1} selectedElementIds={[element.id]} />
+        </div>
+      </LayoutSizeProvider>
+    );
+    const user = userEvent.setup();
+    await user.keyboard('{Enter}');
+    const field = await screen.findByRole('textbox', { name });
+    fireEvent.change(field, { target: { value: 'Typed' } });
+    fireEvent.pointerDown(document.querySelector('.compact-bar'));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name })).toBeNull());
+    expect(onUpdateElement).toHaveBeenCalledOnce();
   });
 });
