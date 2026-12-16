@@ -333,6 +333,24 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     closeText(false);
     doneFromKeyboard();
   }
+  // A press anywhere outside the open field closes it (keeping the typing). Safari on an iPhone leaves the focus
+  // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
+  // so its blur cannot be relied on. Presses on the slide itself are the overlay's (it also holds a press while
+  // an input method composes).
+  const closeOutside = useRef(null);
+  closeOutside.current = (target) => {
+    const field = cellFieldRef.current || textFieldRef.current;
+    if (!field || field.contains(target) || frameRef.current?.contains(target)) return;
+    if (cellEdit) closeCell(true);
+    if (textEdit) closeText(true);
+  };
+  const fieldOpen = Boolean(cellEdit || textEdit);
+  useEffect(() => {
+    if (!fieldOpen) return undefined;
+    const onPress = (e) => closeOutside.current?.(e.target);
+    document.addEventListener('pointerdown', onPress, true);
+    return () => document.removeEventListener('pointerdown', onPress, true);
+  }, [fieldOpen]);
   // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned
   // without its end (its element removed meanwhile) must not hold back the next field's closing.
   const fieldKey = cellEdit ? `cell:${cellEdit.slideId}:${cellEdit.id}:${cellEdit.row}:${cellEdit.column}` : textEdit ? `text:${textEdit.slideId}:${textEdit.id}` : '';
