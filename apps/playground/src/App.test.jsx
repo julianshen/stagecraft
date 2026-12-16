@@ -545,3 +545,34 @@ describe('App — a full-screen request that is granted late', () => {
     expect(document.exitFullscreen).not.toHaveBeenCalled();
   });
 });
+
+describe('App — Present pressed again during the show', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+
+  it('keeps the show the owner of its full screen, so End still leaves it', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => { element = document.documentElement; return Promise.resolve(); });
+    document.exitFullscreen = vi.fn(() => { element = null; return Promise.resolve(); });
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(element).toBeNull();
+  });
+});

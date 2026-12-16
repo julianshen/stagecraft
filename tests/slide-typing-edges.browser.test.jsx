@@ -139,6 +139,36 @@ describe('an input method composing', () => {
   });
 });
 
+describe('an input method composing, and a press elsewhere', () => {
+  it('holds a press on another cell until the composition ends, then writes only the cell being composed', async () => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table()] }]));
+    await openCell(view, 1, 1);
+    const input = cellField();
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'work' } });
+    await pressAt(tableCell(view, 0, 0));
+    expect(cellField()).toHaveAccessibleName('Cell, row 2, column 2');
+    fireEvent.change(input, { target: { value: 'final' } });
+    fireEvent.compositionEnd(input, { data: 'final' });
+    await waitFor(() => expect(el(view, 'one', 't').rows[0][1]).toBe('final'));
+    expect(el(view, 'one', 't').columns).toEqual(['Name', 'Owner', 'Due']);
+  });
+
+  it('forgets a composition whose field went away, so the next field writes as usual', async () => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
+    await openCell(view, 1, 1);
+    fireEvent.compositionStart(cellField());
+    fireEvent.change(cellField(), { target: { value: 'work' } });
+    act(() => view.live().commit((deck) => ({ ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.filter((e) => e.id !== 't') })) })));
+    await waitFor(() => expect(cellField()).toBeNull());
+    await openText(view, text(600));
+    await userEvent.setup().keyboard('{Control>}a{/Control}next');
+    await pressAt(view.at(20, 20));
+    expect(textField()).toBeNull();
+    expect(el(view, 'one', 'x').content).toBe('next');
+  });
+});
+
 describe('the keyboard way in and out', () => {
   it.each([['Enter'], ['F2']])('opens the first cell of the selected table with %s, and Escape gives focus back to the editor', async (key) => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table()] }]));
