@@ -590,6 +590,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // and drop the caret where the user clicked — that starts an inline text edit.
   // A double press types: in the table's cell under the pointer, or in the text under it.
   function onDoublePress(e) {
+    // While an input method composes, a double press is held like a press: it opens nothing else, so the final
+    // text cannot land in another cell, box or slide text.
+    if (composing.current && (cellEdit || textEdit)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const id = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
     const el = id && baseElementsRef.current.find((x) => x.id === id);
     if (el?.type === 'table' && onChangeElement) {
