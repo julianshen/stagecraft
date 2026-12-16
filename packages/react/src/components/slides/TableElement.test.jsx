@@ -49,17 +49,18 @@ describe('a table element on a slide', () => {
     expect(cell.style.background).toBe(rgb(TABLE_STYLE.bodyFill));
     expect(screen.getByRole('table').style.color).toBe(rgb(TABLE_STYLE.ink));
     // The outside rule is an outline drawn inside the box, so it takes no space from the tracks.
-    expect(screen.getByRole("table").style.outline).toBe(`1px solid ${TABLE_STYLE.rule}`);
-    expect(screen.getByRole('table').style.outlineOffset).toBe('-1px');
+    // Its width is one slide pixel, or a device pixel where the slide is scaled down (checked in a browser).
+    expect(screen.getByRole("table").style.outline).toBe(`max(1px, var(--sc-device-px, 1px)) solid ${TABLE_STYLE.rule}`);
+    expect(screen.getByRole('table').style.outlineOffset).toBe('calc(-1 * max(1px, var(--sc-device-px, 1px)))');
     expect(screen.getByRole('table').style.border).toBe('');
   });
 
   it('rules between cells, even when every cell is empty', () => {
     show(table({ columns: ['', ''], rows: [['', '']] }));
     const [first, last] = screen.getAllByRole('columnheader');
-    expect(first.style.borderRight).toBe(`1px solid ${rgb(TABLE_STYLE.rule)}`);
+    expect(first.style.borderRight).toBe(`max(1px, var(--sc-device-px, 1px)) solid ${TABLE_STYLE.rule}`);
     expect(last.style.borderRight).toBe('');
-    expect(first.style.borderBottom).toBe(`1px solid ${rgb(TABLE_STYLE.rule)}`);
+    expect(first.style.borderBottom).toBe(`max(1px, var(--sc-device-px, 1px)) solid ${TABLE_STYLE.rule}`);
     expect(screen.getAllByRole('cell')[0].style.borderBottom).toBe('');
   });
 

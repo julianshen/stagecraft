@@ -174,6 +174,10 @@ export function ScaledSlide({ children, fit = 'contain', align = 'start', classN
         innerRef.current.style.left = `${offset(width, 1920)}px`;
         innerRef.current.style.top = `${offset(height, 1080)}px`;
         innerRef.current.style.transform = `scale(${s})`;
+        // What one slide pixel comes to on the screen, for content that must not get thinner than a device
+        // pixel (a table's rules: Safari leaves out rules under one).
+        // Rounded up: a browser lays a border out in whole pixels of its own box, rounding down.
+        innerRef.current.style.setProperty('--sc-device-px', `${Math.ceil(1 / (s * (window.devicePixelRatio || 1)))}px`);
       }
     }
     tick();

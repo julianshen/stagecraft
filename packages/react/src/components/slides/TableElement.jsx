@@ -1,7 +1,10 @@
 import React from 'react';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 
-const RULE = `1px solid ${TABLE_STYLE.rule}`;
+// One slide pixel, or one device pixel where the slide is scaled down so far that a slide pixel would come out
+// thinner (a phone): Safari leaves out rules thinner than a device pixel. ScaledSlide sets the variable.
+const RULE_WIDTH = 'max(1px, var(--sc-device-px, 1px))';
+const RULE = `${RULE_WIDTH} solid ${TABLE_STYLE.rule}`;
 
 // A table element: a grid of equal tracks filling the element's box. A cell shows one line and cuts the rest
 // off with an ellipsis, so text can never change the table's size; the whole string stays in the deck.
@@ -25,7 +28,7 @@ export default function TableElement({ el }) {
     <div role="table" style={{
       ...frame, display: 'grid', overflow: 'hidden',
       gridTemplateRows: `repeat(${lines.length}, minmax(0, 1fr))`,
-      outline: RULE, outlineOffset: -1, fontSize, fontFamily: 'var(--f-sans)', color: TABLE_STYLE.ink,
+      outline: RULE, outlineOffset: `calc(-1 * ${RULE_WIDTH})`, fontSize, fontFamily: 'var(--f-sans)', color: TABLE_STYLE.ink,
     }}>
       {lines.map((line, row) => (
         <div role="row" key={row} style={{ display: 'grid', gridTemplateColumns: columns }}>
