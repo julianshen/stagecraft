@@ -157,6 +157,26 @@
   font-size: 13px;
 }
 .stagecraft-editor .presenter-simple .presenter-bar button:disabled { opacity: 0.35; }
+.stagecraft-editor .presenter-simple .presenter-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 0 0 12px;
+  border-radius: var(--radius);
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.75);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.stagecraft-editor .presenter-simple .presenter-hint button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  color: rgba(255,255,255,0.8);
+  font-size: 20px;
+}
 .stagecraft-editor .presenter-simple .presenter-position {
   font-size: 15px;
   color: white;

@@ -12,12 +12,22 @@ import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 
 const EMPTY_DECK = { sections: [], slides: [] };
 
-export default function PresenterView({ deck, onExit }) {
+const HINT_KEY = 'stagecraft.fullscreenHint';
+const hintDismissed = () => { try { return localStorage.getItem(HINT_KEY) === 'dismissed'; } catch { return false; } };
+
+export default function PresenterView({ deck, onExit, fullscreen = true }) {
   // Normalize once so a null or partially-populated deck can't crash the view.
   // Below the wide size there is no room for the speaker's side panel next to the slide: the slide takes the
   // screen, with Prev, Next and End under it. Notes, the next slide and the clock come back with the presenter
   // work for touch (MOBILE M5).
   const simple = useLayoutSize().size !== 'wide';
+  // Where the browser cannot take the whole screen (Safari on an iPhone), say once how to get it: the app opened
+  // from the Home Screen has no browser bars.
+  const [hint, setHint] = useState(() => !fullscreen && !hintDismissed());
+  const dismissHint = () => {
+    setHint(false);
+    try { localStorage.setItem(HINT_KEY, 'dismissed'); } catch { /* storage blocked: the hint comes back next time */ }
+  };
   const safeDeck = deck || EMPTY_DECK;
 
   const flat = useMemo(() => {
@@ -91,6 +101,12 @@ export default function PresenterView({ deck, onExit }) {
   return (
     <div className={simple ? 'presenter presenter-simple' : 'presenter'}>
       <div className="presenter-main">
+        {simple && hint && (
+          <div className="presenter-hint" role="note">
+            <span>For the whole screen on an iPhone: Share › Add to Home Screen, then open Stagecraft from there.</span>
+            <button type="button" className="control-reset focus-ring" aria-label="Dismiss" onClick={dismissHint}>×</button>
+          </div>
+        )}
         {!simple && <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>}
         <div className="presenter-current">
           <ScaledSlide key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={anim ? { animation: anim } : undefined}>

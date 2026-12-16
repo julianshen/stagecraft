@@ -26,6 +26,7 @@ import { templateDeck } from '@stagecraft/core/lib/templateDeck.js';
 import { importPptx } from '@stagecraft/pptx/lib/pptxImport.js';
 import { useToasts } from '@stagecraft/react/hooks/useToasts.js';
 import Toaster from '@stagecraft/react/components/ui/Toaster.jsx';
+import { canFullscreen, enterFullscreen, exitFullscreen, fullscreenElement, isStandalone, onFullscreenChange } from './lib/fullscreen.js';
 
 const VIEW_LABELS = { home: 'Home', editor: 'Editor', sorter: 'Sorter', settings: 'Settings' };
 const VIEW_ORDER = ['home', 'editor', 'sorter', 'settings'];
@@ -59,6 +60,24 @@ export default function App() {
   const [modal, setModal] = useState(null);     // 'templates' | 'export' | null
   const focusEditorAfterTemplateRef = useRef(false);
   const [presenting, setPresenting] = useState(false);
+  // The slide show takes the whole screen where the browser allows it, asked for during the gesture that starts
+  // it. Leaving full screen the browser's own way (its Escape) ends the show, as in PowerPoint.
+  const startPresenting = () => {
+    enterFullscreen();
+    setPresenting(true);
+  };
+  const stopPresenting = () => {
+    exitFullscreen();
+    setPresenting(false);
+  };
+  useEffect(() => {
+    if (!presenting) return undefined;
+    let entered = Boolean(fullscreenElement());
+    return onFullscreenChange(() => {
+      if (fullscreenElement()) entered = true;
+      else if (entered) setPresenting(false);
+    });
+  }, [presenting]);
   const [searchQuery, setSearchQuery] = useState('');
 
   // ---- deck state (lifted from Editor so it persists across view switches) ----
@@ -236,7 +255,7 @@ export default function App() {
   // ---- keyboard shortcuts ----
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') { setModal(null); setPresenting(false); }
+      if (e.key === 'Escape') { setModal(null); if (presenting) stopPresenting(); }
       // App-scope commands (lib/commands.js): present, undo, redo. While editing
       // text, undo/redo defer to the browser's native text undo (their `when`),
       // but still fire on non-text controls like dropdowns/checkboxes, which
@@ -245,12 +264,12 @@ export default function App() {
         scope: 'app',
         textEditing: isTextEditingTarget(e.target),
         // No presenting over a modal: it would unmount it (losing its choices).
-        act: { present: modal ? undefined : () => setPresenting(true), undo, redo },
+        act: { present: modal ? undefined : startPresenting, undo, redo },
       });
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, modal]);
+  }, [undo, redo, modal, presenting]);
 
   // The app shell is an editor root too, so its dialogs and tooltips must carry *its* theme, density and
   // accent (they are set inline here, not only on the document element).
@@ -273,7 +292,7 @@ export default function App() {
       <EditorScopeProvider host={shellHost}>
         <LayoutSizeProvider layout={layoutRoot.layout}>
         <div {...editorScope}>
-          <PresenterView deck={deck} onExit={() => setPresenting(false)} />
+          <PresenterView deck={deck} onExit={stopPresenting} fullscreen={canFullscreen() || isStandalone()} />
           <div ref={setShellHost} data-stagecraft-portal-host="" />
         </div>
         </LayoutSizeProvider>
@@ -290,7 +309,7 @@ export default function App() {
         setView={setView}
         deckTitle={deck?.title || 'Untitled deck'}
         setModal={setModal}
-        onPresent={() => setPresenting(true)}
+        onPresent={startPresenting}
         syncStatus={syncStatus}
         savedAt={savedAt}
         searchQuery={searchQuery}
@@ -322,7 +341,7 @@ export default function App() {
           accent={tw.accent}
           layoutVariant={tw.layout}
           density={tw.density}
-          onPresent={() => setPresenting(true)}
+          onPresent={startPresenting}
           onOpenExport={() => setModal('export')}
           onUndo={undo}
           onRedo={redo}

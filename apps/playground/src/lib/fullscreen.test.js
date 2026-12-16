@@ -41,6 +41,18 @@ describe('full screen for the slide show', () => {
     expect(fullscreenElement(doc)).toBeNull();
   });
 
+  it('asks during the gesture itself, not in a later task', () => {
+    const { el } = fakeDocument();
+    enterFullscreen(el);
+    expect(el.requestFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('reports a request that throws, as older WebKit does, as no full screen', async () => {
+    const { el } = fakeDocument();
+    el.requestFullscreen = vi.fn(() => { throw new TypeError('not allowed'); });
+    await expect(enterFullscreen(el)).resolves.toBe(false);
+  });
+
   it('leaves nothing to exit when not in full screen', async () => {
     const { doc } = fakeDocument();
     await exitFullscreen(doc);
