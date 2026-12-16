@@ -394,3 +394,25 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
   });
 });
+
+describe('the editor on a touch screen', () => {
+  // A tap on a button's label must press the button, not start selecting the label (iOS selects text under a
+  // press that lingers): the editor's chrome is not selectable on a touch screen. The text being edited on the
+  // slide is, or the caret could not be placed.
+  const touch = [];
+  postcss.parse(readCss('packages/react/src/styles/main.css')).walkAtRules('media', (media) => {
+    if (/pointer:\s*coarse/.test(media.params)) media.walkRules((rule) => touch.push(rule));
+  });
+  const declared = (selector, prop) => touch.find((rule) => rule.selector === selector)?.nodes.find((d) => d.prop === prop)?.value;
+
+  it('makes the chrome unselectable and keeps the callout menu off it', () => {
+    expect(declared('.stagecraft-editor', 'user-select')).toBe('none');
+    expect(declared('.stagecraft-editor', '-webkit-user-select')).toBe('none');
+    expect(declared('.stagecraft-editor', '-webkit-touch-callout')).toBe('none');
+  });
+
+  it('keeps the text being edited selectable', () => {
+    expect(declared('.stagecraft-editor [contenteditable="true"]', 'user-select')).toBe('text');
+    expect(declared('.stagecraft-editor [contenteditable="true"]', '-webkit-user-select')).toBe('text');
+  });
+});
