@@ -523,7 +523,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     focusTextUnder(e);
   }
   function focusTextUnder(e) {
-    const overlay = e.currentTarget;
+    focusTextAt(e.currentTarget, e.clientX, e.clientY);
+  }
+  function focusTextAt(overlay, clientX, clientY) {
     const prev = overlay.style.pointerEvents;
     // Hit-test AND read the caret range while the overlay is disabled, so both
     // resolve against the slide text beneath it (not the overlay itself). The
@@ -532,8 +534,8 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     let hit, range;
     try {
       overlay.style.pointerEvents = 'none';
-      hit = document.elementFromPoint?.(e.clientX, e.clientY);
-      range = caretRangeAt(e.clientX, e.clientY);
+      hit = document.elementFromPoint?.(clientX, clientY);
+      range = caretRangeAt(clientX, clientY);
     } finally {
       overlay.style.pointerEvents = prev;
     }
@@ -673,6 +675,10 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     if (!frame) { onSelectElement?.(null); return; }
     e.preventDefault();
     e.stopPropagation();
+    // A finger has no double press to spare (a phone would zoom), so on touch a tap on the slide's own text puts
+    // the caret there, as a double press does with a mouse.
+    const overlay = e.currentTarget;
+    const touch = e.pointerType === 'touch';
     // The slide canvas is a fixed, non-scrolling scaled viewport, so the frame
     // rect is stable for the gesture — cache it once (no per-move layout read).
     const rect = frame.getBoundingClientRect();
@@ -705,6 +711,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
         onMarqueeSelect?.(additive ? [...new Set([...(selectedIds || []), ...hit])] : hit);
       } else if (!additive) {
         onSelectElement?.(null);
+        if (touch) focusTextAt(overlay, ev.clientX, ev.clientY);
       }
     }
     function cancel() { removeListeners(); setMarquee(null); }
