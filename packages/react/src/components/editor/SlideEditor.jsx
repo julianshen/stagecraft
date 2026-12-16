@@ -143,6 +143,8 @@ export default function SlideEditor(props) {
   // Transient notifications (image-insert errors today; reusable surface).
   const { toasts, notify, dismiss } = useToasts();
   const canvasAreaRef = useRef(null);
+  // The canvas's way to open the selected table or text box for typing (Enter, F2, the palette).
+  const canvasEditRef = useRef(null);
 
   // Image insert: the toolbar's Image button opens this hidden picker; the
   // chosen file is embedded as a data URL and added as an `image` element.
@@ -258,6 +260,7 @@ export default function SlideEditor(props) {
   const cmdCtx = {
     scope: 'editor',
     sel: selCount,
+    selType: selCount === 1 ? selectedElement?.type : undefined,
     els: cur?.elements?.length || 0,
     act: {
       // App-scope actions, for the palette (their keys are bound by App).
@@ -282,6 +285,7 @@ export default function SlideEditor(props) {
       selectTool: () => setTool('select'),
       penTool: phone ? undefined : () => setTool('pen'),
       insertTextBox,
+      editText: wired(callbacks.onUpdateElement, () => canvasEditRef.current?.()),
       insertImage: () => imageInputRef.current?.click(),
       copilot: hasAIDrawer && !phone ? () => setShowAI(true) : undefined,
       palette: () => setShowPalette(true),
@@ -300,7 +304,9 @@ export default function SlideEditor(props) {
     if (!target) return undefined;
     const onKey = (e) => {
       if (e.defaultPrevented) return;
-      const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, cmdCtxRef.current))
+      // Enter on a button or tab is the control's own; it does not open the selected element for typing.
+      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]'));
+      const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, { ...cmdCtxRef.current, onControl }))
         || (keyboardScope === 'focus' && dispatchKey(e, {
           ...cmdCtxRef.current, scope: 'app', textEditing: isTextEditingTarget(e.target),
         }));
@@ -441,6 +447,8 @@ export default function SlideEditor(props) {
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
                 onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
+                onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
+                editRef={canvasEditRef}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
                 drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}

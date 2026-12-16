@@ -61,21 +61,33 @@ export default function App() {
   const focusEditorAfterTemplateRef = useRef(false);
   const [presenting, setPresenting] = useState(false);
   // The slide show takes the whole screen where the browser allows it, asked for during the gesture that starts
-  // it. Leaving full screen the browser's own way (its Escape) ends the show, as in PowerPoint.
+  // it. Leaving full screen the browser's own way (its Escape) ends the show, as in PowerPoint. The show owns
+  // the full screen only if it asked for it: one that was already there is left alone, and a grant that arrives
+  // after the show ended is given back (unless a newer show is on, which takes it).
+  const show = useRef({ on: false, asked: false });
   const startPresenting = () => {
-    enterFullscreen();
+    show.current = { on: true, asked: false };
+    if (!fullscreenElement()) {
+      show.current.asked = true;
+      enterFullscreen().then((granted) => {
+        // Granted after this show ended, and no newer show asked meanwhile: give it back.
+        if (granted && !show.current.on) exitFullscreen();
+      });
+    }
     setPresenting(true);
   };
   const stopPresenting = () => {
-    exitFullscreen();
+    if (show.current.asked) exitFullscreen();
+    show.current = { on: false, asked: false };
     setPresenting(false);
   };
   useEffect(() => {
     if (!presenting) return undefined;
-    let entered = Boolean(fullscreenElement());
     return onFullscreenChange(() => {
-      if (fullscreenElement()) entered = true;
-      else if (entered) setPresenting(false);
+      if (!fullscreenElement() && show.current.asked) {
+        show.current = { on: false, asked: false };
+        setPresenting(false);
+      }
     });
   }, [presenting]);
   const [searchQuery, setSearchQuery] = useState('');

@@ -46,15 +46,20 @@ async function pressAt(point) {
 }
 const tableCell = (view, row, column, t = table()) => view.at(t.x + (t.w / 3) * (column + 0.5), t.y + (t.h / 3) * (row + 0.5));
 const textMiddle = (view, x = text()) => view.at(x.x + x.w / 2, x.y + x.h / 2);
-async function openCell(view, row, column, t) { await pressAt(tableCell(view, row, column, t)); await pressAt(tableCell(view, row, column, t)); await waitFor(() => expect(cellField()).toHaveFocus()); }
+async function openCell(view, row, column, t) {
+  // A press on a cell of the selected table opens it; the first press selects a table that was not.
+  await pressAt(tableCell(view, row, column, t));
+  if (!cellField()) await pressAt(tableCell(view, row, column, t));
+  await waitFor(() => expect(cellField()).toHaveFocus());
+}
 async function openText(view, x) { await pressAt(textMiddle(view, x)); await pressAt(textMiddle(view, x)); await waitFor(() => expect(textField()).toHaveFocus()); }
 
 describe('the slide changing under a draft', () => {
   it.each([
     ['a table cell', async (view) => { await openCell(view, 2, 1); }],
-    ['a text box', async (view) => { await openText(view); }],
+    ['a text box', async (view) => { await openText(view, text(600)); }],
   ])('drops %s draft instead of writing it on the slide that took its place', async (_, openField) => {
-    const both = [table(), text()];
+    const both = [table(), text(600)];
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: both }, { id: 'two', layout: 'blank', elements: both }]));
     await openField(view);
     await userEvent.setup().keyboard('{Control>}a{/Control}draftA');
@@ -63,8 +68,12 @@ describe('the slide changing under a draft', () => {
     await waitFor(() => expect(cellField() ?? textField()).toBeNull());
     expect(el(view, 'two', 't').rows[1][1]).toBe('Bo');
     expect(el(view, 'two', 'x').content).toBe('Hello');
-    expect(view.live().canUndo).toBe(true);
-    expect(before).toBe(view.live().canUndo);
+    // The one undo step is the slide's removal: the draft added none.
+    expect(before).toBe(false);
+    act(() => view.live().undo());
+    expect(view.live().canUndo).toBe(false);
+    expect(el(view, 'one', 't').rows[1][1]).toBe('Bo');
+    expect(el(view, 'one', 'x').content).toBe('Hello');
   });
 });
 
@@ -97,9 +106,9 @@ describe('a draft nobody typed in', () => {
 
 describe('presses inside the field', () => {
   it.each([
-    ['a table cell', openCell.bind(null), cellField, (view) => openCell(view, 1, 1)],
-    ['a text box', openText.bind(null), textField, (view) => openText(view)],
-  ])('leave %s field open, focused and its element selected', async (_, __, field, openField) => {
+    ['a table cell', cellField, (view) => openCell(view, 1, 1)],
+    ['a text box', textField, (view) => openText(view, text(600))],
+  ])('leave %s field open, focused and its element selected', async (_, field, openField) => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
     await openField(view);
     const input = field();
@@ -114,7 +123,7 @@ describe('presses inside the field', () => {
 describe('an input method composing', () => {
   it.each([
     ['a table cell', (view) => openCell(view, 1, 1), cellField, (view) => el(view, 'one', 't').rows[0][1]],
-    ['a text box', (view) => openText(view), textField, (view) => el(view, 'one', 'x').content],
+    ['a text box', (view) => openText(view, text(600)), textField, (view) => el(view, 'one', 'x').content],
   ])('keeps %s draft until the composition ends, then the final text once', async (_, openField, field, read) => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
     await openField(view);
@@ -162,20 +171,27 @@ describe('the keyboard way in and out', () => {
 });
 
 describe('fields near the edge of the slide on a phone', () => {
-  it.each([[360, 640], [844, 390]])('keeps the bottom-right cell and a low text box inside the slide (%i × %i)', async (width, height) => {
-    const low = table(888);
-    const lowText = { ...text(900), x: 1100, h: 180 };
+  const low = table(888);
+  const lowText = { ...text(880), x: 1620, w: 300 };
+  it.each([
+    ['the bottom-right cell', 360, 640], ['the bottom-right cell', 844, 390],
+    ['a low text box', 360, 640], ['a low text box', 844, 390],
+  ])('keeps %s inside the slide (%i × %i)', async (what, width, height) => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [low, lowText] }]), { width, height });
-    for (const [open1, field] of [[() => openCell(view, 2, 2, low), cellField], [() => openText(view, lowText), textField]]) {
-      await open1();
-      const box = field().getBoundingClientRect();
-      const frame = view.frame();
-      expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
-      expect(box.right).toBeLessThanOrEqual(frame.right + 0.5);
-      expect(box.top).toBeGreaterThanOrEqual(frame.top - 0.5);
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      expect(hit).toBe(field());
-      await userEvent.setup().keyboard('{Escape}');
-    }
+    // A phone's slide is fitted after the first paint: press where it is once it has settled.
+    let last;
+    await waitFor(() => { const now = JSON.stringify(view.frame()); const same = now === last; last = now; expect(same).toBe(true); });
+    const cell = what === 'the bottom-right cell';
+    // …and its element is pressable there (the hit areas follow the fitted size a moment later).
+    const point = cell ? tableCell(view, 2, 2, low) : textMiddle(view, lowText);
+    await waitFor(() => expect(document.elementFromPoint(point.x, point.y)?.dataset?.elId).toBe(cell ? 't' : 'x'));
+    if (cell) await openCell(view, 2, 2, low); else await openText(view, lowText);
+    const field = cell ? cellField() : textField();
+    const box = field.getBoundingClientRect();
+    const frame = view.frame();
+    expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+    expect(box.right).toBeLessThanOrEqual(frame.right + 0.5);
+    expect(box.top).toBeGreaterThanOrEqual(frame.top - 0.5);
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(field);
   });
 });
