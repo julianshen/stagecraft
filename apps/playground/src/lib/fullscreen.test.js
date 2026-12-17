@@ -53,6 +53,20 @@ describe('full screen for the slide show', () => {
     await expect(enterFullscreen(el)).resolves.toBe(false);
   });
 
+  it('does not throw where the browser names a full-screen element but has no way to leave it (iPhone Safari)', async () => {
+    const doc = { webkitFullscreenElement: {}, addEventListener() {}, removeEventListener() {} };
+    expect(() => exitFullscreen(doc)).not.toThrow();
+    await expect(exitFullscreen(doc)).resolves.toBeUndefined();
+  });
+
+  it('does not throw when leaving full screen is refused', async () => {
+    const doc = { fullscreenElement: {}, exitFullscreen: () => { throw new TypeError('not allowed'); } };
+    expect(() => exitFullscreen(doc)).not.toThrow();
+    await expect(exitFullscreen(doc)).resolves.toBeUndefined();
+    const rejecting = { fullscreenElement: {}, exitFullscreen: () => Promise.reject(new TypeError('not allowed')) };
+    await expect(exitFullscreen(rejecting)).resolves.toBeUndefined();
+  });
+
   it('leaves nothing to exit when not in full screen', async () => {
     const { doc } = fakeDocument();
     await exitFullscreen(doc);

@@ -576,3 +576,26 @@ describe('App — Present pressed again during the show', () => {
     expect(element).toBeNull();
   });
 });
+
+describe('App — End where the browser cannot leave full screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.webkitFullscreenElement;
+  });
+
+  it('ends the show even when leaving full screen fails', async () => {
+    // The browser reports a full-screen element once the show is on, but offers no way to leave it.
+    let element = null;
+    Object.defineProperty(document, 'webkitFullscreenElement', { get: () => element, configurable: true });
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    element = document.documentElement;
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+});
