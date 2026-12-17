@@ -26,10 +26,19 @@ export function enterFullscreen(el = document.documentElement) {
   return Promise.resolve(requested).then(() => true, () => false);
 }
 
+// Never throws: Safari on an iPhone can name a full-screen element while offering no way to leave it, and a
+// browser may refuse; either way the caller has its own work to finish (ending the show).
 export function exitFullscreen(doc = document) {
   if (!fullscreenElement(doc)) return Promise.resolve();
-  const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
-  return Promise.resolve(exit.call(doc));
+  const exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.webkitCancelFullScreen;
+  if (typeof exit !== 'function') return Promise.resolve();
+  let left;
+  try {
+    left = exit.call(doc);
+  } catch {
+    return Promise.resolve();
+  }
+  return Promise.resolve(left).then(() => undefined, () => undefined);
 }
 
 export function onFullscreenChange(handler, doc = document) {

@@ -79,9 +79,11 @@ export default function App() {
     setPresenting(true);
   };
   const stopPresenting = () => {
-    if (show.current.asked) exitFullscreen();
+    // The show ends first: leaving full screen is the browser's to grant.
+    const asked = show.current.asked;
     show.current = { on: false, asked: false };
     setPresenting(false);
+    if (asked) exitFullscreen();
   };
   useEffect(() => {
     if (!presenting) return undefined;
