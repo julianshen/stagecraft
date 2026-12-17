@@ -125,7 +125,9 @@
   font-family: var(--f-mono);
   font-size: 11px;
 }
-.stagecraft-editor .presenter-bar button:hover { background: rgba(255,255,255,0.1); color: white; }
+@media (hover: hover) {
+  .stagecraft-editor .presenter-bar button:hover { background: rgba(255,255,255,0.1); color: white; }
+}
 .stagecraft-editor .presenter-bar button.active { background: rgba(255,255,255,0.16); color: white; }
 .stagecraft-editor .presenter-bar .spacer { flex: 1; }
 

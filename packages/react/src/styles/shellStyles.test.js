@@ -416,3 +416,28 @@ describe('the editor on a touch screen', () => {
     expect(declared('.stagecraft-editor [contenteditable="true"]', '-webkit-user-select')).toBe('text');
   });
 });
+
+describe('hover styles on a touch screen', () => {
+  // A touch screen has no hover, but after a tap Safari keeps :hover on the element under the lifted finger, and a
+  // following tap there could be taken as hover and not click (End right after Present, which sit at the same spot
+  // on a phone). Every hover style applies only where the device can hover, as Tailwind's own hover variant does.
+  const projectCss = (dir) => readdirSync(resolve(root, dir), { recursive: true })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => `${dir}/${file}`);
+  const sheets = [...projectCss('packages/react/src'), ...projectCss('packages/react/tailwind'), ...projectCss('apps/playground/src')];
+  it('finds the stylesheets it guards', () => {
+    expect(sheets).toEqual(expect.arrayContaining(['packages/react/src/styles/slides.css', 'packages/react/tailwind/theme-inline.css', 'apps/playground/src/host.css']));
+  });
+  it.each(sheets)('keeps every :hover rule in %s under @media (hover: hover)', (sheet) => {
+    const loose = [];
+    postcss.parse(readCss(sheet)).walkRules((rule) => {
+      if (!/:hover\b/.test(rule.selector)) return;
+      let guarded = false;
+      for (let node = rule.parent; node; node = node.parent) {
+        if (node.type === 'atrule' && node.name === 'media' && /\(hover:\s*hover\)/.test(node.params)) guarded = true;
+      }
+      if (!guarded) loose.push(rule.selector.replace(/\s+/g, ' ').slice(0, 120));
+    });
+    expect(loose).toEqual([]);
+  });
+});
