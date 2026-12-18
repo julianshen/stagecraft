@@ -11,6 +11,7 @@ import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { settledRect } from './helpers/settled.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -128,18 +129,7 @@ describe("typing in a slide's own text on a phone", () => {
     const live = React.createRef();
     const view = render(<Cover ref={live} />);
     const title = view.container.querySelector('.slide-frame h1');
-    // The slide is fitted to the phone after the first paint: measure where the title is once it has settled.
-    const settled = async () => {
-      let last;
-      await waitFor(() => {
-        const now = JSON.stringify(title.getBoundingClientRect());
-        const same = now === last;
-        last = now;
-        expect(same).toBe(true);
-      });
-      return title.getBoundingClientRect();
-    };
-    const box = await settled();
+    const box = await settledRect(() => title.getBoundingClientRect());
     await commands.touchGesture([{ x: box.left + 10, y: box.top + box.height / 2 }]);
     await waitFor(() => expect(document.activeElement).toBe(title));
     await userEvent.setup().keyboard('{Control>}a{/Control}Year in review');

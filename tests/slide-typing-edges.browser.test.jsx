@@ -11,6 +11,7 @@ import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { settledRect } from './helpers/settled.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -225,9 +226,7 @@ describe('fields near the edge of the slide on a phone', () => {
     ['a low text box', 360, 640], ['a low text box', 844, 390],
   ])('keeps %s inside the slide (%i × %i)', async (what, width, height) => {
     const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [low, lowText] }]), { width, height });
-    // A phone's slide is fitted after the first paint: press where it is once it has settled.
-    let last;
-    await waitFor(() => { const now = JSON.stringify(view.frame()); const same = now === last; last = now; expect(same).toBe(true); });
+    await settledRect(() => view.frame());
     const cell = what === 'the bottom-right cell';
     // …and its element is pressable there (the hit areas follow the fitted size a moment later).
     const point = cell ? tableCell(view, 2, 2, low) : textMiddle(view, lowText);

@@ -12,6 +12,7 @@ import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { pressablePoint, settledRect } from './helpers/settled.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -136,8 +137,10 @@ describe('typing in a table cell on the slide, with a mouse and the keyboard', (
 describe('typing in a table cell on a phone', () => {
   it('opens the field on a tap on the selected table, 16 px and large enough to type in, with no sheet over it', async () => {
     const view = open({ width: 390, height: 844 });
-    await commands.touchGesture([cellPoint(view, 1, 1)]);
-    await commands.touchGesture([cellPoint(view, 1, 1)]);
+    await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
+    const point = await pressablePoint(() => cellPoint(view, 1, 1), (node) => Boolean(node?.closest('[data-el-id="t1"]')));
+    await commands.touchGesture([point]);
+    await commands.touchGesture([point]);
     const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(input).toHaveFocus();
