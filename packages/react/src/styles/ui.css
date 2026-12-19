@@ -114,6 +114,7 @@
     --tracking-tight: -0.025em;
     --tracking-wider: 0.05em;
     --leading-tight: 1.25;
+    --leading-snug: 1.375;
     --radius-md: var(--sc-radius);
     --aspect-video: 16 / 9;
     --default-transition-duration: 150ms;
@@ -640,6 +641,9 @@
   }
 .stagecraft-editor .mt-2, .stagecraft-presentation .mt-2 {
     margin-top: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .mt-3, .stagecraft-presentation .mt-3 {
+    margin-top: calc(var(--spacing) * 3);
   }
 .stagecraft-editor .-mr-1, .stagecraft-presentation .-mr-1 {
     margin-right: calc(var(--spacing) * -1);
@@ -1778,6 +1782,10 @@
 .stagecraft-editor .leading-none, .stagecraft-presentation .leading-none {
     --tw-leading: 1;
     line-height: 1;
+  }
+.stagecraft-editor .leading-snug, .stagecraft-presentation .leading-snug {
+    --tw-leading: var(--leading-snug);
+    line-height: var(--leading-snug);
   }
 .stagecraft-editor .leading-tight, .stagecraft-presentation .leading-tight {
     --tw-leading: var(--leading-tight);
