@@ -608,6 +608,14 @@ describe('sanitizeSlidePatch — free-form canvas elements', () => {
     expect(sanitizeSlidePatch({ elements: [rich] }, 'text')).toEqual({ elements: [rich] });
   });
 
+  it('accepts a text box weight of 100–900 and a finite letter spacing (from an unlocked layout)', () => {
+    const typed = { ...text, bold: true, weight: 600, letterSpacing: -3.84 };
+    expect(sanitizeSlidePatch({ elements: [typed] }, 'text')).toEqual({ elements: [typed] });
+    expect(sanitizeSlidePatch({ elements: [{ ...text, weight: 950 }] }, 'text')).toEqual({});
+    expect(sanitizeSlidePatch({ elements: [{ ...text, weight: 'bold' }] }, 'text')).toEqual({});
+    expect(sanitizeSlidePatch({ elements: [{ ...text, letterSpacing: Infinity }] }, 'text')).toEqual({});
+  });
+
   it('accepts an image only with a data-URL src; rejects a remote src', () => {
     const img = { id: 'i', type: 'image', x: 0, y: 0, w: 64, h: 64, src: 'data:image/png;base64,AAA' };
     expect(sanitizeSlidePatch({ elements: [img] }, 'text')).toEqual({ elements: [img] });

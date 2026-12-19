@@ -39,8 +39,15 @@ function textRuns(root) {
     const r = range.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const cs = getComputedStyle(node.parentElement);
+    // Its lines: one box per line (an inline run gives one rect per line it spans).
+    const lines = [];
+    for (const l of range.getClientRects()) {
+      const at = lines.find((line) => Math.abs(line.y - (l.top - base.top)) < 2);
+      if (at) at.w = Math.max(at.x + at.w, l.right - base.left) - at.x;
+      else lines.push({ x: l.left - base.left, y: l.top - base.top, w: l.width });
+    }
     const run = {
-      text: node.data.trim(), x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
+      text: node.data.trim(), x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, lines,
       size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight),
     };
     // Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + ".").
@@ -48,6 +55,7 @@ function textRuns(root) {
     if (last && Math.abs(last.y - run.y) < 2 && Math.abs(last.x + last.w - run.x) < 2) {
       last.text += run.text;
       last.w = run.x + run.w - last.x;
+      last.lines = [{ ...last.lines[0], w: last.w }];
     } else runs.push(run);
   }
   return runs;
@@ -77,12 +85,23 @@ describe('unlocking a layout', () => {
     expect(new Set(unlocked.elements.map((el) => el.id)).size).toBe(unlocked.elements.length);
 
     const after = textRuns(draw(unlocked));
-    expect(after.map((r) => r.text)).toEqual(before.map((r) => r.text));
+    // As read, not as stored: CSS uppercase becomes the letters themselves, and React splits `CHAPTER {n}`.
+    const words = (runs) => runs.map((r) => r.text.replace(/\s+/g, '').toLowerCase());
+    expect(words(after)).toEqual(words(before));
     before.forEach((run, i) => {
       const got = after[i];
       expect(Math.abs(got.x - run.x), `${run.text} x`).toBeLessThanOrEqual(3);
       expect(Math.abs(got.y - run.y), `${run.text} y`).toBeLessThanOrEqual(3);
-      expect(Math.abs(got.w - run.w), `${run.text} w`).toBeLessThanOrEqual(3);
+      // Line by line, so a word that moved to another line shows. A text box keeps spaces as typed (pre-wrap),
+      // so the space at a soft break stays on its line: a line may be up to one space wider, never otherwise.
+      expect(got.lines.length, `${run.text} lines`).toBe(run.lines.length);
+      run.lines.forEach((line, n) => {
+        const mine = got.lines[n];
+        expect(Math.abs(mine.x - line.x), `${run.text} line ${n} x`).toBeLessThanOrEqual(3);
+        expect(Math.abs(mine.y - line.y), `${run.text} line ${n} y`).toBeLessThanOrEqual(3);
+        expect(mine.w - line.w, `${run.text} line ${n} w`).toBeGreaterThanOrEqual(-3);
+        expect(mine.w - line.w, `${run.text} line ${n} w`).toBeLessThanOrEqual(Math.max(3, run.size * 0.35));
+      });
       expect(got.size, `${run.text} size`).toBe(run.size);
       expect(got.weight, `${run.text} weight`).toBe(run.weight);
     });

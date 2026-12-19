@@ -75,6 +75,7 @@ const textNode = (el) => ({
   valign: valignOf(el),
   fontFamily: typeof el.fontFamily === 'string' && el.fontFamily.trim() ? el.fontFamily.trim() : null,
   lineSpacing: lineSpacingOf(el),
+  letterSpacing: Number.isFinite(el.letterSpacing) ? el.letterSpacing : 0,
 });
 
 // A table's lines of text (header first) and the size of its tracks and text; no lines when its stored data is
