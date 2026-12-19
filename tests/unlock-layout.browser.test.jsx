@@ -1,8 +1,15 @@
 // MOBILE U: "Unlock layout" turns a layout slide into a Blank slide whose content is ordinary elements (text boxes
 // and shapes), measured from the slide as it is drawn, so it looks the same and every part of it can be moved.
-import React from 'react';
+import React, { useImperativeHandle } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { commands } from 'vitest/browser';
+
+import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
+import { pressablePoint, settledRect } from './helpers/settled.js';
 
 import { Slide } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
@@ -113,5 +120,55 @@ describe('unlocking a layout', () => {
     const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
     expect(unlocked.notes).toBe('Say hello');
     expect(unlocked.elements.at(-1)).toEqual(slide.elements[0]);
+  });
+});
+
+// In the editor: Design → Unlock layout, one undo step, and then the title moves like any text box.
+const coverDeck = { ...SAMPLE_DECK, sections: [{ id: 'sec', name: 'Main', slides: ['cover'] }], slides: [SAMPLE_DECK.slides.find((s) => s.id === 'cover')] };
+const Live = React.forwardRef(function Live({ width, height }, ref) {
+  const history = useDeckHistory(coverDeck);
+  useImperativeHandle(ref, () => history, [history]);
+  return (
+    <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
+      <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
+        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
+    </div>
+  );
+});
+function openEditor(width, height) {
+  const live = React.createRef();
+  const view = render(<Live ref={live} width={width} height={height} />);
+  return { ...view, slide: () => live.current.deck.slides[0], history: () => live.current };
+}
+
+describe('Unlock layout in the editor', () => {
+  useDesktopPage();
+
+  it('turns the slide into Blank with its content as elements, in one undo step', async () => {
+    const view = openEditor(1440, 900);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Unlock layout' }));
+    await waitFor(() => expect(view.slide().layout).toBe('blank'));
+    expect(view.slide().elements.some((el) => el.type === 'text' && el.content === 'Meet Stagecraft')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Unlock layout' })).toBeNull();
+    act(() => view.history().undo());
+    expect(view.slide()).toEqual(coverDeck.slides[0]);
+  });
+
+  it('lets a finger move the title on a phone once the layout is unlocked', async () => {
+    const view = openEditor(390, 844);
+    const user = userEvent.setup();
+    await user.click(within(screen.getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Edit' }));
+    await user.click(await screen.findByRole('button', { name: 'Unlock layout' }));
+    await waitFor(() => expect(view.slide().layout).toBe('blank'));
+    await user.click(screen.getByRole('button', { name: 'Close Edit' }));
+    const title = view.slide().elements.find((el) => el.content === 'Meet Stagecraft');
+    await settledRect(() => document.querySelector('.slide-frame').getBoundingClientRect());
+    const at = await pressablePoint(() => {
+      const r = document.querySelector(`[data-el-id="${title.id}"]`).getBoundingClientRect();
+      return { x: r.left + 20, y: r.top + r.height / 2 };
+    }, (node) => Boolean(node?.closest(`[data-el-id="${title.id}"]`)));
+    await commands.touchGesture([at, { x: at.x + 20, y: at.y - 10 }, { x: at.x + 40, y: at.y - 30 }]);
+    await waitFor(() => expect(view.slide().elements.find((el) => el.id === title.id).y).toBeLessThan(title.y - 50));
   });
 });
