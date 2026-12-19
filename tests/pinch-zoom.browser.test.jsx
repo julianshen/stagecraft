@@ -1,0 +1,152 @@
+// MOBILE Z: zooming the slide past fit. On a phone two fingers pinch the slide (fit … 400 %) and pan it, a
+// "Fit" button puts it back, and a second finger landing ends a one-finger gesture without committing it. On a
+// desktop the zoom buttons go past the area's width and a trackpad pinch (a wheel event with ctrlKey) zooms;
+// the slide area scrolls instead of cutting the slide off.
+import React, { useImperativeHandle } from 'react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { commands } from 'vitest/browser';
+
+import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { pressablePoint, settledRect } from './helpers/settled.js';
+
+beforeAll(() => injectChromeSheets(slidesCss));
+useDesktopPage();
+afterEach(cleanup);
+
+const box = { id: 'b1', type: 'rect', x: 760, y: 440, w: 400, h: 200, fill: '#4f46e5' };
+const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'blank', elements: [box] }] };
+
+const Live = React.forwardRef(function Live({ width, height }, ref) {
+  const history = useDeckHistory(deck);
+  useImperativeHandle(ref, () => history, [history]);
+  return (
+    <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
+      <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
+        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
+    </div>
+  );
+});
+async function open(width, height) {
+  const live = React.createRef();
+  const view = render(<Live ref={live} width={width} height={height} />);
+  const inner = () => view.container.querySelector('.canvas-inner');
+  const frame = () => view.container.querySelector('.slide-frame');
+  await settledRect(() => frame().getBoundingClientRect());
+  return { ...view, inner, frame, el: () => live.current.deck.slides[0].elements[0] };
+}
+const rectOf = (node) => node.getBoundingClientRect();
+// Two fingers either side of (x, y), `gap` apart, spread to `to` apart, then lifted.
+const pinch = (x, y, gap, to) => [
+  { down: 'a', x: x - gap / 2, y }, { down: 'b', x: x + gap / 2, y },
+  { move: 'a', x: x - (gap + to) / 4, y }, { move: 'b', x: x + (gap + to) / 4, y },
+  { move: 'a', x: x - to / 2, y }, { move: 'b', x: x + to / 2, y },
+  { up: 'a' }, { up: 'b' },
+];
+
+describe('zooming on a phone (390 × 844)', () => {
+  it('zooms the slide by the spread of two fingers, about the point between them, and the area scrolls', async () => {
+    const view = await open(390, 844);
+    const before = rectOf(view.frame());
+    const x = before.left + before.width * 0.3;
+    const y = before.top + before.height * 0.5;
+    await commands.touchGesture(pinch(x, y, 60, 180));
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(before.width * 3, -1));
+    const after = rectOf(view.frame());
+    expect((x - after.left) / after.width).toBeCloseTo(0.3, 1);
+    expect((y - after.top) / after.height).toBeCloseTo(0.5, 1);
+    expect(view.inner().scrollWidth).toBeGreaterThan(view.inner().clientWidth);
+  });
+
+  it('keeps the zoom between fit and 400 %', async () => {
+    const view = await open(390, 844);
+    const fit = rectOf(view.frame()).width;
+    const mid = rectOf(view.frame());
+    const x = mid.left + mid.width / 2, y = mid.top + mid.height / 2;
+    await commands.touchGesture(pinch(x, y, 160, 40));
+    expect(rectOf(view.frame()).width).toBeCloseTo(fit, 0);
+    await commands.touchGesture(pinch(x, y, 20, 300));
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit * 4, -1));
+  });
+
+  it('pans the zoomed slide with two fingers moved together', async () => {
+    const view = await open(390, 844);
+    const r = rectOf(view.frame());
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    await commands.touchGesture(pinch(x, y, 60, 180));
+    await waitFor(() => expect(view.inner().scrollLeft).toBeGreaterThan(0));
+    const left = view.inner().scrollLeft;
+    await commands.touchGesture([
+      { down: 'a', x: x - 40, y }, { down: 'b', x: x + 40, y },
+      { move: 'a', x: x + 20, y }, { move: 'b', x: x + 100, y },
+      { move: 'a', x: x + 60, y }, { move: 'b', x: x + 140, y },
+    ]);
+    await waitFor(() => expect(view.inner().scrollLeft).toBeCloseTo(left - 100, -1));
+  });
+
+  it('offers Fit while zoomed, which returns the slide to fit', async () => {
+    const view = await open(390, 844);
+    const fit = rectOf(view.frame()).width;
+    expect(screen.queryByRole('button', { name: /Fit slide/ })).toBeNull();
+    const r = rectOf(view.frame());
+    await commands.touchGesture(pinch(r.left + r.width / 2, r.top + r.height / 2, 60, 180));
+    const button = await screen.findByRole('button', { name: /Fit slide/ });
+    expect(button).toHaveTextContent('300%');
+    await userEvent.setup().click(button);
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit, 0));
+    expect(screen.queryByRole('button', { name: /Fit slide/ })).toBeNull();
+  });
+
+  it('ends a one-finger drag when a second finger lands, and commits nothing', async () => {
+    const view = await open(390, 844);
+    const on = await pressablePoint(() => {
+      const r = rectOf(view.container.querySelector('[data-el-id="b1"]'));
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, (node) => Boolean(node?.closest('[data-el-id="b1"]')));
+    await commands.touchGesture([
+      { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
+      { down: 'b', x: on.x + 40, y: on.y + 80 },
+      { move: 'a', x: on.x + 60, y: on.y }, { move: 'b', x: on.x + 60, y: on.y + 100 },
+      { up: 'a' }, { up: 'b' },
+    ]);
+    expect(view.el()).toMatchObject({ x: box.x, y: box.y });
+  });
+
+  it('still moves an element with one finger', async () => {
+    const view = await open(390, 844);
+    const on = await pressablePoint(() => {
+      const r = rectOf(view.container.querySelector('[data-el-id="b1"]'));
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, (node) => Boolean(node?.closest('[data-el-id="b1"]')));
+    await commands.touchGesture([on, { x: on.x + 20, y: on.y }, { x: on.x + 40, y: on.y }]);
+    await waitFor(() => expect(view.el().x).toBeGreaterThan(box.x + 100));
+  });
+});
+
+describe('zooming on a desktop (1280 × 800)', () => {
+  const zoomLabel = () => within(document.querySelector('.statusbar')).getByText(/^\d+%$/).textContent;
+
+  it('lets Zoom in pass the width of the area, and the area scrolls to the rest of the slide', async () => {
+    const view = await open(1280, 800);
+    const user = userEvent.setup();
+    for (let i = 0; i < 8; i += 1) await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(zoomLabel()).toBe('126%');
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeGreaterThan(view.inner().clientWidth));
+    expect(view.inner().scrollWidth).toBeGreaterThan(view.inner().clientWidth);
+  });
+
+  it('zooms with a trackpad pinch over the slide', async () => {
+    const view = await open(1280, 800);
+    const r = rectOf(view.frame());
+    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true };
+    const event = new WheelEvent('wheel', { ...at, deltaY: -50, ctrlKey: true });
+    view.inner().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await waitFor(() => expect(Number.parseInt(zoomLabel(), 10)).toBeGreaterThan(62));
+  });
+});
