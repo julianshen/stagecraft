@@ -27,6 +27,11 @@ function formatElementLabel(element) {
 //
 // `shrink-0`: the bar is a fixed-height row in the canvas column, and the old `.statusbar` rule carried
 // flex-shrink: 0. Without it a short column squashes the bar instead of letting the canvas above it. 
+// The desktop zoom: the slide's width as a % of the area. Fit is the default; past the area's width it scrolls.
+export const ZOOM_MIN = 20;
+export const ZOOM_MAX = 200;
+export const ZOOM_FIT = 62;
+
 export default function StatusBar({ zoom, setZoom, selected }) {
   const [{ snapToGrid, showRulers }] = useState(readGeneralSettings);
   return (
@@ -45,17 +50,17 @@ export default function StatusBar({ zoom, setZoom, selected }) {
           className="control-reset status-zoom focus-ring-inset"
           aria-label="Zoom out"
           title="Zoom out"
-          onClick={() => setZoom(z => Math.max(20, z - 8))}
+          onClick={() => setZoom(z => Math.max(ZOOM_MIN, z - 8))}
         >
           <Icon name="minus" size={11} />
         </button>
-        <span className="val w-9 text-center text-foreground">{zoom}%</span>
+        <span className="val w-9 text-center text-foreground">{Math.round(zoom)}%</span>
         <button
           type="button"
           className="control-reset status-zoom focus-ring-inset"
           aria-label="Zoom in"
           title="Zoom in"
-          onClick={() => setZoom(z => Math.min(200, z + 8))}
+          onClick={() => setZoom(z => Math.min(ZOOM_MAX, z + 8))}
         >
           <Icon name="plus" size={11} />
         </button>
@@ -64,7 +69,7 @@ export default function StatusBar({ zoom, setZoom, selected }) {
           className="control-reset status-zoom focus-ring-inset"
           aria-label="Fit slide"
           title="Fit slide"
-          onClick={() => setZoom(62)}
+          onClick={() => setZoom(ZOOM_FIT)}
         >
           <Icon name="expand" size={11} />
         </button>

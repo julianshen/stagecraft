@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { textTypeStyle, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
@@ -84,7 +84,16 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, onMarqueeSelect, drawTool = null, onDrawElement }) {
+// The frame's size. Fit sizes it to the room (times `magnify` once zoomed past fit); otherwise it is `zoom` % of
+// the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed
+// past that it is its full size and the area scrolls (usePinchZoom keeps the zoom's focus in view).
+function frameStyle(fit, fitWidth, zoom, magnify) {
+  const past = fit ? magnify > 1 : zoom > 92;
+  const width = fit ? (fitWidth == null ? '100%' : fitWidth * magnify) : `${zoom}%`;
+  return { width, aspectRatio: '16/9', ...(past && { maxWidth: 'none', maxHeight: 'none' }) };
+}
+
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
   // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
   // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
@@ -152,10 +161,17 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
   // now the new slide's. This also runs on unmount.
   const slideId = slide?.id;
-  useEffect(() => () => {
+  const abortGesture = useCallback(() => {
     dragCleanup.current?.();
     setDrag(null); setFrameTilt(null); setMarquee(null); setPenStroke(null); setGuides([]);
-  }, [slideId]);
+  }, []);
+  useEffect(() => abortGesture, [slideId, abortGesture]);
+  // A second finger landing (a pinch, see usePinchZoom) ends the gesture the first one began, uncommitted.
+  useEffect(() => {
+    if (!gestureRef) return undefined;
+    gestureRef.current = { abort: abortGesture };
+    return () => { gestureRef.current = null; };
+  }, [gestureRef, abortGesture]);
 
   // Coerce + drop falsy entries at the source so every downstream use (drag map,
   // selection, hit boxes) gets real elements — matches the export's filtering and
@@ -816,16 +832,17 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }
 
   return (
-    <div className="slide-frame" ref={frameRef} style={{ width: fit ? (fitWidth ?? '100%') : `${Math.min(92, zoom)}%`, aspectRatio: '16/9' }}>
+    <div className="slide-frame" ref={frameRef} style={frameStyle(fit, fitWidth, zoom, magnify)}>
       <ScaledSlide>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>
 
       {/* Interaction overlay — drag empty space to marquee-select, click to deselect.
           With a draw tool active it becomes a drawing surface (crosshair). */}
-      {/* `touch-action: manipulation`: a double tap on the slide is a double press (to type in a table or a text
-          box), not the browser zooming the page. */}
-      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'manipulation' }}
+      {/* `touch-action: none`: a finger on the slide drags, sweeps or taps, and a double tap is a double press (to
+          type in a table or a text box); the browser neither pans nor zooms the page under it, which would cancel
+          the drag. Two fingers zoom and pan the slide (usePinchZoom, on the area around it). */}
+      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'none' }}
         onPointerDownCapture={(e) => {
           if (!fieldEdit || e.target === fieldRef.current) return;
           // While an input method composes, a press elsewhere only asks the field to close when the composition
