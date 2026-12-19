@@ -36,6 +36,12 @@ function SheetFrame({ title, side, className, fallbackFocus, children }) {
     <DialogPrimitive.Content
       data-side={side}
       aria-describedby={undefined}
+      // Focus starts on the sheet, not its first control: the Close button would otherwise show its focus ring
+      // on every open, after a tap too. Tab then reaches Close first.
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
       className={cn('sheet absolute z-50 flex flex-col border-border bg-popover text-popover-foreground shadow-lg outline-none', FRAME[side], className)}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
