@@ -34,6 +34,17 @@ describe('Sheet', () => {
     }
   });
 
+  // Focus on the Close button drew its focus ring on every open, after a tap as much as after a key.
+  it('opens with focus on the sheet itself, and Tab reaches Close first', async () => {
+    const user = userEvent.setup();
+    render(<Demo />);
+    await user.click(screen.getByRole('button', { name: 'Open tools' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Insert' });
+    await waitFor(() => expect(sheet).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close Insert' })).toHaveFocus();
+  });
+
   it.each([
     ['the close button', (user) => user.click(screen.getByRole('button', { name: 'Close Insert' }))],
     ['Escape', (user) => user.keyboard('{Escape}')],
