@@ -1,7 +1,7 @@
 import React from 'react';
 import { THEME_OPTIONS, accentColor, accentLabel } from '../menus/ThemeMenu.jsx';
 import { LayoutGrid } from '../menus/LayoutGrid.jsx';
-import { Select } from '../../ui/Primitives.jsx';
+import { Button, Select } from '../../ui/Primitives.jsx';
 import { HEADING_SCALES, resolveHeadingScale, effectiveTitlePx } from '@stagecraft/core/lib/headingScale.js';
 
 const SCALE_OPTIONS = HEADING_SCALES.map((s) => ({ value: String(s.value), label: `${s.label} (${s.value}×)` }));
@@ -20,7 +20,7 @@ const COMPONENTS = [
 // is a separate reconciliation), so the row is an honest readout of what renders.
 const SLIDE_INK = '#0a0a0b';
 
-export default function DesignPanel({ deck, current, slide, onChangeLayout, onChangeTheme, onAddComponent, onChangeHeadingScale }) {
+export default function DesignPanel({ deck, current, slide, onChangeLayout, onChangeTheme, onAddComponent, onChangeHeadingScale, onUnlockLayout }) {
   const theme = deck?.theme;
   // The accent token mirrors the live deck theme (same source as the swatch
   // grid above), so the Tokens readout can't drift from the chosen accent.
@@ -39,6 +39,13 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
       <div className="pane-section">
         <h4 className="pb-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">Layout</h4>
         <LayoutGrid current={current} onPick={onChangeLayout} />
+        {/* Offered only where the layout can become elements (canUnlock); one undo step takes it back. */}
+        {onUnlockLayout && (
+          <div className="mt-3">
+            <Button variant="default" onClick={onUnlockLayout}>Unlock layout</Button>
+            <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">Turns this slide's text and shapes into boxes you can move and resize. The slide becomes Blank.</p>
+          </div>
+        )}
       </div>
       <div className="pane-section">
         <h4 className="pb-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-muted-foreground">Theme</h4>

@@ -6,6 +6,10 @@
 // Chart and Roadmap are drawn graphics with no element of their own, so they are not offered (canUnlock); nor is
 // Blank, which has nothing to unlock.
 
+import React from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+
 const LOCKED = new Set(['chart', 'roadmap', 'blank']);
 export const canUnlock = (slide) => Boolean(slide?.layout) && !LOCKED.has(slide.layout);
 
@@ -129,4 +133,22 @@ export function unlockSlide(slideNode, slide) {
 
   const kept = Object.fromEntries(SLIDE_KEEPS.filter((k) => slide[k] !== undefined).map((k) => [k, slide[k]]));
   return { ...kept, layout: 'blank', bgColor: hex(bgRgb), elements: [...elements, ...(Array.isArray(slide.elements) ? slide.elements : [])] };
+}
+
+// Draw `slide` at its own size, out of sight inside the editor root (where the slide styles and fonts apply),
+// measure it, and take it down again. `render` is the editor's read-only slide renderer.
+export function measureUnlocked(root, slide, render, { width, height }) {
+  const host = root.ownerDocument.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = `position:fixed;left:${-2 * width}px;top:0;width:${width}px;height:${height}px;opacity:0;pointer-events:none;`;
+  root.appendChild(host);
+  const view = createRoot(host);
+  try {
+    flushSync(() => view.render(React.createElement('div', { style: { position: 'relative', width, height } }, render(slide))));
+    const node = host.querySelector('.slide');
+    return node ? unlockSlide(node, slide) : null;
+  } finally {
+    view.unmount();
+    host.remove();
+  }
 }

@@ -3,6 +3,7 @@ import Icon from '../ui/Icon.jsx';
 import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { textInkOn } from '@stagecraft/core/lib/slideScheme.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import Ruler from './Ruler.jsx';
 import StatusBar, { ZOOM_FIT, ZOOM_MAX, ZOOM_MIN } from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
@@ -32,6 +33,7 @@ import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
 import { usePinchZoom } from '../../hooks/usePinchZoom.js';
+import { canUnlock, measureUnlocked } from '../../lib/unlockLayout.js';
 import { Sheet } from '../../ui/sheet.jsx';
 import { editorHostFor, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
@@ -371,6 +373,13 @@ export default function SlideEditor(props) {
     ], cmdCtx);
   };
 
+  // Unlock layout: the current slide drawn at full size and measured into elements (lib/unlockLayout.js).
+  function unlockCurrent() {
+    const root = shellRef.current?.closest('.stagecraft-editor');
+    if (!root || !cur) return;
+    const unlocked = measureUnlocked(root, cur, (s) => renderSlide(s, { ...deckCtx, num: curIdx + 1 }), slideDims(deck));
+    if (unlocked) callbacks.onUnlockLayout(unlocked);
+  }
   const deckCtx = useMemo(() => ({
     deck,
     sectionName: cur?.sectionName,
@@ -392,6 +401,7 @@ export default function SlideEditor(props) {
     onChangeLayout: callbacks.onChangeLayout,
     onAddComponent: callbacks.onAddComponent,
     onChangeHeadingScale: callbacks.onChangeHeadingScale,
+    onUnlockLayout: callbacks.onUnlockLayout && canUnlock(cur) ? unlockCurrent : undefined,
   };
   const thumbsProps = {
     flat,
