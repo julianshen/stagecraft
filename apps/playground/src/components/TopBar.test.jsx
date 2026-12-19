@@ -24,6 +24,15 @@ describe('view branches', () => {
     expect(title.textContent).toMatch(/Settings/);
   });
 
+  // On a phone the tabs show their icons only; Editor's was a four-square grid like Sorter's.
+  it('draws the Editor and Sorter tabs with icons that are not alike', () => {
+    render(<TopBar {...base} />);
+    const shape = (name) => [...screen.getByRole('button', { name }).querySelectorAll('svg path')].map((p) => p.getAttribute('d')).join(' ');
+    const squares = (d) => (d.match(/[Mm][^Mm]*z/g) || []).length;
+    expect(squares(shape('Sorter'))).toBe(4);
+    expect(squares(shape('Editor'))).toBeLessThan(4);
+  });
+
   it('shows the deck title in editor view', () => {
     render(<TopBar {...base} view="editor" savedAt={null} />);
     expect(screen.getByText('My Deck')).toBeInTheDocument();
