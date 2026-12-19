@@ -14,12 +14,14 @@ const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
  * laid out. A second finger landing calls `onGestureStart` first, so a one-finger gesture already under way (a
  * drag, a marquee) is ended without committing, and the press is kept from the slide.
  *
+ * A double tap on the area around the slide (not on it, where a double tap types) calls `onDoubleTapAround`.
+ *
  * The area has `touch-action: none` (set by the caller), so the browser neither pans nor zooms the page there and
  * delivers every finger as pointer events.
  */
-export function usePinchZoom({ area, frame, value, onChange, min, max, onGestureStart, enabled = true }) {
+export function usePinchZoom({ area, frame, value, onChange, min, max, onGestureStart, onDoubleTapAround, enabled = true }) {
   const latest = useRef({});
-  latest.current = { value, onChange, min, max, onGestureStart };
+  latest.current = { value, onChange, min, max, onGestureStart, onDoubleTapAround };
   // Where the slide must sit once the next size is laid out: a point of the slide as fractions of its box, and
   // the screen point it belongs under.
   const anchor = useRef(null);
@@ -43,6 +45,9 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
     if (!enabled || !node) return undefined;
     const touches = new Map();
     let pinch = null;
+    // A tap on the area around the slide, and the one before it, for the double tap.
+    let tap = null;
+    let lastTap = null;
 
     const anchorAt = (point) => {
       const r = frame.current?.getBoundingClientRect();
@@ -62,24 +67,31 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
       }
     };
 
+    // Start the pinch from the first two fingers as they are now: when it begins, and again when one of them
+    // leaves while two remain, so the zoom carries on from where it is instead of from where it began.
+    const beginPinch = () => {
+      const [a, b] = [...touches.values()];
+      const at = anchorAt(middle(a, b));
+      pinch = at && { gap: distance(a, b) || 1, from: latest.current.value, at };
+    };
+
     function down(e) {
       if (e.pointerType !== 'touch') return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      tap = touches.size === 1 && !frame.current?.contains(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
       if (touches.size !== 2) {
         if (pinch) e.stopPropagation();
         return;
       }
       latest.current.onGestureStart?.();
-      const [a, b] = [...touches.values()];
-      const mid = middle(a, b);
-      const at = anchorAt(mid);
-      pinch = at && { gap: distance(a, b) || 1, from: latest.current.value, at };
+      beginPinch();
       e.stopPropagation();
       e.preventDefault();
     }
     function move(e) {
       if (!touches.has(e.pointerId)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null;
       if (!pinch || touches.size < 2) return;
       e.stopPropagation();
       const [a, b] = [...touches.values()];
@@ -89,6 +101,13 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
       if (!touches.delete(e.pointerId)) return;
       if (pinch) e.stopPropagation();
       if (touches.size === 0) pinch = null;
+      else if (pinch && touches.size >= 2) beginPinch();
+      if (tap?.id === e.pointerId && e.type === 'pointerup' && e.timeStamp - tap.t < 300) {
+        const twice = lastTap && tap.t - lastTap.t < 400 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 30;
+        lastTap = twice ? null : tap;
+        if (twice) latest.current.onDoubleTapAround?.();
+      }
+      tap = null;
     }
     function wheel(e) {
       if (!e.ctrlKey) return;

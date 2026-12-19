@@ -214,6 +214,7 @@ export default function SlideEditor(props) {
     value: phone ? magnify : zoom, onChange: phone ? setMagnify : setZoom,
     min: phone ? 1 : ZOOM_MIN, max: phone ? 4 : ZOOM_MAX,
     onGestureStart: () => canvasGestureRef.current?.abort(),
+    onDoubleTapAround: () => { if (phone) setMagnify(1); },
   });
   // Open right-click menu: { x, y, kind: 'canvas' | 'element' | 'slide', fixed? }.
   const [ctxMenu, setCtxMenu] = useState(null);
