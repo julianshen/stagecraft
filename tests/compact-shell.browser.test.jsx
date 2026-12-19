@@ -124,11 +124,31 @@ describe.each([
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('gives the Edit sheet tabs a 44 px target each, all reachable', async () => {
+  it('docks Edit under the slide: the whole slide stays in view above it, and the bar below it', async () => {
+    const user = userEvent.setup();
+    const { root, host } = open(width, height);
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const panel = boxOf(await screen.findByRole('region', { name: 'Edit' }));
+    await waitFor(() => {
+      const frame = boxOf(root.querySelector('.slide-frame'));
+      expect(frame.width / frame.height).toBeCloseTo(16 / 9, 1);
+      expect(inside(frame, boxOf(root.querySelector('.canvas-inner')))).toBe(true);
+      expect(frame.bottom).toBeLessThanOrEqual(panel.top + 0.5);
+      expect(frame.width).toBeGreaterThan(width * 0.6);
+    });
+    expect(panel.bottom).toBeLessThanOrEqual(boxOf(bar()).top + 0.5);
+    expect(panel.height).toBeGreaterThan(height * 0.35);
+    // The bar marks the entry whose panel is open.
+    const colour = (name) => getComputedStyle(within(bar()).getByRole('button', { name })).color;
+    expect(colour('Edit')).not.toBe(colour('Insert'));
+    expect(inside(panel, host)).toBe(true);
+  });
+
+  it('gives the Edit panel tabs a 44 px target each, all reachable', async () => {
     const user = userEvent.setup();
     const { host } = open(width, height);
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    const tabs = within(await screen.findByRole('dialog', { name: 'Edit' })).getAllByRole('tab');
+    const tabs = within(await screen.findByRole('region', { name: 'Edit' })).getAllByRole('tab');
     expect(tabs).toHaveLength(5);
     for (const tab of tabs) {
       tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -139,14 +159,14 @@ describe.each([
     }
   });
 
-  it('gives fields in the Edit sheet a 16 px font, so the phone does not zoom the page on focus', async () => {
+  it('gives fields in the Edit panel a 16 px font, so the phone does not zoom the page on focus', async () => {
     const user = userEvent.setup();
     open(width, height);
     await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Insert' })).getByRole('button', { name: /^Insert \d × \d table$/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    const edit = await screen.findByRole('dialog', { name: 'Edit' });
+    const edit = await screen.findByRole('region', { name: 'Edit' });
     const field = await within(edit).findByRole('textbox', { name: 'Row 1, column 1' });
     expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);
   });
@@ -162,6 +182,23 @@ describe('on a phone held sideways (844 × 390)', () => {
     expect(inside(frame, boxOf(root.querySelector('.canvas-inner')))).toBe(true);
     expect(Math.abs(boxOf(bar()).bottom - host.bottom)).toBeLessThanOrEqual(0.5);
     for (const control of bar().querySelectorAll('button')) expect(pressable(control)).toBe(true);
+  });
+
+  it('docks Edit at the side of the slide, which stays whole and in view', async () => {
+    const user = userEvent.setup();
+    const { root, host } = open(844, 390);
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const panel = boxOf(await screen.findByRole('region', { name: 'Edit' }));
+    await waitFor(() => {
+      const frame = boxOf(root.querySelector('.slide-frame'));
+      expect(frame.width / frame.height).toBeCloseTo(16 / 9, 1);
+      expect(inside(frame, boxOf(root.querySelector('.canvas-inner')))).toBe(true);
+      expect(frame.right).toBeLessThanOrEqual(panel.left + 0.5);
+      expect(frame.height).toBeGreaterThan(150);
+    });
+    expect(panel.width).toBeGreaterThanOrEqual(300);
+    expect(panel.bottom).toBeLessThanOrEqual(boxOf(bar()).top + 0.5);
+    expect(inside(panel, host)).toBe(true);
   });
 
   it('reaches every slide through the Slides sheet, which scrolls inside the box', async () => {

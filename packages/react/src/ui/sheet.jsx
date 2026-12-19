@@ -20,7 +20,12 @@ const FRAME = {
   right: 'inset-y-0 right-0 w-[320px] !max-w-full border-l',
 };
 // A phone zooms the page when a focused field's text is under 16 px, and a tab strip is pressed with a thumb.
-const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px] [&_[role=tab]]:min-h-11 [&_[role=tab]]:min-w-11 [&_[role=tab]]:px-2';
+export const PHONE_FIELDS = '[&_input]:text-[16px] [&_select]:text-[16px] [&_textarea]:text-[16px] [&_[role=tab]]:min-h-11 [&_[role=tab]]:min-w-11 [&_[role=tab]]:px-2';
+
+// A sheet's header row, shared with the phone's docked Edit panel: the title, and a 44 px Close button.
+export const SHEET_HEADER = 'flex shrink-0 items-center justify-between border-b border-border pl-4 pr-1';
+export const SHEET_TITLE = 'text-[14px] font-semibold text-foreground';
+export const SHEET_CLOSE = 'control-reset focus-ring-inset flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground';
 
 // Where focus goes when the sheet closes: back to what opened it, unless that has left the page (a control in
 // another sheet that closed) or never held focus (the page body), and then to the caller's fallback.
@@ -53,12 +58,9 @@ function SheetFrame({ title, side, className, fallbackFocus, children }) {
       // field's own undo and Escape are untouched: none of them is a listener above this element.
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-border pl-4 pr-1">
-        <DialogPrimitive.Title className="text-[14px] font-semibold text-foreground">{title}</DialogPrimitive.Title>
-        <DialogPrimitive.Close
-          aria-label={`Close ${title}`}
-          className="control-reset focus-ring-inset flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-        >
+      <div className={SHEET_HEADER}>
+        <DialogPrimitive.Title className={SHEET_TITLE}>{title}</DialogPrimitive.Title>
+        <DialogPrimitive.Close aria-label={`Close ${title}`} className={SHEET_CLOSE}>
           <Icon name="x" size={18} />
         </DialogPrimitive.Close>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
@@ -30,6 +30,7 @@ import FloatingInspector from './inspector/FloatingInspector.jsx';
 import InspectorBody from './inspector/InspectorBody.jsx';
 import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
+import EditPanel from './compact/EditPanel.jsx';
 import { Sheet } from '../../ui/sheet.jsx';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
@@ -122,6 +123,14 @@ export default function SlideEditor(props) {
   // the canvas), so on closing, focus has that button to go to.
   const shellRef = useRef(null);
   const editOpener = () => shellRef.current?.parentElement?.querySelector('[data-sheet-opener="edit"]');
+  // On a phone, Edit is a panel docked beside the slide (compact/EditPanel.jsx) instead of a sheet over it; the
+  // slide strip gives it its room. A tablet keeps the drawer.
+  const editDocked = phone && openSheet === 'edit';
+  const editPanelId = useId();
+  const closeEdit = () => {
+    setSheet(null);
+    editOpener()?.focus({ preventScroll: true });
+  };
 
   const flat = useMemo(() => flattenDeck(deck), [deck]);
 
@@ -417,8 +426,8 @@ export default function SlideEditor(props) {
 
       {/* ---------------- Body ---------------- */}
       <div ref={shellRef} className={cn('body', variant === 'floating' && 'layout-floating', variant === 'left-only' && 'layout-left',
-        phone && 'size-phone', phone && layoutSize.short && 'size-short', tablet && 'size-medium')}>
-        {variant !== 'floating' && (
+        phone && 'size-phone', phone && layoutSize.short && 'size-short', tablet && 'size-medium', editDocked && 'edit-docked')}>
+        {variant !== 'floating' && !editDocked && (
           <ThumbsPane {...thumbsProps} />
         )}
 
@@ -489,10 +498,15 @@ export default function SlideEditor(props) {
         {/* The left-only layout has no inspector, so a selected table brings a floating one: its cells are
             edited in Properties. The saved layout is not changed. */}
         {!paneless && (variant === 'floating' || leftOnlyTableId) && <FloatingInspector {...inspectorProps} />}
+        {editDocked && (
+          <EditPanel id={editPanelId} side={layoutSize.short ? 'right' : 'bottom'} onClose={closeEdit}>
+            <InspectorBody labels={INSPECTOR_LABELS} tabFocusClass="focus-ring-inset" {...inspectorProps} />
+          </EditPanel>
+        )}
         {phone && (
           <CompactBar items={[
             { id: 'insert', label: 'Insert', icon: 'plus', opensSheet: true, onPress: () => setSheet('insert') },
-            { id: 'edit', label: 'Edit', icon: 'pen', opensSheet: true, onPress: () => setSheet('edit') },
+            { id: 'edit', label: 'Edit', icon: 'pen', opensSheet: true, controls: editPanelId, expanded: editDocked, onPress: () => setSheet((name) => (name === 'edit' ? null : 'edit')) },
             { id: 'slides', label: 'Slides', icon: 'layers', opensSheet: true, onPress: () => setSheet('slides') },
             { id: 'present', label: 'Present', icon: 'play', onPress: callbacks.onPresent },
           ]} />
@@ -507,7 +521,7 @@ export default function SlideEditor(props) {
           onNewSlide={callbacks.onNewSlide && (() => { callbacks.onNewSlide(); setSheet(null); })}
         />
       </Sheet>
-      <Sheet open={openSheet === 'edit'} onOpenChange={closeSheet} title="Edit" side={tablet ? 'right' : 'bottom'} fallbackFocus={editOpener}>
+      <Sheet open={tablet && openSheet === 'edit'} onOpenChange={closeSheet} title="Edit" side="right" fallbackFocus={editOpener}>
         <InspectorBody labels={INSPECTOR_LABELS} tabFocusClass="focus-ring-inset" {...inspectorProps} />
       </Sheet>
       <Sheet open={openSheet === 'slides'} onOpenChange={closeSheet} title="Slides">
