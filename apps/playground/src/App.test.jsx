@@ -87,6 +87,33 @@ describe('App wiring smoke', () => {
   });
 });
 
+// A static build starts its in-tab library empty (lib/tabServer.js): the first deck exists only once the editor's
+// opening save lands, which can be after Files has listed the library.
+describe('App — Files opened first', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('lists the deck once the opening save has made it', async () => {
+    store.set('stagecraft.view', 'home');
+    const srv = makeServer();
+    const base = srv.fetchFn.getMockImplementation();
+    srv.fetchFn.mockImplementation((url, init) => {
+      const path = String(url).split('?')[0];
+      if (path === '/api/decks' && !init?.method) {
+        const list = srv.state.deck ? [{ id: 'seeded', name: 'Meet Stagecraft', slides: 14, theme: 'indigo', updatedAt: 0, active: true }] : [];
+        return Promise.resolve({ ok: true, json: async () => list });
+      }
+      return base(url, init);
+    });
+    vi.stubGlobal('fetch', srv.fetchFn);
+    render(<App />);
+    await flush();
+    await flush();
+    expect(srv.state.rev).toBe(1);
+    expect(document.querySelector('.home-sub')).toHaveTextContent('You have 1 deck in your library.');
+  });
+});
+
 describe('App — Import PowerPoint', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => { vi.useRealTimers(); vi.mocked(importPptx).mockReset(); });
