@@ -7,7 +7,8 @@ import { PHONE_FIELDS, SHEET_CLOSE, SHEET_HEADER, SHEET_TITLE } from '../../../u
  * The phone's Edit panel. It is docked beside the slide (under it in portrait, at its side in landscape) rather than
  * laid over it, so a change and its effect on the slide are both in view, and the slide can still be pressed to
  * select what to edit next. It is not modal: no backdrop and no focus trap. A key pressed in it does not reach the
- * editor's shortcuts, as in a sheet; Escape closes it unless a control inside already used the key.
+ * editor's shortcuts, as in a sheet; Escape closes it unless a control inside already used the key or an
+ * input method is composing with it.
  */
 export default function EditPanel({ id, side, onClose, children }) {
   const ref = useRef(null);
@@ -23,6 +24,8 @@ export default function EditPanel({ id, side, onClose, children }) {
         side === 'bottom' ? 'border-t' : 'border-l', PHONE_FIELDS)}
       onKeyDown={(event) => {
         event.stopPropagation();
+        // An input method that is composing uses Escape itself (to drop the composition): leave it alone.
+        if (event.nativeEvent.isComposing) return;
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
           onClose();
