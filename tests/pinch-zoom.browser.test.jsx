@@ -38,7 +38,7 @@ async function open(width, height) {
   const inner = () => view.container.querySelector('.canvas-inner');
   const frame = () => view.container.querySelector('.slide-frame');
   await settledRect(() => frame().getBoundingClientRect());
-  return { ...view, inner, frame, el: () => live.current.deck.slides[0].elements[0] };
+  return { ...view, inner, frame, el: () => live.current.deck.slides[0].elements[0], history: () => live.current };
 }
 const rectOf = (node) => node.getBoundingClientRect();
 // Two fingers either side of (x, y), `gap` apart, spread to `to` apart, then lifted.
@@ -125,6 +125,72 @@ describe('zooming on a phone (390 × 844)', () => {
     }, (node) => Boolean(node?.closest('[data-el-id="b1"]')));
     await commands.touchGesture([on, { x: on.x + 20, y: on.y }, { x: on.x + 40, y: on.y }]);
     await waitFor(() => expect(view.el().x).toBeGreaterThan(box.x + 100));
+  });
+});
+
+describe('fingers that join or leave a gesture on a phone (390 × 844)', () => {
+  const shapePoint = (view) => pressablePoint(() => {
+    const r = rectOf(view.container.querySelector('[data-el-id="b1"]'));
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, (node) => Boolean(node?.closest('[data-el-id="b1"]')));
+
+  it.each([['the second finger', ['b', 'a']], ['the first finger', ['a', 'b']]])(
+    'ends a drag when a second finger lands outside the slide area, lifting %s first, and commits nothing',
+    async (_, order) => {
+      const view = await open(390, 844);
+      const on = await shapePoint(view);
+      const undo = rectOf(screen.getByTitle('Undo'));
+      await commands.touchGesture([
+        { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
+        { down: 'b', x: undo.left + undo.width / 2, y: undo.top + undo.height / 2 },
+        { move: 'a', x: on.x + 60, y: on.y + 30 },
+        { up: order[0] }, { move: order[1], x: on.x + 80, y: on.y + 40 }, { up: order[1] },
+      ]);
+      expect(view.el()).toMatchObject({ x: box.x, y: box.y });
+      expect(view.history().canUndo).toBe(false);
+      await commands.touchGesture([on, { x: on.x + 20, y: on.y }, { x: on.x + 40, y: on.y }]);
+      await waitFor(() => expect(view.el().x).toBeGreaterThan(box.x + 100));
+    },
+  );
+
+  it('keeps the zoom when a third finger joins and one of the first two leaves', async () => {
+    const view = await open(390, 844);
+    const r = rectOf(view.frame());
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    await commands.touchGesture([
+      { down: 'a', x: x - 40, y }, { down: 'b', x: x + 40, y },
+      { move: 'a', x: x - 60, y }, { move: 'b', x: x + 60, y },
+      { move: 'a', x: x - 80, y }, { move: 'b', x: x + 80, y },
+      { down: 'c', x: x + 100, y: y + 60 },
+      { up: 'a' },
+      { move: 'b', x: x + 82, y }, { move: 'c', x: x + 102, y: y + 60 },
+    ]);
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(r.width * 2, -1));
+  });
+
+  it('fits the slide again on a double tap on the area around it', async () => {
+    const view = await open(390, 844);
+    const fit = rectOf(view.frame()).width;
+    const r = rectOf(view.frame());
+    await commands.touchGesture(pinch(r.left + r.width / 2, r.top + r.height / 2, 80, 160));
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit * 2, -1));
+    const area = rectOf(view.inner());
+    const zoomed = rectOf(view.frame());
+    const grey = { x: area.left + area.width / 2, y: (area.top + Math.max(area.top, zoomed.top)) / 2 + 2 };
+    expect(zoomed.top).toBeGreaterThan(area.top + 8);
+    await commands.touchGesture([grey]);
+    await commands.touchGesture([grey]);
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit, 0));
+  });
+
+  it('leaves the selection as it was when a pinch starts on an element', async () => {
+    const view = await open(390, 844);
+    const on = await shapePoint(view);
+    await commands.touchGesture([
+      { down: 'a', x: on.x, y: on.y }, { down: 'b', x: on.x + 60, y: on.y + 60 },
+      { move: 'a', x: on.x - 20, y: on.y - 20 }, { move: 'b', x: on.x + 80, y: on.y + 80 },
+    ]);
+    expect(view.container.querySelector('[data-el-id="b1"]')).not.toHaveClass('selected');
   });
 });
 
