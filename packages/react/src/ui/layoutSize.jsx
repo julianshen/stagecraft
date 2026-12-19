@@ -56,6 +56,14 @@ export const LayoutSizeProvider = ({ layout, children }) => (
 /** The size class of the nearest shell; wide where there is none. */
 export const useLayoutSize = () => useContext(LayoutSizeContext);
 
+// A surface marked `data-sc-layout-bound` exists only in the layout it was made for (the phone's Edit panel): a
+// new size class replaces it. A field removed from the page is not blurred, so typing still in it would be lost;
+// it is left first, which commits it as leaving any field does, while everything it belongs to is still there.
+function endTypingIn(node) {
+  const active = node.ownerDocument.activeElement;
+  if (active && node.contains(active) && active.closest('[data-sc-layout-bound]')) active.blur();
+}
+
 /**
  * For a shell's root element: `ref` goes on it, `attrs` are spread on it (the hooks CSS keys on), and `layout`
  * goes to a `LayoutSizeProvider`.
@@ -66,15 +74,19 @@ export const useLayoutSize = () => useContext(LayoutSizeContext);
  */
 export function useLayoutSizeRoot() {
   const [layout, setLayout] = useState(WIDE_LAYOUT);
+  const current = useRef(WIDE_LAYOUT);
   const stop = useRef(null);
   const ref = useCallback((node) => {
     stop.current?.();
     stop.current = null;
     if (!node) return;
-    const measure = () => setLayout((previous) => {
+    const measure = () => {
       const box = contentBoxOf(node);
-      return layoutSizeFor(box.width, box.height, previous);
-    });
+      const next = layoutSizeFor(box.width, box.height, current.current);
+      if (next.size !== current.current.size || next.short !== current.current.short) endTypingIn(node);
+      current.current = next;
+      setLayout(next);
+    };
     measure();
     stop.current = observeResize(node, measure);
   }, []);

@@ -20,6 +20,8 @@ export default function EditPanel({ id, side, onClose, children }) {
       aria-label="Edit"
       tabIndex={-1}
       data-side={side}
+      // The panel exists only in the phone layout: a change of size class ends typing in it first (layoutSize.jsx).
+      data-sc-layout-bound=""
       className={cn('edit-dock flex min-h-0 min-w-0 flex-col border-border bg-popover text-popover-foreground outline-none',
         side === 'bottom' ? 'border-t' : 'border-l', PHONE_FIELDS)}
       onKeyDown={(event) => {
