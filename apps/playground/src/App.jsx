@@ -34,7 +34,7 @@ const VIEW_ORDER = ['home', 'editor', 'sorter', 'settings'];
 function viewIdx(v) { const i = VIEW_ORDER.indexOf(v); return i >= 0 ? i + 1 : 0; }
 function viewName(v) { return VIEW_LABELS[v] || 'Other'; }
 
-export default function App() {
+export default function App({ tabOnly = false }) {
   // ---- tweaks state (persisted) ----
   const [tw, setTw] = useState(() => {
     try {
@@ -341,6 +341,7 @@ export default function App() {
       {view === 'home' && (
         <HomeView
           decks={decks}
+          tabOnly={tabOnly}
           onOpenDeck={handleOpenDeck}
           onNewDeck={handleNewDeck}
           onRenameDeck={handleRenameDeck}

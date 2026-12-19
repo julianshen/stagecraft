@@ -21,7 +21,7 @@ describe('HomeView', () => {
     const { rerender } = render(<HomeView decks={decks} onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} />);
     expect(screen.queryByText(/kept in this tab/)).toBeNull();
     rerender(<HomeView decks={decks} tabOnly onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} />);
-    expect(screen.getByText(/kept in this tab/)).toHaveTextContent('They are kept in this tab only and are gone when it reloads.');
+    expect(screen.getByText(/kept in this tab/)).toHaveTextContent('You have 2 decks in your library. Decks are kept in this tab only and are gone when it reloads.');
   });
 
   it('opens a deck by id when its card is clicked', () => {
