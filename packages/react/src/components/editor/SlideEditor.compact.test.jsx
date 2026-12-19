@@ -402,6 +402,34 @@ describe('the Edit panel on a phone', () => {
     expect(container.querySelector('.leftpane')).toBeNull();
   });
 
+  // An input method uses Escape while it composes; the panel leaves that key to it.
+  it('stays open for an Escape the input method is composing with, and closes on the next', async () => {
+    const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const cell = within(await editPanel()).getByRole('textbox', { name: 'Row 1, column 1' });
+    cell.focus();
+    const composing = fireEvent.keyDown(cell, { key: 'Escape', isComposing: true });
+    expect(composing).toBe(true); // not prevented: the input method still gets it
+    expect(screen.getByRole('region', { name: 'Edit' })).toBeInTheDocument();
+    fireEvent.keyDown(cell, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull());
+  });
+
+  it('gives a first Escape to a field with typing in it, and closes on the second', async () => {
+    const onUpdateElement = vi.fn();
+    const { user } = open('phone', { onUpdateElement }, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const cell = within(await editPanel()).getByRole('textbox', { name: 'Row 1, column 1' });
+    await user.clear(cell);
+    await user.type(cell, 'Draft');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('region', { name: 'Edit' })).toBeInTheDocument();
+    expect(cell).toHaveValue('A');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull());
+    expect(onUpdateElement).not.toHaveBeenCalled();
+  });
+
   it('keeps a key typed in it from the editor behind', async () => {
     const onUndo = vi.fn();
     const { user } = open('phone', { onUndo });
