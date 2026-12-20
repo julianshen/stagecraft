@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
 import { Button, IconButton } from '../ui/Primitives.jsx';
 import { Separator } from '../../ui/separator.jsx';
@@ -33,47 +33,62 @@ function Group({ children, className, divider = true }) {
 // The parts of the row that move behind More tools when it is too narrow, least used first (Figma: Tablet · Editor
 // keeps Undo and Redo, the tools, Layout and Theme; the desktop at 1024 px loses only the first two).
 const COLLAPSE_ORDER = ['misc', 'arrange', 'actions', 'insert', 'design', 'tools'];
-// The tray lists what it holds in the row's own order, left to right.
+// The row's order, left to right, which the tray keeps for what it holds. Actions sit at the far end, after the spacer.
 const ROW_ORDER = ['tools', 'insert', 'design', 'arrange', 'misc', 'actions'];
-// The row's gap (gap-1.5) between its parts.
-const ROW_GAP = 6;
-
-// How many parts of COLLAPSE_ORDER are behind More tools. The row never scrolls: while it overflows the next part
-// goes; while the spacer has room for the last one that went (measured when it was on the row), it comes back.
-function useCollapsed(rowRef, spacerRef, moreRef, order) {
+// How far down COLLAPSE_ORDER the row has given up: the parts before that point are behind More tools. While the row
+// overflows, the next part goes (it scrolls only when what always stays does not fit); a part comes back when the spacer, with what More tools
+// takes if it is the last one out, has room for it as it was last measured on the row.
+function useCollapsed(rowRef, spacerRef, moreRef, present) {
   const [count, setCount] = useState(0);
-  const [, remeasure] = useReducer((n) => n + 1, 0);
+  const [tick, remeasure] = useReducer((n) => n + 1, 0);
   const widths = useRef({});
+  const collapsed = COLLAPSE_ORDER.slice(0, count).filter((id) => present.includes(id));
+  const presentKey = present.join();
+  // Any box on the row that changes size (a web font arriving, a badge count) can change what fits.
   useLayoutEffect(() => {
     const row = rowRef.current;
-    if (!row) return () => {};
-    const stopRow = observeResize(row, remeasure);
-    const stopSpacer = observeResize(spacerRef.current, remeasure);
-    return () => { stopRow(); stopSpacer(); };
-  }, [rowRef, spacerRef]);
+    if (!row) return undefined;
+    return observeResize([row, ...row.children, ...row.querySelectorAll('[data-toolbar-part]')], remeasure);
+  }, [rowRef, count, presentKey]);
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return;
-    for (const part of row.querySelectorAll('[data-toolbar-part]')) widths.current[part.dataset.toolbarPart] = part.getBoundingClientRect().width;
-    const shown = Math.min(count, order.length);
-    if (row.scrollWidth > row.clientWidth + 0.5) {
-      if (shown < order.length) setCount(shown + 1);
+    const gap = (node) => parseFloat(getComputedStyle(node).columnGap) || 0;
+    // A part's room on the row: its box and the gap before it in its own group.
+    for (const part of row.querySelectorAll('[data-toolbar-part]')) {
+      widths.current[part.dataset.toolbarPart] = part.getBoundingClientRect().width + gap(part.parentElement);
+    }
+    let over = row.scrollWidth - row.clientWidth;
+    if (over > 0.5) {
+      // Every part still on the row was just measured, so the parts that make up the overflow go in one step.
+      // More tools arrives with the first of them; if it then overflows, the next pass takes one more.
+      let next = count;
+      for (let i = count; i < COLLAPSE_ORDER.length && over > 0.5; i += 1) {
+        if (!present.includes(COLLAPSE_ORDER[i])) continue;
+        over -= widths.current[COLLAPSE_ORDER[i]] ?? 0;
+        next = i + 1;
+      }
+      if (next > count) setCount(next);
       return;
     }
-    if (shown === 0) return;
-    const back = widths.current[order[shown - 1]];
-    // The last part to come back takes More tools away with it.
-    const freed = shown === 1 ? (moreRef.current?.getBoundingClientRect().width ?? 0) + ROW_GAP : 0;
-    const free = spacerRef.current?.getBoundingClientRect().width ?? 0;
-    if (back && free + freed >= back + ROW_GAP) setCount(shown - 1);
-  });
-  return order.slice(0, Math.min(count, order.length));
+    const last = collapsed.at(-1);
+    if (!last) return;
+    const more = moreRef.current;
+    // The last part to come back takes More tools, and the gap beside it in its group, away with it.
+    const freed = collapsed.length === 1 && more ? more.getBoundingClientRect().width + gap(more.closest('.group')) : 0;
+    const free = spacerRef.current.getBoundingClientRect().width;
+    // A pixel of slack: a part that would fit only by rounding comes back to overflow, and goes again. A part never
+    // measured on the row (one the host added while it was collapsed) comes back to be measured, and goes again if
+    // it does not fit.
+    if (free + freed >= (widths.current[last] ?? 0) + 1) setCount(COLLAPSE_ORDER.indexOf(last));
+  }, [tick, count, presentKey]);
+  return collapsed;
 }
 
 export default function Toolbar({
   canUndo, canRedo, tools, tool, setTool, insertElement, insertTextBox, insertTable, imageInputRef, onImageFile, penTools,
   comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange, canDelete = false,
-  deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector, inspectorOpen = false,
+  deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector,
 }) {
   const history = (
     <>
@@ -181,16 +196,25 @@ export default function Toolbar({
   };
   return (
     <ToolbarRow layout={layout} history={history} parts={parts} imageInput={imageInput} extras={slots.toolbarExtras}
-      inspectorOpen={inspectorOpen} onOpenInspector={onOpenInspector} onPresent={callbacks.onPresent} />
+      onOpenInspector={onOpenInspector} onPresent={callbacks.onPresent} />
   );
 }
 
-function ToolbarRow({ layout, history, parts, imageInput, extras, inspectorOpen, onOpenInspector, onPresent }) {
+function ToolbarRow({ layout, history, parts, imageInput, extras, onOpenInspector, onPresent }) {
   const rowRef = useRef(null);
   const spacerRef = useRef(null);
   const moreRef = useRef(null);
   const [trayOpen, setTrayOpen] = useState(false);
+  // Closing the tray removes the control that had focus (Escape, or a control that acted); focus goes back to More
+  // tools rather than to the page. A press outside keeps focus where it landed.
+  const trayWasOpen = useRef(false);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (trayWasOpen.current && !trayOpen && (!active || active === document.body || !active.isConnected)) moreRef.current?.focus({ preventScroll: true });
+    trayWasOpen.current = trayOpen;
+  }, [trayOpen]);
   const collapsed = useCollapsed(rowRef, spacerRef, moreRef, COLLAPSE_ORDER.filter((id) => parts[id]));
+  const trayId = useId();
   const onRow = (id) => parts[id] && !collapsed.includes(id);
   // A tray left open when everything came back to the row is closed, so More tools does not return open.
   if (trayOpen && !collapsed.length) setTrayOpen(false);
@@ -199,14 +223,10 @@ function ToolbarRow({ layout, history, parts, imageInput, extras, inspectorOpen,
     <div data-toolbar-part={id} className="flex items-center gap-1.5"><Group divider={divider}>{parts[id]}</Group></div>
   );
   return (
-    <div ref={rowRef} className={cn('toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 [&>*]:shrink-0',
+    <div ref={rowRef} className={cn('toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border bg-background px-2 [&>*]:shrink-0',
       layout === 'tablet' && 'size-medium')}>
       <Group>{history}</Group>
-      {part('tools')}
-      {part('insert')}
-      {part('design')}
-      {part('arrange')}
-      {part('misc')}
+      {ROW_ORDER.filter((id) => id !== 'actions').map((id) => <React.Fragment key={id}>{part(id)}</React.Fragment>)}
       {imageInput}
       {extras}
 
@@ -217,10 +237,16 @@ function ToolbarRow({ layout, history, parts, imageInput, extras, inspectorOpen,
         {collapsed.length > 0 && (
           <Popover open={trayOpen} onOpenChange={setTrayOpen} label="More tools">
             <PopoverTrigger>
-              <IconButton ref={moreRef} name="more-h" title="More tools" active={trayOpen} />
+              <IconButton ref={moreRef} name="more-h" title="More tools" aria-haspopup="false" aria-controls={trayId} className={cn(trayOpen && 'bg-accent')} />
             </PopoverTrigger>
-            <PopoverContent align="end" role="toolbar" aria-label="More tools" aria-orientation="horizontal"
-              className="flex max-w-[min(calc(100vw-16px),360px)] flex-col gap-1">
+            {/* The tray closes once one of its controls has acted; a press that opens a picker keeps it, since the
+                picker lives inside it. */}
+            <PopoverContent id={trayId} align="end" role="group" aria-label="More tools"
+              className="flex max-w-[min(calc(100vw-16px),360px)] flex-col gap-1"
+              onClick={(event) => {
+                const control = event.target.closest('button');
+                if (control && !control.hasAttribute('aria-haspopup')) setTrayOpen(false);
+              }}>
               {ROW_ORDER.filter((id) => collapsed.includes(id)).map((id, i) => (
                 <React.Fragment key={id}>
                   {i > 0 && <Separator />}
@@ -230,7 +256,8 @@ function ToolbarRow({ layout, history, parts, imageInput, extras, inspectorOpen,
             </PopoverContent>
           </Popover>
         )}
-        {layout === 'tablet' && <IconButton name="sidebar" title="Properties" active={inspectorOpen} data-sheet-opener="edit" onClick={onOpenInspector}/>}
+        {/* Opens the inspector drawer, which is modal: it is closed from the drawer, not from here. */}
+        {layout === 'tablet' && <IconButton name="sidebar" title="Properties" data-sheet-opener="edit" onClick={onOpenInspector}/>}
         {onPresent && <Button variant="accent" icon="play" onClick={onPresent}>Present</Button>}
       </Group>
     </div>

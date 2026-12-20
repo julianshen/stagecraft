@@ -448,7 +448,6 @@ export default function SlideEditor(props) {
         callbacks={callbacks}
         layout={phone ? 'phone' : tablet ? 'tablet' : 'wide'}
         onOpenInspector={() => setSheet('edit')}
-        inspectorOpen={sheet === 'edit'}
       />
 
       {/* ---------------- Body ---------------- */}

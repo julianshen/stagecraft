@@ -9,6 +9,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { boxOf, hitAtMiddle as pressable, inside } from './helpers/hitTest.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -26,14 +27,6 @@ function open(width, height, props = {}) {
   );
   const root = view.container.querySelector('.stagecraft-editor');
   return { ...view, root, host: { left: 0, top: 0, right: width, bottom: height, width, height } };
-}
-const boxOf = (node) => node.getBoundingClientRect();
-const inside = (box, host, slack = 0.5) => box.left >= host.left - slack && box.top >= host.top - slack && box.right <= host.right + slack && box.bottom <= host.bottom + slack;
-// The element a press at the middle of `node` would reach is `node` itself or something inside it.
-function pressable(node) {
-  const box = boxOf(node);
-  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  return Boolean(hit && (hit === node || node.contains(hit)));
 }
 const bar = () => screen.getByRole('navigation', { name: 'Editor' });
 

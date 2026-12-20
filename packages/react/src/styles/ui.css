@@ -1464,6 +1464,9 @@
 .stagecraft-editor .overflow-y-auto, .stagecraft-presentation .overflow-y-auto {
     overflow-y: auto;
   }
+.stagecraft-editor .overflow-y-hidden, .stagecraft-presentation .overflow-y-hidden {
+    overflow-y: hidden;
+  }
 .stagecraft-editor .soon-tag, .stagecraft-presentation .soon-tag {
     font-family: var(--f-mono);
     font-size: 9.5px;

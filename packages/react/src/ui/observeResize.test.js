@@ -23,6 +23,20 @@ describe('observeResize', () => {
     expect(disconnect).toHaveBeenCalledOnce();
   });
 
+  it('watches several nodes with one observer, skipping missing ones', () => {
+    const observed = [];
+    let observers = 0;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor() { observers += 1; }
+      observe(node) { observed.push(node); }
+      disconnect() {}
+    });
+    const nodes = [document.createElement('div'), null, document.createElement('span')];
+    observeResize(nodes, () => {});
+    expect(observers).toBe(1);
+    expect(observed).toEqual([nodes[0], nodes[2]]);
+  });
+
   it('listens for window resizes where there is no ResizeObserver, and stops when asked', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     const onResize = vi.fn();

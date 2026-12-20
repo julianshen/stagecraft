@@ -11,6 +11,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { usePageSize } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import hostCss from '../apps/playground/src/host.css?raw';
+import { boxOf, hitAtMiddle as pressable } from './helpers/hitTest.js';
 
 // The playground's own sheet too: the phone shell's rules are there. Removed after this file, since it also
 // sets the page's overflow.
@@ -35,13 +36,7 @@ async function openApp(view) {
   await waitFor(() => expect(shell()?.getAttribute('data-sc-layout-size')).toBeTruthy());
   return { ...utils, shell, user: userEvent.setup() };
 }
-const boxOf = (node) => node.getBoundingClientRect();
 const onScreen = (box) => box.left >= -0.5 && box.top >= -0.5 && box.right <= window.innerWidth + 0.5 && box.bottom <= window.innerHeight + 0.5;
-function pressable(node) {
-  const box = boxOf(node);
-  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  return Boolean(hit && (hit === node || node.contains(hit)));
-}
 const disjoint = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
 // A script can scroll a box whose overflow is hidden; a finger cannot. So every box that had to scroll to show
 // `node` must be one a user can scroll.
