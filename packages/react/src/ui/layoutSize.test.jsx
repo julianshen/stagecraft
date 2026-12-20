@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { LayoutSizeProvider, WIDE_LAYOUT, layoutSizeFor, useLayoutSize, useLayoutSizeRoot } from './layoutSize.jsx';
+import { LayoutSizeProvider, WIDE_LAYOUT, editorHostFor, layoutSizeFor, useLayoutSize, useLayoutSizeRoot } from './layoutSize.jsx';
 import { StrictMode } from 'react';
 import { StagecraftEditor } from '../StagecraftEditor.jsx';
 
@@ -71,6 +71,16 @@ function Shell({ name, width, height, style, children }) {
     </LayoutSizeProvider>
   );
 }
+
+describe('editorHostFor', () => {
+  it('gives a phone the compact and the short classes, a tablet the medium one and the rest the wide editor', () => {
+    expect(editorHostFor(layoutSizeFor(390, 844))).toBe('phone');
+    expect(editorHostFor(layoutSizeFor(844, 390))).toBe('phone');
+    expect(editorHostFor(layoutSizeFor(390, 460))).toBe('phone');
+    expect(editorHostFor(layoutSizeFor(800, 900))).toBe('tablet');
+    expect(editorHostFor(layoutSizeFor(1440, 400))).toBe('wide');
+  });
+});
 
 describe('useLayoutSizeRoot', () => {
   it('reads wide where nothing can be measured, and says so on the root', () => {

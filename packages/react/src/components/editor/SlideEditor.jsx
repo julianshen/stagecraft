@@ -32,7 +32,7 @@ import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
 import { Sheet } from '../../ui/sheet.jsx';
-import { useLayoutSize } from '../../ui/layoutSize.jsx';
+import { editorHostFor, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
 
 // Toolbar tooltips naming each command's real, bound shortcut (from the registry).
@@ -108,8 +108,9 @@ export default function SlideEditor(props) {
   // keeps the rail and opens the inspector as a drawer. The host's saved `layoutVariant` is a choice between
   // wide layouts, so it is set aside here and not changed.
   const layoutSize = useLayoutSize();
-  const phone = layoutSize.size === 'compact' || layoutSize.short;
-  const tablet = !phone && layoutSize.size === 'medium';
+  const host = editorHostFor(layoutSize);
+  const phone = host === 'phone';
+  const tablet = host === 'tablet';
   const paneless = phone || tablet;
   const variant = paneless ? 'default' : layoutVariant;
   const [sheet, setSheet] = useState(null);

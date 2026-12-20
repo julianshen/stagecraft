@@ -26,7 +26,7 @@ const Live = React.forwardRef(function Live({ width, height }, ref) {
   return (
     <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
       <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
-        canUndo={history.canUndo} canRedo={history.canRedo} style={{ height: '100%' }} />
+        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
     </div>
   );
 });
@@ -37,6 +37,7 @@ function open(width, height) {
     resize: (w, h) => view.rerender(<Live ref={live} width={w} height={h} />),
     root: () => view.container.querySelector('.stagecraft-editor'),
     header: () => live.current.deck.slides[0].elements[0].columns[0],
+    elements: () => live.current.deck.slides[0].elements,
     history: () => live.current,
   };
 }
@@ -64,5 +65,33 @@ describe('typing in Properties while the editor changes between phone and tablet
     expect(within(editSurface()).getByRole('textbox', { name: 'Row 1, column 1' })).toHaveValue('Kept');
     act(() => view.history().undo());
     expect(view.header()).toBe('Name');
+  });
+});
+
+// Turning a phone (or a phone's keyboard taking height) changes the size class but not the host: the Edit panel
+// and its fields stay, so typing carries on in the same field, uncommitted, and keys still go to it, not to the
+// slide.
+describe('typing in Properties while a phone turns', () => {
+  it.each([
+    ['to landscape', [844, 390]],
+    ['to a shorter portrait', [390, 460]],
+  ])('keeps the same field focused and its typing uncommitted %s', async (_, to) => {
+    const view = open(390, 844);
+    const user = userEvent.setup();
+    await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
+    await user.click(view.root().querySelector('[data-el-id="t1"]'));
+    await user.click(within(screen.getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Edit' }));
+    await user.click(within(editSurface()).getByRole('tab', { name: 'Properties' }));
+    const cell = within(editSurface()).getByRole('textbox', { name: 'Row 1, column 1' });
+    await user.clear(cell);
+    await user.type(cell, 'draft');
+    const before = view.root().getAttribute('data-sc-layout-short');
+    view.resize(...to);
+    await waitFor(() => expect(view.root().getAttribute('data-sc-layout-short')).not.toBe(before));
+    expect(document.activeElement).toBe(cell);
+    expect(view.header()).toBe('Name');
+    await user.keyboard('{Backspace}');
+    expect(cell).toHaveValue('draf');
+    expect(view.elements()).toHaveLength(1);
   });
 });

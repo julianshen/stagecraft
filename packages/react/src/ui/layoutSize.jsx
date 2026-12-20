@@ -24,6 +24,16 @@ export function layoutSizeFor(width, height, previous = WIDE_LAYOUT) {
   return CLASSES[`${size}:${short}`];
 }
 
+/**
+ * Which editor a size class gets: the phone's one column (compact, or any box too short for a slide strip, such
+ * as a phone held sideways), the tablet's rail with a drawer, or the wide three columns. A surface made for one
+ * of them goes when the host changes, and only then.
+ */
+export function editorHostFor(layout) {
+  if (layout.size === 'compact' || layout.short) return 'phone';
+  return layout.size === 'medium' ? 'tablet' : 'wide';
+}
+
 const lengthOf = (value) => (/^-?[\d.]+px$/.test(value) ? parseFloat(value) : NaN);
 const EDGES = {
   width: ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'],
@@ -56,8 +66,8 @@ export const LayoutSizeProvider = ({ layout, children }) => (
 /** The size class of the nearest shell; wide where there is none. */
 export const useLayoutSize = () => useContext(LayoutSizeContext);
 
-// A surface marked `data-sc-layout-bound` exists only in the layout it was made for (the phone's Edit panel): a
-// new size class replaces it. A field removed from the page is not blurred, so typing still in it would be lost;
+// A surface marked `data-sc-layout-bound` exists only in the host it was made for (the phone's Edit panel): a
+// new host replaces it. A field removed from the page is not blurred, so typing still in it would be lost;
 // it is left first, which commits it as leaving any field does, while everything it belongs to is still there.
 function endTypingIn(node) {
   const active = node.ownerDocument.activeElement;
@@ -83,7 +93,7 @@ export function useLayoutSizeRoot() {
     const measure = () => {
       const box = contentBoxOf(node);
       const next = layoutSizeFor(box.width, box.height, current.current);
-      if (next.size !== current.current.size || next.short !== current.current.short) endTypingIn(node);
+      if (editorHostFor(next) !== editorHostFor(current.current)) endTypingIn(node);
       current.current = next;
       setLayout(next);
     };
