@@ -709,7 +709,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
           <div style={{ position:'absolute', top:140, left:80, right:80 }}>
             {E(['eyebrow'], slide.eyebrow || 'Segments', { as: 'div', className: 'slide-eyebrow' })}
             {E(['title'], slide.title, { as: 'h1', style: { fontSize:h1, fontWeight:600, letterSpacing:'-0.03em', margin:'0 0 50px' } })}
-            <div style={{ border:'1px solid #eee', borderRadius:12, overflow:'hidden', background:'white' }}>
+            <div data-unlock="table" style={{ border:'1px solid #eee', borderRadius:12, overflow:'hidden', background:'white' }}>
               <div style={{ display:'grid', gridTemplateColumns:gridCols, padding:'22px 30px', background:'oklch(0.97 0.01 85)', fontFamily:'var(--f-mono)', fontSize:CANVAS_BASELINE_PX.table.columns, color:'#666', letterSpacing:'0.05em', textTransform:'uppercase', borderBottom:'1px solid #eee' }}>
                 {cols.map((c,ci) => <div key={ci}>{E(['columns', ci], c)}</div>)}
               </div>

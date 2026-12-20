@@ -3,12 +3,17 @@
 // as the one renderer draws it (SlideRenderer + slides.css), not from a second copy of each layout's geometry:
 // a text box for each run of text with its type, and a shape for each painted box, in drawing order.
 //
+// The Table layout's grid (marked `data-unlock="table"`) becomes one table element holding its cells, so it is still
+// a table to type in and to add rows and columns to; the element draws it in its own table style. A grid that a
+// table element cannot hold stays as a text box per cell.
+//
 // Chart and Roadmap are drawn graphics with no element of their own, so they are not offered (canUnlock); nor is
 // Blank, which has nothing to unlock.
 
 import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { isTableData } from '@stagecraft/core/lib/tableData.js';
 
 const LOCKED = new Set(['chart', 'roadmap', 'blank']);
 export const canUnlock = (slide) => Boolean(slide?.layout) && !LOCKED.has(slide.layout);
@@ -120,10 +125,23 @@ export function unlockSlide(slideNode, slide) {
     elements.push(el);
   }
 
+  // The layout's own cells, as a table element holds them, or null when it cannot hold them.
+  function tableData() {
+    const columns = Array.isArray(slide.columns) ? slide.columns.map(String) : [];
+    const rows = Array.isArray(slide.rows) ? slide.rows.map((row) => (Array.isArray(row) ? row.map(String) : [])) : [];
+    const data = { columns, rows: rows.map((row) => (row.length < columns.length ? [...row, ...Array(columns.length - row.length).fill('')] : row)) };
+    return isTableData(data) ? data : null;
+  }
+
   (function walk(parent) {
     for (const node of parent.children) {
       const cs = getComputedStyle(node);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const table = node.dataset.unlock === 'table' && tableData();
+      if (table) {
+        elements.push({ id: nextId(), type: 'table', ...box(node.getBoundingClientRect()), ...table });
+        continue;
+      }
       const alpha = opacityUpTo(node, slideNode);
       decorate(node, cs, alpha);
       if (hasOwnText(node)) text(node, cs, alpha);

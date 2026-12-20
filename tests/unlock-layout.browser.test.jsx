@@ -41,6 +41,8 @@ function textRuns(root) {
   const runs = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.data.trim()) continue;
+    // A table's cells are compared as table data (below), not as runs: the table element lays them out itself.
+    if (node.parentElement.closest('[role="table"], [data-unlock="table"]')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();
@@ -112,6 +114,33 @@ describe('unlocking a layout', () => {
       expect(got.size, `${run.text} size`).toBe(run.size);
       expect(got.weight, `${run.text} weight`).toBe(run.weight);
     });
+  });
+
+  it('turns the Table layout\'s grid into one table element with its cells, in the grid\'s box', () => {
+    const slide = SAMPLE_DECK.slides.find((s) => s.layout === 'table');
+    const root = draw(slide);
+    const grid = root.querySelector('[data-unlock="table"]');
+    expect(grid).not.toBeNull();
+    const base = root.getBoundingClientRect();
+    const r = grid.getBoundingClientRect();
+    const unlocked = unlockSlide(root.querySelector('.slide'), slide);
+
+    const tables = unlocked.elements.filter((el) => el.type === 'table');
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).toMatchObject({ columns: slide.columns.map(String), rows: slide.rows.map((row) => row.map(String)) });
+    const want = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+    for (const k of ['x', 'y', 'w', 'h']) expect(tables[0][k], k).toBeCloseTo(want[k], 1);
+    const cells = new Set([...slide.columns, ...slide.rows.flat()].map(String));
+    expect(unlocked.elements.filter((el) => el.type === 'text' && cells.has(el.content))).toEqual([]);
+  });
+
+  it('keeps the cells as text boxes when the grid holds more than a table element can', () => {
+    const base = SAMPLE_DECK.slides.find((s) => s.layout === 'table');
+    const slide = { ...base, rows: Array.from({ length: 21 }, (_, i) => base.rows[i % base.rows.length]) };
+    draw(slide);
+    const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
+    expect(unlocked.elements.some((el) => el.type === 'table')).toBe(false);
+    expect(unlocked.elements.some((el) => el.type === 'text' && el.content === String(base.rows[0][0]))).toBe(true);
   });
 
   it('keeps the elements the slide already had, above the unlocked content, and its notes', () => {
