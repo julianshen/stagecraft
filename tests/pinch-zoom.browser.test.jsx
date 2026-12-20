@@ -215,8 +215,9 @@ describe('fingers that join or leave a gesture on a phone (390 × 844)', () => {
     const zoomed = rectOf(view.frame());
     const grey = { x: area.left + area.width / 2, y: (area.top + Math.max(area.top, zoomed.top)) / 2 + 2 };
     expect(zoomed.top).toBeGreaterThan(area.top + 8);
-    await commands.touchGesture([grey]);
-    await commands.touchGesture([grey]);
+    // Both taps in one input sequence, as a hand makes them: two separate gestures each set up their own input
+    // session, which can take longer than the double tap's window.
+    await commands.touchGesture([{ down: 'a', ...grey }, { up: 'a' }, { down: 'b', ...grey }, { up: 'b' }]);
     await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit, 0));
   });
 
