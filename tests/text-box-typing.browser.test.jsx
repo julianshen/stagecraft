@@ -98,6 +98,8 @@ describe('typing in a text box on the slide', () => {
   it('on a phone, opens a 16 px field big enough to type in, on a tap on the selected box', async () => {
     const view = open({ width: 390, height: 844 });
     await commands.touchGesture([view.middle()]);
+    // The second tap is on the selected box: it is pressed once the first tap's selection is drawn.
+    await waitFor(() => expect(document.querySelector('.sel-handle[data-handle]')).not.toBeNull());
     await commands.touchGesture([view.middle()]);
     const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
     expect(input).toHaveFocus();

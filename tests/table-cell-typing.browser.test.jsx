@@ -140,6 +140,8 @@ describe('typing in a table cell on a phone', () => {
     await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
     const point = await pressablePoint(() => cellPoint(view, 1, 1), (node) => Boolean(node?.closest('[data-el-id="t1"]')));
     await commands.touchGesture([point]);
+    // The second tap is on the selected table: it is pressed once the first tap's selection is drawn.
+    await waitFor(() => expect(view.canvas().querySelector('.sel-handle[data-handle]')).not.toBeNull());
     await commands.touchGesture([point]);
     const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
     expect(screen.queryByRole('dialog')).toBeNull();
