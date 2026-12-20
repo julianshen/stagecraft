@@ -15,7 +15,7 @@ import { Slide } from '../packages/react/src/components/slides/SlideRenderer.jsx
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
 import { isValidElement } from '../packages/core/src/lib/deckUtils.js';
 import { isHexColor } from '../packages/core/src/lib/color.js';
-import { unlockSlide, canUnlock } from '../packages/react/src/lib/unlockLayout.js';
+import { unlockSlide, canUnlock, measureUnlocked } from '../packages/react/src/lib/unlockLayout.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
@@ -71,6 +71,9 @@ function textRuns(root) {
 }
 
 const unlockable = SAMPLE_DECK.slides.filter(canUnlock);
+// A Closing slide whose title carries its own size and colour: the title is a styled run inside the heading, and
+// the full stop after it takes the heading's style.
+const formattedThanks = { ...SAMPLE_DECK.slides.find((s) => s.layout === 'thanks'), id: 'thanks-fmt', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } };
 
 describe('unlocking a layout', () => {
   it('is offered for the layouts made of text and shapes, not for Chart, Roadmap or Blank', () => {
@@ -82,7 +85,7 @@ describe('unlocking a layout', () => {
     expect(canUnlock({ layout: 'blank' })).toBe(false);
   });
 
-  it.each(unlockable.map((s) => [s.layout, s.id, s]))('turns %s (%s) into a Blank slide of valid elements that draws its text in the same places', (_, __, slide) => {
+  it.each([...unlockable, formattedThanks].map((s) => [s.layout, s.id, s]))('turns %s (%s) into a Blank slide of valid elements that draws its text in the same places', (_, __, slide) => {
     const before = textRuns(draw(slide));
     const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
     cleanup();
@@ -136,19 +139,67 @@ describe('unlocking a layout', () => {
 
   it('keeps the cells as text boxes when the grid holds more than a table element can', () => {
     const base = SAMPLE_DECK.slides.find((s) => s.layout === 'table');
-    const slide = { ...base, rows: Array.from({ length: 21 }, (_, i) => base.rows[i % base.rows.length]) };
+    const rows = Array.from({ length: 21 }, (_, i) => base.rows[i % base.rows.length]);
+    rows[20] = base.columns.map((_, i) => `last${i}`);
+    const slide = { ...base, rows };
     draw(slide);
     const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
     expect(unlocked.elements.some((el) => el.type === 'table')).toBe(false);
-    expect(unlocked.elements.some((el) => el.type === 'text' && el.content === String(base.rows[0][0]))).toBe(true);
+    const texts = unlocked.elements.filter((el) => el.type === 'text').map((el) => el.content.toLowerCase());
+    // Every cell of the last row is there as text, so none was cut at the table element's limit.
+    for (const cell of slide.rows.at(-1)) expect(texts).toContain(String(cell).toLowerCase());
   });
 
-  it('keeps the elements the slide already had, above the unlocked content, and its notes', () => {
-    const slide = { ...SAMPLE_DECK.slides.find((s) => s.layout === 'cover'), notes: 'Say hello', elements: [{ id: 'mine', type: 'rect', x: 10, y: 10, w: 100, h: 100, fill: '#ff0000' }] };
+  it('keeps the elements the slide already had, above the unlocked content, its notes, transition and builds', () => {
+    const slide = {
+      ...SAMPLE_DECK.slides.find((s) => s.layout === 'cover'), notes: 'Say hello',
+      transition: { type: 'fade', duration: 400 }, builds: [{ type: 'fadeIn' }, { type: 'riseIn' }],
+      elements: [{ id: 'mine', type: 'rect', x: 10, y: 10, w: 100, h: 100, fill: '#ff0000' }],
+    };
     draw(slide);
     const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
     expect(unlocked.notes).toBe('Say hello');
+    expect(unlocked.transition).toEqual(slide.transition);
+    expect(unlocked.builds).toEqual(slide.builds);
     expect(unlocked.elements.at(-1)).toEqual(slide.elements[0]);
+  });
+
+  it('gives the new elements ids that none of the kept elements has, so unlocking again makes no twins', () => {
+    const cover = SAMPLE_DECK.slides.find((s) => s.layout === 'cover');
+    const kept = ['u1', 'u2', 'u4'].map((n, i) => ({ id: `${cover.id}-${n}`, type: 'rect', x: 10 * i, y: 10, w: 100, h: 100, fill: '#ff0000' }));
+    const slide = { ...cover, elements: kept };
+    draw(slide);
+    const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
+    const ids = unlocked.elements.map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(unlocked.elements.slice(-3)).toEqual(kept);
+  });
+
+  it('keeps a styled run and the text after it as they are drawn: its own size and colour, and the full stop in the heading\'s', () => {
+    const root = draw(formattedThanks);
+    const span = [...root.querySelectorAll('h1 span')].find((node) => node.textContent === 'Hi');
+    const h1 = span.closest('h1');
+    const unlocked = unlockSlide(root.querySelector('.slide'), formattedThanks);
+    const hi = unlocked.elements.find((el) => el.type === 'text' && el.content === 'Hi');
+    const stop = unlocked.elements.find((el) => el.type === 'text' && el.content === '.');
+    expect(hi).toMatchObject({ color: '#ff0000', fontSize: parseFloat(getComputedStyle(span).fontSize) });
+    expect(stop).toMatchObject({ fontSize: parseFloat(getComputedStyle(h1).fontSize) });
+    expect(stop.color).not.toBe('#ff0000');
+  });
+
+  it('measures the slide at the deck\'s size, as slideDims gives it', () => {
+    const root = document.createElement('div');
+    root.className = 'stagecraft-editor';
+    document.body.appendChild(root);
+    let size = null;
+    const unlocked = measureUnlocked(root, SAMPLE_DECK.slides[0], (slide) => {
+      const host = root.lastElementChild;
+      size = { width: host.style.width, height: host.style.height };
+      return <Slide slide={slide} deck={SAMPLE_DECK} num={1} total={14} />;
+    }, { w: 1920, h: 1080 });
+    root.remove();
+    expect(size).toEqual({ width: '1920px', height: '1080px' });
+    expect(unlocked.layout).toBe('blank');
   });
 });
 

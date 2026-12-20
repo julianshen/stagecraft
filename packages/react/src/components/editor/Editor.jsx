@@ -53,11 +53,13 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   }
 
   // Unlock layout: the slide measured into elements (SlideEditor, lib/unlockLayout.js) takes the layout slide's
-  // place, as one undo step. Every element must pass the patch gate's element check, or nothing changes.
+  // place, as one undo step. Every element must pass the patch gate's element check and have an id of its own, or
+  // nothing changes.
   function unlockLayout(unlocked) {
     const id = unlocked?.id;
     const valid = id && unlocked.layout === 'blank' && isHexColor(unlocked.bgColor)
-      && Array.isArray(unlocked.elements) && unlocked.elements.every(isValidElement);
+      && Array.isArray(unlocked.elements) && unlocked.elements.every(isValidElement)
+      && new Set(unlocked.elements.map((el) => el.id)).size === unlocked.elements.length;
     if (!valid) return;
     onDeckChange(prev => ({ ...prev, slides: prev.slides.map(s => (s.id === id ? unlocked : s)) }), { isolated: true });
     setSelElIds([]);

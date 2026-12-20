@@ -19,7 +19,7 @@ const LOCKED = new Set(['chart', 'roadmap', 'blank']);
 export const canUnlock = (slide) => Boolean(slide?.layout) && !LOCKED.has(slide.layout);
 
 // What a slide keeps through the change; the layout's own content becomes elements.
-const SLIDE_KEEPS = ['id', 'title', 'notes', 'transition', 'animations'];
+const SLIDE_KEEPS = ['id', 'title', 'notes', 'transition', 'builds'];
 
 // A CSS colour (any syntax the browser knows, oklch included) as [r, g, b, a], through a 1 × 1 canvas.
 let probe;
@@ -52,6 +52,18 @@ function opacityUpTo(node, root) {
 
 const hasOwnText = (node) => [...node.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.data.trim());
 
+// What a text box can carry of a run's style; runs that differ in any of these are separate boxes.
+const RUN_STYLE = ['fontSize', 'fontWeight', 'fontFamily', 'fontStyle', 'color', 'letterSpacing', 'textDecorationLine', 'textTransform'];
+const sameRunStyle = (a, b) => RUN_STYLE.every((k) => a[k] === b[k]);
+// Whether text inside `node` is styled apart from it (a formatted title inside a heading).
+function hasStyledRuns(node, cs) {
+  for (const el of node.querySelectorAll('*')) {
+    if (el.textContent.trim() && !sameRunStyle(getComputedStyle(el), cs)) return true;
+  }
+  return false;
+}
+const transformed = (text, cs) => (cs.textTransform === 'uppercase' ? text.toUpperCase() : cs.textTransform === 'lowercase' ? text.toLowerCase() : text);
+
 // A box's corner as a shape type: round → circle, a real corner radius → the rounded rectangle, else square.
 function shapeType(cs, w, h) {
   const r = px(cs.borderTopLeftRadius);
@@ -71,7 +83,16 @@ export function unlockSlide(slideNode, slide) {
   const bg = rgba(getComputedStyle(slideNode).backgroundColor);
   const bgRgb = bg[3] > 0 ? bg : [255, 255, 255, 1];
   const elements = [];
-  const nextId = () => `${slide.id}-u${elements.length + 1}`;
+  const kept = Array.isArray(slide.elements) ? slide.elements : [];
+  // Ids already on the slide (a slide unlocked before, then given a layout again) are never handed out twice.
+  const taken = new Set(kept.map((el) => el?.id));
+  let serial = 0;
+  const nextId = () => {
+    let id;
+    do { serial += 1; id = `${slide.id}-u${serial}`; } while (taken.has(id));
+    taken.add(id);
+    return id;
+  };
 
   function decorate(node, cs, alpha) {
     const r = node.getBoundingClientRect();
@@ -102,7 +123,41 @@ export function unlockSlide(slideNode, slide) {
       top: px(cs.paddingTop) + px(cs.borderTopWidth), bottom: px(cs.paddingBottom) + px(cs.borderBottomWidth),
     };
     const b = box({ left: r.left + inset.left * scale, top: r.top + inset.top * scale, width: r.width - (inset.left + inset.right) * scale, height: r.height - (inset.top + inset.bottom) * scale });
-    const content = node.innerText.replace(/\n+$/, '');
+    textBox(b, node.innerText.replace(/\n+$/, ''), cs, alpha);
+  }
+
+  // A run of inline text (a text node, or an inline element) on a line it shares with runs styled otherwise: its
+  // own box, placed so that its glyphs land where they are drawn. A text box centres the glyphs in each line (CSS
+  // half-leading), as the line they came from did, so the box starts half the leading above the glyphs.
+  function inlineRun(rects, content, cs, alpha) {
+    const lines = [...rects].filter((l) => l.width && l.height);
+    if (!lines.length) return;
+    const left = Math.min(...lines.map((l) => l.left));
+    const right = Math.max(...lines.map((l) => l.right));
+    const glyphs = lines[0].height;
+    const line = cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight) * scale;
+    const top = lines[0].top - (line - glyphs) / 2;
+    textBox(box({ left, top, width: right - left, height: line * lines.length }), transformed(content, cs), cs, alpha);
+  }
+
+  function styledRuns(node, cs, alpha) {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (!child.data.trim()) continue;
+        const range = node.ownerDocument.createRange();
+        range.selectNodeContents(child);
+        inlineRun(range.getClientRects(), child.data.trim(), cs, alpha);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const own = getComputedStyle(child);
+        if (own.display === 'none' || own.visibility === 'hidden') continue;
+        const a = alpha * Number(own.opacity);
+        if (own.display === 'inline' && !hasStyledRuns(child, own)) inlineRun(child.getClientRects(), child.textContent.trim(), own, a);
+        else visit(child, own, a);
+      }
+    }
+  }
+
+  function textBox(b, content, cs, alpha) {
     if (!content.trim()) return;
     const size = px(cs.fontSize);
     const weight = Number(cs.fontWeight) || 400;
@@ -133,29 +188,33 @@ export function unlockSlide(slideNode, slide) {
     return isTableData(data) ? data : null;
   }
 
-  (function walk(parent) {
+  function visit(node, cs, alpha) {
+    const table = node.dataset.unlock === 'table' && tableData();
+    if (table) {
+      elements.push({ id: nextId(), type: 'table', ...box(node.getBoundingClientRect()), ...table });
+      return;
+    }
+    decorate(node, cs, alpha);
+    if (!hasOwnText(node)) walk(node);
+    else if (hasStyledRuns(node, cs)) styledRuns(node, cs, alpha);
+    else text(node, cs, alpha);
+  }
+  function walk(parent) {
     for (const node of parent.children) {
       const cs = getComputedStyle(node);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-      const table = node.dataset.unlock === 'table' && tableData();
-      if (table) {
-        elements.push({ id: nextId(), type: 'table', ...box(node.getBoundingClientRect()), ...table });
-        continue;
-      }
-      const alpha = opacityUpTo(node, slideNode);
-      decorate(node, cs, alpha);
-      if (hasOwnText(node)) text(node, cs, alpha);
-      else walk(node);
+      visit(node, cs, opacityUpTo(node, slideNode));
     }
-  }(slideNode));
+  }
+  walk(slideNode);
 
-  const kept = Object.fromEntries(SLIDE_KEEPS.filter((k) => slide[k] !== undefined).map((k) => [k, slide[k]]));
-  return { ...kept, layout: 'blank', bgColor: hex(bgRgb), elements: [...elements, ...(Array.isArray(slide.elements) ? slide.elements : [])] };
+  const keeps = Object.fromEntries(SLIDE_KEEPS.filter((k) => slide[k] !== undefined).map((k) => [k, slide[k]]));
+  return { ...keeps, layout: 'blank', bgColor: hex(bgRgb), elements: [...elements, ...kept] };
 }
 
 // Draw `slide` at its own size, out of sight inside the editor root (where the slide styles and fonts apply),
 // measure it, and take it down again. `render` is the editor's read-only slide renderer.
-export function measureUnlocked(root, slide, render, { width, height }) {
+export function measureUnlocked(root, slide, render, { w: width, h: height }) {
   const host = root.ownerDocument.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = `position:fixed;left:${-2 * width}px;top:0;width:${width}px;height:${height}px;opacity:0;pointer-events:none;`;

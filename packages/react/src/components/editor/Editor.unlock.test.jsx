@@ -51,6 +51,7 @@ describe('Editor: Unlock layout', () => {
     ['an element the gate refuses', { ...good, elements: [{ ...good.elements[0], color: 'white' }] }],
     ['a background that is not hex', { ...good, bgColor: 'oklch(0.2 0 0)' }],
     ['a layout other than Blank', { ...good, layout: 'cover' }],
+    ['two elements with one id', { ...good, elements: [good.elements[0], { ...good.elements[0], x: 10 }] }],
     ['nothing measured', null],
   ])('changes nothing for %s', async (_, result) => {
     const { onDeckChange, press } = unlockWith(result);
