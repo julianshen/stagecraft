@@ -62,7 +62,6 @@ function hasStyledRuns(node, cs) {
   }
   return false;
 }
-const transformed = (text, cs) => (cs.textTransform === 'uppercase' ? text.toUpperCase() : cs.textTransform === 'lowercase' ? text.toLowerCase() : text);
 
 // A box's corner as a shape type: round → circle, a real corner radius → the rounded rectangle, else square.
 function shapeType(cs, w, h) {
@@ -137,7 +136,7 @@ export function unlockSlide(slideNode, slide) {
     const glyphs = lines[0].height;
     const line = cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight) * scale;
     const top = lines[0].top - (line - glyphs) / 2;
-    textBox(box({ left, top, width: right - left, height: line * lines.length }), transformed(content, cs), cs, alpha);
+    textBox(box({ left, top, width: right - left, height: line * lines.length }), content, cs, alpha);
   }
 
   function styledRuns(node, cs, alpha) {
@@ -146,12 +145,13 @@ export function unlockSlide(slideNode, slide) {
         if (!child.data.trim()) continue;
         const range = node.ownerDocument.createRange();
         range.selectNodeContents(child);
-        inlineRun(range.getClientRects(), child.data.trim(), cs, alpha);
+        const drawn = cs.textTransform === 'uppercase' ? child.data.trim().toUpperCase() : child.data.trim();
+        inlineRun(range.getClientRects(), drawn, cs, alpha);
       } else if (child.nodeType === Node.ELEMENT_NODE) {
         const own = getComputedStyle(child);
         if (own.display === 'none' || own.visibility === 'hidden') continue;
         const a = alpha * Number(own.opacity);
-        if (own.display === 'inline' && !hasStyledRuns(child, own)) inlineRun(child.getClientRects(), child.textContent.trim(), own, a);
+        if (own.display === 'inline' && !hasStyledRuns(child, own)) inlineRun(child.getClientRects(), child.innerText.trim(), own, a);
         else visit(child, own, a);
       }
     }
