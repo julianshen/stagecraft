@@ -32,6 +32,15 @@ describe('touchEvents', () => {
     ]);
   });
 
+  it('moves several contacts in one sample', () => {
+    const events = touchEvents([
+      { down: 'a', x: 10, y: 10 },
+      { down: 'b', x: 50, y: 10 },
+      { move: { a: { x: 20, y: 10 }, b: { x: 60, y: 10 } } },
+    ]);
+    expect(events[2]).toEqual({ type: 'touchMove', touchPoints: [{ id: 0, x: 20, y: 10 }, { id: 1, x: 60, y: 10 }] });
+  });
+
   it('lifts one contact and leaves the other down, then lifts the rest at the end', () => {
     const events = touchEvents([{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 9, y: 9 }, { up: 'a' }, { move: 'b', x: 8, y: 8 }]);
     expect(events.slice(2)).toEqual([
@@ -73,6 +82,9 @@ describe('touchEvents', () => {
     ['a step that is two things', [{ down: 'a', move: 'b', x: 1, y: 1 }]],
     ['a cancel that is not true', [{ down: 'a', x: 1, y: 1 }, { cancel: false }]],
     ['nothing where a step should be', [null]],
+    ['a move of several with no contact', [{ down: 'a', x: 1, y: 1 }, { move: {} }]],
+    ['a move of several with one not down', [{ down: 'a', x: 1, y: 1 }, { move: { a: { x: 2, y: 2 }, b: { x: 3, y: 3 } } }]],
+    ['a move of several without a position', [{ down: 'a', x: 1, y: 1 }, { move: { a: { x: 2 } } }]],
   ])('refuses %s', (_, steps) => {
     expect(() => touchEvents(steps)).toThrow(TypeError);
   });

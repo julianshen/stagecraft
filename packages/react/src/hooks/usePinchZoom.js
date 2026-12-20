@@ -25,6 +25,10 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
   // Where the slide must sit once the next size is laid out: a point of the slide as fractions of its box, and
   // the screen point it belongs under.
   const anchor = useRef(null);
+  // The zoom last asked for and not yet drawn. Two moves can land before React draws (Chromium reports one sample
+  // of two moving fingers as two pointermoves), so the second must replace the first even when it asks for the
+  // zoom on screen: the last request wins.
+  const wanted = useRef(null);
 
   const place = () => {
     const target = anchor.current;
@@ -38,6 +42,7 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
   useLayoutEffect(() => {
     place();
     anchor.current = null;
+    wanted.current = null;
   }, [value]);
 
   useEffect(() => {
@@ -59,11 +64,14 @@ export function usePinchZoom({ area, frame, value, onChange, min, max, onGesture
       const { value: now, onChange: set, min: lo, max: hi } = latest.current;
       const v = clamp(next, lo, hi);
       anchor.current = { ...at, ...to };
+      if (v !== (wanted.current ?? now)) {
+        wanted.current = v;
+        set(v);
+      }
+      // Already drawn at this zoom: place it now, as React draws nothing when the zoom ends where it was.
       if (v === now) {
         place();
         anchor.current = null;
-      } else {
-        set(v);
       }
     };
 

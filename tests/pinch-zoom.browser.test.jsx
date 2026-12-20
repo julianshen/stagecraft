@@ -89,6 +89,24 @@ describe('zooming on a phone (390 × 844)', () => {
     await waitFor(() => expect(view.inner().scrollLeft).toBeCloseTo(left - 100, -1));
   });
 
+  it('keeps the zoom while two fingers moved together in each sample pan the slide', async () => {
+    const view = await open(390, 844);
+    const r = rectOf(view.frame());
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    await commands.touchGesture(pinch(x, y, 80, 160));
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(r.width * 2, -1));
+    const zoomed = rectOf(view.frame()).width;
+    const left = view.inner().scrollLeft;
+    const steps = [{ down: 'a', x: x - 40, y }, { down: 'b', x: x + 40, y }];
+    for (let i = 1; i <= 7; i += 1) {
+      steps.push({ move: { a: { x: x - 40 + 10 * i, y }, b: { x: x + 40 + 10 * i, y } } }, { hold: 70 });
+    }
+    await commands.touchGesture(steps);
+    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+    expect(rectOf(view.frame()).width).toBeCloseTo(zoomed, 0);
+    expect(view.inner().scrollLeft).toBeCloseTo(left - 70, -1);
+  });
+
   it('offers Fit while zoomed, which returns the slide to fit', async () => {
     const view = await open(390, 844);
     const fit = rectOf(view.frame()).width;
@@ -166,6 +184,25 @@ describe('fingers that join or leave a gesture on a phone (390 × 844)', () => {
       { move: 'b', x: x + 82, y }, { move: 'c', x: x + 102, y: y + 60 },
     ]);
     await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(r.width * 2, -1));
+  });
+
+  it('keeps the zoom when the two fingers left after a third joined move together in one sample', async () => {
+    const view = await open(390, 844);
+    const r = rectOf(view.frame());
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    await commands.touchGesture(pinch(x, y, 80, 160));
+    await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(r.width * 2, -1));
+    const zoomed = rectOf(view.frame()).width;
+    await commands.touchGesture([
+      { down: 'a', x: x - 80, y }, { down: 'b', x: x, y },
+      { down: 'c', x: x + 70, y },
+      { up: 'a' },
+      { move: { b: { x: x + 2, y }, c: { x: x + 72, y } } }, { hold: 70 },
+      { move: { b: { x: x + 4, y }, c: { x: x + 74, y } } }, { hold: 70 },
+      { move: { b: { x: x + 6, y }, c: { x: x + 76, y } } }, { hold: 70 },
+    ]);
+    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+    expect(rectOf(view.frame()).width).toBeCloseTo(zoomed, 0);
   });
 
   it('fits the slide again on a double tap on the area around it', async () => {
