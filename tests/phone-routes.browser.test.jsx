@@ -190,7 +190,11 @@ describe.each(SIZES)('on %s (%i × %i)', (_, width, height, phone) => {
 
   it('exports: the dialog inside the screen, its options readable, Export reachable', async () => {
     const { user } = await openApp('editor');
-    const open = phone ? screen.getByTitle('Export') : within(document.querySelector('.toolbar')).getByRole('button', { name: 'Export' });
+    const toolbar = document.querySelector('.toolbar');
+    // A tablet's row has no room for Export: it is under More tools.
+    const more = within(toolbar).queryByRole('button', { name: 'More tools' });
+    if (!phone && more) { await reach(more); await user.click(more); }
+    const open = phone ? screen.getByTitle('Export') : within(toolbar).getByRole('button', { name: 'Export' });
     await reach(open);
     await user.click(open);
     const dialog = await screen.findByRole('dialog');

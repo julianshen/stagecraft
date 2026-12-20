@@ -246,19 +246,12 @@ describe('on a tablet (768 × 1024)', () => {
     expect(inside(boxOf(root.querySelector('.slide-frame')), area)).toBe(true);
   });
 
-  it('lets the toolbar scroll to its last control instead of clipping it', async () => {
-    const { root, host } = open(768, 1024);
+  // Every width is covered in toolbar-overflow.browser.test.jsx; here, the tablet's own row.
+  it('fits the toolbar without scrolling, Present and Properties pressable', () => {
+    const { root } = open(768, 1024);
     const toolbar = root.querySelector('.toolbar');
-    expect(toolbar.scrollWidth).toBeGreaterThan(toolbar.clientWidth);
-    const present = within(toolbar).getByRole('button', { name: 'Present' });
-    expect(inside(boxOf(present), host)).toBe(false);
-    present.scrollIntoView({ inline: 'end', block: 'nearest' });
-    await waitFor(() => expect(pressable(present)).toBe(true));
-    expect(inside(boxOf(present), host)).toBe(true);
-    const select = within(toolbar).getByTitle(/^Select/);
-    select.scrollIntoView({ inline: 'start', block: 'nearest' });
-    await waitFor(() => expect(pressable(select)).toBe(true));
-    expect(boxOf(select).width).toBeGreaterThanOrEqual(24);
+    expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
+    for (const name of ['Present', 'Properties']) expect(pressable(within(toolbar).getByRole('button', { name }))).toBe(true);
   });
 
   it('opens the inspector as a drawer on the right, inside the box', async () => {

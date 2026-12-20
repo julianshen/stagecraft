@@ -1291,6 +1291,9 @@
 .stagecraft-editor .max-w-\[min\(360px\,calc\(100vw-40px\)\)\], .stagecraft-presentation .max-w-\[min\(360px\,calc\(100vw-40px\)\)\] {
     max-width: min(360px, calc(100vw - 40px));
   }
+.stagecraft-editor .max-w-\[min\(calc\(100vw-16px\)\,360px\)\], .stagecraft-presentation .max-w-\[min\(calc\(100vw-16px\)\,360px\)\] {
+    max-width: min(calc(100vw - 16px), 360px);
+  }
 .stagecraft-editor .fmt-size, .stagecraft-presentation .fmt-size {
     min-width: 24px;
     text-align: center;
