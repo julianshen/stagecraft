@@ -42,7 +42,7 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
         {/* Offered only where the layout can become elements (canUnlock); one undo step takes it back. */}
         {onUnlockLayout && (
           <div className="mt-3">
-            <Button variant="default" onClick={onUnlockLayout}>Unlock layout</Button>
+            <Button variant="outline" size="lg" icon="unlock" className="w-full" onClick={onUnlockLayout}>Unlock layout</Button>
             <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">Turns this slide's text and shapes into boxes you can move and resize. The slide becomes Blank.</p>
           </div>
         )}

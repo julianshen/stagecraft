@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Button, IconButton, Seg, Select } from './Primitives.jsx';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { Button, BUTTON_VARIANTS, IconButton, Seg, Select } from './Primitives.jsx';
 
 // Smoke tests proving the jsdom + Testing Library harness works end-to-end.
 describe('Button', () => {
@@ -11,6 +13,23 @@ describe('Button', () => {
     const btn = screen.getByRole('button', { name: 'Present' });
     await userEvent.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  // A variant this Button does not know draws as a borderless ghost, so the control reads as plain text
+  // (Unlock layout once asked for ui/button's `default`). Every use in the source must name one it knows.
+  it('is only ever given a variant it draws', () => {
+    const src = path.resolve(__dirname, '../..');
+    const files = readdirSync(src, { recursive: true }).filter((f) => /\.jsx$/.test(f) && !/\.test\.jsx$/.test(f));
+    const unknown = [];
+    for (const file of files) {
+      const text = readFileSync(path.join(src, file), 'utf8');
+      if (!/import \{[^}]*\bButton\b[^}]*\} from '[^']*\/Primitives\.jsx'/.test(text)) continue;
+      for (const [, variant] of text.matchAll(/<Button\b[^>]*?\bvariant="([^"]+)"/g)) {
+        if (!(variant in BUTTON_VARIANTS)) unknown.push(`${file}: ${variant}`);
+      }
+    }
+    expect(files.length).toBeGreaterThan(20);
+    expect(unknown).toEqual([]);
   });
 });
 

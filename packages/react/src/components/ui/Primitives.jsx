@@ -29,13 +29,15 @@ export function Avatar({ name, color, size = 22, initials }) {
 // `.is-soon`; a Button also shows the Soon pill, an IconButton (no room for it) says so in its
 // tooltip and accessible name — and stays focusable (aria-disabled, not disabled) so keyboard users
 // can find out.
-const UI_VARIANT = { ghost: 'ghost', quiet: 'ghost', outline: 'outline', primary: 'inverse', accent: 'default' };
+// The variants a Button takes, as the ui/button variant each draws with. Primitives.test.jsx holds every
+// `<Button variant>` in the source to these, so a name from the other Button (ui/button.jsx) cannot slip in.
+export const BUTTON_VARIANTS = { ghost: 'ghost', quiet: 'ghost', outline: 'outline', primary: 'inverse', accent: 'default' };
 
 export const Button = forwardRef(function Button({ children, variant = 'ghost', size, icon, kbd, style, className, soon = false, disabled, ...rest }, ref) {
   const cls = `btn ${variant}${size === 'lg' ? ' lg' : ''}${soon ? ' is-soon' : ''}${className ? ` ${className}` : ''}`;
   return (
     <UiButton
-      variant={UI_VARIANT[variant] ?? 'ghost'}
+      variant={BUTTON_VARIANTS[variant] ?? 'ghost'}
       size={size === 'lg' ? 'md' : 'sm'}
       className={cn(cls, variant === 'quiet' && 'text-muted-foreground')}
       style={style}
