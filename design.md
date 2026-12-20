@@ -134,7 +134,7 @@ Dark theme multiplies opacities ×5.
 | `destructive` | `danger` | `--accent-ink` (`text-destructive-foreground`) | Destructive actions |
 | `link` | none | `accent` | Inline links |
 
-Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `md` **32px**, padding `0 12px`, font `13px / 500`; `icon` **26×26px**; `icon-sm` (`calc(--sc-control-h - 4px)`).
+Sizes: `sm` **26px** (`--sc-control-h`), padding `0 8px`, font `12.5px / 500`; `md` **32px** (`--sc-control-h-lg`), padding `0 12px`, font `13px / 500`; `icon` **26×26px**; `icon-sm` (`calc(--sc-control-h - 4px)`).
 Call sites using `Primitives.jsx` `Button` map `UI_VARIANT`: `ghost` → `ghost`, `quiet` → `ghost` with `ink-2` (`text-muted-foreground`), `outline` → `outline`, `primary` → `inverse`, `accent` → `default`, and `size="lg"` → `md`.
 
 ### Icon buttons
@@ -183,6 +183,8 @@ Set via `[data-density]` attribute on `<html>`:
 - `cozy` — more breathing room
 
 All shell-chrome variables adjust automatically via CSS attribute selectors.
+
+On a touch screen (`@media (pointer: coarse)`) the **Touch** sizes replace whichever density is set, so every control is finger-sized: controls 44 / 36 / 52 px (`--ctrl-h` / `-sm` / `-lg`), top bar and toolbar 48 px, status bar 32 px, panes 240 / 312 px, pane padding 16 px. A desktop window keeps its density at any width. The values are the Figma Density collection's Touch mode.
 
 ---
 
@@ -254,7 +256,8 @@ once, in that fallback, and the dark presentation block overrides only the colou
 | `--sc-radius-sm` / `--sc-radius` / `--sc-radius-lg` / `--sc-radius-xl` | `--radius-s` / `--radius` / `--radius-l` / `--radius-l` | radii (`xl` is `lg` + 2 px) |
 | `--sc-font-sans` / `--sc-font-mono` | `--f-sans` / `--f-mono` | Inter / JetBrains Mono |
 | `--sc-shadow-1` / `--sc-shadow-2` / `--sc-shadow-3` | `--shadow-1` / `--shadow-2` / `--shadow-3` | elevation |
-| `--sc-control-h` | `--ctrl-h` | density-preserving control height (26 px; `compact` 22, `cozy` 30) |
+| `--sc-control-h` | `--ctrl-h` | density-preserving control height (26 px; `compact` 22, `cozy` 30, `touch` 44) |
+| `--sc-control-h-lg` | `--ctrl-h-lg` | large control height, a Button's `md` size (32 px; `compact` 28, `cozy` 36, `touch` 52) |
 
 Generated stylesheet: `packages/react/src/styles/ui.css` (`npm run build:ui-css`, CI-checked by
 `npm run check:ui-css`). It contains no preflight and every selector is scoped to `.stagecraft-editor` /

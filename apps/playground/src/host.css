@@ -16,11 +16,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { overflow: hidden; }
 
 /* The shell on a phone (compact, or too short for a slide strip), keyed on the size class the shell publishes on
-   its own root. The top bar's controls are finger-sized; a field's text is 16 px, below which Safari zooms the
+   its own root. The top bar is the Touch density's (main.css; shellStyles.test.js keeps the two equal) on any pointer, as its controls are finger-sized; a field's text is 16 px, below which Safari zooms the
    page when the field gets focus. The editor's own sheets do the same for their fields (ui/sheet.jsx). */
 .app.stagecraft-editor[data-sc-layout-size="compact"],
 .app.stagecraft-editor[data-sc-layout-short] {
-  --topbar-h: 46px;
+  --topbar-h: 48px;
 }
 .app.stagecraft-editor[data-sc-layout-size="compact"] :is(input, select, textarea),
 .app.stagecraft-editor[data-sc-layout-short] :is(input, select, textarea) {

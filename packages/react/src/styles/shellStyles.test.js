@@ -354,7 +354,6 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     // `.input-group`, `.seg`, `.cell-input`, and `.inspector-body` moved to utilities in Primitives /
     // inspector/classes.js / InspectorBody and are verified at computed density heights in ui-inspector.browser.test.jsx.
     // FormatToolbar controls are verified at computed density sizes in ui-c6b-chrome.browser.test.jsx.
-    expect(readFileSync('packages/react/src/ui/button.jsx', 'utf8')).toContain('h-[calc(var(--sc-control-h)+6px)]');
     // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
     // component below. `.pane-header` and `.pane-section` moved to `@utility` in theme-inline.css (C6a)
     // and are verified at computed density heights in ui-c6a-chrome.browser.test.jsx.
@@ -400,10 +399,14 @@ describe('the editor on a touch screen', () => {
   // press that lingers): the editor's chrome is not selectable on a touch screen. The text being edited on the
   // slide is, or the caret could not be placed.
   const touch = [];
-  postcss.parse(readCss('packages/react/src/styles/main.css')).walkAtRules('media', (media) => {
+  const sheet = postcss.parse(readCss('packages/react/src/styles/main.css'));
+  sheet.walkAtRules('media', (media) => {
     if (/pointer:\s*coarse/.test(media.params)) media.walkRules((rule) => touch.push(rule));
   });
-  const declared = (selector, prop) => touch.find((rule) => rule.selectors.includes(selector))?.nodes.find((d) => d.prop === prop)?.value;
+  const declared = (selector, prop) => touch
+    .filter((rule) => rule.selectors.includes(selector))
+    .flatMap((rule) => rule.nodes)
+    .find((d) => d.prop === prop)?.value;
 
   it('makes the chrome unselectable and keeps the callout menu off it', () => {
     expect(declared('.stagecraft-editor', 'user-select')).toBe('none');
@@ -422,6 +425,45 @@ describe('the editor on a touch screen', () => {
     expect(declared(selector, 'user-select')).toBe('text');
     expect(declared(selector, '-webkit-user-select')).toBe('text');
     expect(declared(selector, '-webkit-touch-callout')).toBe('default');
+  });
+
+  // The Touch density (Figma: Density collection, Touch mode) is chosen by the input, not by the window: a finger
+  // needs a 44 px control on a phone and on an iPad held landscape alike, and a narrow desktop window keeps its own.
+  const TOUCH = {
+    '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px',
+    '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '32px',
+    '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px',
+  };
+  // Every way the editor root can be written, so the Touch sizes win over a Compact or Cozy choice made on the
+  // root itself (0,2,0) or on an ancestor (0,3,0): each selector ties the density block's and comes after it.
+  const TOUCH_SELECTOR = ['.stagecraft-editor', '.stagecraft-editor[data-density]', '[data-density] .stagecraft-editor:not([data-density])'];
+  const touchDensity = () => touch.find((rule) => rule.nodes.some((d) => d.prop === '--ctrl-h'));
+
+  it('sizes every control for a finger', () => {
+    const rule = touchDensity();
+    expect(rule?.selectors).toEqual(TOUCH_SELECTOR);
+    expect(Object.fromEntries(rule.nodes.filter((d) => d.type === 'decl').map((d) => [d.prop, d.value]))).toEqual(TOUCH);
+  });
+
+  it('overrides a Compact or Cozy density chosen on the editor or around it', () => {
+    const order = [];
+    sheet.walkRules((rule) => order.push(rule));
+    const densities = order.filter((rule) => rule.selectors.some((s) => s.includes('[data-density="')));
+    expect(densities.length).toBe(2);
+    for (const density of densities) expect(order.indexOf(touchDensity())).toBeGreaterThan(order.indexOf(density));
+  });
+
+  it('gives the phone layout the same top bar on any pointer', () => {
+    const host = postcss.parse(readCss('apps/playground/src/host.css'));
+    const bars = [];
+    host.walkDecls('--topbar-h', (d) => bars.push(d.value));
+    expect(bars).toEqual([TOUCH['--topbar-h']]);
+  });
+
+  it('draws a large button at the large control height', () => {
+    const tokens = readCss('packages/react/src/ui/tokens.css');
+    expect(tokens).toContain('--sc-control-h-lg: var(--ctrl-h-lg, 32px)');
+    expect(readCss('packages/react/src/ui/button.jsx')).toContain("md: 'h-[var(--sc-control-h-lg)]");
   });
 });
 

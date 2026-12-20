@@ -73,6 +73,7 @@
      imports only ui.css from collapsing — colours have no fallback on purpose (they come from the
      token layer in main.css, via styles.css). */
   --sc-control-h: var(--ctrl-h, 26px);
+  --sc-control-h-lg: var(--ctrl-h-lg, 32px);
 }
 
 /* A bare `.stagecraft-presentation` in dark: only the colours that actually change. The shared block above
