@@ -312,7 +312,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(segBtnStyle.borderTopWidth).toBe('0px');
     expect(segBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(segBtnStyle.fontFamily).toBe(getComputedStyle(inactiveSegBtn.parentElement).fontFamily);
-    expect(segBtnStyle.fontSize).toBe('12px');
+    expect(segBtnStyle.fontSize).toBe('12.5px');
     expectAccentRing(inactiveSegBtn);
 
     // 6. FormatToolbar button (inactive): reset + single >=2px outset accent ring
@@ -322,7 +322,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(fmtBtnStyle.borderTopWidth).toBe('0px');
     expect(fmtBtnStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(fmtBtnStyle.fontFamily).toBe(getComputedStyle(inactiveFmtBtn.parentElement).fontFamily);
-    expect(fmtBtnStyle.fontSize).toBe('12px');
+    expect(fmtBtnStyle.fontSize).toBe('12.5px');
     expectAccentRing(inactiveFmtBtn);
   });
 

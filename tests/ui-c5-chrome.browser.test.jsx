@@ -39,7 +39,7 @@ describe('C5 chrome', () => {
     const chip = screen.getByRole('button', { name: 'All', exact: true });
     chip.focus();
     expectAccentRing(chip);
-    const chipStyle = expectControlStyle(chip, '12px');
+    const chipStyle = expectControlStyle(chip, '12.5px');
     expect(chipStyle.padding).toBe('0px 12px');
     expect(chip.getBoundingClientRect().height).toBe(26);
     const editor = chip.closest('.stagecraft-editor');
@@ -90,7 +90,7 @@ describe('C5 chrome', () => {
     for (const name of ['Range from', 'Range to']) {
       const range = screen.getByRole('spinbutton', { name });
       range.focus();
-      const style = expectControlStyle(range, '12px');
+      const style = expectControlStyle(range, '12.5px');
       expect(style.appearance).toBe('auto');
       expect(style.paddingInline).toBe('8px');
       await expect.poll(() => style.outlineColor).toBe(tokenColor(range, '--accent'));

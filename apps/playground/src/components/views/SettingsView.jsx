@@ -67,16 +67,16 @@ const CONNECTION_FIELD_CLS = 'w-[280px] max-w-full min-w-0 shrink';
 // Its small monospaced text is set inline, which beats every rule; on a phone the size is left to the shell's
 // 16 px rule for fields, below which Safari zooms the page on focus.
 const connectionFieldStyleFor = (phone) => (phone ? { fontFamily: 'var(--f-mono)' } : { fontFamily: 'var(--f-mono)', fontSize: 11.5 });
-const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12px] text-foreground';
-const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12px] text-foreground cursor-pointer focus-ring';
-const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12px] font-medium mb-2';
+const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12.5px] text-foreground';
+const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12.5px] text-foreground cursor-pointer focus-ring';
+const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12.5px] font-medium mb-2';
 const PARAM_HINT_CLS = 'text-[11px] text-muted-foreground mt-1.5 font-mono';
 
 function SettingsHeader({ title, sub }) {
   return (
     <div className="mb-7">
-      <h1 className="text-[24px] font-semibold tracking-[-0.02em] m-0 mb-1.5">{title}</h1>
-      <p className="text-[13.5px] text-muted-foreground m-0 leading-[1.5] max-w-[560px]">{sub}</p>
+      <h1 className="text-[22px] font-semibold tracking-[-0.02em] m-0 mb-1.5">{title}</h1>
+      <p className="text-[13px] text-muted-foreground m-0 leading-[1.5] max-w-[560px]">{sub}</p>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function Section({ label, desc, children }) {
     <section className="grid grid-cols-1 py-[22px] border-0 border-t border-border">
       <div className="mb-4">
         <h3 className="text-[13px] font-semibold m-0 mb-[3px] tracking-[-0.01em]">{label}</h3>
-        {desc && <p className="text-[12px] text-muted-foreground m-0 leading-[1.45] max-w-[560px]">{desc}</p>}
+        {desc && <p className="text-[12.5px] text-muted-foreground m-0 leading-[1.45] max-w-[560px]">{desc}</p>}
       </div>
       <div>{children}</div>
     </section>
@@ -297,7 +297,7 @@ function AISettings() {
           </SetRow>
         )}
         {/* Always mounted so the role="status" live region announces changes. */}
-        <div role="status" style={{ padding: test.error ? '8px 0 0' : 0, fontSize: 12, color: 'var(--warn)' }}>{test.error || ''}</div>
+        <div role="status" style={{ padding: test.error ? '8px 0 0' : 0, fontSize: 12.5, color: 'var(--warn)' }}>{test.error || ''}</div>
       </Section>
 
       <Section label="Default model" desc="Used unless a task below overrides it.">
@@ -315,7 +315,7 @@ function AISettings() {
                   {active && <span className="absolute inset-[3px] rounded-full bg-primary"/>}
                 </div>
                 <div className="text-[12.5px] font-[550]">{m.name}</div>
-                <span className="font-mono text-[9.5px] px-[7px] py-0.5 rounded-sm bg-secondary text-secondary-foreground tracking-[0.03em]">{m.tier}</span>
+                <span className="font-mono text-[10px] px-[7px] py-0.5 rounded-sm bg-secondary text-secondary-foreground tracking-[0.03em]">{m.tier}</span>
                 <span className="font-mono text-[11px] text-muted-foreground">{m.ctx} ctx</span>
                 <span className="flex gap-0.5 items-center" title="Relative speed">
                   {Array.from({ length: 5 }).map((_, i) => <span key={i} className={`w-1 h-2.5 rounded-[1px] ${i < m.speed ? 'bg-primary' : 'bg-input'}`}/>)}
@@ -561,7 +561,7 @@ export default function SettingsView({ tw, setTw }) {
       <aside className={cn('settings-nav bg-muted flex gap-0.5', narrow
         ? 'flex-row items-center overflow-x-auto border-b border-border px-2 py-1 pl-[max(8px,env(safe-area-inset-left))]'
         : 'flex-col border-r border-border px-2.5 py-3.5')}>
-        <div className={cn('font-mono text-[10px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5', narrow && 'hidden')}>Settings</div>
+        <div className={cn('font-mono text-[10.5px] tracking-[0.1em] uppercase text-muted-foreground px-2.5 pt-1 pb-2.5', narrow && 'hidden')}>Settings</div>
         {SETTINGS_NAV.map(n => {
           const active = section === n.id;
           return (

@@ -40,10 +40,10 @@ export default function TemplatePicker({ onClose, onPick }) {
           </div>
         </DialogHeader>
         <DialogBody>
-          <div className="mb-5 flex flex-wrap gap-1 text-[12px]">
+          <div className="mb-5 flex flex-wrap gap-1 text-[12.5px]">
             {cats.map(c => (
               <button key={c} className={cn(
-                'control-reset h-(--sc-control-h) rounded-full border px-3 text-[12px] focus-ring',
+                'control-reset h-(--sc-control-h) rounded-full border px-3 text-[12.5px] focus-ring',
                 cat === c ? 'border-foreground bg-foreground text-background' : 'border-border bg-transparent text-muted-foreground',
               )} onClick={() => setCat(c)}>{c}</button>
             ))}
@@ -75,7 +75,7 @@ export default function TemplatePicker({ onClose, onPick }) {
           )}
         </DialogBody>
         <DialogFooter>
-          <span style={{ flex: 1, fontSize: 12, color: 'var(--ink-3)' }}>Templates are fully editable. Swap theme tokens any time.</span>
+          <span style={{ flex: 1, fontSize: 12.5, color: 'var(--ink-3)' }}>Templates are fully editable. Swap theme tokens any time.</span>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="accent" onClick={onClose}>Create deck</Button>
         </DialogFooter>

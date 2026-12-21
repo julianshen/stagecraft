@@ -70,7 +70,7 @@ export default function DesignPanel({ deck, current, slide, onChangeLayout, onCh
         {/* H1 token: a real editable heading scale (deck-wide) + a live readout of the
             current slide's resulting title px — the size the canvas/export render. */}
         <div className="tokens-row">
-          <div className="swatch-s grid place-items-center bg-foreground text-[9px] font-semibold text-background">Aa</div>
+          <div className="swatch-s grid place-items-center bg-foreground text-[10px] font-semibold text-background">Aa</div>
           <div className="name">H1 · {effectiveTitlePx(slide, deck)}px</div>
           {/* A gate-bypassing write can set an in-range non-preset scale; surface it
               so the control reflects what the slide actually renders (resolveHeadingScale

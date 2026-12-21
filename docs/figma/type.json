@@ -98,6 +98,24 @@
       "letterSpacing": "0em",
       "textCase": "ORIGINAL",
       "description": "Token values, measurements."
+    },
+    "Mono/Micro": {
+      "family": "JetBrains Mono",
+      "weight": "Regular",
+      "size": 10,
+      "lineHeight": 12,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Smallest chrome text: shortcut keys, badges, ruler numbers, comment counts, hints. Never for body copy."
+    },
+    "Title/Page": {
+      "family": "Inter",
+      "weight": "Semi Bold",
+      "size": 22,
+      "lineHeight": 28,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Full-page view titles (Home, Settings) and the presenter timer."
     }
   }
 }

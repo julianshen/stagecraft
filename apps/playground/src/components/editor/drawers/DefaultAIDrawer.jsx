@@ -58,7 +58,7 @@ export default function DefaultAIDrawer({ onClose, slideNum, slide, onApplyPatch
           </div>
         ))}
         {loading && (
-          <div style={{ padding: 12, color: 'var(--ink-3)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ padding: 12, color: 'var(--ink-3)', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon name="refresh" size={12} style={{ animation: 'stagecraft-spin .65s linear infinite' }} />
             Thinking…
           </div>

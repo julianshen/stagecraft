@@ -9,7 +9,7 @@ import { exportToPDF } from '../../lib/pdfExport.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { readExportSettings } from '../../lib/exportSettings.js';
 
-const RANGE_FIELD = 'control-reset h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
+const RANGE_FIELD = 'control-reset h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12.5px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
 
 export default function ExportModal({ onClose, deck }) {
   // A narrow screen gives the options one column: two side by side cut the second's label off.
@@ -169,7 +169,7 @@ export default function ExportModal({ onClose, deck }) {
           </div>
         </DialogBody>
         <DialogFooter>
-          <span style={{ flex: 1, fontSize: 12, fontFamily: 'var(--f-mono)', color: error ? 'var(--danger)' : 'var(--ink-3)' }} role={error ? 'alert' : undefined}>
+          <span style={{ flex: 1, fontSize: 12.5, fontFamily: 'var(--f-mono)', color: error ? 'var(--danger)' : 'var(--ink-3)' }} role={error ? 'alert' : undefined}>
             {error || `${fmt.toUpperCase()} · ${count} ${count === 1 ? 'slide' : 'slides'}`}
           </span>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

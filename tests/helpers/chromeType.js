@@ -1,4 +1,4 @@
-// Every font size the editor chrome ships, for the type-ramp ratchet (tests/type-ramp.test.js).
+// Every font size the editor chrome ships, for the type-ramp check (tests/type-ramp.test.js).
 //
 // Two sources: the stylesheets as shipped (generated Tailwind utilities included), and the chrome components:
 // their inline `fontSize` literals, which no stylesheet carries, and each use of an arbitrary `text-[Npx]`

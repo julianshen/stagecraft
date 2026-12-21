@@ -162,7 +162,7 @@
   background: var(--sc-card, var(--panel, #ffffff));
   color: var(--sc-foreground, var(--ink, #0f172a));
   font-family: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 .stagecraft-konva-controls button[aria-pressed='true'] {
@@ -180,7 +180,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--sc-muted-foreground, var(--ink-3, #475569));
 }
 .stagecraft-konva-fallback-bar p { margin: 0; }
