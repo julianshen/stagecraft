@@ -219,7 +219,7 @@ describe('C6a chrome', () => {
     expect(renameStyle.borderTopWidth).toBe('1px');
     expect(renameStyle.borderTopColor).toBe(tokenColor(renameInput, '--accent'));
     expect(renameStyle.fontFamily).toBe(thumbsFont);
-    expect(renameStyle.fontSize).toBe('10px');
+    expect(renameStyle.fontSize).toBe('10.5px');
     expect(renameStyle.padding).toBe('2px 4px');
     expect(renameStyle.cursor).toBe('text');
     expect(document.activeElement).toBe(renameInput);

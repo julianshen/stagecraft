@@ -104,7 +104,7 @@ export const styleRecipes = [
   { fontSize: "13px", outline: ring(-2), paddingBlock: "0px", paddingInline: "4px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "13px", outline: ring(2), paddingBlock: "4px", paddingInline: "4px" },
   { fontSize: "12.5px", color: { light: "oklch(0.58 0.007 85)", dark: "oklch(0.62 0.012 260)" }, outline: ring(-2), paddingBlock: "8px", paddingInline: "6px" },
-  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "10px", cursor: NATIVE, outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
+  { ...BORDER_1PX, backgroundColor: { light: "oklch(0.985 0.004 85)", dark: "oklch(0.17 0.01 260)" }, borderTopColor: ACCENT, borderTopStyle: "solid", fontSize: "10.5px", cursor: NATIVE, outline: ring(2), paddingBlock: "2px", paddingInline: "4px" },
   { fontFamily: MONO_FONT, fontSize: "11px", fontWeight: "700", cursor: NATIVE, color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(2), paddingBlock: NATIVE, paddingInline: NATIVE },
   { fontSize: "12.5px", color: { light: "oklch(0.4 0.008 85)", dark: "oklch(0.82 0.01 260)" }, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },
   { backgroundColor: { light: "oklch(0.62 0.17 265 / 0.08)", dark: "oklch(0.62 0.17 265 / 0.18)" }, fontSize: "12.5px", fontWeight: "500", color: ACCENT, outline: ring(-2), paddingBlock: "7px", paddingInline: "10px" },

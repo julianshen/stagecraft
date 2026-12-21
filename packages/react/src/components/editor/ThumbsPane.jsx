@@ -126,7 +126,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
               {editingId === sec.id ? (
                 <input
                   autoFocus
-                  className="control-reset deck-rename focus-ring text-[10px]"
+                  className="control-reset deck-rename focus-ring text-[10.5px]"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commitRename(true)}
