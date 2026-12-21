@@ -8,7 +8,7 @@ import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { deckCardClasses } from '../deckCardClasses.js';
-import TemplatePreview from './TemplatePreview.jsx';
+import TemplatePreview from '../slides/TemplatePreview.jsx';
 
 export default function TemplatePicker({ onClose, onPick }) {
   // Two to a row on a narrow screen: at three, a card's name and tag do not fit.

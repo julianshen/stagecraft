@@ -6,7 +6,7 @@
 // (a slide's text, a size picked in a menu) is document type, not chrome, and is not a literal, so it is not
 // collected.
 // Slide content has its own scale and is left out: slides.css, presentation-slides.css, the slide and Konva
-// renderers, the vendored engine, the canonical document surface's sheet, and the template cover art.
+// renderers (the template cover art among them), the vendored engine, and the canonical document surface's sheet.
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
@@ -19,10 +19,9 @@ export const CHROME_SHEETS = [
   'apps/playground/src/host.css',
 ];
 const SOURCE_ROOTS = ['packages/react/src', 'apps/playground/src'];
-const NOT_CHROME = [/\/components\/slides\//, /\/konva\//, /\/vendor\//, /\/TemplatePreview\.jsx$/, /\.test\.jsx?$/];
+const NOT_CHROME = [/\/components\/slides\//, /\/konva\//, /\/vendor\//, /\.test\.jsx?$/];
 
-const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
-  .flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
+const walk = (dir) => fs.readdirSync(dir, { recursive: true }).map((name) => path.join(dir, name));
 
 // A CSS size as written ('12px', '0.75rem', 'calc(...)'), or null where the size is inherited.
 function cssSize(prop, value) {
