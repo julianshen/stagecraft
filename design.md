@@ -15,6 +15,8 @@ Dense pro presentation tool. Linear/Figma-adjacent — original design, not a cl
 
 Antialiasing: `-webkit-font-smoothing: antialiased` always. Features: `cv11, ss01, ss03`.
 
+**Chrome type ramp.** Editor chrome uses only the sizes of the Figma file's text styles: 10.5 (Label/Section), 11 (Text/Caption, Mono/Value), 11.5 (Text/Helper), 12.5 (Text/Control), 13 (Text/Body), 14 (Title/Panel), 15 (Touch/Control), 16 (Touch/Body) and 18 (Title/Sheet) px. `docs/figma/type.json` is a snapshot of those styles, refreshed by running `docs/figma/export-type.js` as Figma plugin code. `tests/type-ramp.test.js` reads every size the chrome ships, in the stylesheets and in components, and fails on a new size off the ramp. The sizes that already ship off it are listed in `tests/type-ramp-baseline.json`; that list only shrinks, and an entry must be removed in the change that fixes it. Slide content has its own scale and is not checked.
+
 ---
 
 ## Color tokens (CSS custom properties)

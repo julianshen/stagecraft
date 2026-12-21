@@ -1,0 +1,103 @@
+{
+  "styles": {
+    "Label/Section": {
+      "family": "JetBrains Mono",
+      "weight": "Regular",
+      "size": 10.5,
+      "lineHeight": 14,
+      "letterSpacing": "0.04em",
+      "textCase": "UPPER",
+      "description": "Section heads in panels (LAYOUT, THEME). font-mono text-[10.5px] uppercase tracking-[0.04em]"
+    },
+    "Text/Caption": {
+      "family": "Inter",
+      "weight": "Regular",
+      "size": 11,
+      "lineHeight": 14,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Meta and status text."
+    },
+    "Text/Helper": {
+      "family": "Inter",
+      "weight": "Regular",
+      "size": 11.5,
+      "lineHeight": 16,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Help under a control. text-[11.5px] leading-snug"
+    },
+    "Text/Control": {
+      "family": "Inter",
+      "weight": "Medium",
+      "size": 12.5,
+      "lineHeight": 16,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Button and field labels (size sm)."
+    },
+    "Text/Body": {
+      "family": "Inter",
+      "weight": "Regular",
+      "size": 13,
+      "lineHeight": 18,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Editor root text: 13px Inter."
+    },
+    "Text/Body Strong": {
+      "family": "Inter",
+      "weight": "Medium",
+      "size": 13,
+      "lineHeight": 18,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Emphasis, button size md."
+    },
+    "Title/Panel": {
+      "family": "Inter",
+      "weight": "Semi Bold",
+      "size": 14,
+      "lineHeight": 20,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Panel and dialog titles."
+    },
+    "Title/Sheet": {
+      "family": "Inter",
+      "weight": "Semi Bold",
+      "size": 18,
+      "lineHeight": 24,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Phone sheet and docked panel titles."
+    },
+    "Touch/Control": {
+      "family": "Inter",
+      "weight": "Medium",
+      "size": 15,
+      "lineHeight": 20,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "PROPOSED: control labels at Touch density (phone)."
+    },
+    "Touch/Body": {
+      "family": "Inter",
+      "weight": "Regular",
+      "size": 16,
+      "lineHeight": 22,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Phone fields: 16px so iOS does not zoom on focus."
+    },
+    "Mono/Value": {
+      "family": "JetBrains Mono",
+      "weight": "Regular",
+      "size": 11,
+      "lineHeight": 14,
+      "letterSpacing": "0em",
+      "textCase": "ORIGINAL",
+      "description": "Token values, measurements."
+    }
+  }
+}
