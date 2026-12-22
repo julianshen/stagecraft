@@ -281,3 +281,20 @@ describe('review: what the field is given and what it is asked', () => {
     expect(textField()).toHaveFocus();
   });
 });
+
+describe('a right-click or a long press in the field', () => {
+  // The field's own menu (Cut, Copy, Paste, spelling) is the browser's: the editor's canvas menu stays shut and the
+  // field stays open.
+  it.each([
+    ['a table cell', (view) => openCell(view, 1, 1), cellField],
+    ['a text box', (view) => openText(view, text(600)), textField],
+  ])('in %s leaves the browser its menu and keeps the field', async (_, openField, field) => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
+    await openField(view);
+    const input = field();
+    const shown = fireEvent.contextMenu(input);
+    expect(shown).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(field()).toHaveFocus();
+  });
+});
