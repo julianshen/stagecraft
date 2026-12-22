@@ -241,3 +241,43 @@ describe('fields near the edge of the slide on a phone', () => {
     expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(field);
   });
 });
+
+describe('review: what the field is given and what it is asked', () => {
+  it('leaves a cell with a line break as it was when it is opened and left without typing', async () => {
+    const lined = { ...table(), rows: [['Plan', 'Q1\nTarget', 'Mon'], ['Ship', 'Bo', 'Fri']] };
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [lined] }]));
+    await openCell(view, 1, 1, lined);
+    await pressAt(view.at(20, 20));
+    await waitFor(() => expect(cellField()).toBeNull());
+    expect(el(view, 'one', 't').rows[0][1]).toBe('Q1\nTarget');
+    expect(view.live().canUndo).toBe(false);
+  });
+
+  // Safari ends a composition before the keydown that confirms it, and that keydown is not marked composing; its
+  // keyCode, 229, says the input method had it.
+  it.each([['Enter'], ['Escape'], ['Tab']])('leaves %s that confirms an input method candidate to the input method', async (key) => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [table()] }]));
+    await openCell(view, 1, 1);
+    const input = cellField();
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: '你' } });
+    fireEvent.compositionEnd(input, { data: '你' });
+    fireEvent.keyDown(input, { key, keyCode: 229 });
+    expect(cellField()).toHaveAccessibleName('Cell, row 2, column 2');
+    expect(cellField()).toHaveValue('你');
+  });
+
+  it('keeps the field open when Edit text is run from the command palette', async () => {
+    const view = open(deckOf([{ id: 'one', layout: 'blank', elements: [text()] }]));
+    await pressAt(textMiddle(view));
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}k{/Control}');
+    await screen.findByRole('dialog');
+    await user.keyboard('Edit text');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(textField()).toHaveFocus());
+    // The palette gives focus back a moment after it closes.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(textField()).toHaveFocus();
+  });
+});

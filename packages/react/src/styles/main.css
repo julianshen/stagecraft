@@ -115,14 +115,17 @@
 
 /* On a touch screen a press on a label presses its control: the editor's chrome is not selectable text (iOS
    selects the word under a press, and extends an old selection across the page). The text being edited on the
-   slide stays selectable, or its caret could not be placed; form fields keep their own selection. */
+   slide stays selectable, or its caret could not be placed, and so does the text typed in a field on the slide,
+   with its Paste menu (form controls keep their own: an editable element's `user-select: auto` is `contain`). */
 @media (pointer: coarse) {
   .stagecraft-editor {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
   }
-  .stagecraft-editor [contenteditable="true"] {
+  .stagecraft-editor [contenteditable="true"],
+  .stagecraft-editor .table-cell-field,
+  .stagecraft-editor .text-box-field {
     -webkit-user-select: text;
     user-select: text;
     -webkit-touch-callout: default;

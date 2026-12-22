@@ -403,7 +403,7 @@ describe('the editor on a touch screen', () => {
   postcss.parse(readCss('packages/react/src/styles/main.css')).walkAtRules('media', (media) => {
     if (/pointer:\s*coarse/.test(media.params)) media.walkRules((rule) => touch.push(rule));
   });
-  const declared = (selector, prop) => touch.find((rule) => rule.selector === selector)?.nodes.find((d) => d.prop === prop)?.value;
+  const declared = (selector, prop) => touch.find((rule) => rule.selectors.includes(selector))?.nodes.find((d) => d.prop === prop)?.value;
 
   it('makes the chrome unselectable and keeps the callout menu off it', () => {
     expect(declared('.stagecraft-editor', 'user-select')).toBe('none');
@@ -414,6 +414,14 @@ describe('the editor on a touch screen', () => {
   it('keeps the text being edited selectable', () => {
     expect(declared('.stagecraft-editor [contenteditable="true"]', 'user-select')).toBe('text');
     expect(declared('.stagecraft-editor [contenteditable="true"]', '-webkit-user-select')).toBe('text');
+  });
+
+  // The text typed on the slide is the user's: it can be selected, and a long press offers Paste.
+  it.each(['.table-cell-field', '.text-box-field'])('keeps text selectable in %s, with its Paste menu', (field) => {
+    const selector = `.stagecraft-editor ${field}`;
+    expect(declared(selector, 'user-select')).toBe('text');
+    expect(declared(selector, '-webkit-user-select')).toBe('text');
+    expect(declared(selector, '-webkit-touch-callout')).toBe('default');
   });
 });
 

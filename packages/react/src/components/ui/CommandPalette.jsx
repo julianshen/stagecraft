@@ -30,7 +30,12 @@ export function CommandPalette({ getCommands, onClose }) {
     return () => { if (previous && previous.isConnected) previous.focus?.({ preventScroll: true }); };
   }, []);
 
-  const run = (cmd) => { onClose(); cmd.run(); };
+  // Closing gives focus back (onClose and the effect above) before a command runs, and the command may move it
+  // on (Edit text opens a field on the slide). The dialog's own give-back comes later, so after a command it
+  // would take focus from where the command put it.
+  const ran = useRef(false);
+  const run = (cmd) => { ran.current = true; onClose(); cmd.run(); };
+  const keepCommandFocus = (event) => { if (ran.current) event.preventDefault(); };
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.max(0, Math.min(current + 1, commands.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(current - 1, 0)); }
@@ -42,7 +47,7 @@ export function CommandPalette({ getCommands, onClose }) {
   // the scrim and the focus trap; the panel sits near the top, the way a command palette should.
   return (
     <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
-      <DialogContent showClose={false} placement="top" aria-label="Command palette" className="w-[560px] gap-0 p-0">
+      <DialogContent showClose={false} placement="top" aria-label="Command palette" className="w-[560px] gap-0 p-0" onCloseAutoFocus={keepCommandFocus}>
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         {/* One ring on the row (focus-within), none on the input — the input keeps focus, the row shows it. */}
         <div className="palette-search box-border">

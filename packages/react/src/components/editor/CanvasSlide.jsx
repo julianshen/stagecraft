@@ -215,6 +215,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // Set while a field is given up (Escape): giving focus back to the editor blurs the field, and that blur must
   // not write the draft it is giving up.
   const discarding = useRef(false);
+  // The field's text as it was set when it opened: a field may store text differently (an <input> drops line
+  // breaks), and a draft nobody typed in is never written back.
+  const untouched = useRef(null);
   const cellOf = (el, clientX, clientY) => {
     const frame = frameRef.current?.getBoundingClientRect();
     if (!frame) return null;
@@ -234,7 +237,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const fieldKey = keyOf(fieldEdit);
   // A field that opens or moves on (another cell) starts from its draft's text.
   useLayoutEffect(() => {
-    if (fieldEdit && fieldRef.current) fieldRef.current.value = fieldEdit.initial;
+    if (!fieldEdit || !fieldRef.current) return;
+    fieldRef.current.value = fieldEdit.initial;
+    untouched.current = fieldRef.current.value;
   }, [fieldEdit]);
   const openField = (draft) => {
     flushSync(() => setFieldEdit(draft));
@@ -265,7 +270,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // on and the text was typed in.
   const commit = (edit, text) => {
     const el = edit && edit.slideId === slideIdRef.current ? baseElementsRef.current.find((x) => x.id === edit.id) : null;
-    if (!el || typeof text !== 'string' || text === edit.initial) return;
+    if (!el || typeof text !== 'string' || text === edit.initial || text === untouched.current) return;
     if (edit.kind === 'text') {
       if (el.type === 'text') onChangeElement?.({ ...el, content: text }, { isolated: true });
       return;
@@ -317,7 +322,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     requestAnimationFrame(() => fieldRef.current?.select());
   };
   function onFieldKeyDown(e) {
-    if (e.nativeEvent.isComposing) return;
+    // Safari ends a composition before the keydown that confirms it, and that keydown is not marked composing;
+    // its keyCode, 229, says the input method had it.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
