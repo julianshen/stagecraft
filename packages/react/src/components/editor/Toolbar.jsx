@@ -29,7 +29,7 @@ function Group({ children, className, divider = true }) {
 }
 
 export default function Toolbar({
-  canUndo, canRedo, tools, tool, setTool, insertElement, insertTable, imageInputRef, onImageFile, penTools,
+  canUndo, canRedo, tools, tool, setTool, insertElement, insertTextBox, insertTable, imageInputRef, onImageFile, penTools,
   comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange, canDelete = false,
   deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector,
 }) {
@@ -77,7 +77,7 @@ export default function Toolbar({
         {/* Picking a shape only activates the draw tool (ShapeMenu sets `tool`);
             the element is created by drawing on the canvas, not on pick. */}
         <ShapeMenu tool={tool} setTool={setTool}/>
-        <IconButton name="text" title="Text box" onClick={() => insertElement('text')}/>
+        <IconButton name="text" title="Text box" onClick={insertTextBox}/>
         {/* Image is an insert action (like Text), not a tool toggle — it opens
             the file picker and adds the picked file as an element. */}
         <IconButton name="image" title={TIPS.image} onClick={() => imageInputRef.current?.click()}/>

@@ -2,7 +2,7 @@
 // (tests/compact-shell.browser.test.jsx); here, what each surface offers and what it calls.
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SlideEditor from './SlideEditor.jsx';
 import { LayoutSizeProvider, layoutSizeFor } from '../../ui/layoutSize.jsx';
@@ -113,6 +113,22 @@ describe('the phone editor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('gives a text box placed on a dark slide light text, so it can be seen', async () => {
+    const onAddElement = vi.fn();
+    const dark = { ...deck, slides: [{ id: 'sl1', layout: 'cover', bg: 'ink', title: 'One' }, deck.slides[1]] };
+    const view = render(
+      <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
+        <div className="stagecraft-editor">
+          <SlideEditor deck={dark} renderSlide={renderSlide} callbacks={{ onAddElement }} currentSlideId="sl1" />
+        </div>
+      </LayoutSizeProvider>
+    );
+    const user = userEvent.setup();
+    await user.click(within(within(view.container).getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Insert' }));
+    await user.click(within(await sheet('Insert')).getByRole('button', { name: 'Text box' }));
+    expect(onAddElement).toHaveBeenCalledExactlyOnceWith('text', { color: '#F8F8F6' });
+  });
+
   it('places a shape by a tap, with no drawing', async () => {
     const onAddElement = vi.fn();
     const { user } = open('phone', { onAddElement });
@@ -122,7 +138,7 @@ describe('the phone editor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('inserts a table of the stepped size, then opens Edit on Properties', async () => {
+  it('inserts a table of the stepped size, leaves the slide uncovered to type on, and Edit opens on Properties', async () => {
     const onAddTable = vi.fn();
     const { user } = open('phone', { onAddTable });
     await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
@@ -134,6 +150,8 @@ describe('the phone editor', () => {
     await user.click(within(rows).getByRole('button', { name: 'Fewer rows' }));
     await user.click(within(insert).getByRole('button', { name: 'Insert 4 × 2 table' }));
     expect(onAddTable).toHaveBeenCalledExactlyOnceWith(2, 4);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
     const edit = await sheet('Edit');
     expect(within(edit).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -167,6 +185,7 @@ describe('the phone editor', () => {
   it('edits the selection in the Edit sheet', async () => {
     const onUpdateElement = vi.fn();
     const { user } = open('phone', { onUpdateElement }, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
     const edit = await sheet('Edit');
     const cell = within(edit).getByRole('textbox', { name: 'Row 1, column 1' });
     await user.clear(cell);
@@ -175,9 +194,8 @@ describe('the phone editor', () => {
     expect(onUpdateElement.mock.calls.at(-1)[1].columns).toEqual(['Name', 'B']);
   });
 
-  it('opens Edit by itself for a table that becomes the selection, once', async () => {
+  it('opens no sheet over the slide for a table that becomes the selection, and Edit then opens on Properties', async () => {
     const view = open('phone');
-    expect(screen.queryByRole('dialog')).toBeNull();
     const withTable = (
       <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
         <div className="stagecraft-editor">
@@ -186,11 +204,9 @@ describe('the phone editor', () => {
       </LayoutSizeProvider>
     );
     view.rerender(withTable);
-    await sheet('Edit');
-    await view.user.click(screen.getByRole('button', { name: 'Close Edit' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    view.rerender(withTable);
     expect(screen.queryByRole('dialog')).toBeNull();
+    await view.user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    expect(within(await sheet('Edit')).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('lists every slide in the Slides sheet and goes to the one tapped', async () => {
@@ -302,6 +318,7 @@ describe('a sheet and a change of layout', () => {
 
   it('does not reopen a closed Edit for a table that was already selected when the layout changed', async () => {
     const { user, resize } = open('tablet', {}, { selectedElement: table, selectedElementCount: 1 });
+    await user.click(screen.getByRole('button', { name: 'Properties' }));
     await sheet('Edit');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -334,26 +351,18 @@ describe('focus after a sheet closes', () => {
   it.each([
     ['Escape', (user) => user.keyboard('{Escape}')],
     ['its close button', (user) => user.click(screen.getByRole('button', { name: 'Close Edit' }))],
-  ])('goes to the Edit button when Edit opened from a table inserted in another sheet, closed by %s', async (_, close) => {
-    const { user } = open('phone', { onAddTable: () => {} });
-    await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
-    await user.click(within(await sheet('Insert')).getByRole('button', { name: /^Insert \d × \d table$/ }));
+  ])('goes back to the Edit button, closed by %s', async (_, close) => {
+    const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1 });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
     await sheet('Edit');
     await close(user);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(bar()).getByRole('button', { name: 'Edit' })).toHaveFocus();
   });
 
-  it('goes to the Edit button when Edit opened by itself for a selected table', async () => {
-    const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1 });
-    await sheet('Edit');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(bar()).getByRole('button', { name: 'Edit' })).toHaveFocus();
-  });
-
-  it('goes to the Properties button on a tablet', async () => {
+  it('goes back to the Properties button on a tablet', async () => {
     const { user } = open('tablet', {}, { selectedElement: table, selectedElementCount: 1 });
+    await user.click(screen.getByRole('button', { name: 'Properties' }));
     await sheet('Edit');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -376,13 +385,17 @@ describe('the tablet editor', () => {
     expect(within(drawer).getByRole('tab', { name: 'Design' })).toBeInTheDocument();
   });
 
-  it('opens the drawer for an inserted table', async () => {
+  it('leaves an inserted table uncovered, with the drawer on Properties when opened', async () => {
     const onAddTable = vi.fn();
     const { user } = open('tablet', { onAddTable });
     await user.click(screen.getByTitle('Add table'));
     await user.click(await screen.findByRole('gridcell', { name: '2 columns by 2 rows' }));
     expect(onAddTable).toHaveBeenCalledWith(2, 2);
-    expect(await sheet('Edit')).toHaveAttribute('data-side', 'right');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Properties' }));
+    const drawer = await sheet('Edit');
+    expect(drawer).toHaveAttribute('data-side', 'right');
+    expect(within(drawer).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -401,5 +414,32 @@ describe('an editor that takes keys only while it has focus', () => {
     await sheet('Slides');
     await user.keyboard('{Control>}m{/Control}');
     expect(onDeckChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe('leaving a field typed on the slide', () => {
+  // Safari on an iPhone does not take focus away from a field when something that cannot take focus is
+  // pressed (the canvas around the slide, a label), so a press anywhere outside the field closes it itself.
+  const box = { id: 'x1', type: 'text', x: 100, y: 100, w: 400, h: 120, content: 'Hello' };
+  const withBox = { ...deck, slides: [{ ...deck.slides[0], layout: 'blank', elements: [box] }, deck.slides[1]] };
+
+  it.each([['the text box', box, 'Text box'], ['a table cell', table, /^Cell, row 1, column 1$/]])('closes %s and keeps the typing on a press outside it that moves no focus', async (_, element, name) => {
+    const onUpdateElement = vi.fn();
+    const slideDeck = { ...withBox, slides: [{ ...withBox.slides[0], elements: [element] }, withBox.slides[1]] };
+    render(
+      <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
+        <div className="stagecraft-editor">
+          <SlideEditor deck={slideDeck} renderSlide={renderSlide} callbacks={{ onUpdateElement }} currentSlideId="sl1"
+            selectedElement={element} selectedElementCount={1} selectedElementIds={[element.id]} />
+        </div>
+      </LayoutSizeProvider>
+    );
+    const user = userEvent.setup();
+    await user.keyboard('{Enter}');
+    const field = await screen.findByRole('textbox', { name });
+    fireEvent.change(field, { target: { value: 'Typed' } });
+    fireEvent.pointerDown(document.querySelector('.compact-bar'));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name })).toBeNull());
+    expect(onUpdateElement).toHaveBeenCalledOnce();
   });
 });

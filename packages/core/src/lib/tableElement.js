@@ -10,6 +10,8 @@ const removeAt = (array, index) => array.filter((_, i) => i !== index);
 const has = (array, index) => Number.isInteger(index) && index >= 0 && index < array.length;
 
 // `row` counts from the header: row 0 is `columns`, row n is `rows[n - 1]`.
+export const getTableCell = (table, row, column) => (row === 0 ? table.columns[column] : table.rows[row - 1]?.[column]);
+
 export function setTableCell(table, row, column, text) {
   if (!isTableData(table) || typeof text !== 'string' || !has(table.columns, column)) return table;
   if (row === 0) {

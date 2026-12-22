@@ -144,6 +144,8 @@ describe.each([
     open(width, height);
     await user.click(within(bar()).getByRole('button', { name: 'Insert' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Insert' })).getByRole('button', { name: /^Insert \d × \d table$/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
     const edit = await screen.findByRole('dialog', { name: 'Edit' });
     const field = await within(edit).findByRole('textbox', { name: 'Row 1, column 1' });
     expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);

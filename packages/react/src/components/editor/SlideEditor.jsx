@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Icon from '../ui/Icon.jsx';
 import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
+import { textInkOn } from '@stagecraft/core/lib/slideScheme.js';
 import Ruler from './Ruler.jsx';
 import StatusBar from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
@@ -142,6 +143,8 @@ export default function SlideEditor(props) {
   // Transient notifications (image-insert errors today; reusable surface).
   const { toasts, notify, dismiss } = useToasts();
   const canvasAreaRef = useRef(null);
+  // The canvas's way to open the selected table or text box for typing (Enter, F2, the palette).
+  const canvasEditRef = useRef(null);
 
   // Image insert: the toolbar's Image button opens this hidden picker; the
   // chosen file is embedded as a data URL and added as an `image` element.
@@ -210,29 +213,25 @@ export default function SlideEditor(props) {
   // insert never leaves the canvas stuck in a shape draw mode (which hides the
   // selection frame + disables hit boxes — the inserted element couldn't be moved).
   const insertElement = (type, opts) => { callbacks.onAddElement?.(type, opts); setTool('select'); };
+  // A text box on a dark slide takes the slide's light ink: the default dark ink would not show there.
+  const insertTextBox = () => {
+    const color = textInkOn(cur);
+    insertElement('text', color ? { color } : undefined);
+  };
   // A table goes through the host's own `onAddTable(rows, cols)`, then leaves any draw tool like every other
   // insert and shows Properties, where its cells are edited.
   const insertTable = (rows, cols) => {
     callbacks.onAddTable?.(rows, cols);
     setTool('select');
     setInspectorTab('props');
-    if (paneless) setSheet('edit');
   };
-  // A layout without an inspector pane (left-only, and everything below wide) brings one for a selected table,
-  // because its cells are edited in Properties: a floating inspector on the left-only layout, the Edit sheet
-  // or drawer below wide. It opens on Properties whenever a table becomes the selection.
+  // A table's cells are typed on the slide (a press on a cell of the selected table). Rows and columns are added
+  // and removed in Properties, so a selected table puts the inspector on Properties: the docked pane, the Edit
+  // sheet or drawer below wide (opened from its button, not over the slide being typed on), and on the left-only
+  // layout, which has no inspector, a floating one.
   const selectedTableId = selectedElement?.type === 'table' ? selectedElement.id : null;
   const leftOnlyTableId = variant === 'left-only' ? selectedTableId : null;
-  useEffect(() => { if (leftOnlyTableId) setInspectorTab('props'); }, [leftOnlyTableId]);
-  // Below wide the sheet opens when a table *becomes* the selection, not when the layout changes around a
-  // table that is already selected: a drawer the user closed stays closed through a rotation.
-  const panelessRef = useRef(paneless);
-  panelessRef.current = paneless;
-  useEffect(() => {
-    if (!selectedTableId || !panelessRef.current) return;
-    setInspectorTab('props');
-    setSheet('edit');
-  }, [selectedTableId]);
+  useEffect(() => { if (selectedTableId) setInspectorTab('props'); }, [selectedTableId]);
   // Paste and duplicate also create a fresh selection, so they exit draw mode
   // too — otherwise the new elements sit under a hidden frame + disabled hit
   // boxes.
@@ -261,6 +260,7 @@ export default function SlideEditor(props) {
   const cmdCtx = {
     scope: 'editor',
     sel: selCount,
+    selType: selCount === 1 ? selectedElement?.type : undefined,
     els: cur?.elements?.length || 0,
     act: {
       // App-scope actions, for the palette (their keys are bound by App).
@@ -284,7 +284,8 @@ export default function SlideEditor(props) {
       deleteSlide: wired(cb.onDeleteSlide, () => cb.onDeleteSlide(curId)),
       selectTool: () => setTool('select'),
       penTool: phone ? undefined : () => setTool('pen'),
-      insertTextBox: () => insertElement('text'),
+      insertTextBox,
+      editText: wired(callbacks.onUpdateElement, () => canvasEditRef.current?.()),
       insertImage: () => imageInputRef.current?.click(),
       copilot: hasAIDrawer && !phone ? () => setShowAI(true) : undefined,
       palette: () => setShowPalette(true),
@@ -303,7 +304,9 @@ export default function SlideEditor(props) {
     if (!target) return undefined;
     const onKey = (e) => {
       if (e.defaultPrevented) return;
-      const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, cmdCtxRef.current))
+      // Enter on a button or tab is the control's own; it does not open the selected element for typing.
+      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]'));
+      const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, { ...cmdCtxRef.current, onControl }))
         || (keyboardScope === 'focus' && dispatchKey(e, {
           ...cmdCtxRef.current, scope: 'app', textEditing: isTextEditingTarget(e.target),
         }));
@@ -392,6 +395,7 @@ export default function SlideEditor(props) {
         tool={tool}
         setTool={setTool}
         insertElement={insertElement}
+        insertTextBox={insertTextBox}
         insertTable={cur && callbacks.onAddTable ? insertTable : null}
         imageInputRef={imageInputRef}
         onImageFile={onImageFile}
@@ -442,6 +446,9 @@ export default function SlideEditor(props) {
                 selectedIds={props.selectedElementIds}
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
+                onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
+                onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
+                editRef={canvasEditRef}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
                 drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}
@@ -493,10 +500,10 @@ export default function SlideEditor(props) {
       </div>
       <Sheet open={openSheet === 'insert'} onOpenChange={closeSheet} title="Insert">
         <InsertSheet
-          onText={callbacks.onAddElement && (() => { insertElement('text'); setSheet(null); })}
+          onText={callbacks.onAddElement && (() => { insertTextBox(); setSheet(null); })}
           onShape={callbacks.onAddElement && ((shape) => { insertElement(shape); setSheet(null); })}
           onImage={callbacks.onAddElement && (() => { setSheet(null); imageInputRef.current?.click(); })}
-          onTable={cur && callbacks.onAddTable ? insertTable : undefined}
+          onTable={cur && callbacks.onAddTable ? (rows, cols) => { insertTable(rows, cols); setSheet(null); } : undefined}
           onNewSlide={callbacks.onNewSlide && (() => { callbacks.onNewSlide(); setSheet(null); })}
         />
       </Sheet>

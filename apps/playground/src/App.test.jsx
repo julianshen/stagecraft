@@ -422,3 +422,180 @@ describe('Start with AI', () => {
     expect(store.get('stagecraft.view')).toBe('editor');
   });
 });
+
+describe('App — the slide show takes the whole screen where the browser allows it', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+  function allowFullscreen() {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => { element = document.documentElement; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    document.exitFullscreen = vi.fn(() => { element = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    return { leave: () => { element = null; document.dispatchEvent(new Event('fullscreenchange')); } };
+  }
+
+  it('goes full screen on Present and back to the window on End', async () => {
+    allowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('ends the slide show when the browser leaves full screen (its own Escape)', async () => {
+    const screenState = allowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    act(() => screenState.leave());
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('presents in the window where full screen is not allowed', async () => {
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+  });
+});
+
+describe('App — a full-screen request that is granted late', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+  function slowFullscreen() {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    const pending = [];
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => new Promise((resolve) => pending.push(resolve)));
+    document.exitFullscreen = vi.fn(() => { element = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); });
+    const grant = async (i = 0) => { element = document.documentElement; document.dispatchEvent(new Event('fullscreenchange')); pending[i](); await Promise.resolve(); await Promise.resolve(); };
+    return { grant, isFull: () => element !== null };
+  }
+  async function present() {
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+  }
+
+  it('leaves full screen when it arrives after the show has ended', async () => {
+    const screenState = slowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    await act(() => screenState.grant());
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(screenState.isFull()).toBe(false);
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps full screen that arrives for an earlier start when a new show is on', async () => {
+    const screenState = slowFullscreen();
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    await present();
+    await act(() => screenState.grant(0));
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('leaves alone a full screen it did not ask for', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    Object.defineProperty(document, 'fullscreenElement', { get: () => document.body, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => Promise.resolve());
+    document.exitFullscreen = vi.fn(() => Promise.resolve());
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    await present();
+    expect(document.documentElement.requestFullscreen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+  });
+});
+
+describe('App — Present pressed again during the show', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.fullscreenEnabled;
+    delete document.fullscreenElement;
+    delete document.documentElement.requestFullscreen;
+    delete document.exitFullscreen;
+  });
+
+  it('keeps the show the owner of its full screen, so End still leaves it', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    let element = null;
+    Object.defineProperty(document, 'fullscreenElement', { get: () => element, configurable: true });
+    document.documentElement.requestFullscreen = vi.fn(() => { element = document.documentElement; return Promise.resolve(); });
+    document.exitFullscreen = vi.fn(() => { element = null; return Promise.resolve(); });
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await act(async () => {});
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+    expect(element).toBeNull();
+  });
+});
+
+describe('App — End where the browser cannot leave full screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete document.webkitFullscreenElement;
+  });
+
+  it('ends the show even when leaving full screen fails', async () => {
+    // The browser reports a full-screen element once the show is on, but offers no way to leave it.
+    let element = null;
+    Object.defineProperty(document, 'webkitFullscreenElement', { get: () => element, configurable: true });
+    store.set('stagecraft.view', 'editor');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    element = document.documentElement;
+    expect(screen.getByText(/NOW PRESENTING/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    expect(screen.queryByText(/NOW PRESENTING/i)).not.toBeInTheDocument();
+  });
+});

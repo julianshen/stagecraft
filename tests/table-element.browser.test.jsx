@@ -75,3 +75,31 @@ describe('a table element in a browser', () => {
     expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(['solid', '1px', '-1px']);
   });
 });
+
+describe('a table element scaled down, as on a phone', () => {
+  // A slide is drawn at 1920 px and scaled to its room: on a phone a 1 px rule comes out at about half a device
+  // pixel, and Safari leaves some such rules out, so the table looked like it had fewer rows and columns. Every
+  // rule is at least one device pixel on screen, whatever the scale.
+  it('draws every rule at least one device pixel wide', async () => {
+    const { ScaledSlide } = await import('../packages/react/src/components/ui/Primitives.jsx');
+    const el = { ...createElement('table', { id: 't', rowCount: 3, columnCount: 3 }), x: 320, y: 444, w: 1280, h: 192 };
+    render(
+      <div style={{ width: 344, height: 194 }}>
+        <ScaledSlide><div style={{ position: 'relative', width: 1920, height: 1080 }}><ElementsLayer elements={[el]} /></div></ScaledSlide>
+      </div>,
+    );
+    await new Promise(requestAnimationFrame);
+    const scale = 344 / 1920;
+    const devicePx = 1 / (scale * window.devicePixelRatio);
+    const cells = [...screen.getAllByRole('columnheader'), ...screen.getAllByRole('cell')];
+    const rights = cells.filter((_, i) => i % 3 !== 2).map((cell) => parseFloat(getComputedStyle(cell).borderRightWidth));
+    const bottoms = cells.slice(0, 6).map((cell) => parseFloat(getComputedStyle(cell).borderBottomWidth));
+    for (const width of [...rights, ...bottoms]) expect(width).toBeGreaterThanOrEqual(devicePx - 0.01);
+    expect(parseFloat(getComputedStyle(screen.getByRole('table')).outlineWidth)).toBeGreaterThanOrEqual(devicePx - 0.01);
+  });
+
+  it('keeps the 1 px rule where 1 px is already a device pixel or more', () => {
+    show(table());
+    expect(parseFloat(getComputedStyle(screen.getAllByRole('columnheader')[0]).borderRightWidth)).toBe(1);
+  });
+});

@@ -7,6 +7,7 @@ import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
 import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
 import { observeResize } from '../../ui/observeResize.js';
+import { useDevicePixelRatio } from '../../lib/useDevicePixelRatio.js';
 
 // ---------------- Avatar ----------------
 export function Avatar({ name, color, size = 22, initials }) {
@@ -158,6 +159,9 @@ export function Seg({ value, onChange, options, disabled = false, className, sty
 export function ScaledSlide({ children, fit = 'contain', align = 'start', className = '', style }) {
   const ref = useRef(null);
   const innerRef = useRef(null);
+  // A window moved to a screen of another density keeps its CSS size, so nothing resizes: the floor below
+  // follows the ratio itself.
+  const dpr = useDevicePixelRatio();
   useEffect(() => {
     function tick() {
       const el = ref.current;
@@ -174,11 +178,15 @@ export function ScaledSlide({ children, fit = 'contain', align = 'start', classN
         innerRef.current.style.left = `${offset(width, 1920)}px`;
         innerRef.current.style.top = `${offset(height, 1080)}px`;
         innerRef.current.style.transform = `scale(${s})`;
+        // What one slide pixel comes to on the screen, for content that must not get thinner than a device
+        // pixel (a table's rules: Safari leaves out rules under one).
+        // Rounded up: a browser lays a border out in whole pixels of its own box, rounding down.
+        innerRef.current.style.setProperty('--sc-device-px', `${Math.ceil(1 / (s * dpr))}px`);
       }
     }
     tick();
     return observeResize(ref.current, tick);
-  }, [fit, align]);
+  }, [fit, align, dpr]);
   return (
     <div ref={ref} className={className} style={{ ...style, position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
       <div ref={innerRef} data-scaled-slide="" style={{ position: 'absolute', top: 0, left: 0, width: 1920, height: 1080, transformOrigin: 'top left' }}>

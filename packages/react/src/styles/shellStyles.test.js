@@ -394,3 +394,58 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
   });
 });
+
+describe('the editor on a touch screen', () => {
+  // A tap on a button's label must press the button, not start selecting the label (iOS selects text under a
+  // press that lingers): the editor's chrome is not selectable on a touch screen. The text being edited on the
+  // slide is, or the caret could not be placed.
+  const touch = [];
+  postcss.parse(readCss('packages/react/src/styles/main.css')).walkAtRules('media', (media) => {
+    if (/pointer:\s*coarse/.test(media.params)) media.walkRules((rule) => touch.push(rule));
+  });
+  const declared = (selector, prop) => touch.find((rule) => rule.selectors.includes(selector))?.nodes.find((d) => d.prop === prop)?.value;
+
+  it('makes the chrome unselectable and keeps the callout menu off it', () => {
+    expect(declared('.stagecraft-editor', 'user-select')).toBe('none');
+    expect(declared('.stagecraft-editor', '-webkit-user-select')).toBe('none');
+    expect(declared('.stagecraft-editor', '-webkit-touch-callout')).toBe('none');
+  });
+
+  it('keeps the text being edited selectable', () => {
+    expect(declared('.stagecraft-editor [contenteditable="true"]', 'user-select')).toBe('text');
+    expect(declared('.stagecraft-editor [contenteditable="true"]', '-webkit-user-select')).toBe('text');
+  });
+
+  // The text typed on the slide is the user's: it can be selected, and a long press offers Paste.
+  it.each(['.table-cell-field', '.text-box-field'])('keeps text selectable in %s, with its Paste menu', (field) => {
+    const selector = `.stagecraft-editor ${field}`;
+    expect(declared(selector, 'user-select')).toBe('text');
+    expect(declared(selector, '-webkit-user-select')).toBe('text');
+    expect(declared(selector, '-webkit-touch-callout')).toBe('default');
+  });
+});
+
+describe('hover styles on a touch screen', () => {
+  // A touch screen has no hover, but after a tap Safari keeps :hover on the element under the lifted finger, and a
+  // following tap there could be taken as hover and not click (End right after Present, which sit at the same spot
+  // on a phone). Every hover style applies only where the device can hover, as Tailwind's own hover variant does.
+  const projectCss = (dir) => readdirSync(resolve(root, dir), { recursive: true })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => `${dir}/${file}`);
+  const sheets = [...projectCss('packages/react/src'), ...projectCss('packages/react/tailwind'), ...projectCss('apps/playground/src')];
+  it('finds the stylesheets it guards', () => {
+    expect(sheets).toEqual(expect.arrayContaining(['packages/react/src/styles/slides.css', 'packages/react/tailwind/theme-inline.css', 'apps/playground/src/host.css']));
+  });
+  it.each(sheets)('keeps every :hover rule in %s under @media (hover: hover)', (sheet) => {
+    const loose = [];
+    postcss.parse(readCss(sheet)).walkRules((rule) => {
+      if (!/:hover\b/.test(rule.selector)) return;
+      let guarded = false;
+      for (let node = rule.parent; node; node = node.parent) {
+        if (node.type === 'atrule' && node.name === 'media' && /\(hover:\s*hover\)/.test(node.params)) guarded = true;
+      }
+      if (!guarded) loose.push(rule.selector.replace(/\s+/g, ' ').slice(0, 120));
+    });
+    expect(loose).toEqual([]);
+  });
+});

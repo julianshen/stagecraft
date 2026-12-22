@@ -12,7 +12,7 @@ import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFi
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
-import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
+import { LIGHT_INK, slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
 import { postProcess, planFor, slideObjectNames } from './pptxPost.js';
 
@@ -28,18 +28,18 @@ const THEME_ACCENT = {
 // body/muted/panel/rule are the tokens every builder reads, so a slide exports in
 // the scheme it renders in. A Map so a deck-supplied class can't hit a prototype key.
 const LIGHT = { bg: 'FFFFFF', ink: '0A0A0B', body: '333333', muted: '888888', panel: 'F7F5F0', rule: 'E8E5DF' };
-const INK = { bg: '15171C', ink: 'F8F8F6', body: 'CCCCCC', muted: 'AAAAAA', panel: '1F2228', rule: '33363D' };
+const INK = { bg: '15171C', ink: LIGHT_INK.ink, body: 'CCCCCC', muted: 'AAAAAA', panel: '1F2228', rule: '33363D' };
 const SCHEMES = new Map([
   ['', LIGHT],
   ['ink', INK],
-  ['dark', { ...INK, bg: '0C0E12', ink: 'F0F2F5' }],
+  ['dark', { ...INK, bg: '0C0E12', ink: LIGHT_INK.dark }],
   ['cream', { ...LIGHT, bg: 'F5F1EA', ink: '1A1A1A' }],
 ]);
 function schemeFor(slide, accent) {
   // A blank slide is light content on its own hex bgColor (white fallback, like the canvas).
   if (slide.layout === 'blank') return { ...LIGHT, bg: isHexColor(slide.bgColor) ? pptxHex(slide.bgColor) : LIGHT.bg };
   const cls = slideBgClass(slide);
-  if (cls === 'accent') return { ...INK, bg: accent, ink: 'FFFFFF', body: 'F0F0F0', muted: 'E6E6E6' };
+  if (cls === 'accent') return { ...INK, bg: accent, ink: LIGHT_INK.accent, body: 'F0F0F0', muted: 'E6E6E6' };
   return SCHEMES.get(cls) || LIGHT; // an unknown class renders the white default
 }
 

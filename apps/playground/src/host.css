@@ -30,6 +30,9 @@ body { overflow: hidden; }
 .app.stagecraft-editor {
   width: 100%;
   height: 100%;
+  /* Opened from an iPhone's Home Screen the page runs under the status bar (black-translucent): the shell
+     starts below it. Zero in a browser tab and on a desktop. */
+  padding-top: env(safe-area-inset-top);
 }
 
 /* Avoid scale: ScaledSlide measures its root during the entrance. */

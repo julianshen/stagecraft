@@ -12,7 +12,7 @@ import { shapeDef, hasVisibleStroke, clipPoints } from '@stagecraft/core/lib/sha
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import TableElement from './TableElement.jsx';
-import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, lineSpacingOf, fontStack, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS } from '@stagecraft/core/lib/elements.js';
+import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle } from '@stagecraft/core/lib/elements.js';
 
 // The deck fields the slide render tree reads (chrome + cover/divider fallbacks,
 // plus `headingScale`, which sizes every title via headingPx). This is the memo
@@ -436,16 +436,11 @@ function ElementView({ el }) {
         ...base, display: 'flex',
         alignItems: FLEX_FOR_VALIGN[valignOf(el)],
         justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
-        fontSize: el.fontSize ?? 48,
-        fontWeight: el.bold ? 700 : 500,
-        fontStyle: el.italic ? 'italic' : 'normal',
-        textDecoration: el.underline ? 'underline' : 'none',
-        textAlign: align,
-        fontFamily: fontStack(el.fontFamily),
+        ...textTypeStyle(el),
         // Preserve newlines/spaces typed into the Properties Content textarea
         // (HTML collapses them by default).
         whiteSpace: 'pre-wrap',
-        color: el.color || INK_CSS, lineHeight: lineSpacingOf(el), overflow: 'hidden',
+        overflow: 'hidden',
       }}>
         {el.content}
       </div>

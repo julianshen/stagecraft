@@ -439,9 +439,11 @@
     padding-right: 0;
     cursor: pointer;
   }
-  & button:hover {
-    color: var(--ink);
-    background-color: var(--bg);
+  @media (hover: hover) {
+    & button:hover {
+      color: var(--ink);
+      background-color: var(--bg);
+    }
   }
   & input[type="color"] {
     width: var(--ctrl-h-sm);
@@ -597,10 +599,12 @@
   background-color: var(--bg);
   color: var(--ink-2);
   font-size: 10.5px;
-  &:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background-color: var(--accent-wash);
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background-color: var(--accent-wash);
+    }
   }
   &.on {
     border-color: var(--accent);
@@ -750,8 +754,10 @@
   text-align: left;
   color: var(--ink);
   cursor: pointer;
-  &:hover {
-    background-color: var(--bg-3);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--bg-3);
+    }
   }
 }
 
@@ -766,8 +772,10 @@
   font-size: 11px;
   color: var(--ink-2);
   cursor: pointer;
-  &:hover {
-    background-color: var(--bg-3);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--bg-3);
+    }
   }
 }
 
@@ -912,8 +920,10 @@
   cursor: pointer;
   width: 100%;
   text-align: left;
-  &:hover {
-    background-color: var(--bg-3);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--bg-3);
+    }
   }
   &:focus-visible {
     outline-style: solid;
@@ -993,8 +1003,10 @@
   transition-property: border-color;
   transition-duration: 0.12s;
   transition-timing-function: ease;
-  &:hover {
-    border-color: var(--accent);
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--accent);
+    }
   }
 }
 
@@ -1051,9 +1063,11 @@
 @utility iconbtn {
   &.is-soon {
     cursor: default;
-    &:hover {
-      background-color: transparent;
-      color: inherit;
+    @media (hover: hover) {
+      &:hover {
+        background-color: transparent;
+        color: inherit;
+      }
     }
   }
 }
