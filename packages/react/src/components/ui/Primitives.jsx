@@ -155,7 +155,7 @@ export function Seg({ value, onChange, options, disabled = false, className, sty
 }
 
 // ---------------- scalable slide wrapper ----------------
-export function ScaledSlide({ children, fit = 'contain', className = '', style }) {
+export function ScaledSlide({ children, fit = 'contain', align = 'start', className = '', style }) {
   const ref = useRef(null);
   const innerRef = useRef(null);
   useEffect(() => {
@@ -168,15 +168,20 @@ export function ScaledSlide({ children, fit = 'contain', className = '', style }
       const sy = height / 1080;
       const s = fit === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
       if (innerRef.current) {
+        // `center` puts the scaled slide in the middle of the room it does not fill (letterboxed), as a
+        // slide show does; `start` keeps it at the top left.
+        const offset = (room, size) => (align === 'center' ? (room - size * s) / 2 : 0);
+        innerRef.current.style.left = `${offset(width, 1920)}px`;
+        innerRef.current.style.top = `${offset(height, 1080)}px`;
         innerRef.current.style.transform = `scale(${s})`;
       }
     }
     tick();
     return observeResize(ref.current, tick);
-  }, [fit]);
+  }, [fit, align]);
   return (
     <div ref={ref} className={className} style={{ ...style, position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-      <div ref={innerRef} style={{ position: 'absolute', top: 0, left: 0, width: 1920, height: 1080, transformOrigin: 'top left' }}>
+      <div ref={innerRef} data-scaled-slide="" style={{ position: 'absolute', top: 0, left: 0, width: 1920, height: 1080, transformOrigin: 'top left' }}>
         {children}
       </div>
     </div>

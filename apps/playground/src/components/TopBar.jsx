@@ -5,6 +5,7 @@ import { useFocusShortcut } from '@stagecraft/react/hooks/useFocusShortcut.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
 import { Input } from '@stagecraft/react/ui/input.jsx';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 
 function savedAgo(ts, now = Date.now()) {
   if (!ts) return '';
@@ -19,10 +20,10 @@ function savedAgo(ts, now = Date.now()) {
 // The save badge for one sync status (from useDeckSync). 'unsupported' renders
 // nothing — a static build has no /api middleware, so there is no save state to
 // report (honestly absent, not an error).
-function SaveBadge({ syncStatus, agoLabel }) {
-  if (syncStatus === 'saving') return <SaveState state="sync-saving" tone="muted" label="Saving…" />;
-  if (syncStatus === 'error') return <SaveState state="sync-error" tone="warning" label="Offline · unsaved changes" />;
-  if (syncStatus === 'saved') return <SaveState state="sync-saved" tone="success" label={agoLabel ? `Saved · ${agoLabel}` : 'Saved'} />;
+function SaveBadge({ syncStatus, agoLabel, dotOnly }) {
+  if (syncStatus === 'saving') return <SaveState state="sync-saving" tone="muted" label="Saving…" dotOnly={dotOnly} />;
+  if (syncStatus === 'error') return <SaveState state="sync-error" tone="warning" label="Offline · unsaved changes" dotOnly={dotOnly} />;
+  if (syncStatus === 'saved') return <SaveState state="sync-saved" tone="success" label={agoLabel ? `Saved · ${agoLabel}` : 'Saved'} dotOnly={dotOnly} />;
   return null;
 }
 
@@ -33,13 +34,13 @@ const SAVE_TONE = {
   warning: 'bg-warning',
   muted: 'bg-muted-foreground',
 };
-function SaveState({ state, tone, label }) {
+function SaveState({ state, tone, label, dotOnly }) {
   return (
-    <span className={cn('saved inline-flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground',
+    <span className={cn('saved inline-flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground',
       state,
       tone === 'warning' && 'text-warning')}>
       <span className={cn('size-1.5 rounded-full', SAVE_TONE[tone])} aria-hidden="true" />
-      {label}
+      {dotOnly ? <span className="sr-only">{label}</span> : label}
     </span>
   );
 }
@@ -55,17 +56,23 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
     return () => clearInterval(id);
   }, [syncStatus, savedAt, view]);
   const agoLabel = savedAgo(savedAt);
+  // On a phone the bar's controls are finger-sized; on a narrow one the view tabs and Settings show their icon
+  // only (their names stay for assistive tech) and the deck name gives way first.
+  const layout = useLayoutSize();
+  const phone = layout.size === 'compact' || layout.short;
+  const iconOnly = layout.size === 'compact';
   return (
-    <div className="topbar flex h-[var(--topbar-h)] shrink-0 items-center gap-2.5 border-b border-border bg-muted px-2.5">
-      <div className="logo flex h-full items-center gap-2 border-r border-border pr-2.5 font-semibold tracking-[-0.01em]">
+    <div className={cn('topbar flex h-[var(--topbar-h)] shrink-0 items-center gap-2.5 border-b border-border bg-muted px-2.5',
+      phone && 'gap-1 pl-[max(10px,env(safe-area-inset-left))] pr-[max(4px,env(safe-area-inset-right))]')}>
+      <div className="logo flex h-full shrink-0 items-center gap-2 border-r border-border pr-2.5 font-semibold tracking-[-0.01em]">
         <div className="logo-mark relative grid size-5 place-items-center rounded-md bg-foreground font-mono text-[11px] font-semibold text-background">
           S
           <span className="absolute right-[3px] top-[3px] size-[5px] rounded-full bg-primary" aria-hidden="true" />
         </div>
-        <span>Stagecraft</span>
+        <span className={cn(iconOnly && 'hidden')}>Stagecraft</span>
       </div>
 
-      <nav className="topbar-nav flex h-full items-center gap-0.5" aria-label="Views">
+      <nav className="topbar-nav flex h-full shrink-0 items-center gap-0.5" aria-label="Views">
         {[['home', 'folder', 'Files'], ['editor', 'frame', 'Editor'], ['sorter', 'grid', 'Sorter']].map(([id, icon, label]) => (
           <button
             key={id}
@@ -74,18 +81,19 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               // at the top and bottom.
               'control-reset tab -mb-px flex h-[calc(var(--topbar-h)-1px)] items-center gap-1.5 border-b border-transparent px-3 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground focus-ring-inset',
               view === id && 'active border-primary font-medium text-foreground',
+              iconOnly && 'min-w-11 justify-center px-2',
             )}
             aria-current={view === id ? 'page' : undefined}
             onClick={() => setView(id)}
           >
-            <Icon name={icon} size={13} />{label}
+            <Icon name={icon} size={iconOnly ? 16 : 13} /><span className={cn(iconOnly && 'sr-only')}>{label}</span>
           </button>
         ))}
       </nav>
 
-      <div className="topbar-title flex flex-1 items-center justify-center gap-2 text-[12.5px] text-secondary-foreground">
+      <div className="topbar-title flex min-w-0 flex-1 items-center justify-center gap-2 text-[12.5px] text-secondary-foreground">
         {view === 'home' ? (
-          <div className={cn(inputGroupClass, 'relative w-80')}>
+          <div className={cn(inputGroupClass, 'relative w-full min-w-0 max-w-80')}>
             <span className="ico pl-2" aria-hidden="true"><Icon name="search" size={12} /></span>
             <Input
               ref={searchRef}
@@ -95,19 +103,19 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
               onChange={(e) => onSearchChange?.(e.target.value)}
               className="h-full flex-1 border-0 bg-transparent pl-1 pr-1 focus-visible:outline-none"
             />
-            <Kbd className="mr-1.5">{searchKeys}</Kbd>
+            <Kbd className={cn('mr-1.5', phone && 'hidden')}>{searchKeys}</Kbd>
           </div>
         ) : view === 'settings' ? (
           <span className="text-[12.5px] font-medium text-secondary-foreground">Settings</span>
         ) : (
           <>
-            <span className="doc-name rounded-sm px-2 py-[3px] font-medium text-foreground transition-colors hover:bg-accent">{deckTitle}</span>
-            <SaveBadge syncStatus={syncStatus} agoLabel={agoLabel} />
+            <span className="doc-name min-w-0 truncate rounded-sm px-2 py-[3px] font-medium text-foreground transition-colors hover:bg-accent">{deckTitle}</span>
+            <SaveBadge syncStatus={syncStatus} agoLabel={agoLabel} dotOnly={iconOnly} />
           </>
         )}
       </div>
 
-      <div className="topbar-right flex items-center gap-1.5">
+      <div className="topbar-right flex shrink-0 items-center gap-1.5">
         <Button
           variant="ghost"
           size="sm"
@@ -116,9 +124,9 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
           aria-label="Settings"
           aria-pressed={view === 'settings'}
           onClick={() => setView(view === 'settings' ? 'editor' : 'settings')}
-          className={cn(view === 'settings' && 'active bg-accent text-primary hover:bg-accent hover:text-primary')}
+          className={cn(view === 'settings' && 'active bg-accent text-primary hover:bg-accent hover:text-primary', phone && 'min-h-11 min-w-11')}
         >
-          Settings
+          <span className={cn(iconOnly && 'sr-only')}>Settings</span>
         </Button>
       </div>
     </div>

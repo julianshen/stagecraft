@@ -5,8 +5,13 @@ import { page } from 'vitest/browser';
 
 export const DESKTOP_PAGE = { width: 1440, height: 900 };
 
-export function useDesktopPage() {
+// The page at a given size for the tests of one block, then back to what the harness had.
+export function usePageSize(width, height) {
   const harness = { width: window.innerWidth, height: window.innerHeight };
-  beforeAll(async () => { await page.viewport(DESKTOP_PAGE.width, DESKTOP_PAGE.height); });
+  beforeAll(async () => { await page.viewport(width, height); });
   afterAll(async () => { await page.viewport(harness.width, harness.height); });
+}
+
+export function useDesktopPage() {
+  usePageSize(DESKTOP_PAGE.width, DESKTOP_PAGE.height);
 }

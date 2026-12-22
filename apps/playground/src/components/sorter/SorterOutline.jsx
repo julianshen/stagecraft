@@ -1,10 +1,13 @@
-import { CARD_BUTTON, SECTION_LABEL, SORTER_ROOT } from './classes.js';
+import { CARD_BUTTON, NARROW_SORTER_PADDING, SECTION_LABEL, SORTER_ROOT } from './classes.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
+import { cn } from '@stagecraft/react/ui/utils.js';
 import { sectionSlides, slideLabel, slideTitle, useCardFocus } from './cardNav.js';
 
 export default function SorterOutline({ deck, flat, active, onOpenSlide }) {
   const { rootRef, cardProps } = useCardFocus(sectionSlides(deck, flat).map(slides => slides.map(s => s.id)), active, 1);
+  const narrow = useLayoutSize().size === 'compact';
   return (
-    <div ref={rootRef} className={SORTER_ROOT}>
+    <div ref={rootRef} className={cn(SORTER_ROOT, narrow && NARROW_SORTER_PADDING)}>
       <div style={{ maxWidth: 1100 }}>
         {deck.sections.map((sec, si) => (
           <div key={sec.id} style={{ marginBottom: 30 }}>

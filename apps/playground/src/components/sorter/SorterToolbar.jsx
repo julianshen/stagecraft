@@ -2,13 +2,20 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { Button } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { Separator } from '@stagecraft/react/ui/separator.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 
 // The sorter's toolbar, on the same layout vocabulary as the editor's: groups of controls separated by
 // a hairline, the mode switch as a segmented control on tokens. This was the last consumer of the shared
 // `.toolbar` / `.group` / `.spacer` block in main.css, so that block leaves with this change.
 export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onRearrange, rearranging, rearrangeError }) {
+  // Below the wide size the row is longer than the screen: it scrolls sideways, as the editor's does, and a
+  // phone's controls are finger-sized.
+  const layout = useLayoutSize();
+  const phone = layout.size === 'compact' || layout.short;
   return (
-    <div className="toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2">
+    <div className={cn('toolbar flex h-[var(--toolbar-h)] shrink-0 items-center gap-1.5 border-b border-border bg-background px-2',
+      layout.size !== 'wide' && 'overflow-x-auto [&>*]:shrink-0',
+      phone && 'h-12 [&_button]:min-h-11')}>
       <div className="group flex items-center gap-0.5">
         <Button variant="ghost" icon="chevron-left" onClick={onBack}>Editor</Button>
       </div>

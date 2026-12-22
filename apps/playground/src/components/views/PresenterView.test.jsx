@@ -3,6 +3,7 @@ import { render, fireEvent, act } from '@testing-library/react';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
 import { GENERAL_STORAGE_KEY } from '@stagecraft/react/lib/generalSettings.js';
 import PresenterView from './PresenterView.jsx';
+import { LayoutSizeProvider, layoutSizeFor } from '@stagecraft/react/ui/layoutSize.jsx';
 
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => { globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; });
@@ -154,5 +155,35 @@ describe('PresenterView', () => {
     expect(stageStyle()).toContain('present-fade 480ms ease both'); // slide a (cover) has a fade transition
     fireEvent.keyDown(window, { key: 'ArrowRight' });                // advance → slide b has no transition
     expect(stageStyle()).not.toContain('animation');                 // instant cut, no animation
+  });
+});
+
+describe('PresenterView below the wide size', () => {
+  const at = (width, height) => (
+    <LayoutSizeProvider layout={layoutSizeFor(width, height)}>
+      <PresenterView deck={deck} onExit={vi.fn()} />
+    </LayoutSizeProvider>
+  );
+  const blackout = (container) => container.querySelector('.presenter-blackout');
+
+  it('drops a blackout and the laser turned on while wide, so the slide is seen and touch can go on', () => {
+    const view = render(at(1280, 800));
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.click(view.getByRole('button', { name: /Laser/ }));
+    expect(blackout(view.container)).not.toBeNull();
+    view.rerender(at(768, 1024));
+    expect(blackout(view.container)).toBeNull();
+    expect(view.container.querySelector('.laser-layer')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: /^Next/ }));
+    expect(blackout(view.container)).toBeNull();
+    view.rerender(at(1280, 800));
+    expect(blackout(view.container)).toBeNull();
+    expect(view.container.querySelector('.laser-layer')).toBeNull();
+  });
+
+  it('does not black the screen out from the keyboard, where no control could bring it back', () => {
+    const { container } = render(at(390, 844));
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(blackout(container)).toBeNull();
   });
 });

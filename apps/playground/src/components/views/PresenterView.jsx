@@ -8,11 +8,16 @@ import { readGeneralSettings } from '@stagecraft/react/lib/generalSettings.js';
 import LaserLayer from '../presenter/LaserLayer.jsx';
 import PresenterSidePanel from '../presenter/PresenterSidePanel.jsx';
 import PresenterControls from '../presenter/PresenterControls.jsx';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 
 const EMPTY_DECK = { sections: [], slides: [] };
 
 export default function PresenterView({ deck, onExit }) {
   // Normalize once so a null or partially-populated deck can't crash the view.
+  // Below the wide size there is no room for the speaker's side panel next to the slide: the slide takes the
+  // screen, with Prev, Next and End under it. Notes, the next slide and the clock come back with the presenter
+  // work for touch (MOBILE M5).
+  const simple = useLayoutSize().size !== 'wide';
   const safeDeck = deck || EMPTY_DECK;
 
   const flat = useMemo(() => {
@@ -36,6 +41,13 @@ export default function PresenterView({ deck, onExit }) {
   const [{ presentTarget }] = useState(readGeneralSettings);
   const [laser, setLaser] = useState(false);
   const [blackout, setBlackout] = useState(false);
+  // Blackout and the laser have their controls only in the full presenter. Left on when the screen turns
+  // narrow, a blackout would hide the slide with nothing to touch that brings it back.
+  useEffect(() => {
+    if (!simple) return;
+    setBlackout(false);
+    setLaser(false);
+  }, [simple]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -54,13 +66,13 @@ export default function PresenterView({ deck, onExit }) {
           exit: onExit,
           next: () => setIdx(i => Math.min(flat.length - 1, i + 1)),
           prev: () => setIdx(i => Math.max(0, i - 1)),
-          blackout: () => setBlackout(b => !b),
+          blackout: simple ? undefined : () => setBlackout(b => !b),
         },
       });
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flat.length, onExit]);
+  }, [flat.length, onExit, simple]);
 
   const cur = flat[idx];
   const next = flat[idx + 1];
@@ -77,27 +89,30 @@ export default function PresenterView({ deck, onExit }) {
   const anim = transitionAnim(cur.transition);
 
   return (
-    <div className="presenter">
+    <div className={simple ? 'presenter presenter-simple' : 'presenter'}>
       <div className="presenter-main">
-        <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>
+        {!simple && <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>}
         <div className="presenter-current">
-          <ScaledSlide key={anim ? idx : 'none'} style={anim ? { animation: anim } : undefined}>
+          <ScaledSlide key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={anim ? { animation: anim } : undefined}>
             <Slide slide={cur} deck={deck} sectionName={cur.sectionName} num={idx + 1} total={flat.length}/>
           </ScaledSlide>
-          {laser && !blackout && <LaserLayer/>}
-          {blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}
+          {!simple && laser && !blackout && <LaserLayer/>}
+          {!simple && blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}
         </div>
       </div>
 
-      <PresenterSidePanel
-        nextSlide={next}
-        notes={note}
-        deck={deck}
-        idx={idx}
-        flatLength={flat.length}
-      />
+      {!simple && (
+        <PresenterSidePanel
+          nextSlide={next}
+          notes={note}
+          deck={deck}
+          idx={idx}
+          flatLength={flat.length}
+        />
+      )}
 
       <PresenterControls
+        simple={simple}
         idx={idx}
         total={flat.length}
         elapsed={elapsed}

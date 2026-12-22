@@ -4,7 +4,8 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { useReorderDrag } from '@stagecraft/react/hooks/useReorderDrag.js';
 import { useSectionRename } from '@stagecraft/react/hooks/useSectionRename.js';
 import { cn } from '@stagecraft/react/ui/utils.js';
-import { CARD_BUTTON, GRID_COLUMNS, SECTION_LABEL, SORTER_GRID, SORTER_ROOT } from './classes.js';
+import { CARD_BUTTON, GRID_COLUMNS, NARROW_GRID_COLUMNS, NARROW_SORTER_GRID, NARROW_SORTER_PADDING, SECTION_LABEL, SORTER_GRID, SORTER_ROOT } from './classes.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { sectionSlides, slideLabel, useCardFocus } from './cardNav.js';
 
 export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide, editable, onReorder, onRenameSection, onDeleteSection }) {
@@ -16,10 +17,11 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
   const { editingId, draft, setDraft, startRename, commitRename } = useSectionRename(onRenameSection);
 
   const sections = sectionSlides(deck, flat);
-  const { rootRef, cardProps } = useCardFocus(sections.map(slides => slides.map(s => s.id)), active, GRID_COLUMNS);
+  const narrow = useLayoutSize().size === 'compact';
+  const { rootRef, cardProps } = useCardFocus(sections.map(slides => slides.map(s => s.id)), active, narrow ? NARROW_GRID_COLUMNS : GRID_COLUMNS);
 
   return (
-    <div ref={rootRef} className={SORTER_ROOT}>
+    <div ref={rootRef} className={cn(SORTER_ROOT, narrow && NARROW_SORTER_PADDING)}>
       {deck.sections.map((sec, si) => {
         const slides = sections[si];
         return (
@@ -63,7 +65,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                 Drop slides here
               </div>
             )}
-            <div className={SORTER_GRID}>
+            <div className={narrow ? NARROW_SORTER_GRID : SORTER_GRID}>
               {slides.map(s => {
                 const idx = flat.findIndex(f => f.id === s.id);
                 return (

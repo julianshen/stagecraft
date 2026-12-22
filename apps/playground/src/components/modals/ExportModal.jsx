@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, FieldRow, Select, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@stagecraft/react/ui/dialog.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { exportToPPTX } from '@stagecraft/pptx/lib/pptxExport.js';
 import { exportToPDF } from '../../lib/pdfExport.js';
@@ -11,6 +12,8 @@ import { readExportSettings } from '../../lib/exportSettings.js';
 const RANGE_FIELD = 'control-reset h-[var(--sc-control-h)] w-[72px] rounded-md border border-input bg-background px-2 text-[12px] text-foreground transition-colors placeholder:text-muted-foreground focus-ring';
 
 export default function ExportModal({ onClose, deck }) {
+  // A narrow screen gives the options one column: two side by side cut the second's label off.
+  const narrow = useLayoutSize().size === 'compact';
   // Preselected from Settings → Export defaults (read once per open).
   const [defaults] = useState(readExportSettings);
   const [fmt, setFmt] = useState(defaults.format);
@@ -139,7 +142,7 @@ export default function ExportModal({ onClose, deck }) {
           </div>
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
             <div className="text-muted-foreground" style={{ fontFamily: 'var(--f-mono)', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }}>Options</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : '1fr 1fr', gap: 12 }}>
               <FieldRow label="RANGE">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <input type="number" min={1} max={total || 1} value={from} placeholder="1" aria-label="Range from" onChange={(e) => setFrom(e.target.value)} className={RANGE_FIELD}/>
