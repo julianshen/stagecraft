@@ -298,6 +298,18 @@ export function fontStack(family, sans = 'var(--f-sans), sans-serif') {
   return [`"${name}"`, ...(sub ? [`"${sub}"`] : []), generic].join(', ');
 }
 
+// A text element's type, as the slide renderer shows it and the field typing in it repeats (fontSize in slide px).
+export const textTypeStyle = (el) => ({
+  fontSize: el.fontSize ?? 48,
+  fontWeight: el.bold ? 700 : 500,
+  fontStyle: el.italic ? 'italic' : 'normal',
+  textDecoration: el.underline ? 'underline' : 'none',
+  textAlign: el.align || 'left',
+  fontFamily: fontStack(el.fontFamily),
+  color: el.color || INK_CSS,
+  lineHeight: lineSpacingOf(el),
+});
+
 // Move an element by (dx, dy), snapped to the grid and clamped to the slide.
 export function moveElement(el, dx, dy, { grid = GRID, bounds = { w: SLIDE_W, h: SLIDE_H } } = {}) {
   return {

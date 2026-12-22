@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
-import { fontStack, lineSpacingOf, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
+import { textTypeStyle, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { contentBoxOf, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
-import { setTableCell } from '@stagecraft/core/lib/tableElement.js';
+import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
 const HANDLE_CURSOR = {
   nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
@@ -18,6 +18,10 @@ const HANDLE_POS = {
   w: [0, 0.5], e: [1, 0.5],
   sw: [0, 1], s: [0.5, 1], se: [1, 1],
 };
+// The selection's colour: frames, handles, the marquee and the field typing on the slide.
+const SELECTION = 'oklch(0.62 0.2 265)';
+// The lift of a field typing on the slide off what it covers.
+const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
 // Min slide-px between kept freehand points — a pen stroke decimates to this gap
 // so a slow drag doesn't store one vertex per raw pointermove.
 const PEN_MIN_GAP = 4;
@@ -48,10 +52,10 @@ function TransformHandles({ w, h, onResize, onRotate }) {
       {onRotate && (
         <>
           {/* stem from the top-center handle up to the rotate knob */}
-          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: 'oklch(0.62 0.2 265)' }} />
+          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: SELECTION }} />
           <div
             className="rotate-handle"
-            style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: '1.5px solid oklch(0.62 0.2 265)', background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+            style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: `1.5px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
             onPointerDown={onRotate}
           />
         </>
@@ -128,9 +132,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     return observeResize(area, measure);
   }, [fit]);
 
-  // Typing in a text box on the slide: { id, text } while its field is open (see beginTextEdit).
-  const [textEdit, setTextEdit] = useState(null);
-  const textFieldRef = useRef(null);
+  // Typing on the slide (see beginTyping): the open field's draft, or null.
+  const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
+  const fieldRef = useRef(null);
   // Live drag preview: a map id→element while dragging (commits once on pointer-up).
   const [drag, setDrag] = useState(null);
   // During a group ROTATE drag: {x1,y1,x2,y2,rot} — the pre-drag bbox + swept
@@ -166,10 +170,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     return { x: (cx - rect.left) / s, y: (cy - rect.top) / s };
   };
 
+  // The element the open field types in, while it is on this slide and still of its kind.
+  const edited = fieldEdit && fieldEdit.slideId === slide.id
+    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
+    : null;
   const selectedSet = new Set(selectedIds);
   const elements = drag ? baseElements.map((e) => drag.get(e.id) || e) : baseElements;
   // While a text box is typed in, its own text gives way to the field over it, so it is not shown twice.
-  const hidden = textEdit && textEdit.slideId === slide.id ? textEdit.id : null;
+  const hidden = edited?.type === 'text' ? edited.id : null;
   const liveSlide = drag || hidden
     ? { ...slide, elements: hidden ? elements.map((e) => (e.id === hidden ? { ...e, content: '' } : e)) : elements }
     : slide;
@@ -196,10 +204,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
   // keyboard. A draft belongs to its slide and element and remembers the text it started from: it is written
   // back only if it was typed in, only to that element on that slide, and (for a cell) only while the table has
-  // the shape it had, so a slide or a table that changed underneath is never written over.
-  const [cellEdit, setCellEdit] = useState(null); // { slideId, id, row, column, rows, columns, initial, text }
+  // the shape it had, so a slide or a table that changed underneath is never written over. The typing itself
+  // lives in the field, so a keystroke redraws the field alone, not the slide.
   const layoutSize = useLayoutSize();
-  const cellFieldRef = useRef(null);
   const slideIdRef = useRef(slide.id);
   slideIdRef.current = slide.id;
   // An input method composing (Chinese, Japanese, …): a commit waits for the composition to end, with its text.
@@ -210,7 +217,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const discarding = useRef(false);
   const cellOf = (el, clientX, clientY) => {
     const frame = frameRef.current?.getBoundingClientRect();
-    if (!frame || !isTableData(el)) return null;
+    if (!frame) return null;
     const s = scaleRef.current || 1;
     const { rowH, colW } = tableMetrics(el);
     const clampTo = (n, max) => Math.min(max - 1, Math.max(0, Math.floor(n)));
@@ -219,84 +226,73 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       column: clampTo(((clientX - frame.left) / s - el.x) / colW, el.columns.length),
     };
   };
-  const cellText = (el, row, column) => (row === 0 ? el.columns[column] : el.rows[row - 1][column]);
-  const cellDraft = (el, row, column) => {
-    const text = cellText(el, row, column);
-    return { slideId: slide.id, id: el.id, row, column, rows: tableRowCount(el), columns: el.columns.length, initial: text, text };
+  const cellDraft = (el, row, column) => ({
+    kind: 'cell', slideId: slide.id, id: el.id, row, column, rows: tableRowCount(el), columns: el.columns.length, initial: getTableCell(el, row, column),
+  });
+  // What a draft edits: the same key is the same field.
+  const keyOf = (edit) => (edit ? `${edit.kind}:${edit.slideId}:${edit.id}:${edit.row ?? ''}:${edit.column ?? ''}` : '');
+  const fieldKey = keyOf(fieldEdit);
+  // A field that opens or moves on (another cell) starts from its draft's text.
+  useLayoutEffect(() => {
+    if (fieldEdit && fieldRef.current) fieldRef.current.value = fieldEdit.initial;
+  }, [fieldEdit]);
+  const openField = (draft) => {
+    flushSync(() => setFieldEdit(draft));
+    fieldRef.current?.focus({ preventScroll: true });
+    fieldRef.current?.select();
   };
-  const focusField = (ref) => {
-    const field = ref.current;
-    field?.focus({ preventScroll: true });
-    field?.select();
-  };
-  const openCell = (el, row, column) => {
-    flushSync(() => setCellEdit(cellDraft(el, row, column)));
-    focusField(cellFieldRef);
-  };
-  function beginCellEdit(el, clientX, clientY) {
-    const cell = cellOf(el, clientX, clientY);
-    if (cell) openCell(el, cell.row, cell.column);
-  }
-  function beginTextEdit(el) {
-    const text = typeof el.content === 'string' ? el.content : '';
-    flushSync(() => setTextEdit({ slideId: slide.id, id: el.id, initial: text, text }));
-    focusField(textFieldRef);
+  // Typing starts in a table (in the cell under `point`, or its first cell) or a text box. False for an element
+  // that cannot be typed in on the slide.
+  function beginTyping(el, point) {
+    if (el?.type === 'table') {
+      if (!isTableData(el)) return true;
+      const cell = point ? cellOf(el, point.clientX, point.clientY) : { row: 0, column: 0 };
+      if (cell) openField(cellDraft(el, cell.row, cell.column));
+      return true;
+    }
+    if (el?.type !== 'text') return false;
+    openField({ kind: 'text', slideId: slide.id, id: el.id, initial: typeof el.content === 'string' ? el.content : '' });
+    return true;
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
-  const editSelected = () => {
-    const el = selected.length === 1 ? selected[0] : null;
-    if (el?.type === 'table' && isTableData(el)) openCell(el, 0, 0);
-    else if (el?.type === 'text') beginTextEdit(el);
-  };
+  const editSelected = () => { if (selected.length === 1) beginTyping(selected[0]); };
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;
     return () => { editRef.current = null; };
   });
-  // The element a draft may still write to: the same one, on the slide it was opened on.
-  const ownerOf = (edit) => (edit && edit.slideId === slideIdRef.current
-    ? baseElementsRef.current.find((x) => x.id === edit.id) : null);
-  const commitText = (edit, text = edit?.text) => {
-    const el = ownerOf(edit);
-    if (!el || el.type !== 'text' || text === edit.initial) return;
-    onChangeElement?.({ ...el, content: text }, { isolated: true });
-  };
-  const commitCell = (edit, text = edit?.text) => {
-    const el = ownerOf(edit);
-    if (!el || !isTableData(el) || text === edit.initial) return;
-    if (tableRowCount(el) !== edit.rows || el.columns.length !== edit.columns) return; // rows or columns moved: its cell is not where it was
+  // Writes a draft's text to the element it was opened on, if that element is still on the slide it was opened
+  // on and the text was typed in.
+  const commit = (edit, text) => {
+    const el = edit && edit.slideId === slideIdRef.current ? baseElementsRef.current.find((x) => x.id === edit.id) : null;
+    if (!el || typeof text !== 'string' || text === edit.initial) return;
+    if (edit.kind === 'text') {
+      if (el.type === 'text') onChangeElement?.({ ...el, content: text }, { isolated: true });
+      return;
+    }
+    if (!isTableData(el) || tableRowCount(el) !== edit.rows || el.columns.length !== edit.columns) return; // rows or columns moved: its cell is not where it was
     const next = setTableCell(el, edit.row, edit.column, text);
     if (next !== el) onChangeElement?.(next, { isolated: true });
   };
   // `keep` writes the draft back; while an input method is composing, closing waits for its final text.
-  const closeText = (keep) => {
+  const close = (keep) => {
     if (discarding.current) return;
-    if (keep && composing.current) { closeWhenComposed.current = textEdit; return; }
-    if (keep) commitText(textEdit);
-    setTextEdit(null);
+    if (keep && composing.current) { closeWhenComposed.current = fieldEdit; return; }
+    if (keep) commit(fieldEdit, fieldRef.current?.value);
+    setFieldEdit(null);
   };
-  const closeCell = (keep) => {
-    if (discarding.current) return;
-    if (keep && composing.current) { closeWhenComposed.current = cellEdit; return; }
-    if (keep) commitCell(cellEdit);
-    setCellEdit(null);
-  };
-  const compositionProps = (kind) => ({
+  const compositionProps = {
     onCompositionStart: () => { composing.current = true; },
     onCompositionEnd: (e) => {
       composing.current = false;
       const pending = closeWhenComposed.current;
       closeWhenComposed.current = null;
-      // Only the field that was composing when its close was asked for is written, with its final text (the
-      // draft itself has moved on with every keystroke, so it is matched by what it edits, not by identity).
-      const current = kind === 'cell' ? cellEdit : textEdit;
-      const sameField = pending && current && pending.slideId === current.slideId && pending.id === current.id
-        && pending.row === current.row && pending.column === current.column;
-      if (!sameField) return;
-      const text = e.currentTarget.value;
-      if (kind === 'cell') { commitCell(current, text); setCellEdit(null); } else { commitText(current, text); setTextEdit(null); }
+      // Only the field that was composing when its close was asked for is written, with its final text.
+      if (!pending || keyOf(pending) !== fieldKey) return;
+      commit(fieldEdit, e.currentTarget.value);
+      setFieldEdit(null);
     },
-  });
+  };
   // A press inside the field is the field's own (the caret, a selection): it neither starts a canvas gesture
   // nor reaches the slide text underneath.
   const keepPressInField = { onPointerDown: (e) => e.stopPropagation(), onDoubleClick: (e) => e.stopPropagation() };
@@ -306,32 +302,29 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     discarding.current = true;
     try { onKeyboardDone?.(); } finally { discarding.current = false; }
   };
+  const stopTyping = () => { setFieldEdit(null); doneFromKeyboard(); };
   // Enter goes down a row, Tab across (wrapping to the next row), Shift+Tab back; past the end, typing stops.
   const stepCell = (by) => {
-    const el = ownerOf(cellEdit);
-    commitCell(cellEdit);
-    if (!el || !isTableData(el)) { setCellEdit(null); doneFromKeyboard(); return; }
+    const el = edited;
+    commit(fieldEdit, fieldRef.current?.value);
+    if (!el) { stopTyping(); return; }
     const columns = el.columns.length;
-    const at = by === 'down' ? cellEdit.row * columns + cellEdit.column + columns
-      : cellEdit.row * columns + cellEdit.column + (by === 'next' ? 1 : -1);
-    if (at < 0 || at >= tableRowCount(el) * columns) { setCellEdit(null); doneFromKeyboard(); return; }
+    const at = fieldEdit.row * columns + fieldEdit.column + (by === 'down' ? columns : by === 'next' ? 1 : -1);
+    if (at < 0 || at >= tableRowCount(el) * columns) { stopTyping(); return; }
     // The next cell reads its own text from the table as it was before this commit; that cell is not the one
     // just written, so its text is current.
-    setCellEdit(cellDraft(el, Math.floor(at / columns), at % columns));
-    requestAnimationFrame(() => cellFieldRef.current?.select());
+    setFieldEdit(cellDraft(el, Math.floor(at / columns), at % columns));
+    requestAnimationFrame(() => fieldRef.current?.select());
   };
-  function onCellKeyDown(e) {
+  function onFieldKeyDown(e) {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
-    else if (e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCell(false); doneFromKeyboard(); }
-  }
-  function onTextKeyDown(e) {
-    if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    closeText(false);
-    doneFromKeyboard();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close(false);
+      doneFromKeyboard();
+    } else if (fieldEdit.kind === 'cell' && e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
+    else if (fieldEdit.kind === 'cell' && e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
   }
   // A press anywhere outside the open field closes it (keeping the typing). Safari on an iPhone leaves the focus
   // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
@@ -339,12 +332,11 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // an input method composes).
   const closeOutside = useRef(null);
   closeOutside.current = (target) => {
-    const field = cellFieldRef.current || textFieldRef.current;
+    const field = fieldRef.current;
     if (!field || field.contains(target) || frameRef.current?.contains(target)) return;
-    if (cellEdit) closeCell(true);
-    if (textEdit) closeText(true);
+    close(true);
   };
-  const fieldOpen = Boolean(cellEdit || textEdit);
+  const fieldOpen = Boolean(fieldEdit);
   useEffect(() => {
     if (!fieldOpen) return undefined;
     const onPress = (e) => closeOutside.current?.(e.target);
@@ -353,16 +345,12 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }, [fieldOpen]);
   // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned
   // without its end (its element removed meanwhile) must not hold back the next field's closing.
-  const fieldKey = cellEdit ? `cell:${cellEdit.slideId}:${cellEdit.id}:${cellEdit.row}:${cellEdit.column}` : textEdit ? `text:${textEdit.slideId}:${textEdit.id}` : '';
   useEffect(() => {
     composing.current = false;
     closeWhenComposed.current = null;
   }, [fieldKey]);
   // Another slide, or the element gone: the field goes, keeping nothing it cannot place.
-  const editedText = textEdit && textEdit.slideId === slide.id && baseElements.find((x) => x.id === textEdit.id && x.type === 'text');
-  useEffect(() => { if (textEdit && !editedText) setTextEdit(null); }, [textEdit, editedText]);
-  const editedTable = cellEdit && cellEdit.slideId === slide.id && baseElements.find((x) => x.id === cellEdit.id && x.type === 'table' && isTableData(x));
-  useEffect(() => { if (cellEdit && !editedTable) setCellEdit(null); }, [cellEdit, editedTable]);
+  useEffect(() => { if (fieldEdit && !edited) setFieldEdit(null); }, [fieldEdit, edited]);
 
   function startDrag(e, targets, apply, onClick, snapOthers) {
     if (dragCleanup.current) return;
@@ -456,10 +444,9 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     const grabIds = new Set(expandToGroups(baseElements, [el.id]));
     const grabbed = baseElements.filter((x) => grabIds.has(x.id));
     const targets = inSelection ? selected : additive ? [...new Set([...selected, ...grabbed])] : grabbed;
-    const typesIn = !additive && inSelection && selected.length === 1 && onChangeElement ? el.type : null;
+    const typesIn = !additive && inSelection && selected.length === 1 && onChangeElement && (el.type === 'table' || el.type === 'text');
     const onClick = additive && inSelection ? () => onSelectElement?.(el.id, true)
-      : typesIn === 'table' ? (ev) => beginCellEdit(el, ev.clientX, ev.clientY)
-        : typesIn === 'text' ? () => beginTextEdit(el) : undefined;
+      : typesIn ? (ev) => beginTyping(el, ev) : undefined;
     // Snap a lone dragged element against the others (and the slide edges/centre).
     // The Settings toggle reads "8px grid with smart guides", so snapToGrid=false
     // disables the alignment guides along with the grid.
@@ -610,24 +597,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   function onDoublePress(e) {
     // While an input method composes, a double press is held like a press: it opens nothing else, so the final
     // text cannot land in another cell, box or slide text.
-    if (composing.current && (cellEdit || textEdit)) {
+    if (composing.current && fieldEdit) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
     const id = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
     const el = id && baseElementsRef.current.find((x) => x.id === id);
-    if (el?.type === 'table' && onChangeElement) {
-      beginCellEdit(el, e.clientX, e.clientY);
-      return;
-    }
-    if (el?.type === 'text' && onChangeElement) {
-      beginTextEdit(el);
-      return;
-    }
-    focusTextUnder(e);
-  }
-  function focusTextUnder(e) {
+    if (onChangeElement && beginTyping(el, e)) return;
     focusTextAt(e.currentTarget, e.clientX, e.clientY);
   }
   function focusTextAt(overlay, clientX, clientY) {
@@ -838,16 +815,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           box), not the browser zooming the page. */}
       <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'manipulation' }}
         onPointerDownCapture={(e) => {
-          const inField = e.target === cellFieldRef.current || e.target === textFieldRef.current;
-          if (inField) return;
+          if (!fieldEdit || e.target === fieldRef.current) return;
           // While an input method composes, a press elsewhere only asks the field to close when the composition
           // ends: it opens nothing and selects nothing, so the final text cannot land in another cell.
-          if (composing.current && (cellEdit || textEdit)) {
+          if (composing.current) {
             e.preventDefault();
             e.stopPropagation();
           }
-          if (cellEdit) closeCell(true);
-          if (textEdit) closeText(true);
+          close(true);
         }}
         onPointerDown={startMarquee} onDoubleClick={onDoublePress}>
         {elements.map((el) => {
@@ -873,7 +848,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
                 // In draw mode, let the pointer fall through to the overlay so a
                 // sweep starting over an element still draws a new one.
                 pointerEvents: drawTool ? 'none' : undefined,
-                outline: selectedSet.has(el.id) ? '1.5px solid oklch(0.62 0.2 265)' : '1px solid transparent',
+                outline: selectedSet.has(el.id) ? `1.5px solid ${SELECTION}` : '1px solid transparent',
               }}
               onPointerDown={(e) => startMove(e, el)}
             />
@@ -936,101 +911,63 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
             <polyline
               points={penStroke.map((p) => `${p.x * scale},${p.y * scale}`).join(' ')}
-              fill="none" stroke="oklch(0.62 0.2 265)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round"
+              fill="none" stroke={SELECTION} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round"
             />
           </svg>
         )}
 
-        {editedText && (() => {
-          // With a mouse the field takes the box's place with its own type, scaled: the text is typed where it
-          // shows. On a phone layout or a touch screen that type is too small to read or type in, so the field is
-          // a 16 px card over the box (below 16 px a phone zooms the page).
+        {edited && (() => {
+          // With a mouse the field sits exactly on the box or the cell, at its own type, scaled: the text is typed
+          // where it shows. On a phone layout or a touch screen that type is too small to read or type in, so the
+          // field is a 16 px card over it (below 16 px a phone zooms the page), big enough to type in and kept
+          // inside the slide.
           const coarse = layoutSize.size === 'compact' || layoutSize.short
             || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
           const frameW = frameRef.current?.clientWidth ?? 0;
           const frameH = frameRef.current?.clientHeight ?? 0;
-          const width = coarse ? Math.min(frameW, Math.max(editedText.w * scale, 160)) : editedText.w * scale;
-          const height = coarse ? Math.min(frameH, Math.max(editedText.h * scale, 64)) : editedText.h * scale;
-          // A finger-sized card is kept inside the slide on both axes; with a mouse the field is the box itself.
-          const left = coarse ? Math.max(0, Math.min(editedText.x * scale, frameW - width)) : editedText.x * scale;
-          const top = coarse ? Math.max(0, Math.min(editedText.y * scale, frameH - height)) : editedText.y * scale;
-          const type = coarse
-            ? { fontSize: 16, color: TABLE_STYLE.ink, background: 'white', padding: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.18)' }
-            : {
-              fontSize: (editedText.fontSize ?? 48) * scale,
-              fontWeight: editedText.bold ? 700 : 500,
-              fontStyle: editedText.italic ? 'italic' : 'normal',
-              textAlign: editedText.align || 'left',
-              color: editedText.color || 'var(--ink)',
-              lineHeight: lineSpacingOf(editedText),
-              background: 'transparent',
-              padding: 0,
-            };
-          return (
-            <textarea
-              ref={textFieldRef}
-              className="text-box-field"
-              aria-label="Text box"
-              value={textEdit.text}
-              onChange={(e) => setTextEdit({ ...textEdit, text: e.target.value })}
-              onKeyDown={onTextKeyDown}
-              onBlur={() => closeText(true)}
-              {...compositionProps('text')}
-              {...keepPressInField}
-              style={{
-                position: 'absolute',
-                left, top, width, height,
-                ...(coarse ? null : rotStyle(editedText.rot)),
-                fontFamily: fontStack(editedText.fontFamily),
-                border: 'none',
-                outline: '2px solid oklch(0.62 0.2 265)',
-                borderRadius: 2,
-                resize: 'none',
-                overflow: 'hidden',
-                zIndex: 3,
-                ...type,
-              }}
-            />
-          );
-        })()}
-
-        {editedTable && (() => {
-          const { rowH, colW, fontSize, padX } = tableMetrics(editedTable);
-          // On a phone layout or a touch screen the field is at least big enough to type in and 16 px, below which a
-          // phone zooms the page; with a mouse on a desktop it sits exactly on the cell, at the cell's own size.
-          const coarse = layoutSize.size === 'compact' || layoutSize.short
-            || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
-          const frameW = frameRef.current?.clientWidth ?? 0;
-          const frameH = frameRef.current?.clientHeight ?? 0;
-          const width = Math.min(frameW, Math.max(colW * scale, coarse ? 140 : 0));
-          const height = Math.min(frameH, Math.max(rowH * scale, coarse ? 40 : 0));
-          const left = Math.max(0, Math.min((editedTable.x + cellEdit.column * colW) * scale, frameW - width));
-          const top = Math.max(0, Math.min((editedTable.y + cellEdit.row * rowH) * scale, frameH - height));
+          const insideFrame = (left, top, width, height) => {
+            const w = Math.min(frameW, width);
+            const h = Math.min(frameH, height);
+            return { left: Math.max(0, Math.min(left, frameW - w)), top: Math.max(0, Math.min(top, frameH - h)), width: w, height: h };
+          };
+          const field = {
+            ref: fieldRef,
+            onKeyDown: onFieldKeyDown,
+            onBlur: () => close(true),
+            ...compositionProps,
+            ...keepPressInField,
+          };
+          const chrome = { position: 'absolute', border: 'none', outline: `2px solid ${SELECTION}`, borderRadius: 2, zIndex: 3 };
+          if (fieldEdit.kind === 'text') {
+            const t = textTypeStyle(edited);
+            const style = coarse
+              ? {
+                ...insideFrame(edited.x * scale, edited.y * scale, Math.max(edited.w * scale, 160), Math.max(edited.h * scale, 64)),
+                fontFamily: t.fontFamily, fontSize: 16, color: TABLE_STYLE.ink, background: 'white', padding: 8, boxShadow: FIELD_SHADOW,
+              }
+              : {
+                left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
+                ...rotStyle(edited.rot), ...t, fontSize: t.fontSize * scale, background: 'transparent', padding: 0,
+              };
+            return <textarea {...field} className="text-box-field" aria-label="Text box" style={{ ...chrome, resize: 'none', overflow: 'hidden', ...style }} />;
+          }
+          const { rowH, colW, fontSize, padX } = tableMetrics(edited);
+          const { row, column } = fieldEdit;
           return (
             <input
-              ref={cellFieldRef}
+              {...field}
               className="table-cell-field"
-              aria-label={`Cell, row ${cellEdit.row + 1}, column ${cellEdit.column + 1}`}
-              value={cellEdit.text}
-              onChange={(e) => setCellEdit({ ...cellEdit, text: e.target.value })}
-              onKeyDown={onCellKeyDown}
-              onBlur={() => closeCell(true)}
-              {...compositionProps('cell')}
-              {...keepPressInField}
+              aria-label={`Cell, row ${row + 1}, column ${column + 1}`}
               style={{
-                position: 'absolute',
-                left, top, width, height,
+                ...chrome,
+                ...insideFrame((edited.x + column * colW) * scale, (edited.y + row * rowH) * scale, Math.max(colW * scale, coarse ? 140 : 0), Math.max(rowH * scale, coarse ? 40 : 0)),
                 padding: `0 ${Math.max(4, padX * scale)}px`,
                 fontSize: Math.max(fontSize * scale, coarse ? 16 : 0),
-                fontWeight: cellEdit.row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
+                fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
                 fontFamily: 'inherit',
                 color: TABLE_STYLE.ink,
-                background: cellEdit.row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
-                border: 'none',
-                outline: '2px solid oklch(0.62 0.2 265)',
-                borderRadius: 2,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
-                zIndex: 3,
+                background: row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
+                boxShadow: FIELD_SHADOW,
               }}
             />
           );
@@ -1042,7 +979,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
             style={{
               position: 'absolute',
               left: marqueeBox.x * scale, top: marqueeBox.y * scale, width: marqueeBox.w * scale, height: marqueeBox.h * scale,
-              border: '1px solid oklch(0.62 0.2 265)',
+              border: `1px solid ${SELECTION}`,
               background: 'oklch(0.62 0.2 265 / 0.12)',
               pointerEvents: 'none',
             }}

@@ -4,7 +4,7 @@ import {
   createTableData, isTableData, tableDisplay, tableLines, tableMetrics, tableMinSize, tableRowCount,
 } from './tableData.js';
 import {
-  addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell,
+  addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, getTableCell, mergeElementPatch, setTableCell,
 } from './tableElement.js';
 import { SLIDE_H, SLIDE_W, clampElement, createElement, moveElement, resizeElement, resizeGroup, rotateElement, rotateGroup } from './elements.js';
 import { isValidElement } from './deckUtils.js';
@@ -119,6 +119,12 @@ describe('editing a table', () => {
     expect(setTableCell(before, 0, 1, 'Name').columns).toEqual(['A', 'Name']);
     expect(setTableCell(before, 2, 0, 'x').rows).toEqual([['1', '2'], ['x', '4']]);
     expect(before.rows[1][0]).toBe('3');
+  });
+
+  it('reads a cell the way setTableCell writes it: row 0 is the header', () => {
+    expect(getTableCell(t(), 0, 1)).toBe('B');
+    expect(getTableCell(t(), 2, 0)).toBe('3');
+    expect(getTableCell(t(), 3, 0)).toBeUndefined();
   });
 
   it('returns the same element for a cell that is unchanged or out of range', () => {

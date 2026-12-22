@@ -78,10 +78,15 @@ export default function App() {
     }
     setPresenting(true);
   };
+  // The show lets go of the full screen; true if it had asked for it.
+  const endShow = () => {
+    const { asked } = show.current;
+    show.current = { on: false, asked: false };
+    return asked;
+  };
   const stopPresenting = () => {
     // The show ends first: leaving full screen is the browser's to grant.
-    const asked = show.current.asked;
-    show.current = { on: false, asked: false };
+    const asked = endShow();
     setPresenting(false);
     if (asked) exitFullscreen();
   };
@@ -89,7 +94,7 @@ export default function App() {
     if (!presenting) return undefined;
     return onFullscreenChange(() => {
       if (!fullscreenElement() && show.current.asked) {
-        show.current = { on: false, asked: false };
+        endShow();
         setPresenting(false);
       }
     });
@@ -271,7 +276,7 @@ export default function App() {
   // ---- keyboard shortcuts ----
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') { setModal(null); if (presenting) stopPresenting(); }
+      if (e.key === 'Escape') { setModal(null); stopPresenting(); }
       // App-scope commands (lib/commands.js): present, undo, redo. While editing
       // text, undo/redo defer to the browser's native text undo (their `when`),
       // but still fire on non-text controls like dropdowns/checkboxes, which
@@ -285,7 +290,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, modal, presenting]);
+  }, [undo, redo, modal]);
 
   // The app shell is an editor root too, so its dialogs and tooltips must carry *its* theme, density and
   // accent (they are set inline here, not only on the document element).

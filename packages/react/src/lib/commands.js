@@ -43,7 +43,7 @@ export const COMMANDS = [
   { id: 'edit.paste', label: 'Paste', icon: 'frame', group: 'Edit', scope: 'editor', act: 'paste', keys: ['Mod+V'] },
   { id: 'edit.duplicate', label: 'Duplicate', icon: 'copy', group: 'Edit', scope: 'editor', act: 'duplicate', need: 'any', keys: ['Mod+D'] },
   { id: 'edit.delete', label: 'Delete', icon: 'trash', group: 'Edit', scope: 'editor', act: 'deleteSelection', need: 'any', keys: ['Backspace', 'Delete'] },
-  { id: 'edit.text', label: 'Edit text', icon: 'text', group: 'Edit', scope: 'editor', act: 'editText', need: 'one', when: (ctx) => !ctx.onControl && ctx.selType !== undefined && ['table', 'text'].includes(ctx.selType), keys: ['Enter', 'F2'] },
+  { id: 'edit.text', label: 'Edit text', icon: 'text', group: 'Edit', scope: 'editor', act: 'editText', need: 'one', when: (ctx) => !ctx.onControl && ['table', 'text'].includes(ctx.selType), keys: ['Enter', 'F2'] },
   { id: 'edit.selectAll', label: 'Select all', icon: 'cursor', group: 'Edit', scope: 'editor', act: 'selectAll', need: 'elements', keys: ['Mod+A'] },
   { id: 'view.palette', label: 'Command palette', icon: 'search', group: 'Edit', scope: 'editor', act: 'palette', palette: false, keys: ['Mod+K'] },
   // ---- Arrange ----

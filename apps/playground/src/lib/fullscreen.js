@@ -2,6 +2,16 @@
 // iPhone does not (only a <video> can go full screen there); there the app gets the whole screen when it is
 // opened from the Home Screen (see `isStandalone` and the page's manifest).
 
+// Calls a full-screen request or exit, which may throw, return nothing (the prefixed WebKit ones) or return a
+// promise that may reject; resolves true once it went through, false otherwise.
+function settle(call, target) {
+  try {
+    return Promise.resolve(call.call(target)).then(() => true, () => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
 export function canFullscreen(doc = document) {
   return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled);
 }
@@ -16,14 +26,7 @@ export function enterFullscreen(el = document.documentElement) {
   const request = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!request || !canFullscreen(el.ownerDocument)) return Promise.resolve(false);
   // Called at once, not in a later task: the browser allows full screen only during the user's own gesture.
-  // The prefixed WebKit request returns nothing and the standard one a promise; either may refuse.
-  let requested;
-  try {
-    requested = request.call(el);
-  } catch {
-    return Promise.resolve(false);
-  }
-  return Promise.resolve(requested).then(() => true, () => false);
+  return settle(request, el);
 }
 
 // Never throws: Safari on an iPhone can name a full-screen element while offering no way to leave it, and a
@@ -32,13 +35,7 @@ export function exitFullscreen(doc = document) {
   if (!fullscreenElement(doc)) return Promise.resolve();
   const exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.webkitCancelFullScreen;
   if (typeof exit !== 'function') return Promise.resolve();
-  let left;
-  try {
-    left = exit.call(doc);
-  } catch {
-    return Promise.resolve();
-  }
-  return Promise.resolve(left).then(() => undefined, () => undefined);
+  return settle(exit, doc).then(() => undefined);
 }
 
 export function onFullscreenChange(handler, doc = document) {

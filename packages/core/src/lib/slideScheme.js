@@ -11,9 +11,13 @@ export function slideBgClass(slide) {
   }
 }
 
-// The text colour a new text box takes on this slide: the light ink of a dark background (the same values the
-// canvas and the export use for that background), or undefined, which keeps the default dark ink.
-const LIGHT_INK = Object.freeze({ ink: '#F8F8F6', dark: '#F0F2F5', accent: '#FFFFFF' });
+// The light ink of each dark background (hex, no '#'): the export's text colour on that background, and the
+// colour a new text box takes there.
+export const LIGHT_INK = Object.freeze({ ink: 'F8F8F6', dark: 'F0F2F5', accent: 'FFFFFF' });
+
+// The text colour a new text box takes on this slide: the light ink of a dark background, or undefined, which
+// keeps the default dark ink.
 export function textInkOn(slide) {
-  return LIGHT_INK[slideBgClass(slide)];
+  const ink = LIGHT_INK[slideBgClass(slide)];
+  return ink && `#${ink}`;
 }
