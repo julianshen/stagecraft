@@ -81,7 +81,7 @@ function greeting(now) {
   return 'Good evening.';
 }
 
-export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemplates, onStartWithAI, onImportPptx, onRenameDeck, onDeleteDeck, searchQuery = '' }) {
+export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemplates, onStartWithAI, onImportPptx, onRenameDeck, onDeleteDeck, searchQuery = '', tabOnly = false }) {
   const [sortDir, setSortDir] = useState(null); // null = incoming order · 'desc' | 'asc' by edited time
   const [view, setView] = useState('grid');
   // Below the wide size the Library column goes (it has one working entry, and its room is the cards'); a
@@ -185,7 +185,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
 
       <main className={cn('home-main overflow-y-auto', narrow ? 'p-[20px_16px_40px] pb-[max(40px,env(safe-area-inset-bottom))]' : 'p-[28px_36px_60px]')}>
         <h1 className="m-0 mb-0.5 font-sans text-[22px] font-semibold tracking-[-0.02em]">{greeting(new Date())}</h1>
-        <p className="home-sub mt-0 mb-6 text-[13px] text-muted-foreground">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.</p>
+        <p className="home-sub mt-0 mb-6 text-[13px] text-muted-foreground">You have <b>{decks.length} {decks.length === 1 ? 'deck' : 'decks'}</b> in your library.{tabOnly && ' Decks are kept in this tab only and are gone when it reloads.'}</p>
 
         <input
           ref={fileRef} type="file" hidden onChange={onPickFile}

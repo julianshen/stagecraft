@@ -16,6 +16,14 @@ describe('HomeView', () => {
     expect(screen.getAllByText('GTM Plan').length).toBeGreaterThan(0);
   });
 
+  // A static build keeps its library in the tab (lib/tabServer.js): Home says so, and only there.
+  it('says the decks are kept in this tab when the library lives in the tab', () => {
+    const { rerender } = render(<HomeView decks={decks} onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} />);
+    expect(screen.queryByText(/kept in this tab/)).toBeNull();
+    rerender(<HomeView decks={decks} tabOnly onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} />);
+    expect(screen.getByText(/kept in this tab/)).toHaveTextContent('You have 2 decks in your library. Decks are kept in this tab only and are gone when it reloads.');
+  });
+
   it('opens a deck by id when its card is clicked', () => {
     const onOpenDeck = vi.fn();
     render(<HomeView decks={decks} onOpenDeck={onOpenDeck} onNewDeck={noop} onOpenTemplates={noop} />);

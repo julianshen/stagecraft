@@ -34,7 +34,7 @@ const VIEW_ORDER = ['home', 'editor', 'sorter', 'settings'];
 function viewIdx(v) { const i = VIEW_ORDER.indexOf(v); return i >= 0 ? i + 1 : 0; }
 function viewName(v) { return VIEW_LABELS[v] || 'Other'; }
 
-export default function App() {
+export default function App({ tabOnly = false }) {
   // ---- tweaks state (persisted) ----
   const [tw, setTw] = useState(() => {
     try {
@@ -150,13 +150,15 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [view]);
 
-  // Refresh the library whenever Home is shown (badges/edited times stay current).
+  // Refresh the library whenever Home is shown (badges/edited times stay current), and once the editor's opening
+  // save has landed: a library that starts empty (a static build's, lib/tabServer.js) has the deck only then.
+  const seeded = savedAt != null;
   useEffect(() => {
     if (view !== 'home') return;
     let cancelled = false;
     listDecks().then((d) => { if (!cancelled && Array.isArray(d)) { setDecks(d); const a = d.find((x) => x.active); if (a) setActiveDeckId(a.id); } }).catch(() => {});
     return () => { cancelled = true; };
-  }, [view]);
+  }, [view, seeded]);
 
   // Open a saved deck: activate it server-side, adopt its content, go to the
   // editor. Stay on Home if the request fails.
@@ -341,6 +343,7 @@ export default function App() {
       {view === 'home' && (
         <HomeView
           decks={decks}
+          tabOnly={tabOnly}
           onOpenDeck={handleOpenDeck}
           onNewDeck={handleNewDeck}
           onRenameDeck={handleRenameDeck}

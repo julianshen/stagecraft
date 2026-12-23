@@ -36,6 +36,8 @@ function open(size, callbacks = {}, extra = {}) {
 }
 const bar = () => screen.getByRole('navigation', { name: 'Editor' });
 const sheet = (name) => screen.findByRole('dialog', { name });
+// On a phone, Edit is a panel docked beside the slide, not a sheet over it.
+const editPanel = () => screen.findByRole('region', { name: 'Edit' });
 
 describe('the wide editor', () => {
   it('has no bottom bar and keeps its panes', () => {
@@ -152,7 +154,7 @@ describe('the phone editor', () => {
     expect(onAddTable).toHaveBeenCalledExactlyOnceWith(2, 4);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    const edit = await sheet('Edit');
+    const edit = await editPanel();
     expect(within(edit).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -186,7 +188,7 @@ describe('the phone editor', () => {
     const onUpdateElement = vi.fn();
     const { user } = open('phone', { onUpdateElement }, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    const edit = await sheet('Edit');
+    const edit = await editPanel();
     const cell = within(edit).getByRole('textbox', { name: 'Row 1, column 1' });
     await user.clear(cell);
     await user.type(cell, 'Name{Enter}');
@@ -206,7 +208,7 @@ describe('the phone editor', () => {
     view.rerender(withTable);
     expect(screen.queryByRole('dialog')).toBeNull();
     await view.user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    expect(within(await sheet('Edit')).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(await editPanel()).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('lists every slide in the Slides sheet and goes to the one tapped', async () => {
@@ -296,6 +298,16 @@ describe('a sheet and a change of layout', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('does not bring the phone\'s Edit panel back after the editor was wide in between', async () => {
+    const { user, resize } = open('phone');
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    await editPanel();
+    resize('desktop');
+    expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull();
+    resize('phone');
+    expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull();
+  });
+
   it('does not bring the tablet drawer back after the editor was wide in between', async () => {
     const { user, resize } = open('tablet');
     await user.click(screen.getByRole('button', { name: 'Properties' }));
@@ -326,6 +338,7 @@ describe('a sheet and a change of layout', () => {
     resize('tablet');
     resize('phone');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull();
   });
 
   it('has no right-click menu on the Slides sheet, whose menu would open behind it', async () => {
@@ -338,12 +351,92 @@ describe('a sheet and a change of layout', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('keeps Edit open from portrait to landscape', async () => {
+  it('keeps Edit open from portrait to landscape, moving it from under the slide to its side', async () => {
     const { user, resize } = open('phone');
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    await sheet('Edit');
+    expect(await editPanel()).toHaveAttribute('data-side', 'bottom');
     resize('landscape');
-    expect(screen.getByRole('dialog', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Edit' })).toHaveAttribute('data-side', 'right');
+  });
+});
+
+describe('the Edit panel on a phone', () => {
+  it.each(['phone', 'landscape'])('docks in the %s layout beside the slide: no dialog and no backdrop over it', async (size) => {
+    const { user, body } = open(size);
+    const edit = within(bar()).getByRole('button', { name: 'Edit' });
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+    await user.click(edit);
+    const panel = await editPanel();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[data-sheet-backdrop]')).toBeNull();
+    expect(body.contains(panel)).toBe(true);
+    expect(body.querySelector('.canvas-area')).not.toBeNull();
+    expect(edit).toHaveAttribute('aria-expanded', 'true');
+    expect(edit).toHaveAttribute('aria-controls', panel.id);
+  });
+
+  it('opens with focus on the panel, and the Edit button closes it again', async () => {
+    const { user } = open('phone');
+    const edit = within(bar()).getByRole('button', { name: 'Edit' });
+    await user.click(edit);
+    const panel = await editPanel();
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.click(edit);
+    expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull();
+  });
+
+  it('stays open while the slide is pressed, so a change and its effect are both in view', async () => {
+    const { user, body } = open('phone');
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    await editPanel();
+    fireEvent.pointerDown(body.querySelector('.canvas-area'));
+    await user.click(body.querySelector('.canvas-area'));
+    expect(screen.getByRole('region', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('gives the slide the strip\'s room while it is open', async () => {
+    const { user, container } = open('phone');
+    expect(container.querySelector('.leftpane')).not.toBeNull();
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    await editPanel();
+    expect(container.querySelector('.leftpane')).toBeNull();
+  });
+
+  // An input method uses Escape while it composes; the panel leaves that key to it.
+  it('stays open for an Escape the input method is composing with, and closes on the next', async () => {
+    const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const cell = within(await editPanel()).getByRole('textbox', { name: 'Row 1, column 1' });
+    cell.focus();
+    const composing = fireEvent.keyDown(cell, { key: 'Escape', isComposing: true });
+    expect(composing).toBe(true); // not prevented: the input method still gets it
+    expect(screen.getByRole('region', { name: 'Edit' })).toBeInTheDocument();
+    fireEvent.keyDown(cell, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull());
+  });
+
+  it('gives a first Escape to a field with typing in it, and closes on the second', async () => {
+    const onUpdateElement = vi.fn();
+    const { user } = open('phone', { onUpdateElement }, { selectedElement: table, selectedElementCount: 1, selectedElementIds: ['t1'] });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const cell = within(await editPanel()).getByRole('textbox', { name: 'Row 1, column 1' });
+    await user.clear(cell);
+    await user.type(cell, 'Draft');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('region', { name: 'Edit' })).toBeInTheDocument();
+    expect(cell).toHaveValue('A');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull());
+    expect(onUpdateElement).not.toHaveBeenCalled();
+  });
+
+  it('keeps a key typed in it from the editor behind', async () => {
+    const onUndo = vi.fn();
+    const { user } = open('phone', { onUndo });
+    await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
+    const panel = await editPanel();
+    fireEvent.keyDown(panel, { key: 'z', metaKey: true });
+    expect(onUndo).not.toHaveBeenCalled();
   });
 });
 
@@ -354,9 +447,9 @@ describe('focus after a sheet closes', () => {
   ])('goes back to the Edit button, closed by %s', async (_, close) => {
     const { user } = open('phone', {}, { selectedElement: table, selectedElementCount: 1 });
     await user.click(within(bar()).getByRole('button', { name: 'Edit' }));
-    await sheet('Edit');
+    await editPanel();
     await close(user);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit' })).toBeNull());
     expect(within(bar()).getByRole('button', { name: 'Edit' })).toHaveFocus();
   });
 

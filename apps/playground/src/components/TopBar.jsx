@@ -73,7 +73,7 @@ export default function TopBar({ view, setView, deckTitle, setModal, onPresent, 
       </div>
 
       <nav className="topbar-nav flex h-full shrink-0 items-center gap-0.5" aria-label="Views">
-        {[['home', 'folder', 'Files'], ['editor', 'frame', 'Editor'], ['sorter', 'grid', 'Sorter']].map(([id, icon, label]) => (
+        {[['home', 'folder', 'Files'], ['editor', 'presentation', 'Editor'], ['sorter', 'grid', 'Sorter']].map(([id, icon, label]) => (
           <button
             key={id}
             className={cn(

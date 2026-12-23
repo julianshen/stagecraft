@@ -398,12 +398,19 @@ describe('a selected table', () => {
   });
 
   it('stops adding at ten columns and twenty-one rows', () => {
-    const view = open(deckOf([textSlide('one')]));
-    pick(8, 8);
-    for (let i = 0; i < 3; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Add column' }));
+    // One short of both limits, so each add reaches one.
+    const header = Array.from({ length: 9 }, (_, i) => `H${i + 1}`);
+    const near = { id: 'big', type: 'table', x: 100, y: 100, w: 1600, h: 840, columns: header, rows: Array.from({ length: 19 }, () => header.map(() => '')) };
+    const view = open(deckOf([textSlide('one', [near])]));
+    fireEvent(view.container.querySelector('.el-hit'), new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+    expect(screen.getByRole('button', { name: 'Add column' }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add column' }));
     expect(table(view).columns).toHaveLength(10);
     expect(screen.getByRole('button', { name: 'Add column' }).disabled).toBe(true);
-    for (let i = 0; i < 14; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+    expect(screen.getByRole('button', { name: 'Add row' }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
     expect(table(view).rows).toHaveLength(20);
     expect(screen.getByRole('button', { name: 'Add row' }).disabled).toBe(true);
   });
