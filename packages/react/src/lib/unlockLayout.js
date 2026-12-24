@@ -122,7 +122,10 @@ export function unlockSlide(slideNode, slide) {
       top: px(cs.paddingTop) + px(cs.borderTopWidth), bottom: px(cs.paddingBottom) + px(cs.borderBottomWidth),
     };
     const b = box({ left: r.left + inset.left * scale, top: r.top + inset.top * scale, width: r.width - (inset.left + inset.right) * scale, height: r.height - (inset.top + inset.bottom) * scale });
-    textBox(b, node.innerText.replace(/\n+$/, ''), cs, alpha);
+    const range = node.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    const first = [...range.getClientRects()].find((l) => l.height);
+    textBox(b, node.innerText.replace(/\n+$/, ''), cs, alpha, first ? first.height / scale : 0);
   }
 
   // A run of inline text (a text node, or an inline element) on a line it shares with runs styled otherwise: its
@@ -136,7 +139,7 @@ export function unlockSlide(slideNode, slide) {
     const glyphs = lines[0].height;
     const line = cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight) * scale;
     const top = lines[0].top - (line - glyphs) / 2;
-    textBox(box({ left, top, width: right - left, height: line * lines.length }), content, cs, alpha);
+    textBox(box({ left, top, width: right - left, height: line * lines.length }), content, cs, alpha, glyphs / scale);
   }
 
   function styledRuns(node, cs, alpha) {
@@ -157,9 +160,15 @@ export function unlockSlide(slideNode, slide) {
     }
   }
 
-  function textBox(b, content, cs, alpha) {
+  // `glyphs` is the height of one line's glyphs (the font's ascent to descent, in slide px). A text box clips what
+  // it holds, and a line set tighter than its glyphs (a 140 px title at 0.95) draws them past the line, so such a
+  // box grows by the overhang at the top and the bottom and centres its lines: they stay where they were drawn, as
+  // CSS centres the glyphs on each line, and the descenders are no longer cut off.
+  function textBox(b, content, cs, alpha, glyphs = 0) {
     if (!content.trim()) return;
     const size = px(cs.fontSize);
+    const line = cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight);
+    const overhang = Math.max(0, (glyphs - line) / 2);
     const weight = Number(cs.fontWeight) || 400;
     const el = {
       id: nextId(), type: 'text', ...b,
@@ -168,8 +177,9 @@ export function unlockSlide(slideNode, slide) {
       content, color: over(cs.color, alpha, bgRgb), fontSize: size,
       bold: weight >= 600, weight,
       align: cs.textAlign === 'center' ? 'center' : cs.textAlign === 'right' || cs.textAlign === 'end' ? 'right' : 'left',
-      valign: 'top',
+      valign: overhang ? 'middle' : 'top',
     };
+    if (overhang) Object.assign(el, { y: round(b.y - overhang), h: round(b.h + 2 * overhang) });
     const family = fontFamilyOf(cs);
     if (family) el.fontFamily = family;
     if (cs.fontStyle === 'italic') el.italic = true;

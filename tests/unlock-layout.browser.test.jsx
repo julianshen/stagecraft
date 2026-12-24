@@ -70,6 +70,28 @@ function textRuns(root) {
   return runs;
 }
 
+// Text cut off by its own box: every run whose glyphs (a range's box: the font's ascent to descent) reach past an
+// ancestor inside the slide that clips (overflow other than visible), by more than a pixel. Chromium gives a text
+// range's box in whole pixels, so a box that holds the glyphs can read a pixel short of them.
+function clippedRuns(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const cut = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.data.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const g = range.getBoundingClientRect();
+    if (!g.width || !g.height) continue;
+    for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
+      if (getComputedStyle(el).overflow === 'visible') continue;
+      const c = el.getBoundingClientRect();
+      if (g.top < c.top - 1 || g.bottom > c.bottom + 1) cut.push(`${node.data.trim()}: glyphs ${g.top.toFixed(2)}–${g.bottom.toFixed(2)}, box ${c.top.toFixed(2)}–${c.bottom.toFixed(2)}`);
+      break;
+    }
+  }
+  return cut;
+}
+
 const unlockable = SAMPLE_DECK.slides.filter(canUnlock);
 // A Closing slide whose title carries its own size and colour: the title is a styled run inside the heading, and
 // the full stop after it takes the heading's style.
@@ -97,6 +119,9 @@ describe('unlocking a layout', () => {
     expect(new Set(unlocked.elements.map((el) => el.id)).size).toBe(unlocked.elements.length);
 
     const after = textRuns(draw(unlocked));
+    // A text box clips what it holds, so its box must hold the glyphs: a title's descenders (the "g" of a 140 px
+    // heading set at 0.95 line height) were cut off.
+    expect(clippedRuns(document.querySelector('[data-testid="slide"]'))).toEqual([]);
     // As read, not as stored: CSS uppercase becomes the letters themselves, and React splits `CHAPTER {n}`.
     const words = (runs) => runs.map((r) => r.text.replace(/\s+/g, '').toLowerCase());
     expect(words(after)).toEqual(words(before));
