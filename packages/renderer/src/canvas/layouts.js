@@ -166,14 +166,15 @@ const COMPILERS = {
     const middle = c.h / 2;
     c.circle(1480, middle - 170, 340, { fill: bg, stroke: over('#ffffff', 0.15, bg), strokeWidth: 2 });
     topRow(c, ink, { text: (deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
-    // Eyebrow over title, sitting on a line 160 px above the bottom.
+    // Eyebrow over title, sitting on a line 160 px above the bottom; the blocks have no right edge, so the eyebrow and
+    // subtitle may run to the slide's (1840 px from their left at 80).
     const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
-    const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1760, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
+    const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
     const gap = eyebrow.el ? eyebrow.h + 28 : 0;
     const top = c.h - 160 - title.h - gap;
     c.place(eyebrow, top);
     c.place(title, top + gap);
-    const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1760, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
+    const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
     c.place(subtitle, c.h - 80 - subtitle.h);
     // The dots paint over the title, as the layout's do.
     c.circle(1560, middle - 90, 180, { fill: over(ACCENT, 0.9, bg) });
