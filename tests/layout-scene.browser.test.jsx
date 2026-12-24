@@ -36,6 +36,17 @@ const SLIDES = [
   { ...sample('list'), id: 'list-odd', items: ['One', { not: 'text' }, null, 'A list item long enough that it has to wrap onto a second line when it is set at this size'] },
   { ...sample('thanks'), id: 'thanks-plain', subtitle: undefined, eyebrow: '' },
   { ...sample('thanks'), id: 'thanks-fmt', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } },
+  // A formatted title of only spaces shows just the full stop; a long one wraps, and the stop follows its last line.
+  { ...sample('thanks'), id: 'thanks-fmt-blank', title: '   ', fmt: { title: { color: '#ff0000' } } },
+  // (Bold, so both sides measure the run at 700: the canvas sets 500 and 600 as regular and bold until officeview's
+  // font shorthand takes a numeric weight, which moves a 220 px line by a few px.)
+  { ...sample('thanks'), id: 'thanks-fmt-wrap', title: 'Thank you all so much', fmt: { title: { color: '#ff0000', bold: true } } },
+  // A formatted size moves what depends on it: a smaller item meets its number's baseline, a bigger body its margin.
+  { ...sample('list'), id: 'list-small-item', fmt: { 'items.0': { fontSize: 18 } } },
+  { ...sample('text'), id: 'text-big-body', fmt: { body: { fontSize: 72 } } },
+  // An empty title is an empty heading, whose margins collapse with the eyebrow's.
+  { ...sample('list'), id: 'list-no-title', title: '' },
+  { ...sample('text'), id: 'text-no-title', title: '' },
 ];
 
 describe('a template layout compiled to elements', () => {

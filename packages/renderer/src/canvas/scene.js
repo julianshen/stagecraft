@@ -124,7 +124,7 @@ export function buildScene(slide, { w, h } = slideDims(), { metrics, ...context 
   const blank = slide?.layout === 'blank';
   const compiled = !!metrics && COMPILED_LAYOUTS.has(slide?.layout);
   const elements = Array.isArray(slide?.elements) ? slide.elements : [];
-  const content = compiled ? layoutElements(slide, context, metrics) : [];
+  const content = compiled ? layoutElements(slide, { ...context, height: h }, metrics) : [];
   return {
     w, h,
     background: blank && isHexColor(slide.bgColor) ? slide.bgColor : compiled ? layoutBackground(slide) : '#ffffff',

@@ -258,7 +258,7 @@ const measuringContext = () => (typeof OffscreenCanvas === 'function' ? new Offs
 
 /**
  * Text metrics for the layout compilers (canvas/layouts.js), taken as the painter takes them: a text element's
- * lines and advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
+ * lines and its last line's advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
  * scene will be painted with, and painting finds the words already measured. `font` is the font's ascent and
  * descent in whole px, as the browser rounds them for `line-height: normal`.
  */
@@ -268,27 +268,26 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
     if (epoch !== env.fontEpoch) { measure = measurerFor(env, ctx); fonts = new Map(); epoch = env.fontEpoch; }
   };
   const bodyOf = (el) => textBody(elementNode({ x: 0, y: 0, w: 0, h: 0, ...el, type: 'text' }));
+  const layout = (el) => { fresh(); return layoutTextBody(bodyOf(el), el.w, Number.MAX_SAFE_INTEGER, measure); };
   return {
-    lines(el) {
-      if (!el.content) return 0;
-      fresh();
-      return layoutTextBody(bodyOf(el), el.w, Number.MAX_SAFE_INTEGER, measure).lines.length;
-    },
+    lines: (el) => (el.content ? layout(el).lines.length : 0),
     font(el) {
       fresh();
       const font = fontShorthand(bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, canvasFont);
       let m = fonts.get(font);
       if (!m) {
         ctx.font = font;
-        const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText('Hg');
+        const box = ctx.measureText('Hg');
+        // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
+        const ascent = Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : el.fontSize * 0.8;
+        const descent = Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : el.fontSize * 0.2;
         fonts.set(font, (m = { ascent: Math.round(ascent), descent: Math.round(descent) }));
       }
       return m;
     },
-    width(el) {
-      fresh();
-      const { runs: [run] } = bodyOf(el).paragraphs[0];
-      return measure(run.text, run).width;
+    lastLineWidth(el) {
+      const last = layout(el).lines.at(-1);
+      return last ? Math.max(0, ...last.segments.map((seg) => seg.x + seg.width)) - last.x : 0;
     },
   };
 }

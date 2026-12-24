@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../vendor/officeview/drawing/geometry.ts', () => ({ resolvePreset: vi.fn(() => ({ commands: [] })) }));
 vi.mock('../vendor/officeview/drawing/paint.ts', () => ({ paintGeometry: vi.fn() }));
 vi.mock('../vendor/officeview/drawing/text-layout.ts', () => ({ layoutTextBody: vi.fn(() => ({ lines: [{ segments: [{ style: {} }] }] })) }));
-vi.mock('../vendor/officeview/drawing/text-paint.ts', () => ({ paintTextBody: vi.fn(), createTextBodyMeasurer: vi.fn(() => () => ({ width: 10 })) }));
+vi.mock('../vendor/officeview/drawing/text-paint.ts', () => ({ paintTextBody: vi.fn(), createTextBodyMeasurer: vi.fn(() => () => ({ width: 10 })), fontShorthand: vi.fn((style) => `${style.fontSizePt}pt x`) }));
 
-import { createPaintEnv, paintNode, paintSlide, touchImage, canvasFont } from './paint.js';
+import { createPaintEnv, paintNode, paintSlide, touchImage, canvasFont, textMetrics } from './paint.js';
 import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
 
@@ -87,5 +87,10 @@ describe('canvas painter unit branches', () => {
     paintSlide(ctx, { background: '#112233', w: 100, h: 50, nodes: [{ ...base('path'), width: 0, points: [] }] }, env);
     expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 100, 50);
     expect(ctx.restore).toHaveBeenCalled();
+  });
+
+  it('estimates a font\'s ascent and descent where the canvas does not report its font box', () => {
+    const metrics = textMetrics(createPaintEnv(), context());
+    expect(metrics.font({ content: 'x', fontSize: 50 })).toEqual({ ascent: 40, descent: 10 });
   });
 });

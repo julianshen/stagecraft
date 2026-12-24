@@ -58,10 +58,13 @@ describe('text metrics for the layout compilers', () => {
     expect(Number.isInteger(ascent) && Number.isInteger(descent)).toBe(true);
   });
 
-  it('measures a line\'s advance with its letter spacing', () => {
-    const el = { content: 'Hello', fontSize: 40 };
-    expect(metrics.width({ ...el, letterSpacing: 10 }) - metrics.width(el)).toBeCloseTo(50, 0);
-    expect(metrics.width({ ...el, fontSize: 80 })).toBeCloseTo(2 * metrics.width(el), 0);
+  it('measures the advance of a block\'s last line, with its letter spacing', () => {
+    const el = { content: 'Hello', fontSize: 40, w: 1000 };
+    expect(metrics.lastLineWidth({ ...el, letterSpacing: 10 }) - metrics.lastLineWidth(el)).toBeCloseTo(50, 0);
+    expect(metrics.lastLineWidth({ ...el, fontSize: 80 })).toBeCloseTo(2 * metrics.lastLineWidth(el), 0);
+    // Wrapped, the last line is the last word alone.
+    expect(metrics.lastLineWidth({ ...el, content: 'Hello Hello', w: metrics.lastLineWidth(el) + 5 })).toBeCloseTo(metrics.lastLineWidth(el), 0);
+    expect(metrics.lastLineWidth({ ...el, content: '' })).toBe(0);
   });
 
   it('measures afresh at a new font epoch', () => {

@@ -114,7 +114,7 @@ describe('layoutElements', () => {
     expect(hi).toMatchObject({ fontSize: 58, color: '#ff0000', letterSpacing: -11 });
     expect(stop).toMatchObject({ fontSize: 220, color: '#f8f8f6' });
     // The stop starts where the run's advance ends, and the two share a baseline.
-    expect(stop.x).toBeCloseTo(hi.x + metrics.width(hi), 2);
+    expect(stop.x).toBeCloseTo(hi.x + metrics.lastLineWidth(hi), 2);
     const baseline = (el) => { const { ascent, descent } = metrics.font(el); return el.y + (el.h - ascent - descent) / 2 + ascent; };
     expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
   });
@@ -124,6 +124,28 @@ describe('layoutElements', () => {
     expect(cover.map((el) => [el.x, el.y, el.w])).toEqual([[1480, 370, 340], [1560, 450, 180], [1600, 524, 80]]);
     expect(cover[0]).toMatchObject({ fill: '#0c0e12', strokeWidth: 2 });
     expect(compile({ layout: 'thanks' }).filter((el) => el.type === 'circle')).toHaveLength(2);
+  });
+});
+
+describe('a slide that is not 1080 px tall', () => {
+  it('anchors bottom blocks to its foot and centres middle blocks on its height', () => {
+    const at = (layout, height, content, extra = {}) => byContent(compile({ layout, title: 'T', ...extra }, { ...context, height }), content);
+    expect(at('text', 1440, 'Ada').y - at('text', 1080, 'Ada').y).toBe(360); // the foot
+    expect(at('cover', 1440, 'T').y - at('cover', 1080, 'T').y).toBe(360); // the title sits 160 above the foot
+    expect(at('thanks', 1440, 'T.').y - at('thanks', 1080, 'T.').y).toBe(180); // the block is centred
+    expect(at('divider', 1440, 'T', { chapter: '01' }).y - at('divider', 1080, 'T', { chapter: '01' }).y).toBe(180);
+    const circles = (height) => compile({ layout: 'cover', title: 'T' }, { ...context, height }).filter((el) => el.type === 'circle').map((el) => el.y);
+    expect(circles(1440).map((y, i) => y - circles(1080)[i])).toEqual([180, 180, 180]);
+  });
+});
+
+describe('the cover\'s ring', () => {
+  it('lies under the text: it is see-through in the layout, so a title that runs under it still shows', () => {
+    const els = compile({ layout: 'cover', title: 'T' });
+    const ring = els.findIndex((el) => el.type === 'circle' && el.stroke);
+    expect(ring).toBeLessThan(els.findIndex((el) => el.content === 'T'));
+    // The filled dots paint over it, as the layout's do.
+    expect(els.findLastIndex((el) => el.type === 'circle')).toBeGreaterThan(els.findIndex((el) => el.content === 'T'));
   });
 });
 
