@@ -55,9 +55,12 @@ describe('New section', () => {
     expect(box(newSection()).height).toBeGreaterThanOrEqual(44);
   });
 
-  it('keeps its desktop height', () => {
+  // On a desktop its text and padding are already taller than a control (26 px), so the minimum changes nothing.
+  it('is as tall as its text and padding on a desktop', () => {
     open();
-    expect(Math.round(box(newSection()).height)).toBe(31);
+    const height = box(newSection()).height;
+    expect(height).toBeGreaterThan(26);
+    expect(height).toBeLessThan(36);
   });
 });
 
@@ -73,8 +76,9 @@ describe('the inspector tabs', () => {
 });
 
 describe('the theme swatches', () => {
-  it.each([['a desktop', {}], ['Touch', TOUCH]])('are 28 px, 10 px apart, with a press area that reaches the next one on %s', (_, tokens) => {
-    const container = open(tokens);
+  // No density token sizes them: Figma has them at 28 px in the desktop and the tablet frame.
+  it('are 28 px, 10 px apart, with a press area that reaches halfway to the next one', () => {
+    const container = open();
     const all = swatches(container);
     expect(all.length).toBeGreaterThan(3);
     for (const swatch of all) expect([box(swatch).width, box(swatch).height]).toEqual([28, 28]);
