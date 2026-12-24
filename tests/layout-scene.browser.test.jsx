@@ -30,6 +30,8 @@ const SLIDES = [
   ...SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout)),
   { ...sample('cover'), id: 'cover-accent', bg: 'accent', eyebrow: 'Board review', title: LONG },
   { ...sample('cover'), id: 'cover-cream', bg: 'cream', kicker: undefined, subtitle: '' },
+  // The top row is a flex row: a long label takes what the short one leaves, past the middle.
+  { ...sample('cover'), id: 'cover-long-kicker', kicker: 'A kicker long enough to run well past the middle of the row, as the short title leaves room' },
   { ...sample('divider'), id: 'divider-long', title: LONG, bg: 'dark' },
   { ...sample('text'), id: 'text-long', title: LONG, body: `${LONG}. ${LONG}.\nA second paragraph.` },
   { ...sample('agenda'), id: 'agenda-fmt', fmt: { title: { color: '#ff0000' }, 'items.0.t': { fontSize: 48, italic: true }, 'items.1.d': { bold: true } } },

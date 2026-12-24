@@ -119,6 +119,38 @@ describe('layoutElements', () => {
     expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
   });
 
+  it('keeps the stop after a formatted thanks title on the slide: when it would pass the edge, the last word starts a line', () => {
+    // At 220 px a fake glyph (or space) is 110 px less 11 px of spacing: 99. The heading's line is 1840 px.
+    const fmt = { title: { color: '#ff0000' } };
+    const fits = compile({ layout: 'thanks', title: 'xxxxxxxx xxxxxxxx', fmt }); // 17 + the stop: 1782
+    expect(byContent(fits, '.').x).toBeCloseTo(80 + 17 * 99, 1);
+    const full = compile({ layout: 'thanks', title: 'xxxxxxxx xxxxxxxxx', fmt }); // 18 + the stop: 1881
+    const [run, stop] = [byContent(full, 'xxxxxxxx\nxxxxxxxxx'), byContent(full, '.')];
+    expect(stop.x).toBeCloseTo(80 + 9 * 99, 1);
+    expect(stop.y).toBeCloseTo(run.y + 0.9 * 220, 0); // on the run's second line
+    // A last word alone on its line has nowhere to go: the stop runs past the edge after it, as in the layout.
+    const alone = compile({ layout: 'thanks', title: 'x'.repeat(18), fmt });
+    expect(byContent(alone, '.').x).toBeCloseTo(80 + 18 * 99, 1);
+  });
+
+  it('gives the top row\'s labels what each needs, as a flex row does: a long one runs past the middle', () => {
+    const long = 'K'.repeat(120); // 1080 px
+    const els = compile({ layout: 'cover', title: 'T', kicker: long }, { deck: { title: 'D' } });
+    const right = byContent(els, long);
+    expect(right.x + right.w).toBeCloseTo(1840, 0);
+    expect(right.w).toBeGreaterThanOrEqual(1080);
+    expect(byContent(els, 'D').w).toBeGreaterThanOrEqual(9);
+    expect(metrics.lines(right)).toBe(1);
+    // Two that cannot both fit share the row in proportion to what each needs, and wrap.
+    const both = compile({ layout: 'cover', title: 'T', kicker: long }, { deck: { title: 'L'.repeat(120) } });
+    expect(byContent(both, 'L'.repeat(120)).w + byContent(both, long).w).toBeLessThanOrEqual(1760 + 0.01);
+    expect(byContent(both, 'L'.repeat(120)).w).toBeCloseTo(880, 0);
+    // A divider of a deck with no title has no right label; its chapter keeps the width of its line.
+    const divider = compile({ layout: 'divider', chapter: '02', title: 'T' }, { deck: {} });
+    expect(byContent(divider, 'CHAPTER 02').w).toBeCloseTo(10 * 9, 1);
+    expect(divider.filter((el) => el.y === 60)).toHaveLength(1);
+  });
+
   it('draws the decorative circles of the cover and thanks over their backgrounds', () => {
     const cover = compile({ layout: 'cover', title: 'T', bg: 'dark' }).filter((el) => el.type === 'circle');
     expect(cover.map((el) => [el.x, el.y, el.w])).toEqual([[1480, 370, 340], [1560, 450, 180], [1600, 524, 80]]);

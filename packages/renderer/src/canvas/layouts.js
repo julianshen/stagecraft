@@ -54,9 +54,11 @@ function compiler(slide, metrics, height) {
   // is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height: 'normal'
   // or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred on its
   // lines, as Unlock does, so the box holds the glyphs it draws.
-  function block(content, { x, w, size, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path }) {
-    const value = collapse(content);
+  // `breakLast` starts the last word on a line of its own.
+  function block(content, { x, w, size, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, breakLast }) {
+    let value = collapse(content);
     if (!value) return { h: 0 };
+    if (breakLast) value = value.replace(/ (?=\S+$)/, '\n');
     const f = fmtOf(path);
     const fontSize = Number.isFinite(f?.fontSize) && f.fontSize > 0 ? f.fontSize : size;
     const el = {
@@ -112,14 +114,25 @@ function compiler(slide, metrics, height) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
   }
   const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
-  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
-// The row along the top of the cover and divider: one label left, one right (mono, half the ink).
+// The row along the top of the cover and divider: one label left, one right (mono, half the ink). It is a flex row
+// 1760 px wide: each label takes the width of its one line, and two that cannot both fit shrink in proportion to it.
+// (A label is not kept from shrinking below its longest word, as a flex item is.)
 function topRow(c, ink, left, right) {
   const row = { y: 60, size: 18, mono: true, color: ink, opacity: 0.5 };
-  c.text(left.text, { ...row, ...left, x: 80, w: 880 });
-  c.text(right.text, { ...row, ...right, x: 960, w: 880, align: 'right' });
+  const [l, r] = [left, right].map((label) => ({ ...row, ...label, x: 80 }));
+  const natural = (spec) => {
+    const { el } = c.block(spec.text, { ...spec, w: 1e6 });
+    return el ? c.lastLineWidth(el) : 0;
+  };
+  const [nl, nr] = [natural(l), natural(r)];
+  const fit = 1760 / Math.max(nl + nr, 1760);
+  const ceil = (v) => Math.ceil(v * 100) / 100; // never narrower than the line, or it would wrap
+  const [wl, wr] = [ceil(nl * fit), ceil(nr * fit)];
+  c.text(l.text, { ...l, w: wl });
+  c.text(r.text, { ...r, x: 1840 - wr, w: wr, align: 'right' });
 }
 
 // `.slide-chrome` / `.slide-foot` on the white layouts: deck title and section along the top, author and slide number
@@ -239,8 +252,15 @@ const COMPILERS = {
     // heading's size); the full stop after it keeps the heading's style and follows the run's last line. Until text
     // elements carry runs, the two are separate boxes, the stop on the run's last baseline. (A run wrapped at a smaller
     // size than the heading keeps its own line height here, where the heading's line sets it in the layout.)
-    const run = slide.fmt?.title ? c.block(title, { ...heading, lsPx: -0.05 * size, path: ['title'] }) : { h: 0 };
+    const runSpec = { ...heading, lsPx: -0.05 * size, path: ['title'] };
+    let run = slide.fmt?.title ? c.block(title, runSpec) : { h: 0 };
     const stop = c.block(run.el ? '.' : `${title}.`, heading);
+    // The stop cannot be parted from the run's last word: one that would pass the edge takes the word to a new line
+    // with it (unless the word is alone on its line, where both overflow, as in the layout).
+    if (run.el && c.lastLineWidth(run.el) + c.lastLineWidth(stop.el) > run.el.w) {
+      const broken = c.block(title, { ...runSpec, breakLast: true });
+      if (broken.el && c.lines(broken.el) > c.lines(run.el)) run = broken;
+    }
     const lines = run.el ? Math.max(1, Math.round(run.h / (run.el.lineSpacing * run.el.fontSize))) : 1;
     const lineH = Math.max(stop.h, run.el ? run.h / lines : 0);
     const titleH = run.el ? lineH * lines : stop.h;

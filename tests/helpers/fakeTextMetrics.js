@@ -3,14 +3,16 @@
 const size = (el) => el.fontSize;
 const advance = (el, text) => text.length * size(el) * 0.5 + text.length * (el.letterSpacing ?? 0);
 
-// The lines a text element wraps to at its width, word by word.
+// The lines a text element wraps to at its width, word by word, each paragraph ('\n') starting a line.
 function wrap(el) {
-  const lines = [''];
-  for (const word of el.content.split(' ')) {
-    const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
-    if (lines.at(-1) && advance(el, next) > el.w) lines.push(word); else lines[lines.length - 1] = next;
-  }
-  return lines;
+  return el.content.split('\n').flatMap((paragraph) => {
+    const lines = [''];
+    for (const word of paragraph.split(' ')) {
+      const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+      if (lines.at(-1) && advance(el, next) > el.w) lines.push(word); else lines[lines.length - 1] = next;
+    }
+    return lines;
+  });
 }
 
 export const fakeMetrics = {
