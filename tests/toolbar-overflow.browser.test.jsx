@@ -40,13 +40,14 @@ const nameOf = (button) => button.getAttribute('aria-label') || button.title || 
 const namesIn = (node) => [...node.querySelectorAll('button')].map(nameOf);
 const MORE = { name: 'More tools' };
 
-// Every control the toolbar has when there is room for all of them, and the width they take.
+// Every control the toolbar has when there is room for all of them, and the width they take, rounded down: the
+// width is fractional where the fonts make it so, and "1 px short" must be at least a whole pixel short.
 let everything;
 let natural;
 beforeAll(() => {
   const toolbar = open(1600);
   everything = namesIn(toolbar);
-  natural = Math.ceil(toolbar.clientWidth - toolbar.querySelector('.spacer').getBoundingClientRect().width);
+  natural = Math.floor(toolbar.clientWidth - toolbar.querySelector('.spacer').getBoundingClientRect().width);
   cleanup();
 });
 
