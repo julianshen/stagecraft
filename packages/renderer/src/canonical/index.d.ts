@@ -53,7 +53,7 @@ export interface CanonicalPaintEnvironment {
  readonly fontEpoch: number;
  invalidateFonts(): void;
  dispose(): void;
- getStats(): { layoutEntries: number; geometryEntries: number; layoutBuilds: number; disposed: boolean };
+ getStats(): { layoutEntries: number; geometryEntries: number; layoutBuilds: number; measureEntries: number; measureHits: number; measureMisses: number; disposed: boolean };
 }
 export function createCanonicalPaintEnvironment(options?: { cacheLimit?: number }): CanonicalPaintEnvironment;
 /** Local frame painting only: caller applies placement/center rotation and viewport/DPR transform. Node must come from buildCanonicalScene. */

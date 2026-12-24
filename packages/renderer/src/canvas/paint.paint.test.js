@@ -232,6 +232,26 @@ describe('text', () => {
     expect(b - blank).toBeCloseTo(96, 0);
   });
 
+  it('measures each word once across text boxes: another box with the same words lays out from the cache', () => {
+    const env = createPaintEnv();
+    paint(scene([{ id: 'a', type: 'text', ...box, content: 'Revenue grew again', color: '#000000' }]), env);
+    const { misses } = env.measures.stats();
+    expect(misses).toBeGreaterThan(0);
+    paint(scene([{ id: 'b', type: 'text', ...box, w: 500, content: 'Revenue grew again', color: '#000000' }]), env);
+    expect(env.measures.stats()).toMatchObject({ misses });
+    expect(env.measures.stats().hits).toBeGreaterThan(0);
+  });
+
+  it('measures afresh at a new font epoch (metrics taken with the fallback face are dropped)', () => {
+    const env = createPaintEnv();
+    const sc = scene([{ id: 't', type: 'text', ...box, content: 'Hello', color: '#000000' }]);
+    paint(sc, env);
+    const { misses } = env.measures.stats();
+    env.fontEpoch += 1;
+    paint(sc, env);
+    expect(env.measures.stats()).toMatchObject({ misses: misses * 2, entries: misses });
+  });
+
   it('lays text out again once fonts arrive (a new font epoch), and only then', () => {
     const env = createPaintEnv();
     const sc = scene([{ id: 't', type: 'text', ...box, content: 'Hello', color: '#000000' }]);
