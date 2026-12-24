@@ -113,9 +113,9 @@
   --pane-pad: 12px 14px;
 }
 
-/* The Touch density (Figma: Density, Touch): on a touch screen every control is finger-sized, whatever density was
-   chosen; a desktop window keeps its own at any width. The selectors tie the density blocks' own (on the root,
-   0,2,0; around it, 0,3,0) and come after them.
+/* The Touch density (Figma: Density, Touch): on a touch screen every control sized by these tokens is
+   finger-sized, whatever density was chosen; a desktop window keeps its own at any width. The selectors tie the
+   density blocks' own (on the root, 0,2,0; around it, 0,3,0) and come after them.
    A press on a label presses its control: the editor's chrome is not selectable text (iOS selects the word under a
    press, and extends an old selection across the page). The text being edited on the slide stays selectable, or its
    caret could not be placed, and so does the text typed in a field on the slide, with its Paste menu (form controls
