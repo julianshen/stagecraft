@@ -118,36 +118,42 @@ function compiler(slide, metrics, height) {
   return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
-// The row along the top of the cover and divider: one label left, one right (mono, half the ink). It is a flex row
-// 1760 px wide: each label takes the width of its one line, and two that cannot both fit shrink in proportion to it.
-// (A label is not kept from shrinking below its longest word, as a flex item is.)
-function topRow(c, ink, left, right) {
-  const row = { y: 60, size: 18, mono: true, color: ink, opacity: 0.5 };
-  const [l, r] = [left, right].map((label) => ({ ...row, ...label, x: 80 }));
+// A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
+// one line, and two that cannot both fit shrink in proportion to it. (A label is not kept from shrinking below its
+// longest word, as a flex item is.) Returns the two blocks, the left one at x and the right one ending at x + w.
+function flexRow(c, x, w, left, right) {
   const natural = (spec) => {
-    const { el } = c.block(spec.text, { ...spec, w: 1e6 });
+    const { el } = c.block(spec.text, { ...spec, x, w: 1e6 });
     return el ? c.lastLineWidth(el) : 0;
   };
-  const [nl, nr] = [natural(l), natural(r)];
-  const fit = 1760 / Math.max(nl + nr, 1760);
+  const [nl, nr] = [natural(left), natural(right)];
+  const fit = w / Math.max(nl + nr, w);
   const ceil = (v) => Math.ceil(v * 100) / 100; // never narrower than the line, or it would wrap
   const [wl, wr] = [ceil(nl * fit), ceil(nr * fit)];
-  c.text(l.text, { ...l, w: wl });
-  c.text(r.text, { ...r, x: 1840 - wr, w: wr, align: 'right' });
+  return [c.block(left.text, { ...left, x, w: wl }), c.block(right.text, { ...right, x: x + w - wr, w: wr, align: 'right' })];
+}
+
+// Two blocks of a row whose top is at y, each centred on the row's height (align-items: center).
+function placeCentred(c, blocks, y) {
+  const h = Math.max(...blocks.map((b) => b.h));
+  for (const b of blocks) c.place(b, y + (h - b.h) / 2);
+}
+
+// The row along the top of the cover and divider: one label left, one right (mono, half the ink), both at its top.
+function topRow(c, ink, left, right) {
+  const row = { size: 18, mono: true, color: ink, opacity: 0.5 };
+  for (const b of flexRow(c, 80, 1760, { ...row, ...left }, { ...row, ...right })) c.place(b, 60);
 }
 
 // `.slide-chrome` / `.slide-foot` on the white layouts: deck title and section along the top, author and slide number
 // along the bottom (mono, 45 % / 35 % ink).
+// Both are flex rows 1800 px wide, their labels centred on the row's height.
 function chrome(c, ink, { deck, sectionName, num, total }) {
-  const top = { y: 40, size: 16, mono: true, color: ink, opacity: 0.45 };
-  c.text(String(deck?.title ?? '').toUpperCase(), { ...top, x: 60, w: 900 });
-  c.text(sectionName, { ...top, x: 960, w: 900, align: 'right' });
+  const top = { size: 16, mono: true, color: ink, opacity: 0.45 };
+  placeCentred(c, flexRow(c, 60, 1800, { ...top, text: String(deck?.title ?? '').toUpperCase() }, { ...top, text: sectionName }), 40);
   const foot = { size: 14, mono: true, color: ink, opacity: 0.35 };
-  const author = c.block(deck?.author, { ...foot, x: 60, w: 900 });
-  const page = c.block(pageOf(num, total), { ...foot, x: 960, w: 900, align: 'right' });
-  const line = Math.max(author.h, page.h);
-  c.place(author, c.h - 40 - line);
-  c.place(page, c.h - 40 - line);
+  const row = flexRow(c, 60, 1800, { ...foot, text: deck?.author }, { ...foot, text: pageOf(num, total) });
+  placeCentred(c, row, c.h - 40 - Math.max(...row.map((b) => b.h)));
 }
 
 // `.slide-eyebrow`: the accent label over a white layout's title.

@@ -151,6 +151,28 @@ describe('layoutElements', () => {
     expect(byContent(alone, '.').x).toBeCloseTo(80 + 18 * 99, 1);
   });
 
+  it('lays the white layouts\' chrome and foot out as flex rows: a long label takes what the short one leaves', () => {
+    const title = 'D'.repeat(150); // 1200 px at 16 px: past the 900 px half
+    const author = 'A'.repeat(180); // 1260 px at 14 px
+    const els = compile({ layout: 'text', title: 'T', body: 'b' }, { deck: { title, author }, sectionName: 'S', num: 1, total: 2 });
+    const [top, section] = [byContent(els, title), byContent(els, 'S')];
+    expect([top.x, top.w, metrics.lines(top)]).toEqual([60, 1200, 1]);
+    expect(section.x + section.w).toBeCloseTo(1860, 1);
+    const [foot, page] = [byContent(els, author), byContent(els, '01 / 02')];
+    expect([foot.x, foot.w, metrics.lines(foot)]).toEqual([60, 1260, 1]);
+    expect(page.x + page.w).toBeCloseTo(1860, 1);
+    expect(foot.y + foot.h).toBeCloseTo(1080 - 40, 1);
+    // Labels that cannot both fit shrink in proportion and wrap; the shorter one is centred on the row, as
+    // align-items: center sets it.
+    const wide = compile({ layout: 'text', title: 'T', body: 'b' }, { deck: { title: `${'D'.repeat(100)} ${'D'.repeat(100)}` }, sectionName: 'S'.repeat(60) });
+    const [l, r] = [wide.find((el) => el.content.startsWith('DDD')), wide.find((el) => el.content.startsWith('SSS'))];
+    expect(l.w + r.w).toBeLessThanOrEqual(1800.02);
+    expect(metrics.lines(l)).toBe(2);
+    expect(metrics.lines(r)).toBe(1);
+    expect(r.y + r.h / 2).toBeCloseTo(l.y + l.h / 2, 1);
+    expect(l.y).toBe(40);
+  });
+
   it('gives the top row\'s labels what each needs, as a flex row does: a long one runs past the middle', () => {
     const long = 'K'.repeat(120); // 1080 px
     const els = compile({ layout: 'cover', title: 'T', kicker: long }, { deck: { title: 'D' } });
