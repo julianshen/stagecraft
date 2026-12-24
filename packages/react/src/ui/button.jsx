@@ -23,7 +23,7 @@ const buttonVariants = cva(
       },
       size: {
         sm: 'h-[var(--sc-control-h)] px-2 text-[12.5px]',
-        md: 'h-[calc(var(--sc-control-h)+6px)] px-3 text-[13px]',
+        md: 'h-[var(--sc-control-h-lg)] px-3 text-[13px]',
         icon: 'size-[var(--sc-control-h)]',
         'icon-sm': 'size-[calc(var(--sc-control-h)-4px)]',
       },
