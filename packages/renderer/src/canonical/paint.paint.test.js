@@ -42,6 +42,13 @@ it('paints multi-run direct colors and caches layout across translation but inva
  const data=ctx.getImageData(10,20,300,200).data;let red=0,blue=0;for(let i=0;i<data.length;i+=4){if(data[i]>150&&data[i+1]<80&&data[i+2]<80)red++;if(data[i+2]>150&&data[i]<80&&data[i+1]<80)blue++;}expect(red).toBeGreaterThan(20);expect(blue).toBeGreaterThan(20);
  expect(env.getStats().layoutBuilds).toBe(1);o.geometry.x+=95250;paintCanonicalScene(ctx,scene([o]),env);expect(env.getStats().layoutBuilds).toBe(1);env.invalidateFonts();paintCanonicalScene(ctx,s,env);expect(env.getStats().layoutBuilds).toBe(2);
 });
+it('measures each word once across text boxes, afresh after a font change, and frees its metrics on dispose',()=>{
+ const ctx=canvas(),env=createCanonicalPaintEnvironment(),a=box(),b=box({id:'b'});b.geometry={...b.geometry,width:b.geometry.width*2};
+ paintCanonicalScene(ctx,scene([a]),env);const first=env.getStats();expect(first.measureMisses).toBeGreaterThan(0);expect(first.measureEntries).toBeGreaterThan(0);
+ paintCanonicalScene(ctx,scene([b]),env);expect(env.getStats()).toMatchObject({layoutBuilds:2,measureMisses:first.measureMisses});expect(env.getStats().measureHits).toBeGreaterThan(0);
+ env.invalidateFonts();expect(env.getStats().measureEntries).toBe(0);paintCanonicalScene(ctx,scene([a]),env);expect(env.getStats().measureMisses).toBe(first.measureMisses*2);
+ env.dispose();expect(env.getStats().measureEntries).toBe(0);
+});
 it('bounds and disposes layout/geometry caches and restores state on paint exceptions',()=>{
  const ctx=canvas(),env=createCanonicalPaintEnvironment({cacheLimit:1});
  paintCanonicalScene(ctx,scene([box()]),env);const b=box();b.text.paragraphs[0].runs[0].text='Changed';paintCanonicalScene(ctx,scene([b]),env);expect(env.getStats().layoutEntries).toBe(1);

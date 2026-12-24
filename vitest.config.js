@@ -125,6 +125,7 @@ export default defineConfig({
         'packages/renderer/src/text/measureShrinkFits.js',
         'packages/renderer/src/text/measureResizeFits.js',
         'packages/renderer/src/text/fontReadiness.js',
+        'packages/renderer/src/text/measureCache.js',
         'packages/renderer/src/text/waitForAutofitFonts.js',
         'packages/react/src/components/ui/SlideCanvas.jsx',
         'apps/playground/src/hooks/useDeckSync.js',

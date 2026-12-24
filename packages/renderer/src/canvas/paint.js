@@ -9,7 +9,8 @@
 import { resolvePreset } from '../vendor/officeview/drawing/geometry.ts';
 import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
-import { paintTextBody, createTextBodyMeasurer } from '../vendor/officeview/drawing/text-paint.ts';
+import { paintTextBody } from '../vendor/officeview/drawing/text-paint.ts';
+import { createMeasureCache } from '../text/measureCache.js';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
@@ -29,6 +30,8 @@ const ANCHOR = { top: 't', middle: 'ctr', bottom: 'b' };
 export const createPaintEnv = ({ imageLimit = 256 } = {}) => ({
   images: new Map(), imageLimit, pending: new Map(), fonts: new Map(), fontEpoch: 0,
   prepared: new WeakMap(),
+  // Text metrics, shared by every box this env lays out (the K2 measure cache), and the font epoch they were taken at.
+  measures: createMeasureCache(), measuredEpoch: 0,
 });
 
 const rgba = (hex, a = 1) => ({ ...hexToRgb(hex), a });
@@ -243,7 +246,8 @@ function paintText(ctx, node, env) {
   const p = prepared(env, node, (n) => ({ body: textBody(n), layout: null, epoch: -1 }));
   // Laid out once per node, and again only when fonts arrive (measured with the fallback before).
   if (p.epoch !== env.fontEpoch) {
-    p.layout = layoutTextBody(p.body, node.w, node.h, createTextBodyMeasurer(ctx, canvasFont));
+    if (env.measuredEpoch !== env.fontEpoch) { env.measures.clear(); env.measuredEpoch = env.fontEpoch; }
+    p.layout = layoutTextBody(p.body, node.w, node.h, env.measures.measurer(ctx, canvasFont));
     p.epoch = env.fontEpoch;
   }
   // officeview sets each segment's shadow from its style (clearing it when there

@@ -4,6 +4,7 @@ import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
 import { createTextBodyMeasurer, paintTextBody } from '../vendor/officeview/drawing/text-paint.ts';
 import { canvasFont } from '../canvas/paint.js';
+import { createMeasureCache } from '../text/measureCache.js';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
 const environments=new WeakMap();
 function state(environment) {
@@ -19,13 +20,13 @@ function cached(map,key,limit,create) {
 }
 export function createCanonicalPaintEnvironment({cacheLimit=128}={}) {
  if(!Number.isInteger(cacheLimit)||cacheLimit<1||cacheLimit>512)throw Error('INVALID_CANONICAL_CACHE_LIMIT');
- const s={layouts:new Map(),geometries:new Map(),layoutBuilds:0,disposed:false,epoch:0,limit:cacheLimit};
- const environment={get fontEpoch(){return s.epoch;},invalidateFonts(){state(environment);s.epoch++;s.layouts.clear();},dispose(){s.disposed=true;s.layouts.clear();s.geometries.clear();},getStats(){return {layoutEntries:s.layouts.size,geometryEntries:s.geometries.size,layoutBuilds:s.layoutBuilds,disposed:s.disposed};}};
+ const s={layouts:new Map(),geometries:new Map(),measures:createMeasureCache(),layoutBuilds:0,disposed:false,epoch:0,limit:cacheLimit};
+ const environment={get fontEpoch(){return s.epoch;},invalidateFonts(){state(environment);s.epoch++;s.layouts.clear();s.measures.clear();},dispose(){s.disposed=true;s.layouts.clear();s.geometries.clear();s.measures.clear();},getStats(){const m=s.measures.stats();return {layoutEntries:s.layouts.size,geometryEntries:s.geometries.size,layoutBuilds:s.layoutBuilds,measureEntries:m.entries,measureHits:m.hits,measureMisses:m.misses,disposed:s.disposed};}};
  environments.set(environment,s);return Object.freeze(environment);
 }
 /** Use the exact text layout and font stack used by the canonical canvas painter. */
-export function layoutCanonicalTextBody(ctx,body,width,height,theme) {
- return layoutTextBody(body,width,height,createTextBodyMeasurer(ctx,canvasFont),theme);
+export function layoutCanonicalTextBody(ctx,body,width,height,theme,measure=createTextBodyMeasurer(ctx,canvasFont)) {
+ return layoutTextBody(body,width,height,measure,theme);
 }
 /** First-line CSS metrics for an in-place textarea aligned to canonical canvas ink. */
 export function canonicalInlineTextMetrics(ctx,body,width,height,theme) {
@@ -50,7 +51,7 @@ export function paintCanonicalNode(ctx,node,environment,{omitText=false}={}) {
   }
   if(text&&!omitText) {
    const key=node.paint.layoutKey;
-   const layout=cached(s.layouts,key,s.limit,()=>{s.layoutBuilds++;return layoutCanonicalTextBody(ctx,text.body,width,height,text.theme);});
+   const layout=cached(s.layouts,key,s.limit,()=>{s.layoutBuilds++;return layoutCanonicalTextBody(ctx,text.body,width,height,text.theme,s.measures.measurer(ctx,canvasFont));});
    paintTextBody(text.body,ctx,0,0,width,height,canvasFont,text.theme,{layout});
   }
  }finally{ctx.restore();}

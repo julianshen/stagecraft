@@ -41,9 +41,15 @@ it('measures the K1 painter', async () => {
   const env = createPaintEnv();
   for (const sc of scenes) await ensureAssets(sc, env); // pictures decoded and fonts loaded, as a surface's repaint finds them
   if (env.images.size !== PICTURES.length || [...env.images.values()].some((img) => !img)) throw new Error('pictures did not decode');
+  // First paint of each slide with nothing laid out and an empty measure cache (the first slide a session shows).
+  const empty = scenes.map((sc) => { env.prepared = new WeakMap(); env.measures.clear(); return ms(() => paintSlide(ctx, sc, env)); });
+  // First paint of each slide in deck order, sharing one measure cache (later slides reuse earlier words).
+  env.prepared = new WeakMap(); env.measures.clear();
+  const before = env.measures.stats();
   const cold = scenes.map((sc) => ms(() => paintSlide(ctx, sc, env)));
+  const after = env.measures.stats();
   const warm = scenes.map((sc) => ms(() => paintSlide(ctx, sc, env)));
   const build = scenes.map((_, s) => ms(() => buildScene(slide(s))));
   const inked = ctx.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 0 && v < 60).length;
-  console.log(`K1_PERF ${JSON.stringify({ dpr: devicePixelRatio, darkPixels: inked, coldSlideMs: stats(cold), repaintMs: stats(warm), buildSceneMs: stats(build) })}`);
+  console.log(`K1_PERF ${JSON.stringify({ dpr: devicePixelRatio, darkPixels: inked, emptyCacheSlideMs: stats(empty), coldSlideMs: stats(cold), measureCache: { entries: after.entries, hits: after.hits - before.hits, misses: after.misses - before.misses }, repaintMs: stats(warm), buildSceneMs: stats(build) })}`);
 }, 120_000);
