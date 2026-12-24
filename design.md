@@ -19,6 +19,8 @@ Antialiasing: `-webkit-font-smoothing: antialiased` always. Features: `cv11, ss0
 
 ## Color tokens (CSS custom properties)
 
+The Figma design file is the source of truth for these colours. `docs/figma/colors.json` is a snapshot of its Color variables, light and dark, each naming the CSS custom property that carries it. `tests/figma-colors.browser.test.jsx` paints every one of them from the shipped stylesheets, on an editor root and on a PresentationEditor root, and fails when a colour is more than one 8-bit step from Figma. After changing a colour in Figma, refresh the snapshot by running `docs/figma/export-colors.js` as Figma plugin code.
+
 ### Light theme (default — warm neutral)
 
 ```css

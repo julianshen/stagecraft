@@ -1,0 +1,119 @@
+{
+  "collection": "Color",
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "tokens": {
+    "surface/background": {
+      "css": "--sc-background",
+      "light": "#fbfaf7",
+      "dark": "#0d1014"
+    },
+    "surface/card": {
+      "css": "--sc-card",
+      "light": "#ffffff",
+      "dark": "#171b20"
+    },
+    "surface/popover": {
+      "css": "--sc-popover",
+      "light": "#ffffff",
+      "dark": "#171b20"
+    },
+    "surface/muted": {
+      "css": "--sc-muted",
+      "light": "#f5f3f0",
+      "dark": "#13161b"
+    },
+    "surface/secondary": {
+      "css": "--sc-secondary",
+      "light": "#efece8",
+      "dark": "#1b1e24"
+    },
+    "surface/hover": {
+      "css": "--sc-accent",
+      "light": "#efece8",
+      "dark": "#1b1e24"
+    },
+    "text/foreground": {
+      "css": "--sc-foreground",
+      "light": "#1d1a15",
+      "dark": "#eff2f7"
+    },
+    "text/muted": {
+      "css": "--sc-muted-foreground",
+      "light": "#4a4743",
+      "dark": "#c0c4cb"
+    },
+    "text/faint": {
+      "css": "--ink-3",
+      "light": "#7c7a76",
+      "dark": "#82868e"
+    },
+    "text/disabled": {
+      "css": "--ink-4",
+      "light": "#a6a4a0",
+      "dark": "#5a5e65"
+    },
+    "line/border": {
+      "css": "--sc-border",
+      "light": "#e0deda",
+      "dark": "#292e36"
+    },
+    "line/input": {
+      "css": "--sc-input",
+      "light": "#c6c4be",
+      "dark": "#3d434c"
+    },
+    "action/primary": {
+      "css": "--sc-primary",
+      "light": "#537feb",
+      "dark": "#537feb"
+    },
+    "action/primary-strong": {
+      "css": "--sc-primary-strong",
+      "light": "#3f69d3",
+      "dark": "#3f69d3"
+    },
+    "surface/accent-wash": {
+      "css": "--sc-accent-wash",
+      "light": "#537feb14",
+      "dark": "#537feb2e"
+    },
+    "text/on-primary": {
+      "css": "--sc-primary-foreground",
+      "light": "#ebf2ff",
+      "dark": "#ebf2ff"
+    },
+    "line/ring": {
+      "css": "--sc-ring",
+      "light": "#537feb",
+      "dark": "#537feb"
+    },
+    "action/destructive": {
+      "css": "--sc-destructive",
+      "light": "#de3b3d",
+      "dark": "#de3b3d"
+    },
+    "text/destructive": {
+      "css": "--sc-destructive-text",
+      "light": "#cc272e",
+      "dark": "#cc272e"
+    },
+    "status/success": {
+      "css": "--sc-success",
+      "light": "#349d62",
+      "dark": "#349d62"
+    },
+    "status/warning": {
+      "css": "--sc-warning",
+      "light": "#d98b09",
+      "dark": "#d98b09"
+    },
+    "overlay/scrim": {
+      "css": "--sc-scrim",
+      "light": "#00000073",
+      "dark": "#00000073"
+    }
+  }
+}
