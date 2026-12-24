@@ -3,7 +3,7 @@
 // (Where those boxes sit against the DOM renderer: tests/layout-scene.browser.test.jsx.)
 import { describe, it, expect } from 'vitest';
 import { buildScene } from './scene.js';
-import { paintSlide, createPaintEnv, textMetrics } from './paint.js';
+import { paintSlide, createPaintEnv, textMetrics, canvasFont } from './paint.js';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 
 const W = 1920, H = 1080;
@@ -47,15 +47,19 @@ describe('text metrics for the layout compilers', () => {
     expect(metrics.lines({ ...el, content: '' })).toBe(0);
   });
 
-  it('gives a font\'s ascent and descent as the browser sets a `line-height: normal` line', () => {
-    const span = document.createElement('div');
-    Object.assign(span.style, { position: 'fixed', fontFamily: '"JetBrains Mono", ui-monospace, Menlo, monospace', fontSize: '18px', lineHeight: 'normal' });
-    span.textContent = 'Hg';
-    document.body.append(span);
-    const { ascent, descent } = metrics.font({ fontSize: 18, fontFamily: 'JetBrains Mono' });
-    expect(ascent + descent).toBe(span.getBoundingClientRect().height);
-    span.remove();
-    expect(Number.isInteger(ascent) && Number.isInteger(descent)).toBe(true);
+  it('gives a `line-height: normal` line as the browser sets it, the font\'s line gap included', () => {
+    // Fonts with and without a line gap: a fallback face often has one, which the canvas's font box leaves out.
+    for (const [fontFamily, fontSize, weight] of [[undefined, 140, 600], [undefined, 38, 500], ['JetBrains Mono', 18, 400], ['serif', 72, 400], ['Georgia', 40, 700]]) {
+      const div = document.createElement('div');
+      Object.assign(div.style, { position: 'fixed', fontFamily: canvasFont(fontFamily), fontSize: `${fontSize}px`, fontWeight: weight, lineHeight: 'normal' });
+      div.textContent = 'Hg';
+      document.body.append(div);
+      const { ascent, descent, normal } = metrics.font({ fontSize, fontFamily, weight, bold: weight >= 600 });
+      expect(normal, `${fontFamily} ${fontSize}`).toBe(div.getBoundingClientRect().height);
+      expect(ascent + descent).toBeLessThanOrEqual(normal);
+      expect(Number.isInteger(ascent) && Number.isInteger(descent)).toBe(true);
+      div.remove();
+    }
   });
 
   it('measures the advance of a block\'s last line, with its letter spacing', () => {

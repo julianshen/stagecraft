@@ -91,6 +91,6 @@ describe('canvas painter unit branches', () => {
 
   it('estimates a font\'s ascent and descent where the canvas does not report its font box', () => {
     const metrics = textMetrics(createPaintEnv(), context());
-    expect(metrics.font({ content: 'x', fontSize: 50 })).toEqual({ ascent: 40, descent: 10 });
+    expect(metrics.font({ content: 'x', fontSize: 50 })).toEqual({ ascent: 40, descent: 10, normal: 50 });
   });
 });

@@ -256,11 +256,27 @@ function measurerFor(env, ctx) {
 // A context to measure on when the caller has none (a 1×1 canvas: measuring needs no pixels).
 const measuringContext = () => (typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
 
+// The height of a `line-height: normal` line in the element's font, as the page sets it, or null with no page (a
+// worker, or a document without layout). It includes the font's line gap, which a canvas cannot report: only the layout engine knows it.
+let lineProbe;
+function normalLine({ fontSize, fontFamily, weight, italic }) {
+  if (typeof document === 'undefined' || !document.body) return null;
+  if (!lineProbe?.isConnected) {
+    lineProbe = document.createElement('div');
+    lineProbe.setAttribute('aria-hidden', 'true');
+    Object.assign(lineProbe.style, { position: 'fixed', left: '-10000px', top: '0', visibility: 'hidden', lineHeight: 'normal', whiteSpace: 'nowrap', margin: '0', padding: '0', border: '0' });
+    lineProbe.textContent = 'Hg';
+    document.body.append(lineProbe);
+  }
+  Object.assign(lineProbe.style, { fontFamily: canvasFont(fontFamily), fontSize: `${fontSize}px`, fontWeight: String(weight), fontStyle: italic ? 'italic' : 'normal' });
+  return lineProbe.getBoundingClientRect().height || null; // no layout (jsdom) measures 0
+}
+
 /**
  * Text metrics for the layout compilers (canvas/layouts.js), taken as the painter takes them: a text element's
  * lines and its last line's advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
  * scene will be painted with, and painting finds the words already measured. `font` is the font's ascent and
- * descent in whole px, as the browser rounds them for `line-height: normal`.
+ * descent in whole px, as the browser rounds them, and the height of its `line-height: normal` line (gap included).
  */
 export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   let epoch = -1, measure, fonts;
@@ -273,15 +289,16 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
     lines: (el) => (el.content ? layout(el).lines.length : 0),
     font(el) {
       fresh();
-      const font = fontShorthand(bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, canvasFont);
-      let m = fonts.get(font);
+      const weight = el.weight ?? (el.bold ? 700 : 400);
+      const key = `${weight} ${el.italic ? 'i' : ''} ${el.fontSize} ${el.fontFamily ?? ''}`;
+      let m = fonts.get(key);
       if (!m) {
-        ctx.font = font;
+        ctx.font = fontShorthand(bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, canvasFont);
         const box = ctx.measureText('Hg');
         // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
-        const ascent = Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : el.fontSize * 0.8;
-        const descent = Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : el.fontSize * 0.2;
-        fonts.set(font, (m = { ascent: Math.round(ascent), descent: Math.round(descent) }));
+        const ascent = Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : el.fontSize * 0.8);
+        const descent = Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : el.fontSize * 0.2);
+        fonts.set(key, (m = { ascent, descent, normal: normalLine({ ...el, weight }) ?? ascent + descent }));
       }
       return m;
     },

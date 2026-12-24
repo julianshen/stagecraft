@@ -7,7 +7,8 @@
 // Pure: text measurement comes in as `metrics` (canvas/paint.js `textMetrics`), so the compilers run anywhere and
 // re-run when fonts arrive (a title's line count moves everything under it).
 //   metrics.lines(el)  — how many lines a text element's content wraps to at its width
-//   metrics.font(el)   — { ascent, descent } of its font, px: CSS `line-height: normal` is their sum
+//   metrics.font(el)   — { ascent, descent, normal } of its font, px: `normal` is the height of a CSS
+//                        `line-height: normal` line (ascent + descent + line gap; their sum when absent)
 //   metrics.lastLineWidth(el) — the advance of the last line its content wraps to at its width, px
 import { schemeColors, SLIDE_ACCENT } from '@stagecraft/core/lib/slideScheme.js';
 import { CANVAS_BASELINE_PX } from '@stagecraft/core/lib/fontBaselines.js';
@@ -73,8 +74,9 @@ function compiler(slide, metrics, height) {
     if (spacing) el.letterSpacing = round(spacing);
     if (align && align !== 'left') el.align = align;
     if (opacity != null && opacity < 1) el.opacity = opacity * 100; // an element's opacity is a percentage
-    const { ascent, descent } = metrics.font(el);
-    const line = lh === 'normal' ? ascent + descent : lh * fontSize;
+    const { ascent, descent, normal = ascent + descent } = metrics.font(el);
+    // A normal line is the font's own height, line gap included; the glyphs sit centred in any line.
+    const line = lh === 'normal' ? normal : lh * fontSize;
     el.lineSpacing = round(line / fontSize);
     const h = line * metrics.lines(el);
     const overhang = Math.max(0, (ascent + descent - line) / 2);
