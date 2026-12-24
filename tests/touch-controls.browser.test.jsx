@@ -45,6 +45,7 @@ describe('a section header', () => {
 
   it('is a full control tall on Touch', () => {
     const container = open(TOUCH);
+    expect(toggles(container).length).toBeGreaterThan(1);
     for (const toggle of toggles(container)) expect(box(toggle).height).toBeGreaterThanOrEqual(44);
   });
 });
