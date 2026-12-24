@@ -11,7 +11,7 @@ import NotesPanel from './NotesPanel.jsx';
 // floating (FloatingInspector) shells. `labels` supplies the per-shell button
 // copy and its key order is the tab order — so a new tab is wired here (the
 // panel switch) plus a label entry in each shell.
-export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', tab, setTab, selection, setSelection, count, extras, slide, onApplyPatch, deck, onChangeTheme, onChangeLayout, onAddComponent, onChangeHeadingScale }) {
+export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', tab, setTab, selection, setSelection, count, extras, slide, onApplyPatch, deck, onChangeTheme, onChangeLayout, onAddComponent, onChangeHeadingScale, onUnlockLayout }) {
   return (
     <>
       {/* One selection language with the top bar's view tabs: an accent underline, not a filled tab. */}
@@ -33,7 +33,7 @@ export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', ta
         ))}
       </div>
       <div className="inspector-body flex-1 overflow-y-auto px-3 overflow-x-clip" role="tabpanel">
-        {tab === 'design' && <DesignPanel deck={deck} current={slide?.layout} slide={slide} onChangeLayout={onChangeLayout} onChangeTheme={onChangeTheme} onAddComponent={onAddComponent} onChangeHeadingScale={onChangeHeadingScale} />}
+        {tab === 'design' && <DesignPanel deck={deck} current={slide?.layout} slide={slide} onChangeLayout={onChangeLayout} onChangeTheme={onChangeTheme} onAddComponent={onAddComponent} onChangeHeadingScale={onChangeHeadingScale} onUnlockLayout={onUnlockLayout} />}
         {tab === 'props' && <PropsPanel selected={selection} setSelected={setSelection} count={count} />}
         {tab === 'data' && <DataPanel slide={slide} onApply={onApplyPatch} />}
         {tab === 'notes' && <NotesPanel slide={slide} onApply={onApplyPatch} />}

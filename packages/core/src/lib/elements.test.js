@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { snap, SHADOW_OPACITY, dropShadowCss, isRenderableShadow, DEFAULT_GRADIENT, linearGradientCss, isRenderableGradient, expandToGroups, groupElements, ungroupElements, resizeGroup, rotateGroup, createElement, moveElement, resizeElement, updateSlideElements, clampElement, alignElements, distributeElements, autoArrangeElements, elementsInMarquee, rotateElement, reorderElement, duplicateElements, cloneElements, assignElementIds, mergeOverlay, hitBox, snapDrawnBox, pathFromStroke, dashArray, dashType, borderStyle, STROKE_DASHES, lineSpacingOf, SLIDE_W, SLIDE_H, GRID, MIN_SIZE, MIN_LINE_THICKNESS, HIT_MIN } from './elements.js';
+import { snap, SHADOW_OPACITY, dropShadowCss, isRenderableShadow, DEFAULT_GRADIENT, linearGradientCss, isRenderableGradient, expandToGroups, groupElements, ungroupElements, resizeGroup, rotateGroup, createElement, moveElement, resizeElement, updateSlideElements, clampElement, alignElements, distributeElements, autoArrangeElements, elementsInMarquee, rotateElement, reorderElement, duplicateElements, cloneElements, assignElementIds, mergeOverlay, hitBox, snapDrawnBox, pathFromStroke, dashArray, dashType, borderStyle, STROKE_DASHES, lineSpacingOf, textWeightOf, textTypeStyle, SLIDE_W, SLIDE_H, GRID, MIN_SIZE, MIN_LINE_THICKNESS, HIT_MIN } from './elements.js';
 import { fontStack, elementTransform, shadowAngle, opacityOf, FONT_SANS } from './elements.js';
 
 describe('snap', () => {
@@ -878,6 +878,34 @@ describe('stroke dash', () => {
     expect(borderStyle('solid')).toBe('solid');
     expect(borderStyle(undefined)).toBe('solid');
     expect(borderStyle('wavy')).toBe('solid');
+  });
+});
+
+describe('textTypeStyle', () => {
+  it('carries the weight and letter spacing the slide and the typing field draw with', () => {
+    expect(textTypeStyle({ weight: 300, letterSpacing: -2 })).toMatchObject({ fontWeight: 300, letterSpacing: -2 });
+    expect(textTypeStyle({ bold: true })).toMatchObject({ fontWeight: 700 });
+    expect(textTypeStyle({ letterSpacing: 'wide' })).not.toHaveProperty('letterSpacing');
+  });
+});
+
+describe('textWeightOf', () => {
+  it('draws regular at 500 and bold at 700 without a weight', () => {
+    expect(textWeightOf({})).toBe(500);
+    expect(textWeightOf({ bold: true })).toBe(700);
+  });
+
+  it('uses a weight that agrees with the bold choice, so the Bold toggle always shows', () => {
+    expect(textWeightOf({ bold: true, weight: 600 })).toBe(600);
+    expect(textWeightOf({ bold: false, weight: 400 })).toBe(400);
+    expect(textWeightOf({ bold: false, weight: 600 })).toBe(500); // un-bolded: regular, not the bold weight it had
+    expect(textWeightOf({ bold: true, weight: 400 })).toBe(700);  // bolded: bold, not the regular weight it had
+  });
+
+  it('ignores a weight that is not 100–900 in whole numbers', () => {
+    expect(textWeightOf({ bold: true, weight: 1000 })).toBe(700);
+    expect(textWeightOf({ weight: 450.5 })).toBe(500);
+    expect(textWeightOf({ weight: '300' })).toBe(500);
   });
 });
 

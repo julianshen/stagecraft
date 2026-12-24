@@ -2,7 +2,7 @@ import { isFormattableKey, isFmtRecord } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
 import { TABLE_KEYS, isTableData } from './tableData.js';
-import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS } from './elements.js';
+import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS, isTextWeight } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
 
 export function getFlatSlideIds(deck) {
@@ -204,6 +204,8 @@ const ELEMENT_FIELD_OK = {
   // Mirroring in the element's own frame (before its rotation), as in OOXML.
   flipH: isBool, flipV: isBool,
   bold: isBool, italic: isBool, underline: isBool,
+  // A text box's weight within its bold/regular choice (textWeightOf) and its letter spacing in slide px.
+  weight: isTextWeight, letterSpacing: isFinite_,
   // align is an enum the renderer maps to flex/textAlign (anything else falls
   // back to left); constrain it so canvas and export agree. fontFamily is
   // open-ended (both surfaces fall back per-font, like the browser).

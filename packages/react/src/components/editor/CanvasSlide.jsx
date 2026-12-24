@@ -972,7 +972,8 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
               }
               : {
                 left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
-                ...rotStyle(edited.rot), ...t, fontSize: t.fontSize * scale, background: 'transparent', padding: 0,
+                ...rotStyle(edited.rot), ...t, fontSize: t.fontSize * scale,
+                ...(t.letterSpacing != null && { letterSpacing: t.letterSpacing * scale }), background: 'transparent', padding: 0,
               };
             return <textarea {...field} className="text-box-field" aria-label="Text box" style={{ ...chrome, resize: 'none', overflow: 'hidden', ...style }} />;
           }

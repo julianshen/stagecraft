@@ -601,6 +601,15 @@ describe('exportToPPTX — free-form elements overlay', () => {
     expect(t.o).toMatchObject({ x: 1, y: 0.5, w: 2, h: 1, fontSize: 18, bold: true, italic: true, underline: true, align: 'center', color: '112233' });
   });
 
+  it('exports a text element letter spacing as PowerPoint character spacing in points, and none without it', async () => {
+    await exportToPPTX(elemDeck([
+      { id: 't', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'Tracked', color: '#111', letterSpacing: 4 },
+      { id: 'd', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'Plain', color: '#111' },
+    ]));
+    expect(last().texts.find((t) => t.t === 'Tracked').o.charSpacing).toBe(1.5); // 4 slide px, at 192 px to the inch
+    expect(last().texts.find((t) => t.t === 'Plain').o).not.toHaveProperty('charSpacing');
+  });
+
   it('exports a text element line spacing as a pptxgen lineSpacingMultiple (default 1.2, matching the canvas)', async () => {
     await exportToPPTX(elemDeck([
       { id: 't', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'Spaced', color: '#111', lineSpacing: 1.8 },

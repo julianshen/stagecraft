@@ -219,6 +219,8 @@ function addElements(pptx, sld, slide, objectNames) {
         // Match ElementView's DEFAULT_INK text default (not the deck theme's white
         // ink) so a colour-less text element isn't invisible.
         color: pptxHex(el.color || DEFAULT_INK), fontFace: el.fontFamily || 'Inter', ...withOpacity, ...withShadow,
+        // Letter spacing (slide px, from an unlocked layout) as PowerPoint's character spacing in points.
+        ...(Number.isFinite(el.letterSpacing) && el.letterSpacing !== 0 && { charSpacing: PT(el.letterSpacing) }),
       });
       continue;
     }

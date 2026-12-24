@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
 import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
-import { getFlatSlideIds, reconcileCurId, applySlidePatch } from '@stagecraft/core/lib/deckUtils.js';
+import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from '@stagecraft/core/lib/deckUtils.js';
+import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
@@ -49,6 +50,19 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // path — otherwise carried-over items render blank and the inspector can't
     // edit them (the gate rejects a mixed-shape collection on commit).
     onDeckChange(prev => applySlidePatch(prev, curId, { layout }));
+  }
+
+  // Unlock layout: the slide measured into elements (SlideEditor, lib/unlockLayout.js) takes the layout slide's
+  // place, as one undo step. Every element must pass the patch gate's element check and have an id of its own, or
+  // nothing changes.
+  function unlockLayout(unlocked) {
+    const id = unlocked?.id;
+    const valid = id && unlocked.layout === 'blank' && isHexColor(unlocked.bgColor)
+      && Array.isArray(unlocked.elements) && unlocked.elements.every(isValidElement)
+      && new Set(unlocked.elements.map((el) => el.id)).size === unlocked.elements.length;
+    if (!valid) return;
+    onDeckChange(prev => ({ ...prev, slides: prev.slides.map(s => (s.id === id ? unlocked : s)) }), { isolated: true });
+    setSelElIds([]);
   }
 
   function changeTheme(theme) {
@@ -360,6 +374,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
         onAddComponent: addComponent,
         onAddText: addText,
         onChangeLayout: changeLayout,
+        onUnlockLayout: unlockLayout,
         onChangeTheme: changeTheme,
         onChangeHeadingScale: changeHeadingScale,
         onNewSlide: () => addComponent('text'),
