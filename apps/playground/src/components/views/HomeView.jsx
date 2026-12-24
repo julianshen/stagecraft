@@ -24,8 +24,8 @@ function toCard(meta) {
 function DeckCover({ deck }) {
   return (
     <div style={{ width: '100%', height: '100%', background: deck.tint, position: 'relative', color: 'white', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', bottom: 10, left: 12, fontFamily: 'var(--f-mono)', fontSize: 9, opacity: 0.6 }}>{deck.slides} slides</div>
-      <div style={{ position: 'absolute', top: 10, right: 12, fontFamily: 'var(--f-mono)', fontSize: 9, opacity: 0.7 }}>{deck.cover}</div>
+      <div style={{ position: 'absolute', bottom: 10, left: 12, fontFamily: 'var(--f-mono)', fontSize: 10, opacity: 0.6 }}>{deck.slides} slides</div>
+      <div style={{ position: 'absolute', top: 10, right: 12, fontFamily: 'var(--f-mono)', fontSize: 10, opacity: 0.7 }}>{deck.cover}</div>
       <div style={{ position: 'absolute', bottom: 14, right: 14, width: 34, height: 34, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.3)' }}/>
       <div style={{ position: 'absolute', bottom: 20, right: 24, width: 18, height: 18, borderRadius: '50%', background: 'rgba(255,255,255,0.8)' }}/>
       <div style={{ position: 'absolute', left: '10%', top: '45%', fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'white', lineHeight: 1.1, maxWidth: '65%' }}>{deck.name}</div>
@@ -167,7 +167,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
   return (
     <div className={cn('home grid h-full min-h-0', libraryShown ? 'grid-cols-[220px_1fr]' : 'grid-cols-1')}>
       <aside className={cn('flex flex-col gap-0.5 overflow-y-auto border-r border-border bg-muted px-2 py-3', !libraryShown && 'hidden')}>
-        <div className="px-2.5 pt-3 pb-1 font-mono text-[10px] tracking-[0.08em] text-[var(--ink-2)] uppercase">Library</div>
+        <div className="px-2.5 pt-3 pb-1 font-mono text-[10.5px] tracking-[0.08em] text-[var(--ink-2)] uppercase">Library</div>
         {sections.map(s => (
           <div
             key={s.id}
@@ -304,7 +304,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   rowPressDuringRename.current = false;
                 }}>
                 <div className="flex items-center gap-2.5">
-                  <div className="aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 9, fontWeight: 700 }}>{d.cover}</div>
+                  <div className="aspect-video w-10 shrink-0 overflow-hidden rounded-sm border border-border" aria-hidden="true" style={{ background: d.tint, color: 'white', display: 'grid', placeItems: 'center', fontFamily: 'var(--f-mono)', fontSize: 10, fontWeight: 700 }}>{d.cover}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {renaming === d.id ? (
                       <RenameInput value={renameValue} onChange={setRenameValue} onFinish={commit => endRename(d.id, commit)}/>

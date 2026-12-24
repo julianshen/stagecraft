@@ -129,7 +129,7 @@ describe('Konva canvas rulers', () => {
       expectRulerAligned(view, 'x', view.scene.nodes[0].frame.x, node);
       expectRulerAligned(view, 'y', view.scene.nodes[0].frame.y, node);
       const majorLabels = [...view.container.querySelectorAll('.stagecraft-konva-ruler-track-x .is-major .stagecraft-konva-ruler-label')];
-      expect(majorLabels.every(label => getComputedStyle(label).fontSize === '9px')).toBe(true);
+      expect(majorLabels.every(label => getComputedStyle(label).fontSize === '10px')).toBe(true);
       for (let index = 1; index < majorLabels.length; index++) {
         expect(majorLabels[index].getBoundingClientRect().left - majorLabels[index - 1].getBoundingClientRect().right).toBeGreaterThanOrEqual(0);
       }

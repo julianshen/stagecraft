@@ -1,5 +1,5 @@
 export const RULER_MIN_LABEL_SPACING_PX = 48;
-export const RULER_LABEL_FONT_SIZE_PX = 9;
+export const RULER_LABEL_FONT_SIZE_PX = 10;
 export const RULER_GUTTER_PX = 32;
 const NICE_STEPS = [1, 2, 5, 10];
 

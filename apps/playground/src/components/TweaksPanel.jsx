@@ -35,7 +35,7 @@ export default function TweaksPanel({ state, setState }) {
   if (!open) return null;
 
   return (
-    <div className="fixed right-4 bottom-4 z-500 box-border w-65 rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg">
+    <div className="fixed right-4 bottom-4 z-500 box-border w-65 rounded-lg border border-border bg-card p-3 text-[12.5px] shadow-lg">
       <h5 className="m-0 mb-2.5 flex items-center justify-between font-mono text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
         Tweaks
         <IconButton name="x" onClick={() => setOpen(false)}/>

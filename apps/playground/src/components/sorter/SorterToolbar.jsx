@@ -26,7 +26,7 @@ export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onR
             <button
               key={id}
               className={cn(
-                'control-reset mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12px] leading-none transition-colors focus-ring-inset',
+                'control-reset mode-opt flex h-full flex-row items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-[12.5px] leading-none transition-colors focus-ring-inset',
                 mode === id ? 'active bg-popover font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
               )}
               aria-pressed={mode === id}
@@ -51,7 +51,7 @@ export default function SorterToolbar({ mode, setMode, onBack, onAddSection, onR
           </Button>
         )}
         {onRearrange && rearrangeError && (
-          <span role="status" className="ml-2 text-[12px] text-warning">{rearrangeError}</span>
+          <span role="status" className="ml-2 text-[12.5px] text-warning">{rearrangeError}</span>
         )}
       </div>
     </div>

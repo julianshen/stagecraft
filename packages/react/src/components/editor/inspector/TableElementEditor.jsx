@@ -73,7 +73,7 @@ export default function TableElementEditor({ table, onChange }) {
   }, []);
 
   if (!isTableData(table)) {
-    return <div className="pane-section text-[12px] text-muted-foreground">This table's stored cells are damaged, so they can't be edited here. It can still be moved, resized or deleted.</div>;
+    return <div className="pane-section text-[12.5px] text-muted-foreground">This table's stored cells are damaged, so they can't be edited here. It can still be moved, resized or deleted.</div>;
   }
 
   const restructure = (edit) => send(edit(withDraft(table, draft)));

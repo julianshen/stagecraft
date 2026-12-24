@@ -12,7 +12,7 @@ export default function PresenterSidePanel({ nextSlide, notes, deck, idx, flatLe
               <Slide slide={nextSlide} deck={deck} sectionName={nextSlide.sectionName} num={idx + 2} total={flatLength}/>
             </ScaledSlide>
           ) : (
-            <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#aaa', fontFamily: 'var(--f-mono)', fontSize: 12 }}>
+            <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#aaa', fontFamily: 'var(--f-mono)', fontSize: 12.5 }}>
               END OF DECK
             </div>
           )}

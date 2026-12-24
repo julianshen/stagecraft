@@ -143,7 +143,7 @@ export function AiDeckModal({ onClose, onCreate }) {
               <ol className="m-0 grid gap-1.5 pl-5">
                 {outline.slides.map((s, i) => (
                   <li key={`${i}-${s.title}`} className="flex items-baseline gap-2 text-[12.5px]">
-                    <span className="min-w-14 font-mono text-[10px] text-muted-foreground uppercase">{s.layout}</span>
+                    <span className="min-w-14 font-mono text-[10.5px] text-muted-foreground uppercase">{s.layout}</span>
                     <span className="font-medium">{s.title}</span>
                     {s.brief && <span className="flex-1 text-muted-foreground">{s.brief}</span>}
                     {editable && count > 1 && (
@@ -156,7 +156,7 @@ export function AiDeckModal({ onClose, onCreate }) {
           )}
         </DialogBody>
         <DialogFooter>
-          <span className={cn('flex-1 font-mono text-[12px]', error ? 'text-destructive-text' : 'text-muted-foreground')} role={error ? 'alert' : 'status'}>
+          <span className={cn('flex-1 font-mono text-[12.5px]', error ? 'text-destructive-text' : 'text-muted-foreground')} role={error ? 'alert' : 'status'}>
             {error || (step === 'building' ? (done >= count ? 'Saving…' : `Generating slide ${done + 1} of ${count}…`) : '')}
           </span>
           {editingTopic && (

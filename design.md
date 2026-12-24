@@ -8,12 +8,15 @@ Dense pro presentation tool. Linear/Figma-adjacent — original design, not a cl
 
 | Role | Font | Weight | Size range |
 |---|---|---|---|
-| UI / body | Inter | 400–600 | 11–14px |
-| Metadata, numerics, shortcuts | JetBrains Mono | 400–600 | 9.5–20px |
+| UI / body | Inter | 400–500 | 11–16px |
+| Panel, sheet and page titles | Inter | 600 | 14, 18, 22px |
+| Metadata, numerics, shortcuts | JetBrains Mono | 400–600 | 10–11px (presenter timer 22px) |
 | Slide headlines | Inter | 600 | 72–140px |
 | Decorative titles | Fraunces (serif) | 400–600 | editorial only |
 
 Antialiasing: `-webkit-font-smoothing: antialiased` always. Features: `cv11, ss01, ss03`.
+
+**Chrome type ramp.** Editor chrome uses only the sizes of the Figma file's text styles: 10 (Mono/Micro), 10.5 (Label/Section), 11 (Text/Caption, Mono/Value), 11.5 (Text/Helper), 12.5 (Text/Control), 13 (Text/Body), 14 (Title/Panel), 15 (Touch/Control), 16 (Touch/Body), 18 (Title/Sheet) and 22 (Title/Page) px. `docs/figma/type.json` is a snapshot of those styles, refreshed by running `docs/figma/export-type.js` as Figma plugin code. `tests/type-ramp.test.js` reads every size the chrome ships, in the stylesheets and in components, and fails on any size off the ramp; a new size starts as a text style in Figma. Slide content has its own scale and is not checked.
 
 ---
 
@@ -150,7 +153,7 @@ Call sites using `Primitives.jsx` `Button` map `UI_VARIANT`: `ghost` → `ghost`
 ### Selects in toolbar
 
 ```
-height: 26px  padding: 0 6px  font: 12px / 500
+height: 26px  padding: 0 6px  font: 12.5px / 500
 border: 1px solid transparent  (hover: bg-3)
 ```
 

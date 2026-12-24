@@ -15,7 +15,7 @@ const LINE_SPACINGS = Object.freeze([1, 1.15, 1.2, 1.5, 2, 2.5, 3]);
 const NATIVE_FIELD = 'control-reset focus-ring';
 const numberField = (width, padX) => ({
   width, height: 28, padding: `0 ${padX}px`, border: '1px solid var(--sc-input)', borderRadius: 4,
-  background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12,
+  background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12.5,
 });
 const FONT_FAMILIES = Object.freeze(['Inter', 'Georgia', 'JetBrains Mono', 'Courier New', 'Arial', 'Calibri']);
 // PowerPoint's picture fit names for the model's IMAGE_FITS (elements.js).
@@ -34,15 +34,15 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
         <input className={NATIVE_FIELD} type="color" aria-label={ariaLabel} value={hex} onChange={e => onChange(e.target.value)}
           style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
-        <div style={{ fontFamily: 'var(--f-mono)', fontSize: 12 }}>{hex}</div>
+        <div style={{ fontFamily: 'var(--f-mono)', fontSize: 12.5 }}>{hex}</div>
       </div>
     </div>
   );
 }
 
 export default function PropsPanel({ selected, setSelected, count = 0 }) {
-  if (count > 1) return <div className="pane-section text-[12px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
-  if (!selected) return <div className="pane-section text-[12px] text-muted-foreground">Select an element.</div>;
+  if (count > 1) return <div className="pane-section text-[12.5px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
+  if (!selected) return <div className="pane-section text-[12.5px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
   // non-preset (a continuous field) so the control reflects it rather than blanking.
   const sp = selected.lineSpacing ?? 1.2;
@@ -118,7 +118,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       {isFillableShape(selected.type) && (
       <div className="pane-section">
         <h4>Gradient</h4>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
           {/* Gate on presence (not isRenderableGradient): a malformed persisted
               gradient (gate-bypassing write) stays shown so the user can fix it,
               rather than toggling-on overwriting their other valid stop with the
@@ -173,7 +173,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             }}
             style={numberField(56, 6)}
           />
-          <span style={{ fontFamily: 'var(--f-mono)', fontSize: 12, color: 'var(--ink-2)' }}>px</span>
+          <span style={{ fontFamily: 'var(--f-mono)', fontSize: 12.5, color: 'var(--ink-2)' }}>px</span>
         </div>
         {/* Dash style applies wherever the outline/stroke renders; `solid` clears the field. */}
         <FieldRow label="DASH">
@@ -188,7 +188,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
       {takesEffects(selected) && (
       <div className="pane-section">
         <h4>Shadow</h4>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontFamily: 'var(--f-mono)', padding: '4px 0' }}>
           <input className={NATIVE_FIELD} type="checkbox" aria-label="Shadow" checked={!!selected.shadow}
             onChange={e => setSelected({ ...selected, shadow: e.target.checked ? DEFAULT_SHADOW : undefined })} />
           Drop shadow

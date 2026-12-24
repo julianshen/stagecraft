@@ -656,7 +656,7 @@ export function DeckList({
               <strong className="text-[12.5px] font-medium leading-tight">{item.title}</strong>
               {item.description && <small className="text-[11px] font-normal text-muted-foreground">{item.description}</small>}
             </Button>
-          )) : <p className="px-2 py-3 text-[12px] text-muted-foreground">{emptyMessage}</p>}
+          )) : <p className="px-2 py-3 text-[12.5px] text-muted-foreground">{emptyMessage}</p>}
         </div>
       </ScrollArea>
     </nav>
@@ -674,7 +674,7 @@ function ZoomControl({ value, onChange }) {
     } else setDraft(String(value));
   }
   return (
-    <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+    <label className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
       <span>Zoom</span>
       <Input
         aria-label="Zoom"
@@ -1913,7 +1913,7 @@ export function NotesPanel({
   return (
     <section aria-label="Speaker notes" className={`stagecraft-presentation-notes ${className}`} style={style}>
       {!slide ? (
-        <p className="text-[12px] text-muted-foreground">No active slide.</p>
+        <p className="text-[12.5px] text-muted-foreground">No active slide.</p>
       ) : (
         <label className="grid gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span>Speaker notes</span>
@@ -2718,7 +2718,7 @@ export function AttributePanel({
   return <aside ref={panelRef} aria-label="Attribute panel" className={`stagecraft-presentation-attributes flex flex-col ${className}`} style={style}>
     <ScrollArea className="flex-1 min-h-0" viewportClassName="[&>div]:!block">
     <div className="flex flex-col gap-3 p-3 min-w-0">
-    {!object ? <p className="text-[12px] text-muted-foreground">Select an object to inspect its properties.</p> : <>
+    {!object ? <p className="text-[12.5px] text-muted-foreground">Select an object to inspect its properties.</p> : <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-[13px] font-semibold tracking-tight">Object properties</h2>
         <Badge variant="secondary" className="uppercase">{object.type}</Badge>

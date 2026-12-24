@@ -126,7 +126,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
               {editingId === sec.id ? (
                 <input
                   autoFocus
-                  className="control-reset deck-rename focus-ring text-[10px]"
+                  className="control-reset deck-rename focus-ring text-[10.5px]"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commitRename(true)}
@@ -144,7 +144,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   aria-expanded={!isCollapsed}
                   className="control-reset flex flex-1 items-center justify-between px-1 text-left focus-ring-inset"
                 >
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />
                     {String(si + 1).padStart(2, '0')} · {sec.name}
                   </span>
@@ -188,7 +188,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
         })}
         <button
           className="control-reset focus-ring-inset"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12, width: '100%' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12.5, width: '100%' }}
           onClick={() => onAddSection?.()}
         >
           <Icon name="plus" size={12} /> New section
