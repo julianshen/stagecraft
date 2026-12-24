@@ -246,9 +246,6 @@ export function dashType(dash) {
 // export's dashType fallback (canvas == export for a malformed dash).
 export const borderStyle = (dash) => (dash === 'dashed' || dash === 'dotted' ? dash : 'solid');
 
-// A text element's line-spacing multiplier (default 1.2), clamped positive —
-// single-sourced so the canvas `line-height` and the export `lineSpacingMultiple`
-// agree, and a degenerate 0/negative value falls back rather than overlapping text.
 // A text box's weight. `bold` chooses between the regular and the bold family, as in PowerPoint; `weight`
 // (100–900, from an unlocked layout) refines that choice and is used only when it agrees with it, so the Bold
 // toggle always shows its effect. Without it: 700 bold, 500 regular.
@@ -259,6 +256,9 @@ export function textWeightOf(el) {
   return w != null && w < 600 ? w : 500;
 }
 
+// A text element's line-spacing multiplier (default 1.2), clamped positive —
+// single-sourced so the canvas `line-height` and the export `lineSpacingMultiple`
+// agree, and a degenerate 0/negative value falls back rather than overlapping text.
 export const lineSpacingOf = (el) => (Number.isFinite(el.lineSpacing) && el.lineSpacing > 0 ? el.lineSpacing : 1.2);
 
 // An element's opacity as 0–1 (its 0–100 `opacity`, clamped; absent or junk → opaque).

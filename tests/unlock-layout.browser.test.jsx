@@ -71,8 +71,9 @@ function textRuns(root) {
 }
 
 // Text cut off by its own box: every run whose glyphs (a range's box: the font's ascent to descent) reach past an
-// ancestor inside the slide that clips (overflow other than visible), by more than a pixel. Chromium gives a text
-// range's box in whole pixels, so a box that holds the glyphs can read a pixel short of them.
+// ancestor inside the slide that clips (overflow other than visible), by more than a pixel. Blink rounds a font's
+// ascent and descent to whole pixels (170 for 140 px Inter, against 169.5), so a box that holds the glyphs can read
+// a pixel short of them.
 function clippedRuns(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const cut = [];
