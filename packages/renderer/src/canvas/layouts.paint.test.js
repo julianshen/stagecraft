@@ -1,0 +1,107 @@
+// Pixel probes for compiled layouts (the `chromium` project): the text metrics the compilers stack blocks with are
+// the painter's own, letter spacing paints, and a compiled slide paints each text block inside the box it was given.
+// (Where those boxes sit against the DOM renderer: tests/layout-scene.browser.test.jsx.)
+import { describe, it, expect } from 'vitest';
+import { buildScene } from './scene.js';
+import { paintSlide, createPaintEnv, textMetrics } from './paint.js';
+import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
+
+const W = 1920, H = 1080;
+
+// The box around everything painted that is not the background, in slide px (null when nothing is), looking only
+// inside `region` (a box in slide px; the whole slide by default). One canvas serves every call.
+let canvas;
+function inkBox(scene, region = { x: 0, y: 0, w: W, h: H }, env = createPaintEnv()) {
+  canvas ??= Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  paintSlide(ctx, scene, env);
+  const x0 = Math.max(0, Math.floor(region.x)), y0 = Math.max(0, Math.floor(region.y));
+  const w = Math.min(W, Math.ceil(region.x + region.w)) - x0, h = Math.min(H, Math.ceil(region.y + region.h)) - y0;
+  const { data } = ctx.getImageData(x0, y0, w, h);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data; // the background, at a corner nothing paints over
+  let box = null;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 30) continue;
+      box ??= { left: x0 + x, top: y0 + y, right: x0 + x + 1, bottom: y0 + y + 1 };
+      box.left = Math.min(box.left, x0 + x); box.right = Math.max(box.right, x0 + x + 1);
+      box.top = Math.min(box.top, y0 + y); box.bottom = Math.max(box.bottom, y0 + y + 1);
+    }
+  }
+  return box;
+}
+const textScene = (el) => buildScene({ layout: 'blank', elements: [{ id: 't', type: 'text', x: 100, y: 100, w: 1600, h: 400, color: '#000000', ...el }] });
+
+describe('text metrics for the layout compilers', () => {
+  const metrics = textMetrics();
+
+  it('counts the lines the painter wraps a block to', () => {
+    const el = { content: 'One two three four five six seven eight nine ten', fontSize: 60, w: 600 };
+    const env = createPaintEnv();
+    const sc = textScene(el);
+    paintSlide(document.createElement('canvas').getContext('2d'), sc, env);
+    expect(metrics.lines(el)).toBe(env.prepared.get(sc.nodes[0]).layout.lines.length);
+    expect(metrics.lines(el)).toBeGreaterThan(1);
+    expect(metrics.lines({ ...el, w: 1800 })).toBe(1);
+    expect(metrics.lines({ ...el, content: '' })).toBe(0);
+  });
+
+  it('gives a font\'s ascent and descent as the browser sets a `line-height: normal` line', () => {
+    const span = document.createElement('div');
+    Object.assign(span.style, { position: 'fixed', fontFamily: '"JetBrains Mono", ui-monospace, Menlo, monospace', fontSize: '18px', lineHeight: 'normal' });
+    span.textContent = 'Hg';
+    document.body.append(span);
+    const { ascent, descent } = metrics.font({ fontSize: 18, fontFamily: 'JetBrains Mono' });
+    expect(ascent + descent).toBe(span.getBoundingClientRect().height);
+    span.remove();
+    expect(Number.isInteger(ascent) && Number.isInteger(descent)).toBe(true);
+  });
+
+  it('measures a line\'s advance with its letter spacing', () => {
+    const el = { content: 'Hello', fontSize: 40 };
+    expect(metrics.width({ ...el, letterSpacing: 10 }) - metrics.width(el)).toBeCloseTo(50, 0);
+    expect(metrics.width({ ...el, fontSize: 80 })).toBeCloseTo(2 * metrics.width(el), 0);
+  });
+
+  it('measures afresh at a new font epoch', () => {
+    const env = createPaintEnv();
+    const m = textMetrics(env);
+    const el = { content: 'Hello there', fontSize: 40, w: 1000 };
+    m.lines(el);
+    const { misses } = env.measures.stats();
+    env.fontEpoch += 1;
+    m.lines(el);
+    expect(env.measures.stats().misses).toBe(misses * 2);
+  });
+});
+
+describe('painting a compiled layout', () => {
+  it('paints letter spacing: a spaced word runs wider by the spacing between its letters', () => {
+    const band = { x: 0, y: 200, w: W, h: 200 }; // the box (y 100–500) centres its line
+    const plain = inkBox(textScene({ content: 'IIIIIIII', fontSize: 80 }), band);
+    const spaced = inkBox(textScene({ content: 'IIIIIIII', fontSize: 80, letterSpacing: 20 }), band);
+    expect(spaced.left).toBeCloseTo(plain.left, -1);
+    expect(spaced.right - spaced.left - (plain.right - plain.left)).toBeCloseTo(7 * 20, -1);
+  });
+
+  it.each(SAMPLE_DECK.slides.filter((s) => ['cover', 'text', 'thanks', 'agenda'].includes(s.layout)).map((s) => [s.layout, s]))(
+    'paints each text block of %s inside its box, on the layout background',
+    (_, slide) => {
+      const context = { deck: SAMPLE_DECK, sectionName: 'Market', num: 3, total: 14 };
+      const env = createPaintEnv();
+      const metrics = textMetrics(env);
+      const scene = buildScene(slide, undefined, { ...context, metrics });
+      expect(scene.template).toBe(false);
+      for (const el of scene.nodes.filter((n) => n.kind === 'text')) {
+        // Alone on the slide's background, opaque, so its ink shows wherever it lands (looking a box-height around it).
+        const ink = inkBox({ ...scene, nodes: [{ ...el, opacity: 1 }] }, { x: el.x - 40, y: el.y - el.h, w: el.w + 80, h: 3 * el.h }, env);
+        expect(ink, el.content).not.toBeNull();
+        expect(ink.top, `${el.content} top`).toBeGreaterThanOrEqual(el.y - 2);
+        expect(ink.bottom, `${el.content} bottom`).toBeLessThanOrEqual(el.y + el.h + 2);
+        if (el.align === 'right') expect(ink.right, `${el.content} right`).toBeLessThanOrEqual(el.x + el.w + 2);
+        else expect(Math.abs(ink.left - el.x), `${el.content} left`).toBeLessThanOrEqual(el.fontSize * 0.15);
+      }
+    },
+  );
+});

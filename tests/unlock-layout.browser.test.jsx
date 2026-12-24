@@ -12,6 +12,7 @@ import { useDesktopPage } from './helpers/desktopPage.js';
 import { pressablePoint, settledRect } from './helpers/settled.js';
 
 import { Slide } from '../packages/react/src/components/slides/SlideRenderer.jsx';
+import { draw, textRuns } from './helpers/slideRuns.jsx';
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
 import { isValidElement } from '../packages/core/src/lib/deckUtils.js';
 import { isHexColor } from '../packages/core/src/lib/color.js';
@@ -21,54 +22,6 @@ import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 afterEach(cleanup);
-
-// A slide drawn at its own size (1920 × 1080) inside an editor root, where the slide styles and fonts apply.
-function draw(slide) {
-  const view = render(
-    <div className="stagecraft-editor" style={{ position: 'fixed', left: 0, top: 0, width: 1920, height: 1080 }}>
-      <div data-testid="slide" style={{ position: 'relative', width: 1920, height: 1080 }}>
-        <Slide slide={slide} deck={SAMPLE_DECK} num={1} total={14} />
-      </div>
-    </div>
-  );
-  return view.getByTestId('slide');
-}
-
-// Every visible run of text with its box and type, in slide px.
-function textRuns(root) {
-  const base = root.getBoundingClientRect();
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const runs = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.data.trim()) continue;
-    // A table's cells are compared as table data (below), not as runs: the table element lays them out itself.
-    if (node.parentElement.closest('[role="table"], [data-unlock="table"]')) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const r = range.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
-    const cs = getComputedStyle(node.parentElement);
-    // Its lines: one box per line (an inline run gives one rect per line it spans).
-    const lines = [];
-    for (const l of range.getClientRects()) {
-      const at = lines.find((line) => Math.abs(line.y - (l.top - base.top)) < 2);
-      if (at) at.w = Math.max(at.x + at.w, l.right - base.left) - at.x;
-      else lines.push({ x: l.left - base.left, y: l.top - base.top, w: l.width });
-    }
-    const run = {
-      text: node.data.trim(), x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, lines,
-      size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight),
-    };
-    // Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + ".").
-    const last = runs.at(-1);
-    if (last && Math.abs(last.y - run.y) < 2 && Math.abs(last.x + last.w - run.x) < 2) {
-      last.text += run.text;
-      last.w = run.x + run.w - last.x;
-      last.lines = [{ ...last.lines[0], w: last.w }];
-    } else runs.push(run);
-  }
-  return runs;
-}
 
 // Text cut off by its own box: every run whose glyphs (a range's box: the font's ascent to descent) reach past an
 // ancestor inside the slide that clips (overflow other than visible), by more than a pixel. Blink rounds a font's

@@ -9,8 +9,9 @@
 import { resolvePreset } from '../vendor/officeview/drawing/geometry.ts';
 import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
-import { paintTextBody } from '../vendor/officeview/drawing/text-paint.ts';
+import { paintTextBody, fontShorthand } from '../vendor/officeview/drawing/text-paint.ts';
 import { createMeasureCache } from '../text/measureCache.js';
+import { elementNode } from './scene.js';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
@@ -224,13 +225,18 @@ function paintImage(ctx, node, env) {
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, w, h);
 }
 
-// K1's text: the plain content as one run per line, laid out by officeview.
-// K2 replaces this with the rich-text model (runs, bullets, insets, autofit,
-// underline) — until then weight 400/700 (the DOM uses 500/700) and no underline.
+// K1's text: the plain content as one run per line, laid out by officeview,
+// with its letter spacing (px → pt). The rich-text model (runs, bullets,
+// insets, autofit, underline) comes later — until then a weight paints as
+// regular or bold (officeview's font shorthand has no numeric weight; 600 and
+// up is bold) and there is no underline.
 // Each paragraph's end properties carry the box's style too: officeview sizes
 // an empty paragraph (a blank line) from them, not from its empty run.
 const textBody = (node) => {
-  const style = { fontSizePt: node.fontSize * 0.75, bold: node.bold, italic: node.italic, color: css(node.color), fontFamily: node.fontFamily ?? FONT_SANS };
+  const style = {
+    fontSizePt: node.fontSize * 0.75, bold: node.bold, italic: node.italic, color: css(node.color), fontFamily: node.fontFamily ?? FONT_SANS,
+    ...(node.letterSpacing ? { characterSpacingPt: node.letterSpacing * 0.75 } : {}),
+  };
   return {
     paragraphs: node.content.split('\n').map((text) => ({
       runs: [{ text, ...style }], endProperties: style,
@@ -241,13 +247,58 @@ const textBody = (node) => {
   };
 };
 
+// The env's cached measurer on `ctx`, after dropping metrics taken at an older font epoch (with a fallback face).
+function measurerFor(env, ctx) {
+  if (env.measuredEpoch !== env.fontEpoch) { env.measures.clear(); env.measuredEpoch = env.fontEpoch; }
+  return env.measures.measurer(ctx, canvasFont);
+}
+
+// A context to measure on when the caller has none (a 1×1 canvas: measuring needs no pixels).
+const measuringContext = () => (typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
+
+/**
+ * Text metrics for the layout compilers (canvas/layouts.js), taken as the painter takes them: a text element's
+ * lines and advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
+ * scene will be painted with, and painting finds the words already measured. `font` is the font's ascent and
+ * descent in whole px, as the browser rounds them for `line-height: normal`.
+ */
+export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
+  let epoch = -1, measure, fonts;
+  const fresh = () => {
+    if (epoch !== env.fontEpoch) { measure = measurerFor(env, ctx); fonts = new Map(); epoch = env.fontEpoch; }
+  };
+  const bodyOf = (el) => textBody(elementNode({ x: 0, y: 0, w: 0, h: 0, ...el, type: 'text' }));
+  return {
+    lines(el) {
+      if (!el.content) return 0;
+      fresh();
+      return layoutTextBody(bodyOf(el), el.w, Number.MAX_SAFE_INTEGER, measure).lines.length;
+    },
+    font(el) {
+      fresh();
+      const font = fontShorthand(bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, canvasFont);
+      let m = fonts.get(font);
+      if (!m) {
+        ctx.font = font;
+        const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText('Hg');
+        fonts.set(font, (m = { ascent: Math.round(ascent), descent: Math.round(descent) }));
+      }
+      return m;
+    },
+    width(el) {
+      fresh();
+      const { runs: [run] } = bodyOf(el).paragraphs[0];
+      return measure(run.text, run).width;
+    },
+  };
+}
+
 function paintText(ctx, node, env) {
   if (!node.content) return;
   const p = prepared(env, node, (n) => ({ body: textBody(n), layout: null, epoch: -1 }));
   // Laid out once per node, and again only when fonts arrive (measured with the fallback before).
   if (p.epoch !== env.fontEpoch) {
-    if (env.measuredEpoch !== env.fontEpoch) { env.measures.clear(); env.measuredEpoch = env.fontEpoch; }
-    p.layout = layoutTextBody(p.body, node.w, node.h, env.measures.measurer(ctx, canvasFont));
+    p.layout = layoutTextBody(p.body, node.w, node.h, measurerFor(env, ctx));
     p.epoch = env.fontEpoch;
   }
   // officeview sets each segment's shadow from its style (clearing it when there

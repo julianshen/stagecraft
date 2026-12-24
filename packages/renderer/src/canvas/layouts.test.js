@@ -1,0 +1,140 @@
+// The layout compilers' rules, with fake text metrics (tests/helpers/fakeTextMetrics.js). Where each block lands
+// against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
+import { describe, it, expect } from 'vitest';
+import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from './layouts.js';
+import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
+import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
+import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
+
+const deck = { title: 'Deck', author: 'Ada', subtitle: 'Sub' };
+const context = { deck, sectionName: 'Intro', num: 3, total: 12 };
+const compile = (slide, ctx = context) => layoutElements({ id: 's', ...slide }, ctx, metrics);
+const texts = (els) => els.filter((el) => el.type === 'text');
+const byContent = (els, content) => els.find((el) => el.content === content);
+
+describe('layoutElements', () => {
+  it('compiles nothing for a layout it does not cover, or for no slide', () => {
+    for (const layout of ['kpi', 'chart', 'blank', 'nope']) expect(compile({ layout })).toEqual([]);
+    expect(layoutElements(undefined, context, metrics)).toEqual([]);
+  });
+
+  it('turns every sample slide of a compiled layout into valid elements with their own ids', () => {
+    const slides = SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout));
+    expect(new Set(slides.map((s) => s.layout))).toEqual(COMPILED_LAYOUTS);
+    for (const slide of slides) {
+      const els = layoutElements(slide, { deck: SAMPLE_DECK, num: 1, total: 2 }, metrics);
+      expect(els.length).toBeGreaterThan(0);
+      for (const el of els) expect(isValidElement(el), JSON.stringify(el)).toBe(true);
+      expect(new Set(els.map((el) => el.id)).size).toBe(els.length);
+      expect(els.every((el) => el.id.startsWith(`${slide.id}-layout-`))).toBe(true);
+    }
+  });
+
+  it('applies a field\'s formatting: colour, size, bold, italic and underline', () => {
+    const els = compile({ layout: 'text', title: 'T', body: 'B', fmt: { title: { color: '#ff0000', fontSize: 50, italic: true, underline: true }, body: { bold: true } } });
+    expect(byContent(els, 'T')).toMatchObject({ color: '#ff0000', fontSize: 50, italic: true, underline: true, weight: 600, bold: true });
+    expect(byContent(els, 'B')).toMatchObject({ weight: 700, bold: true, color: '#333333' });
+  });
+
+  it('ignores formatting it could not draw: a colour that is not hex, a size that is not positive', () => {
+    const title = byContent(compile({ layout: 'text', title: 'T', fmt: { title: { color: 'red', fontSize: -4 } } }), 'T');
+    expect(title).toMatchObject({ color: '#0a0a0b', fontSize: 84 });
+  });
+
+  it('sizes titles by the deck\'s heading scale', () => {
+    const title = byContent(compile({ layout: 'text', title: 'T' }, { ...context, deck: { ...deck, headingScale: 1.5 } }), 'T');
+    expect(title.fontSize).toBe(126);
+  });
+
+  it('stacks blocks: a title that wraps pushes what follows down by its extra lines', () => {
+    const one = compile({ layout: 'text', title: 'Short', body: 'Body' });
+    const two = compile({ layout: 'text', title: 'A title much too long for one line of fifteen hundred px at this size', body: 'Body' });
+    const title = byContent(two, 'A title much too long for one line of fifteen hundred px at this size');
+    expect(title.h).toBe(2 * 84);
+    expect(byContent(two, 'Body').y - byContent(one, 'Body').y).toBe(84);
+  });
+
+  it('grows a box set tighter than its glyphs by the overhang and centres the lines in it', () => {
+    const title = byContent(compile({ layout: 'agenda', title: 'T' }), 'T'); // line-height 1, glyphs 1 em: no overhang
+    expect(title).toMatchObject({ valign: 'top', h: 96 });
+    const cover = byContent(compile({ layout: 'cover', title: 'Big' }), 'Big'); // line-height 0.95
+    expect(cover.valign).toBe('middle');
+    expect(cover.h).toBe(140);
+  });
+
+  it('collapses white space as HTML does, and leaves out a field with nothing to show', () => {
+    const els = compile({ layout: 'text', title: '  Two\n  words ', body: '   ' });
+    expect(byContent(els, 'Two words')).toBeDefined();
+    expect(texts(els).map((el) => el.content)).not.toContain('');
+    expect(texts(els)).toHaveLength(6); // chrome ×2, foot ×2, eyebrow (section), title
+  });
+
+  it('draws the chrome and foot on white layouts: deck title and section, author and page number', () => {
+    const els = compile({ layout: 'text', title: 'T' });
+    expect(byContent(els, 'DECK')).toMatchObject({ x: 60, y: 40, opacity: 45, fontFamily: 'JetBrains Mono' });
+    expect(byContent(els, 'Intro')).toMatchObject({ align: 'right' });
+    expect(byContent(els, 'Ada')).toMatchObject({ y: 1080 - 40 - 14, opacity: 35 });
+    expect(byContent(els, '03 / 12')).toBeDefined();
+  });
+
+  it('copes with a slide that has no context: no deck, section or numbers', () => {
+    const els = layoutElements({ id: 's', layout: 'text', title: 'T' }, undefined, metrics);
+    expect(texts(els).map((el) => el.content)).toEqual(['T']);
+  });
+
+  it('falls back to each layout\'s defaults for missing fields', () => {
+    expect(texts(compile({ layout: 'cover' }, { deck: {} })).map((el) => el.content)).toEqual(['DECK', 'CONFIDENTIAL', 'Untitled']);
+    expect(texts(compile({ layout: 'agenda' })).map((el) => el.content)).toEqual(expect.arrayContaining(['AGENDA · 4 PARTS', "What we'll cover"]));
+    expect(texts(compile({ layout: 'list' })).map((el) => el.content)).toContain('OUTLOOK');
+    expect(texts(compile({ layout: 'thanks' }, {})).map((el) => el.content)).toEqual(['END OF REVIEW', 'Thanks.']);
+  });
+
+  it('numbers list items by position, skipping missing ones, and draws an object item as just its number', () => {
+    const els = compile({ layout: 'list', title: 'L', items: ['a', null, { x: 1 }, 'b'] });
+    expect(texts(els).map((el) => el.content)).toEqual(expect.arrayContaining(['01', 'a', '03', '04', 'b']));
+    expect(byContent(els, '02')).toBeUndefined();
+    expect(els.filter((el) => el.type === 'rect')).toHaveLength(3);
+  });
+
+  it('lays agenda items out two to a row, each row as tall as its taller item, with a rule under each', () => {
+    const items = [{ n: '01', t: 'A', d: 'a' }, { n: '02', t: 'B', d: 'b' }, null, { n: '03', t: 'C' }];
+    const els = compile({ layout: 'agenda', title: 'T', items });
+    const [a, b, c] = ['A', 'B', 'C'].map((t) => byContent(els, t));
+    expect(a.y).toBe(b.y);
+    expect(b.x - a.x).toBe(890);
+    expect(c.x).toBe(a.x);
+    expect(c.y).toBeGreaterThan(a.y);
+    expect(els.filter((el) => el.type === 'rect')).toHaveLength(3);
+    expect(compile({ layout: 'agenda', items: 'nope' }).some((el) => el.type === 'rect')).toBe(false);
+  });
+
+  it('draws a formatted thanks title as its own run, with the full stop after it in the heading\'s style', () => {
+    const els = compile({ layout: 'thanks', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } });
+    const [hi, stop] = [byContent(els, 'Hi'), byContent(els, '.')];
+    expect(hi).toMatchObject({ fontSize: 58, color: '#ff0000', letterSpacing: -11 });
+    expect(stop).toMatchObject({ fontSize: 220, color: '#f8f8f6' });
+    // The stop starts where the run's advance ends, and the two share a baseline.
+    expect(stop.x).toBeCloseTo(hi.x + metrics.width(hi), 2);
+    const baseline = (el) => { const { ascent, descent } = metrics.font(el); return el.y + (el.h - ascent - descent) / 2 + ascent; };
+    expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
+  });
+
+  it('draws the decorative circles of the cover and thanks over their backgrounds', () => {
+    const cover = compile({ layout: 'cover', title: 'T', bg: 'dark' }).filter((el) => el.type === 'circle');
+    expect(cover.map((el) => [el.x, el.y, el.w])).toEqual([[1480, 370, 340], [1560, 450, 180], [1600, 524, 80]]);
+    expect(cover[0]).toMatchObject({ fill: '#0c0e12', strokeWidth: 2 });
+    expect(compile({ layout: 'thanks' }).filter((el) => el.type === 'circle')).toHaveLength(2);
+  });
+});
+
+describe('layoutBackground', () => {
+  it('is the colour of the layout\'s background class, white for anything unknown', () => {
+    expect(layoutBackground({ layout: 'text' })).toBe('#ffffff');
+    expect(layoutBackground({ layout: 'thanks' })).toBe('#15171c');
+    expect(layoutBackground({ layout: 'divider' })).toBe('#15171c');
+    expect(layoutBackground({ layout: 'divider', bg: 'dark' })).toBe('#0c0e12');
+    expect(layoutBackground({ layout: 'cover', bg: 'cream' })).toBe('#f5f1ea');
+    expect(layoutBackground({ layout: 'cover', bg: 'accent' })).toBe('#537feb');
+    expect(layoutBackground({ layout: 'cover', bg: 'toString' })).toBe('#ffffff');
+  });
+});

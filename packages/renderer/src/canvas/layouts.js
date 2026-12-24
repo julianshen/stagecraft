@@ -1,0 +1,247 @@
+// K3 layout compilers (docs/CANVAS-EDITOR.md §9): a template layout's own content — chrome, titles, items,
+// decorative circles — as ordinary elements (text boxes and shapes), so the canvas draws a layout slide with the
+// element painter and no DOM. The DOM renderer (SlideRenderer + slides.css) is the reference: each compiler places
+// its blocks where that CSS flows them, and tests/layout-scene.browser.test.jsx holds every word to within 3 px of
+// it. The elements are the model "Unlock layout" produces from the drawn slide, here computed rather than measured.
+//
+// Pure: text measurement comes in as `metrics` (canvas/paint.js `textMetrics`), so the compilers run anywhere and
+// re-run when fonts arrive (a title's line count moves everything under it).
+//   metrics.lines(el)  — how many lines a text element's content wraps to at its width
+//   metrics.font(el)   — { ascent, descent } of its font, px: CSS `line-height: normal` is their sum
+//   metrics.width(el)  — the advance of its content on one line, px
+import { schemeColors, SLIDE_ACCENT } from '@stagecraft/core/lib/slideScheme.js';
+import { CANVAS_BASELINE_PX } from '@stagecraft/core/lib/fontBaselines.js';
+import { headingPx } from '@stagecraft/core/lib/headingScale.js';
+import { fmtKey } from '@stagecraft/core/lib/slideFmt.js';
+import { isHexColor, hexToRgb } from '@stagecraft/core/lib/color.js';
+import { SLIDE_H as H } from '@stagecraft/core/lib/elements.js';
+
+// A bare family: the painter and the DOM build the fallback stack from it.
+const MONO = 'JetBrains Mono';
+const ACCENT = `#${SLIDE_ACCENT.toLowerCase()}`;
+// SlideRenderer's inline colours on the white layouts (oklch(0.72 0.14 75) as hex for the amber dot).
+const AMBER = '#d79628', BODY = '#333333', MUTED = '#666666', RULE = '#eeeeee';
+
+const schemeOf = (slide) => {
+  const { bg, ink } = schemeColors(slide);
+  return { bg: `#${bg.toLowerCase()}`, ink: `#${ink.toLowerCase()}` };
+};
+
+/** The background a compiled layout slide paints (its `.slide*` class's colour). */
+export const layoutBackground = (slide) => schemeOf(slide).bg;
+
+// A colour seen through `alpha` over the background, as the opaque colour it shows (as Unlock flattens one).
+function over(fg, alpha, bg) {
+  const [f, b] = [hexToRgb(fg), hexToRgb(bg)];
+  const mix = (k) => Math.round(f[k] * alpha + b[k] * (1 - alpha)).toString(16).padStart(2, '0');
+  return `#${mix('r')}${mix('g')}${mix('b')}`;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+// "03 / 14", or nothing for a slide drawn without its place in the deck.
+const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total ?? num)}`);
+// HTML collapses runs of white space (and newlines) in these blocks to single spaces.
+const collapse = (v) => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
+const round = (v) => Math.round(v * 100) / 100;
+const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
+
+function compiler(slide, metrics) {
+  const elements = [];
+  const fmtOf = (path) => (path ? slide.fmt?.[fmtKey(path)] : undefined);
+
+  // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang }, where h
+  // is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height: 'normal'
+  // or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred on its
+  // lines, as Unlock does, so the box holds the glyphs it draws.
+  function block(content, { x, w, size, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path }) {
+    const value = collapse(content);
+    if (!value) return { h: 0 };
+    const f = fmtOf(path);
+    const fontSize = Number.isFinite(f?.fontSize) && f.fontSize > 0 ? f.fontSize : size;
+    const el = {
+      type: 'text', x: round(x), y: 0, w: round(w), h: 0,
+      content: upper ? value.toUpperCase() : value,
+      color: isHexColor(f?.color) ? f.color : color,
+      fontSize, weight: f?.bold ? 700 : weight,
+    };
+    el.bold = el.weight >= 600;
+    if (mono) el.fontFamily = MONO;
+    if (f?.italic) el.italic = true;
+    if (f?.underline) el.underline = true;
+    // `ls` is in em of the text's own size; `lsPx` an absolute spacing (a run inherits its parent's, resolved).
+    const spacing = lsPx ?? ls * fontSize;
+    if (spacing) el.letterSpacing = round(spacing);
+    if (align && align !== 'left') el.align = align;
+    if (opacity != null && opacity < 1) el.opacity = opacity * 100; // an element's opacity is a percentage
+    const { ascent, descent } = metrics.font(el);
+    const line = lh === 'normal' ? ascent + descent : lh * fontSize;
+    el.lineSpacing = round(line / fontSize);
+    const h = line * metrics.lines(el);
+    const overhang = Math.max(0, (ascent + descent - line) / 2);
+    Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
+    return { h, el, ascent, descent, overhang };
+  }
+  // A block placed with its lines' top at y; returns the height they take.
+  const place = (b, y) => {
+    if (b.el) elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...b.el, y: round(y - b.overhang) });
+    return b.h;
+  };
+  const text = (content, spec) => place(block(content, spec), spec.y);
+  // A one-line block's baseline below its line's top (CSS centres the glyphs in the line: half-leading), and the
+  // block placed with its baseline at y.
+  const lineBaseline = (b) => (b.h - b.ascent - b.descent) / 2 + b.ascent;
+  const sit = (b, y) => place(b, y - lineBaseline(b));
+  const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });
+  function circle(x, y, d, { fill, stroke, strokeWidth }) {
+    push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
+  }
+  const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
+  return { elements, block, place, text, sit, lineBaseline, circle, rule, advance: metrics.width };
+}
+
+// The row along the top of the cover and divider: one label left, one right (mono, half the ink).
+function topRow(c, ink, left, right) {
+  const row = { y: 60, size: 18, mono: true, color: ink, opacity: 0.5 };
+  c.text(left.text, { ...row, ...left, x: 80, w: 880 });
+  c.text(right.text, { ...row, ...right, x: 960, w: 880, align: 'right' });
+}
+
+// `.slide-chrome` / `.slide-foot` on the white layouts: deck title and section along the top, author and slide number
+// along the bottom (mono, 45 % / 35 % ink).
+function chrome(c, ink, { deck, sectionName, num, total }) {
+  const top = { y: 40, size: 16, mono: true, color: ink, opacity: 0.45 };
+  c.text(String(deck?.title ?? '').toUpperCase(), { ...top, x: 60, w: 900 });
+  c.text(sectionName, { ...top, x: 960, w: 900, align: 'right' });
+  const foot = { size: 14, mono: true, color: ink, opacity: 0.35 };
+  const author = c.block(deck?.author, { ...foot, x: 60, w: 900 });
+  const page = c.block(pageOf(num, total), { ...foot, x: 960, w: 900, align: 'right' });
+  const line = Math.max(author.h, page.h);
+  c.place(author, H - 40 - line);
+  c.place(page, H - 40 - line);
+}
+
+// `.slide-eyebrow`: the accent label over a white layout's title.
+const EYEBROW = { size: 18, mono: true, ls: 0.15, upper: true, color: ACCENT, weight: 500 };
+
+const COMPILERS = {
+  cover(c, slide, { deck }, { ink, bg }) {
+    topRow(c, ink, { text: (deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
+    // Eyebrow over title, sitting on a line 160 px above the bottom.
+    const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
+    const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1760, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
+    const gap = eyebrow.el ? eyebrow.h + 28 : 0;
+    const top = H - 160 - title.h - gap;
+    c.place(eyebrow, top);
+    c.place(title, top + gap);
+    const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1760, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
+    c.place(subtitle, H - 80 - subtitle.h);
+    c.circle(1480, 370, 340, { fill: bg, stroke: over('#ffffff', 0.15, bg), strokeWidth: 2 });
+    c.circle(1560, 450, 180, { fill: over(ACCENT, 0.9, bg) });
+    c.circle(1600, 524, 80, { fill: AMBER });
+  },
+
+  agenda(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    let y = 200;
+    y += c.text(slide.eyebrow || 'Agenda · 4 parts', { ...EYEBROW, x: 80, y, w: 1760, path: ['eyebrow'] }) + 24;
+    y += c.text(slide.title || "What we'll cover", { x: 80, y, w: 1760, size: headingPx('agenda', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }) + 80;
+    // Two 810 px columns, 80 apart, rows 40 apart; each row as tall as its taller item, whose rule sits at its foot.
+    const items = itemsOf(slide).map((it, i) => [it, i]).filter(([it]) => it);
+    const B = CANVAS_BASELINE_PX.agenda;
+    for (let r = 0; r < items.length; r += 2) {
+      const row = items.slice(r, r + 2).map(([it, i], col) => {
+        const x = 80 + col * 890;
+        const n = c.text(it.n, { x, y, w: 80, size: B['items.n'], mono: true, color: ACCENT, weight: 500, path: ['items', i, 'n'] });
+        const t = c.text(it.t, { x: x + 100, y, w: 710, size: B['items.t'], weight: 600, ls: -0.01, color: ink, path: ['items', i, 't'] });
+        const d = c.text(it.d, { x: x + 100, y: y + t + 8, w: 710, size: B['items.d'], color: MUTED, lh: 1.3, path: ['items', i, 'd'] });
+        return { x, h: Math.max(n, t + 8 + d) + 24 + 1 };
+      });
+      const h = Math.max(...row.map((it) => it.h));
+      for (const it of row) c.rule(it.x, y + h - 1, 810);
+      y += h + 40;
+    }
+  },
+
+  divider(c, slide, { deck, num, total }, { ink }) {
+    topRow(c, ink, { text: `CHAPTER ${slide.chapter ?? ''}` }, { text: String(deck?.title || '').toUpperCase() });
+    // The big chapter number with the title pulled 60 px up into it, the pair centred on the slide's middle.
+    const chapter = c.block(slide.chapter, { x: 80, w: 1840, size: 240, mono: true, opacity: 0.15, ls: -0.04, lh: 0.8, color: ink });
+    const title = c.block(slide.title, { x: 80, w: 1840, size: headingPx('divider', deck), weight: 600, ls: -0.04, color: ink, path: ['title'] });
+    const top = H / 2 - (chapter.h - 60 + title.h) / 2;
+    c.place(chapter, top);
+    c.place(title, top + chapter.h - 60);
+    const page = c.block(pageOf(num, total), { x: 960, w: 880, size: 16, mono: true, opacity: 0.5, color: ink, align: 'right' });
+    c.place(page, H - 80 - page.h);
+  },
+
+  text(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    let y = 200;
+    // The eyebrow keeps its 24 px margin when the section has no name.
+    y += c.text(context.sectionName, { ...EYEBROW, x: 80, y, w: 1500 }) + 24;
+    // The title's 50 px margin and the paragraph's 1em (32 px) one collapse to 50.
+    y += c.text(slide.title, { x: 80, y, w: 1500, size: headingPx('text', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] });
+    const body = { x: 80, w: 1500, size: CANVAS_BASELINE_PX.text.body, lh: 1.5, color: BODY, path: ['body'] };
+    c.text(slide.body, { ...body, y: y + Math.max(50, body.size) });
+  },
+
+  list(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    let y = 160;
+    y += c.text(slide.eyebrow || 'Outlook', { ...EYEBROW, x: 80, y, w: 1760, path: ['eyebrow'] }) + 24;
+    y += c.text(slide.title, { x: 80, y, w: 1760, size: headingPx('list', context.deck), weight: 600, ls: -0.03, color: ink, path: ['title'] }) + 70;
+    // Rows 28 apart: a number and the item on one baseline, a rule under each.
+    const num = { x: 80, w: 100, size: 28, mono: true, color: ACCENT, weight: 500 };
+    const item = { x: 208, w: 1372, size: CANVAS_BASELINE_PX.list.items, weight: 500, ls: -0.01, color: ink };
+    itemsOf(slide).forEach((it, i) => {
+      if (it == null) return;
+      const n = c.block(pad2(i + 1), num);
+      const t = c.block(typeof it === 'object' ? '' : it, { ...item, path: ['items', i] });
+      // Baselines meet: the smaller number drops by the difference in ascent (an empty item leaves it at the top).
+      const drop = t.el ? Math.max(0, t.ascent - n.ascent) : 0;
+      const h = Math.max(c.place(n, y + drop) + drop, c.place(t, y)) + 28 + 1;
+      c.rule(80, y + h - 1, 1500);
+      y += h + 28;
+    });
+  },
+
+  thanks(c, slide, { deck }, { ink, bg }) {
+    // Eyebrow, title and subtitle as one block centred on the slide's middle.
+    const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1760, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
+    const size = headingPx('thanks', deck);
+    const title = slide.title || 'Thanks';
+    const heading = { x: 80, w: 1840, size, weight: 600, ls: -0.05, lh: 0.9, color: ink };
+    // A formatted title is a run of its own inside the heading (inheriting the heading's spacing, resolved at the
+    // heading's size); the full stop after it keeps the heading's style. Until text elements carry runs, the two are
+    // separate boxes on one baseline.
+    const runs = slide.fmt?.title
+      ? [c.block(title, { ...heading, lsPx: -0.05 * size, path: ['title'] }), c.block('.', heading)]
+      : [c.block(`${title}.`, heading)];
+    const titleH = Math.max(...runs.map((r) => r.h));
+    const subtitle = c.block(slide.subtitle, { x: 80, w: 1760, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
+    const top = H / 2 - (eyebrow.h + 40 + titleH + 40 + subtitle.h) / 2;
+    c.place(eyebrow, top);
+    const titleTop = top + eyebrow.h + 40;
+    const baseline = titleTop + Math.max(...runs.map(c.lineBaseline));
+    for (let i = 1; i < runs.length; i++) runs[i].el.x = round(runs[i - 1].el.x + c.advance(runs[i - 1].el));
+    for (const run of runs) c.sit(run, baseline);
+    c.place(subtitle, titleTop + titleH + 40);
+    c.circle(1500, 100, 320, { fill: bg, stroke: over('#ffffff', 0.1, bg), strokeWidth: 2 });
+    c.circle(1600, 200, 120, { fill: ACCENT });
+  },
+};
+
+/**
+ * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a layout not
+ * compiled here. `context` is what the DOM renderer is given besides the slide: { deck, sectionName, num, total }.
+ */
+export function layoutElements(slide, context = {}, metrics) {
+  const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
+  if (!compile) return [];
+  const c = compiler(slide, metrics);
+  compile(c, slide, context ?? {}, schemeOf(slide));
+  return c.elements;
+}
+
+/** The layouts compiled here; the rest draw as white plus their elements until K3 compiles them. */
+export const COMPILED_LAYOUTS = new Set(Object.keys(COMPILERS));

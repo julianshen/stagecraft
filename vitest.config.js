@@ -116,6 +116,7 @@ export default defineConfig({
         'scripts/swapTree.mjs',
         'packages/core/src/lib/slideDims.js',
         'packages/renderer/src/canvas/scene.js',
+        'packages/renderer/src/canvas/layouts.js',
         'packages/renderer/src/canonical/*.js',
         'packages/renderer/src/canvas/imageCache.js',
         'packages/renderer/src/canvas/decodeCapability.js',

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildScene, elementNode } from './scene.js';
+import { layoutElements, layoutBackground } from './layouts.js';
+import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
 import { SHAPES } from '@stagecraft/core/lib/shapes.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { INK, SHADOW_OPACITY } from '@stagecraft/core/lib/elements.js';
@@ -31,10 +33,22 @@ describe('buildScene', () => {
     expect(buildScene({ layout: 'blank', bgColor: 'red' }).background).toBe('#ffffff');
   });
 
-  it('marks template layouts, whose content is compiled in K3, and still draws their elements', () => {
-    const scene = buildScene({ layout: 'text', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] });
-    expect(scene.template).toBe(true);
+  it('marks template layouts that are not compiled (yet, or without text metrics), and still draws their elements', () => {
+    const scene = buildScene({ layout: 'kpi', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
+    expect(scene).toMatchObject({ template: true, background: '#ffffff' });
     expect(scene.nodes).toHaveLength(1);
+    expect(buildScene({ layout: 'text' }).template).toBe(true);
+  });
+
+  it('draws a compiled layout as its background and content, under the slide\'s own elements', () => {
+    const slide = { id: 's', layout: 'thanks', title: 'Bye', elements: [{ id: 'mine', type: 'rect', ...box, fill: '#00ff00' }] };
+    const context = { deck: { title: 'Deck' }, num: 2, total: 9 };
+    const scene = buildScene(slide, undefined, { ...context, metrics });
+    const content = layoutElements(slide, context, metrics);
+    expect(scene).toMatchObject({ template: false, background: layoutBackground(slide) });
+    expect(scene.background).toBe('#15171c');
+    expect(scene.nodes.map((n) => n.id)).toEqual([...content.map((el) => el.id), 'mine']);
+    expect(scene.nodes.find((n) => n.kind === 'text')).toMatchObject({ content: 'END OF REVIEW', letterSpacing: 4 });
   });
 
   it('survives a missing slide or a non-array elements field', () => {

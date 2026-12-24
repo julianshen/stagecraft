@@ -113,7 +113,7 @@ A new `layout` must be wired in up to four places:
 
 ## Canvas renderer (Phase K, in progress)
 
-`packages/renderer/src/canvas/` is the canvas drawing core that will replace the DOM slide renderer (`docs/CANVAS-EDITOR.md`). `scene.js` turns a slide into plain draw nodes, using the same defaults and fallbacks as `SlideRenderer` and the export. `paint.js` paints them through the vendored officeview engine. `assets.js` decodes images and loads fonts (`ensureAssets`), and `ui/SlideCanvas.jsx` is the DPR-aware read-only surface. Size slides with `slideDims(deck)` (`lib/slideDims.js`), never a hard-coded 1080. No UI uses the canvas yet; K4 switches the read-only surfaces behind a setting.
+`packages/renderer/src/canvas/` is the canvas drawing core that will replace the DOM slide renderer (`docs/CANVAS-EDITOR.md`). `scene.js` turns a slide into plain draw nodes, using the same defaults and fallbacks as `SlideRenderer` and the export. `layouts.js` compiles a template layout's own content to elements (K3; `COMPILED_LAYOUTS` lists the layouts done) — `buildScene(slide, dims, { deck, sectionName, num, total, metrics: textMetrics(env) })` draws it on its layout background (pass the env the scene is painted with, so the words are measured once); a layout's placement is held to the DOM renderer by `tests/layout-scene.browser.test.jsx`. `paint.js` paints them through the vendored officeview engine. `assets.js` decodes images and loads fonts (`ensureAssets`), and `ui/SlideCanvas.jsx` is the DPR-aware read-only surface. Size slides with `slideDims(deck)` (`lib/slideDims.js`), never a hard-coded 1080. No UI uses the canvas yet; K4 switches the read-only surfaces behind a setting.
 
 ## Vendored code
 
