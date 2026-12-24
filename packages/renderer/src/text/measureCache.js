@@ -25,7 +25,7 @@ const SEP = '\u0000';
  * A bounded cache of text metrics, shared by every layout made with its
  * measurers. `measurer(ctx, resolveFont)` is a drop-in for officeview's
  * `createTextBodyMeasurer(ctx, resolveFont)`. At most `limit` metrics, for
- * at most `maxChars` characters of measured text, are kept, the least recently
+ * at most `maxChars` characters of keys (style and text), are kept, the least recently
  * used dropped first. The character budget matters because layout measures
  * each line's growing prefix (`last.text + text`), so a long unwrapped line
  * would otherwise leave quadratically much text behind.
@@ -33,7 +33,7 @@ const SEP = '\u0000';
  * Metrics are keyed on the context's settings, not on which faces its document
  * has loaded: use one cache per font set (each paint env owns one).
  */
-export function createMeasureCache({ limit = 20_000, maxChars = 1_000_000 } = {}) {
+export function createMeasureCache({ limit = 20_000, maxChars = 4_000_000 } = {}) {
   for (const n of [limit, maxChars]) if (!Number.isInteger(n) || n < 1) throw new Error('measure cache limits must be positive integers');
   const entries = new Map(); // key → { metrics, chars }, in recency order (oldest first)
   let hits = 0, misses = 0, chars = 0;
@@ -66,7 +66,7 @@ export function createMeasureCache({ limit = 20_000, maxChars = 1_000_000 } = {}
         entries.delete(key); // re-added below as the most recent
       } else {
         misses++;
-        entry = { metrics: Object.freeze(measure(text, style)), chars: text.length };
+        entry = { metrics: Object.freeze(measure(text, style)), chars: key.length };
         chars += entry.chars;
       }
       entries.set(key, entry);

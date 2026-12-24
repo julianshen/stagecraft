@@ -103,15 +103,23 @@ describe('createMeasureCache', () => {
   });
 
   it('also bounds the text it holds: long strings (a line\'s growing prefixes) evict by characters', () => {
-    const cache = createMeasureCache({ limit: 100, maxChars: 30 }), measure = cache.measurer(context(), canvasFont), spy = countMeasures();
-    measure('short', style());
-    measure('a line of text that is long', style()); // 27 characters: together over 30, so 'short' goes
+    // Strings long enough that each key's style prefix (~100 characters) doesn't matter.
+    const cache = createMeasureCache({ limit: 100, maxChars: 5000 }), measure = cache.measurer(context(), canvasFont), spy = countMeasures();
+    const first = 'a'.repeat(3000), second = 'b'.repeat(3000);
+    measure(first, style());
+    measure(second, style()); // together over 5000, so the first goes
     expect(cache.stats()).toMatchObject({ entries: 1 });
     const n = spy.mock.calls.length;
-    measure('a line of text that is long', style());
+    measure(second, style());
     expect(spy.mock.calls.length).toBe(n);
-    measure('a string longer than the whole character budget', style());
+    measure('c'.repeat(6000), style());
     expect(cache.stats().entries).toBe(0); // never held: it alone exceeds the budget
+  });
+
+  it('counts the whole key against the character budget, so a long font family cannot slip past it', () => {
+    const cache = createMeasureCache({ limit: 100, maxChars: 500 }), measure = cache.measurer(context(), canvasFont);
+    measure('x', style({ fontFamily: 'F'.repeat(600) }));
+    expect(cache.stats().entries).toBe(0);
   });
 
   it('rejects a limit that is not a positive integer', () => {
