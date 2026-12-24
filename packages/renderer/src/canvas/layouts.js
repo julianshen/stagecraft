@@ -41,8 +41,9 @@ function over(fg, alpha, bg) {
 const pad2 = (n) => String(n).padStart(2, '0');
 // "03 / 14", or nothing for a slide drawn without its place in the deck.
 const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total ?? num)}`);
-// HTML collapses runs of white space (and newlines) in these blocks to single spaces.
-const collapse = (v) => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
+// HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
+// drops them at the ends; a no-break or typographic space is a character like any other.
+const collapse = (v) => (v == null ? '' : String(v)).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
@@ -79,7 +80,7 @@ function compiler(slide, metrics, height) {
     const { ascent, descent, normal = ascent + descent } = metrics.font(el);
     // A normal line is the font's own height, line gap included; the glyphs sit centred in any line.
     const line = lh === 'normal' ? normal : lh * fontSize;
-    el.lineSpacing = round(line / fontSize);
+    el.lineSpacing = Math.round((line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
     const h = line * metrics.lines(el);
     const overhang = Math.max(0, (ascent + descent - line) / 2);
     Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
@@ -254,15 +255,18 @@ const COMPILERS = {
     // size than the heading keeps its own line height here, where the heading's line sets it in the layout.)
     const runSpec = { ...heading, lsPx: -0.05 * size, path: ['title'] };
     let run = slide.fmt?.title ? c.block(title, runSpec) : { h: 0 };
+    let breakLast = false;
     const stop = c.block(run.el ? '.' : `${title}.`, heading);
     // The stop cannot be parted from the run's last word: one that would pass the edge takes the word to a new line
     // with it (unless the word is alone on its line, where both overflow, as in the layout).
     if (run.el && c.lastLineWidth(run.el) + c.lastLineWidth(stop.el) > run.el.w) {
       const broken = c.block(title, { ...runSpec, breakLast: true });
-      if (broken.el && c.lines(broken.el) > c.lines(run.el)) run = broken;
+      if (broken.el && c.lines(broken.el) > c.lines(run.el)) [run, breakLast] = [broken, true];
     }
     const lines = run.el ? Math.max(1, Math.round(run.h / (run.el.lineSpacing * run.el.fontSize))) : 1;
     const lineH = Math.max(stop.h, run.el ? run.h / lines : 0);
+    // Every line of the run is set at the heading's line, which the stop's larger font can make taller than its own.
+    if (run.el && lineH > run.h / lines) run = c.block(title, { ...runSpec, breakLast, lh: lineH / run.el.fontSize });
     const titleH = run.el ? lineH * lines : stop.h;
     const subtitle = c.block(slide.subtitle, { x: 80, w: 1760, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
     const top = c.h / 2 - (eyebrow.h + 40 + titleH + 40 + subtitle.h) / 2;

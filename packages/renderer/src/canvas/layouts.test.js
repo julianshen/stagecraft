@@ -119,6 +119,24 @@ describe('layoutElements', () => {
     expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
   });
 
+  it('collapses only the white space HTML collapses: a no-break or em space stays', () => {
+    const els = compile({ layout: 'text', title: ' A\u00a0B \t\n C\u2003D\f', body: 'x' });
+    expect(byContent(els, 'A\u00a0B C\u2003D')).toBeTruthy();
+    expect(compile({ layout: 'text', title: '\u00a0', body: 'x' }).some((el) => el.content === '\u00a0')).toBe(true);
+  });
+
+  it('sets every line of a smaller formatted thanks title at the heading\'s line, as the layout does', () => {
+    const els = compile({ layout: 'thanks', title: 'Thank you '.repeat(12), fmt: { title: { color: '#ff0000', fontSize: 58 } } });
+    const stop = byContent(els, '.');
+    const run = els.find((el) => el.fontSize === 58);
+    expect(metrics.lines(run)).toBeGreaterThan(1);
+    expect(run.lineSpacing * run.fontSize).toBeCloseTo(stop.lineSpacing * stop.fontSize, 1);
+    // The stop sits on the run's last line: as far below its first as on a one-line title, plus the lines between.
+    const one = compile({ layout: 'thanks', title: 'Thank you', fmt: { title: { color: '#ff0000', fontSize: 58 } } });
+    const offset = byContent(one, '.').y - one.find((el) => el.fontSize === 58).y;
+    expect(stop.y - run.y).toBeCloseTo(offset + (metrics.lines(run) - 1) * stop.lineSpacing * stop.fontSize, 1);
+  });
+
   it('keeps the stop after a formatted thanks title on the slide: when it would pass the edge, the last word starts a line', () => {
     // At 220 px a fake glyph (or space) is 110 px less 11 px of spacing: 99. The heading's line is 1840 px.
     const fmt = { title: { color: '#ff0000' } };
