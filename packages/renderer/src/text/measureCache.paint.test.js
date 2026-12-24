@@ -90,6 +90,18 @@ describe('createMeasureCache', () => {
     expect(spy.mock.calls.length).toBeGreaterThan(n); // dropped
   });
 
+  it('drops the least recently used word across fonts, not the oldest word of the least recent font', () => {
+    const cache = createMeasureCache({ limit: 3 }), measure = cache.measurer(context(), canvasFont), spy = countMeasures();
+    measure('a1', style()); measure('a2', style()); // body text, long ago
+    measure('x', style({ bold: true })); // a heading word, just now
+    measure('a3', style()); // full: drops a1, not x
+    const n = spy.mock.calls.length;
+    measure('x', style({ bold: true }));
+    expect(spy.mock.calls.length).toBe(n);
+    measure('a1', style());
+    expect(spy.mock.calls.length).toBeGreaterThan(n);
+  });
+
   it('rejects a limit that is not a positive integer', () => {
     expect(() => createMeasureCache({ limit: 0 })).toThrow(/limit/);
     expect(() => createMeasureCache({ limit: 1.5 })).toThrow(/limit/);

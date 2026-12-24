@@ -24,23 +24,13 @@ const SEP = '\u0000';
 /**
  * A bounded cache of text metrics, shared by every layout made with its
  * measurers. `measurer(ctx, resolveFont)` is a drop-in for officeview's
- * `createTextBodyMeasurer(ctx, resolveFont)`. Metrics are grouped by
- * everything but the text (one map per font and settings); at most `limit`
- * are kept, the least recently used dropped first.
+ * `createTextBodyMeasurer(ctx, resolveFont)`. At most `limit` metrics are
+ * kept, the least recently used dropped first.
  */
 export function createMeasureCache({ limit = 20_000 } = {}) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error('measure cache limit must be a positive integer');
-  const groups = new Map(); // style key → Map(text → metrics); both in recency order, oldest first
-  let size = 0, hits = 0, misses = 0;
-
-  const clear = () => { groups.clear(); size = 0; };
-
-  function evictOldest() {
-    const [key, oldest] = groups.entries().next().value;
-    oldest.delete(oldest.keys().next().value);
-    if (!oldest.size) groups.delete(key);
-    size--;
-  }
+  const entries = new Map(); // key → metrics, in recency order (oldest first)
+  let hits = 0, misses = 0;
 
   function measurer(ctx, resolveFont) {
     const measure = createTextBodyMeasurer(ctx, resolveFont);
@@ -57,29 +47,24 @@ export function createMeasureCache({ limit = 20_000 } = {}) {
       return key;
     };
     return (text, style) => {
-      const key = styleKey(style);
-      let group = groups.get(key);
-      if (group) groups.delete(key);
-      else group = new Map();
-      groups.set(key, group);
-      let metrics = group.get(text);
+      const key = styleKey(style) + SEP + text;
+      let metrics = entries.get(key);
       if (metrics) {
         hits++;
-        group.delete(text);
+        entries.delete(key);
       } else {
         misses++;
-        size++;
         metrics = Object.freeze(measure(text, style));
       }
-      group.set(text, metrics);
-      if (size > limit) evictOldest();
+      entries.set(key, metrics);
+      if (entries.size > limit) entries.delete(entries.keys().next().value);
       return metrics;
     };
   }
 
   return {
     measurer,
-    clear,
-    stats: () => ({ entries: size, hits, misses }),
+    clear: () => entries.clear(),
+    stats: () => ({ entries: entries.size, hits, misses }),
   };
 }
