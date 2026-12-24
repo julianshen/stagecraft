@@ -22,7 +22,7 @@ export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', ta
             role="tab"
             aria-selected={tab === t}
             className={cn(
-              'control-reset -mb-px h-8 shrink-0 border-b-2 border-transparent px-1 text-[12.5px] transition-colors',
+              'control-reset -mb-px h-[var(--sc-control-h-lg)] shrink-0 border-b-2 border-transparent px-1 text-[12.5px] transition-colors',
               tabFocusClass,
               tab === t ? 'active border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}

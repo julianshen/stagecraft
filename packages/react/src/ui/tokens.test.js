@@ -97,7 +97,7 @@ describe('generated UI stylesheet', () => {
     });
     // Explicit utilities are opt-in. A root or descendant-wide reset would be preflight.
     expect(boxSizingSelectors.filter(selector =>
-      !/^\.stagecraft-(?:editor|presentation) (?:\.box-border|:where\(\.control-reset\))$/.test(selector) &&
+      !/^\.stagecraft-(?:editor|presentation) (?:\.box-(?:border|content)|:where\(\.control-reset\))$/.test(selector) &&
       selector !== '.stagecraft-editor :where(.editor-button-reset)'
     )).toEqual([]);
     expect(css).not.toMatch(/\*\s*,\s*::?before/);

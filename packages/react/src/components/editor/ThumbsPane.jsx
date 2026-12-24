@@ -122,7 +122,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
           const isCollapsed = collapsed.has(sec.id);
           return (
           <React.Fragment key={sec.id}>
-            <div className="sec-row sticky top-0 z-10 flex w-full items-center gap-0.5 border-b border-border bg-muted py-1">
+            <div className="sec-row sticky top-0 z-10 flex w-full items-center gap-0.5 border-b border-border bg-muted box-content min-h-[var(--ctrl-h)]">
               {editingId === sec.id ? (
                 <input
                   autoFocus
@@ -134,7 +134,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                     if (e.key === 'Enter') commitRename(true);
                     else if (e.key === 'Escape') commitRename(false);
                   }}
-                  style={{ flex: 1, minWidth: 0, fontFamily: 'inherit', fontWeight: 'inherit', lineHeight: 'inherit', padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)', margin: '10px 4px 4px' }}
+                  style={{ flex: 1, minWidth: 0, fontFamily: 'inherit', fontWeight: 'inherit', lineHeight: 'inherit', padding: '2px 4px', borderRadius: 4, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)', margin: '2px 4px', alignSelf: 'stretch' }}
                 />
               ) : (
                 <button
@@ -142,7 +142,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   data-section-id={sec.id}
                   onClick={() => toggleSection(sec.id)}
                   aria-expanded={!isCollapsed}
-                  className="control-reset flex flex-1 items-center justify-between px-1 text-left focus-ring-inset"
+                  className="control-reset flex flex-1 items-center justify-between self-stretch px-1 text-left focus-ring-inset"
                 >
                   <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground">
                     <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={10} style={{ marginRight: 4 }} />
@@ -188,7 +188,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
         })}
         <button
           className="control-reset focus-ring-inset"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', color: 'var(--ink-3)', fontSize: 12.5, width: '100%' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', minHeight: 'var(--ctrl-h)', color: 'var(--ink-3)', fontSize: 12.5, width: '100%' }}
           onClick={() => onAddSection?.()}
         >
           <Icon name="plus" size={12} /> New section

@@ -160,6 +160,35 @@
     justify-content: center;
     color: var(--ink-3);
   }
+.stagecraft-editor .swatch, .stagecraft-presentation .swatch {
+    width: 28px;
+    height: 28px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-radius: var(--radius-s);
+    border-color: oklch(0 0 0 / 0.1);
+    cursor: pointer;
+    position: relative;
+    &:is(.stagecraft-editor[data-theme="dark"] *, [data-theme="dark"] .stagecraft-editor:not([data-theme]) *) {
+      border-color: oklch(1 0 0 / 0.18);
+    }
+    &.active, &.active:focus-visible {
+      outline-width: 2px;
+      outline-style: solid;
+      outline-color: var(--accent);
+      outline-offset: 1px;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      bottom: -6px;
+      left: -6px;
+    }
+  }
 .stagecraft-editor .zoom-fit, .stagecraft-presentation .zoom-fit {
     position: absolute;
     top: 10px;
@@ -354,27 +383,6 @@
     overflow-x: hidden;
     overflow-y: hidden;
     position: relative;
-  }
-.stagecraft-editor .swatch, .stagecraft-presentation .swatch {
-    width: 24px;
-    height: 24px;
-    padding-top: 0;
-    padding-bottom: 0;
-    padding-left: 0;
-    padding-right: 0;
-    border-radius: var(--radius-s);
-    border-color: oklch(0 0 0 / 0.1);
-    cursor: pointer;
-    position: relative;
-    &:is(.stagecraft-editor[data-theme="dark"] *, [data-theme="dark"] .stagecraft-editor:not([data-theme]) *) {
-      border-color: oklch(1 0 0 / 0.18);
-    }
-    &.active, &.active:focus-visible {
-      outline-width: 2px;
-      outline-style: solid;
-      outline-color: var(--accent);
-      outline-offset: 1px;
-    }
   }
 .stagecraft-editor .sel-handle, .stagecraft-presentation .sel-handle {
     position: absolute;
@@ -691,6 +699,9 @@
 .stagecraft-editor .box-border, .stagecraft-presentation .box-border {
     box-sizing: border-box;
   }
+.stagecraft-editor .box-content, .stagecraft-presentation .box-content {
+    box-sizing: content-box;
+  }
 .stagecraft-editor .input-group, .stagecraft-presentation .input-group {
     display: flex;
     align-items: center;
@@ -984,11 +995,6 @@
       box-shadow: var(--sc-shadow-1);
     }
   }
-.stagecraft-editor .swatch-grid, .stagecraft-presentation .swatch-grid {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 4px;
-  }
 .stagecraft-editor .layout-grid, .stagecraft-presentation .layout-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1031,6 +1037,14 @@
       background-color: var(--accent-wash);
       color: var(--accent);
     }
+  }
+.stagecraft-editor .swatch-grid, .stagecraft-presentation .swatch-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 4px;
   }
 .stagecraft-editor .compact-bar, .stagecraft-presentation .compact-bar {
     display: flex;
@@ -1210,6 +1224,9 @@
   }
 .stagecraft-editor .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\], .stagecraft-presentation .min-h-\[calc\(var\(--sc-control-h\)\+10px\)\] {
     min-height: calc(var(--sc-control-h) + 10px);
+  }
+.stagecraft-editor .min-h-\[var\(--ctrl-h\)\], .stagecraft-presentation .min-h-\[var\(--ctrl-h\)\] {
+    min-height: var(--ctrl-h);
   }
 .stagecraft-editor .inspector-textarea, .stagecraft-presentation .inspector-textarea {
     width: 100%;
@@ -1443,6 +1460,9 @@
   }
 .stagecraft-editor .gap-x-2, .stagecraft-presentation .gap-x-2 {
     column-gap: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .self-stretch, .stagecraft-presentation .self-stretch {
+    align-self: stretch;
   }
 .stagecraft-editor .truncate, .stagecraft-presentation .truncate {
     overflow: hidden;

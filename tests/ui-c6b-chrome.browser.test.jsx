@@ -97,7 +97,7 @@ describe('C6b chrome', () => {
   ])('keeps swatch and token geometry with editor theme $theme and host $hostTheme', async ({ theme, hostTheme, dark }) => {
     const { container } = renderChrome(<DesignPanel deck={{ theme: 'indigo' }} />, { theme, hostTheme });
     const swatch = container.querySelector('.swatch:not(.active)');
-    expect(geometry(swatch)).toEqual([24, 24]);
+    expect(geometry(swatch)).toEqual([28, 28]);
     expect(getComputedStyle(swatch).borderTopWidth).toBe('1px');
     expect(getComputedStyle(swatch).borderTopColor).toBe(dark ? 'oklch(1 0 0 / 0.18)' : 'oklch(0 0 0 / 0.1)');
     const selected = container.querySelector('.swatch.active');

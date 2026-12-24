@@ -518,15 +518,19 @@
   }
 }
 
+/* Figma's Swatches row: 28 px swatches 10 px apart, at every density. */
 @utility swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 4px;
 }
 
 @utility swatch {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding-top: 0;
   padding-bottom: 0;
   padding-left: 0;
@@ -546,6 +550,16 @@
     outline-style: solid;
     outline-color: var(--accent);
     outline-offset: 1px;
+  }
+  /* The press area takes half the gap on each side (5 px past the 1 px border), so neighbours meet and a finger
+     has 38 px to land on. */
+  &::after {
+    content: "";
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    bottom: -6px;
+    left: -6px;
   }
 }
 
