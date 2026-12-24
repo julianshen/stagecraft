@@ -90,6 +90,9 @@ export default function Toolbar({
   comments, hasAIDrawer, setShowAI, canAlign, canDistribute, canArrange, canDelete = false,
   deck, currentLayout, slots, callbacks, layout = 'wide', onOpenInspector,
 }) {
+  // The More tools tray. Its state is here so a picker that commits with no click (the table size grid, from a key
+  // or a finger) can close it as it acts.
+  const [trayOpen, setTrayOpen] = useState(false);
   const history = (
     <>
       <IconButton name="undo" title="Undo" disabled={!canUndo} onClick={() => callbacks.onUndo && callbacks.onUndo()}/>
@@ -149,7 +152,7 @@ export default function Toolbar({
     insert: (
       <>
         <TextMenu onPick={(style) => callbacks.onAddText && callbacks.onAddText(style)} />
-        <TableSizePicker onPick={insertTable} disabled={!insertTable} />
+        <TableSizePicker onPick={(rows, columns) => { insertTable(rows, columns); setTrayOpen(false); }} disabled={!insertTable} />
         <ChartTypePicker onPick={(type) => callbacks.onAddChart && callbacks.onAddChart(type)} />
       </>
     ),
@@ -196,15 +199,14 @@ export default function Toolbar({
   };
   return (
     <ToolbarRow layout={layout} history={history} parts={parts} imageInput={imageInput} extras={slots.toolbarExtras}
-      onOpenInspector={onOpenInspector} onPresent={callbacks.onPresent} />
+      trayOpen={trayOpen} setTrayOpen={setTrayOpen} onOpenInspector={onOpenInspector} onPresent={callbacks.onPresent} />
   );
 }
 
-function ToolbarRow({ layout, history, parts, imageInput, extras, onOpenInspector, onPresent }) {
+function ToolbarRow({ layout, history, parts, imageInput, extras, trayOpen, setTrayOpen, onOpenInspector, onPresent }) {
   const rowRef = useRef(null);
   const spacerRef = useRef(null);
   const moreRef = useRef(null);
-  const [trayOpen, setTrayOpen] = useState(false);
   // Closing the tray removes the control that had focus (Escape, or a control that acted); focus goes back to More
   // tools rather than to the page. A press outside keeps focus where it landed.
   const trayWasOpen = useRef(false);

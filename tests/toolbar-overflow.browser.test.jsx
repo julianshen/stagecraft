@@ -165,6 +165,19 @@ describe('the tray', () => {
     expect(onOpenExport).toHaveBeenCalled();
     expect(screen.queryByRole('group', MORE)).toBeNull();
   });
+
+  // The table size grid commits from its own key and touch handlers, with no click for the tray to see.
+  it('closes when a table size is picked from the keyboard', async () => {
+    const user = userEvent.setup();
+    const toolbar = open(660, 800);
+    await user.click(within(toolbar).getByRole('button', MORE));
+    const tray = await screen.findByRole('group', MORE);
+    await user.click(within(tray).getByTitle('Add table'));
+    await screen.findByRole('grid');
+    await user.keyboard('{ArrowRight}{ArrowDown}{Enter}');
+    await waitFor(() => expect(document.querySelectorAll('.canvas-area .el-hit').length).toBe(1));
+    expect(screen.queryByRole('group', MORE)).toBeNull();
+  });
 });
 
 
