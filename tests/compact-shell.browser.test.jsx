@@ -9,6 +9,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { boxOf, hitAtMiddle as pressable, inside } from './helpers/hitTest.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -26,14 +27,6 @@ function open(width, height, props = {}) {
   );
   const root = view.container.querySelector('.stagecraft-editor');
   return { ...view, root, host: { left: 0, top: 0, right: width, bottom: height, width, height } };
-}
-const boxOf = (node) => node.getBoundingClientRect();
-const inside = (box, host, slack = 0.5) => box.left >= host.left - slack && box.top >= host.top - slack && box.right <= host.right + slack && box.bottom <= host.bottom + slack;
-// The element a press at the middle of `node` would reach is `node` itself or something inside it.
-function pressable(node) {
-  const box = boxOf(node);
-  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  return Boolean(hit && (hit === node || node.contains(hit)));
 }
 const bar = () => screen.getByRole('navigation', { name: 'Editor' });
 
@@ -246,19 +239,12 @@ describe('on a tablet (768 × 1024)', () => {
     expect(inside(boxOf(root.querySelector('.slide-frame')), area)).toBe(true);
   });
 
-  it('lets the toolbar scroll to its last control instead of clipping it', async () => {
-    const { root, host } = open(768, 1024);
+  // Every width is covered in toolbar-overflow.browser.test.jsx; here, the tablet's own row.
+  it('fits the toolbar without scrolling, Present and Properties pressable', () => {
+    const { root } = open(768, 1024);
     const toolbar = root.querySelector('.toolbar');
-    expect(toolbar.scrollWidth).toBeGreaterThan(toolbar.clientWidth);
-    const present = within(toolbar).getByRole('button', { name: 'Present' });
-    expect(inside(boxOf(present), host)).toBe(false);
-    present.scrollIntoView({ inline: 'end', block: 'nearest' });
-    await waitFor(() => expect(pressable(present)).toBe(true));
-    expect(inside(boxOf(present), host)).toBe(true);
-    const select = within(toolbar).getByTitle(/^Select/);
-    select.scrollIntoView({ inline: 'start', block: 'nearest' });
-    await waitFor(() => expect(pressable(select)).toBe(true));
-    expect(boxOf(select).width).toBeGreaterThanOrEqual(24);
+    expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
+    for (const name of ['Present', 'Properties']) expect(pressable(within(toolbar).getByRole('button', { name }))).toBe(true);
   });
 
   it('opens the inspector as a drawer on the right, inside the box', async () => {
