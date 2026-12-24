@@ -228,6 +228,8 @@ const COMPILERS = {
   },
 
   thanks(c, slide, { deck }, { ink, bg }) {
+    // The ring is a see-through border in the layout: under the text here, so a title that wraps up into it shows.
+    c.circle(1500, 100, 320, { fill: bg, stroke: over('#ffffff', 0.1, bg), strokeWidth: 2 });
     // Eyebrow, title and subtitle as one block centred on the slide's middle.
     const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1760, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
     const size = headingPx('thanks', deck);
@@ -255,7 +257,6 @@ const COMPILERS = {
       c.sit(stop, baseline);
     } else c.place(stop, titleTop);
     c.place(subtitle, titleTop + titleH + 40);
-    c.circle(1500, 100, 320, { fill: bg, stroke: over('#ffffff', 0.1, bg), strokeWidth: 2 });
     c.circle(1600, 200, 120, { fill: ACCENT });
   },
 };

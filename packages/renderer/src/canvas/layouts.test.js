@@ -139,13 +139,20 @@ describe('a slide that is not 1080 px tall', () => {
   });
 });
 
-describe('the cover\'s ring', () => {
+describe('the see-through rings of the cover and thanks', () => {
   it('lies under the text: it is see-through in the layout, so a title that runs under it still shows', () => {
     const els = compile({ layout: 'cover', title: 'T' });
     const ring = els.findIndex((el) => el.type === 'circle' && el.stroke);
     expect(ring).toBeLessThan(els.findIndex((el) => el.content === 'T'));
     // The filled dots paint over it, as the layout's do.
     expect(els.findLastIndex((el) => el.type === 'circle')).toBeGreaterThan(els.findIndex((el) => el.content === 'T'));
+  });
+
+  it('lie under the thanks text too, so a title that wraps up into the ring still shows', () => {
+    const els = compile({ layout: 'thanks', title: 'T' });
+    const ring = els.findIndex((el) => el.type === 'circle' && el.stroke);
+    expect(ring).toBeLessThan(els.findIndex((el) => el.content === 'T.'));
+    expect(els.findLastIndex((el) => el.type === 'circle')).toBeGreaterThan(els.findIndex((el) => el.content === 'T.'));
   });
 });
 
