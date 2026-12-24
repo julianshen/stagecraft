@@ -72,7 +72,8 @@ describe('layoutElements', () => {
   it('draws the chrome and foot on white layouts: deck title and section, author and page number', () => {
     const els = compile({ layout: 'text', title: 'T' });
     expect(byContent(els, 'DECK')).toMatchObject({ x: 60, y: 40, opacity: 45, fontFamily: 'JetBrains Mono' });
-    expect(byContent(els, 'Intro')).toMatchObject({ align: 'right' });
+    const intro = byContent(els, 'Intro'); // at the row's right end
+    expect(intro.x + intro.w).toBeCloseTo(1860, 1);
     expect(byContent(els, 'Ada')).toMatchObject({ y: 1080 - 40 - 14, opacity: 35 });
     expect(byContent(els, '03 / 12')).toBeDefined();
   });
@@ -171,6 +172,9 @@ describe('layoutElements', () => {
     expect(metrics.lines(r)).toBe(1);
     expect(r.y + r.h / 2).toBeCloseTo(l.y + l.h / 2, 1);
     expect(l.y).toBe(40);
+    // The right label's box sits at the row's end; its lines keep the default left alignment inside it.
+    expect(r.align).toBeUndefined();
+    expect(compile({ layout: 'cover', title: 'T', kicker: 'K' }).find((el) => el.content === 'K').align).toBeUndefined();
   });
 
   it('gives the top row\'s labels what each needs, as a flex row does: a long one runs past the middle', () => {

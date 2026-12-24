@@ -120,7 +120,8 @@ function compiler(slide, metrics, height) {
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
 // one line, and two that cannot both fit shrink in proportion to it. (A label is not kept from shrinking below its
-// longest word, as a flex item is.) Returns the two blocks, the left one at x and the right one ending at x + w.
+// longest word, as a flex item is.) Returns the two blocks, the left one at x and the right one ending at x + w;
+// both set their lines left in their boxes, as the spans do.
 function flexRow(c, x, w, left, right) {
   const natural = (spec) => {
     const { el } = c.block(spec.text, { ...spec, x, w: 1e6 });
@@ -130,7 +131,7 @@ function flexRow(c, x, w, left, right) {
   const fit = w / Math.max(nl + nr, w);
   const ceil = (v) => Math.ceil(v * 100) / 100; // never narrower than the line, or it would wrap
   const [wl, wr] = [ceil(nl * fit), ceil(nr * fit)];
-  return [c.block(left.text, { ...left, x, w: wl }), c.block(right.text, { ...right, x: x + w - wr, w: wr, align: 'right' })];
+  return [c.block(left.text, { ...left, x, w: wl }), c.block(right.text, { ...right, x: x + w - wr, w: wr })];
 }
 
 // Two blocks of a row whose top is at y, each centred on the row's height (align-items: center).
