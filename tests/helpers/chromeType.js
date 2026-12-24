@@ -6,19 +6,17 @@
 // (a slide's text, a size picked in a menu) is document type, not chrome, and is not a literal, so it is not
 // collected.
 // Slide content has its own scale and is left out: slides.css, presentation-slides.css, the slide and Konva
-// renderers (the template cover art among them), the vendored engine, and the canonical document surface's sheet.
+// renderers (the template cover art among them), the vendored engine, and, in the canonical document surface's
+// sheet, the rules that draw the document itself. Every other stylesheet under the source roots is chrome, so a
+// new sheet is checked without being listed here.
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
 
-export const CHROME_SHEETS = [
-  'packages/react/src/styles/ui.css',
-  'packages/react/src/styles/editor-base.css',
-  'packages/react/src/styles/main.css',
-  'packages/react/src/styles/presentation-scope.css',
-  'apps/playground/src/host.css',
-];
 const SOURCE_ROOTS = ['packages/react/src', 'apps/playground/src'];
+const SLIDE_SHEETS = [/\/styles\/slides\.css$/, /\/styles\/presentation-slides\.css$/, /\/vendor\//];
+// Document content drawn inside a chrome sheet.
+const SLIDE_RULES = /\.stagecraft-canonical-(text|placeholder)\b/;
 const NOT_CHROME = [/\/components\/slides\//, /\/konva\//, /\/vendor\//, /\.test\.jsx?$/];
 
 const walk = (dir) => fs.readdirSync(dir, { recursive: true }).map((name) => path.join(dir, name));
@@ -37,17 +35,22 @@ function selectorOf(rule) {
   return chain.join(' ').replace(/\s+/g, ' ');
 }
 
+// The chrome's stylesheets among `files` (paths from the repository root).
+export const chromeSheets = (files) => files.filter((rel) => rel.endsWith('.css') && !SLIDE_SHEETS.some((pattern) => pattern.test(`/${rel}`)));
+
 // [{ where, size }], one per declaration or literal. `where` is a sheet and selector, or a source file.
 export function chromeFontSizes(root) {
   const found = [];
-  for (const sheet of CHROME_SHEETS) {
+  const files = SOURCE_ROOTS.flatMap((dir) => walk(path.join(root, dir))).map((file) => path.relative(root, file));
+  for (const sheet of chromeSheets(files)) {
     postcss.parse(fs.readFileSync(path.join(root, sheet), 'utf8')).walkDecls(/^font(-size)?$/, (decl) => {
       const size = cssSize(decl.prop, decl.value);
-      if (size) found.push({ where: `${sheet} ${selectorOf(decl.parent)}`, size });
+      const where = selectorOf(decl.parent);
+      if (size && !SLIDE_RULES.test(where)) found.push({ where: `${sheet} ${where}`, size });
     });
   }
-  for (const file of SOURCE_ROOTS.flatMap((dir) => walk(path.join(root, dir)))) {
-    const rel = path.relative(root, file);
+  for (const rel of files) {
+    const file = path.join(root, rel);
     if (!/\.jsx?$/.test(rel) || NOT_CHROME.some((pattern) => pattern.test(`/${rel}`))) continue;
     const source = fs.readFileSync(file, 'utf8');
     for (const [, utility] of source.matchAll(/\btext-\[([\d.]+px)\]/g)) found.push({ where: rel, size: utility });
