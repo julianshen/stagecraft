@@ -821,8 +821,8 @@
   }
 .stagecraft-editor .status-zoom, .stagecraft-presentation .status-zoom {
     display: grid;
-    width: 20px;
-    height: 20px;
+    width: var(--ctrl-h);
+    height: var(--ctrl-h);
     align-items: center;
     justify-items: center;
     border-top-left-radius: var(--sc-radius-sm);

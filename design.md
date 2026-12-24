@@ -189,7 +189,7 @@ Set via `[data-density]` attribute on `<html>`:
 
 All shell-chrome variables adjust automatically via CSS attribute selectors.
 
-On a touch screen (`@media (pointer: coarse)`) the **Touch** sizes replace whichever density is set, so every control sized by these tokens is finger-sized: controls 44 / 36 / 52 px (`--ctrl-h` / `-sm` / `-lg`), top bar and toolbar 48 px, status bar 32 px, panes 240 / 312 px, pane padding 16 px. A desktop window keeps its density at any width. The values are the Figma Density collection's Touch mode.
+On a touch screen (`@media (pointer: coarse)`) the **Touch** sizes replace whichever density is set, so every control sized by these tokens is finger-sized: controls 44 / 36 / 52 px (`--ctrl-h` / `-sm` / `-lg`), top bar and toolbar 48 px, status bar 48 px (its zoom buttons are a full control), panes 240 / 312 px, pane padding 16 px. A desktop window keeps its density at any width. The values are the Figma Density collection's Touch mode.
 
 ---
 

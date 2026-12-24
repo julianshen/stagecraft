@@ -17,7 +17,7 @@ useDesktopPage();
 afterEach(cleanup);
 
 // The Figma Density collection's Touch mode, as main.css sets it under (pointer: coarse).
-const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '32px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px' };
+const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px' };
 
 function open(tokens = {}) {
   const view = render(
@@ -97,5 +97,27 @@ describe('a section row', () => {
     expect(row.clientHeight).toBe(height);
     // 2 px above and below the field.
     expect(box(field).height).toBe(height - 4);
+  });
+});
+
+describe('the status bar zoom buttons', () => {
+  // Each density's bar is its control height and a little room: 24, 28, 32 and, on Touch, 48 px.
+  const DENSITIES = [
+    ['Compact', { '--ctrl-h': '22px', '--statusbar-h': '24px' }, 22],
+    ['Default', {}, 26],
+    ['Cozy', { '--ctrl-h': '30px', '--statusbar-h': '32px' }, 30],
+    ['Touch', TOUCH, 44],
+  ];
+  it.each(DENSITIES)('are one control square and inside the bar on %s', (_, tokens, size) => {
+    const container = open(tokens);
+    const bar = box(container.querySelector('.statusbar'));
+    const buttons = ['Zoom out', 'Zoom in', 'Fit slide'].map((name) => screen.getByRole('button', { name }));
+    for (const button of buttons) {
+      const b = box(button);
+      expect([b.width, b.height]).toEqual([size, size]);
+      expect(b.top).toBeGreaterThanOrEqual(bar.top);
+      expect(b.bottom).toBeLessThanOrEqual(bar.bottom);
+      expect(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest('button')).toBe(button);
+    }
   });
 });
