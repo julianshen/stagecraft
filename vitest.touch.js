@@ -6,6 +6,7 @@
 // `end: 'cancel'` finishes it the way the browser does when it claims the gesture, with a touchcancel), or a list
 // of steps for several fingers, each named by the test:
 //   { down: 'a', x, y }   { move: 'a', x, y }   { up: 'a' }   { hold: ms }   { cancel: true }
+// and `{ move: { a: { x, y }, b: { x, y } } }` to move several fingers in one input sample, as a hand does.
 // Fingers still down after the last step are lifted. Touch emulation is left off: it is page state, and on
 // Linux CI later files on the page lost hover styles.
 
@@ -49,7 +50,9 @@ export function touchEvents(gesture, { end = 'lift' } = {}) {
       down.set(step.down, { id: nextId++, ...place(step) });
       emit('touchStart');
     } else if ('move' in step) {
-      Object.assign(live(step.move), place(step));
+      const moves = step.move !== null && typeof step.move === 'object' ? Object.entries(step.move) : [[step.move, step]];
+      if (!moves.length) throw new TypeError('a move needs a contact');
+      for (const [name, point] of moves) Object.assign(live(name), place(point ?? {}));
       emit('touchMove');
     } else if ('up' in step) {
       const lifted = live(step.up);

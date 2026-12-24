@@ -4,7 +4,7 @@ import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { textInkOn } from '@stagecraft/core/lib/slideScheme.js';
 import Ruler from './Ruler.jsx';
-import StatusBar from './StatusBar.jsx';
+import StatusBar, { ZOOM_FIT, ZOOM_MAX, ZOOM_MIN } from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
 import ThumbsPane from './ThumbsPane.jsx';
 import CanvasSlide from './CanvasSlide.jsx';
@@ -31,6 +31,7 @@ import InspectorBody from './inspector/InspectorBody.jsx';
 import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
+import { usePinchZoom } from '../../hooks/usePinchZoom.js';
 import { Sheet } from '../../ui/sheet.jsx';
 import { editorHostFor, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
@@ -200,7 +201,21 @@ export default function SlideEditor(props) {
     setShowAI(false);
   }, [phone]);
   const [inspectorTab, setInspectorTab] = useState('design');
-  const [zoom, setZoom] = useState(62);
+  const [zoom, setZoom] = useState(ZOOM_FIT);
+  // Zoom on a phone is a factor of fit (1 … 4); elsewhere `zoom` is the frame's width as a % of the area.
+  // Two fingers or a trackpad pinch change whichever applies; the area scrolls once the slide is larger.
+  const [magnify, setMagnify] = useState(1);
+  useEffect(() => { if (!phone) setMagnify(1); }, [phone]);
+  const canvasInnerRef = useRef(null);
+  const canvasGestureRef = useRef(null);
+  const slideFrame = useMemo(() => ({ get current() { return canvasInnerRef.current?.querySelector('.slide-frame') ?? null; } }), []);
+  usePinchZoom({
+    area: canvasInnerRef, frame: slideFrame,
+    value: phone ? magnify : zoom, onChange: phone ? setMagnify : setZoom,
+    min: phone ? 1 : ZOOM_MIN, max: phone ? 4 : ZOOM_MAX,
+    onGestureStart: () => canvasGestureRef.current?.abort(),
+    onDoubleTapAround: () => { if (phone) setMagnify(1); },
+  });
   // Open right-click menu: { x, y, kind: 'canvas' | 'element' | 'slide', fixed? }.
   const [ctxMenu, setCtxMenu] = useState(null);
   const [showPalette, setShowPalette] = useState(false);
@@ -446,7 +461,7 @@ export default function SlideEditor(props) {
           setCtxMenu({ x: e.clientX - r.left, y: e.clientY - r.top, kind: elId ? 'element' : 'canvas' });
         }}>
           <Ruler/>
-          <div className="canvas-inner">
+          <div className="canvas-inner" ref={canvasInnerRef} style={{ touchAction: 'none' }}>
             <div className="canvas-backdrop"/>
             {cur && (
               <CanvasSlide
@@ -459,15 +474,22 @@ export default function SlideEditor(props) {
                 onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
                 onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
                 editRef={canvasEditRef}
+                gestureRef={canvasGestureRef}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
                 drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}
                 zoom={zoom}
                 fit={phone}
+                magnify={magnify}
               />
             )}
             {showCollabCursors && <CollabLayer collaborators={collaborators}/>}
           </div>
+          {phone && magnify > 1 && (
+            <button type="button" className="control-reset zoom-fit focus-ring" aria-label={`Fit slide (${Math.round(magnify * 100)}%)`} onClick={() => setMagnify(1)}>
+              <Icon name="expand" size={14} /><span aria-hidden="true">{Math.round(magnify * 100)}%</span>
+            </button>
+          )}
           {callbacks.onFormatField && <FormatToolbar currentSlide={cur} onFormat={callbacks.onFormatField} rootRef={canvasAreaRef} />}
           <StatusBar zoom={zoom} setZoom={setZoom} selected={selectedElement}/>
 

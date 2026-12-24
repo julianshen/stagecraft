@@ -325,17 +325,19 @@
   bottom: var(--statusbar-h);
 }
 
+/* The slide is centred by its own auto margins, not by the grid's alignment: zoomed past the area, a centred
+   item would overflow on both sides and its start could not be scrolled to. */
 @utility canvas-inner {
   flex-grow: 1;
   flex-shrink: 1;
   flex-basis: 0%;
   position: relative;
-  overflow-x: hidden;
-  overflow-y: hidden;
+  overflow-x: auto;
+  overflow-y: auto;
   padding-left: 20px;
   display: grid;
-  align-items: center;
-  justify-items: center;
+  align-items: start;
+  justify-items: start;
 }
 
 @utility canvas-backdrop {
@@ -354,6 +356,7 @@
 
 @utility slide-frame {
   position: relative;
+  margin: auto;
   background-color: white;
   aspect-ratio: 16 / 9;
   box-shadow: var(--shadow-2);
@@ -731,6 +734,30 @@
       grid-row: 2;
     }
   }
+}
+
+/* The phone's way back from a pinch: the zoom, as a button that fits the slide again. */
+@utility zoom-fit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 36px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 9999px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--line);
+  background-color: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
 @utility compact-bar {

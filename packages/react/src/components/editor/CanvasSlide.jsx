@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { textTypeStyle, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
@@ -84,7 +84,32 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, onMarqueeSelect, drawTool = null, onDrawElement }) {
+// A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
+// finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
+// toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`, by default the
+// gesture's cancel.
+function followPointer(pointerId, { move, up, cancel, interrupt = cancel }) {
+  const own = (handler) => (ev) => { if (ev.pointerId === pointerId) handler(ev); };
+  const listeners = [['pointermove', own(move)], ['pointerup', own(up)], ['pointercancel', own(cancel)]];
+  const other = (ev) => { if (ev.pointerId !== pointerId) interrupt(ev); };
+  listeners.forEach(([type, handler]) => window.addEventListener(type, handler));
+  window.addEventListener('pointerdown', other, true);
+  return () => {
+    listeners.forEach(([type, handler]) => window.removeEventListener(type, handler));
+    window.removeEventListener('pointerdown', other, true);
+  };
+}
+
+// The frame's size. Fit sizes it to the room (times `magnify` once zoomed past fit); otherwise it is `zoom` % of
+// the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed
+// past that it is its full size and the area scrolls (usePinchZoom keeps the zoom's focus in view).
+function frameStyle(fit, fitWidth, zoom, magnify) {
+  const past = fit ? magnify > 1 : zoom > 92;
+  const width = fit ? (fitWidth == null ? '100%' : fitWidth * magnify) : `${zoom}%`;
+  return { width, aspectRatio: '16/9', ...(past && { maxWidth: 'none', maxHeight: 'none' }) };
+}
+
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
   // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
   // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
@@ -152,10 +177,17 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
   // now the new slide's. This also runs on unmount.
   const slideId = slide?.id;
-  useEffect(() => () => {
+  const abortGesture = useCallback(() => {
     dragCleanup.current?.();
     setDrag(null); setFrameTilt(null); setMarquee(null); setPenStroke(null); setGuides([]);
-  }, [slideId]);
+  }, []);
+  useEffect(() => abortGesture, [slideId, abortGesture]);
+  // A second finger landing (a pinch, see usePinchZoom) ends the gesture the first one began, uncommitted.
+  useEffect(() => {
+    if (!gestureRef) return undefined;
+    gestureRef.current = { abort: abortGesture };
+    return () => { gestureRef.current = null; };
+  }, [gestureRef, abortGesture]);
 
   // Coerce + drop falsy entries at the source so every downstream use (drag map,
   // selection, hit boxes) gets real elements — matches the export's filtering and
@@ -364,7 +396,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // Another slide, or the element gone: the field goes, keeping nothing it cannot place.
   useEffect(() => { if (fieldEdit && !edited) setFieldEdit(null); }, [fieldEdit, edited]);
 
-  function startDrag(e, targets, apply, onClick, snapOthers) {
+  function startDrag(e, targets, apply, onClick, snapOthers, onInterrupt) {
     if (dragCleanup.current) return;
     e.stopPropagation();
     e.preventDefault();
@@ -403,9 +435,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       setDrag(latest);
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
       setGuides([]); // clear guides when the gesture ends
     }
@@ -433,9 +463,8 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       if (moved.size) commitElements.current?.(moved);
       else onClick?.(ev);
     }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    function interrupt() { cancel(); onInterrupt?.(); }
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel, interrupt });
     dragCleanup.current = removeListeners;
   }
 
@@ -463,7 +492,10 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     // The Settings toggle reads "8px grid with smart guides", so snapToGrid=false
     // disables the alignment guides along with the grid.
     const snapOthers = snapToGrid && targets.length === 1 ? baseElements.filter((x) => x.id !== targets[0].id) : null;
-    startDrag(e, targets, (t, dx, dy) => moveElement(t, dx, dy, geomOpts), onClick, snapOthers);
+    // A second pointer ends the move before it began (a pinch over this element): the press's selection goes too.
+    const before = selectedIds;
+    const unselect = inSelection ? undefined : () => onMarqueeSelect?.(before);
+    startDrag(e, targets, (t, dx, dy) => moveElement(t, dx, dy, geomOpts), onClick, snapOthers, unselect);
   }
   function startResize(e, el, handle) {
     startDrag(e, [el], (t, dx, dy) => resizeElement(t, handle, dx, dy, geomOpts));
@@ -490,9 +522,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       setDrag(new Map([[el.id, rotateElement(el, p.x, p.y)]]));
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
     }
     function up(ev) {
@@ -507,9 +537,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       if (rotated.rot !== (el.rot ?? 0)) commitElements.current?.(new Map([[el.id, rotated]]));
     }
     function cancel() { removeListeners(); setDrag(null); }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
     dragCleanup.current = removeListeners;
   }
 
@@ -544,9 +572,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       if (previewFrame) setFrameTilt(previewFrame(p, start));
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
       setFrameTilt(null); // the tilt is transient — back to the axis-aligned bbox when the gesture ends
     }
@@ -574,9 +600,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       if (moved.size) commitElements.current?.(moved);
     }
     function cancel() { removeListeners(); setDrag(null); }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
     dragCleanup.current = removeListeners;
   }
   // Group resize: the slide-space drag delta scales every selected child from
@@ -691,9 +715,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       setPenStroke([...pts]);
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
       setPenStroke(null);
     }
@@ -706,9 +728,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       onDrawElement?.('path', drawOpts(pathFromStroke(pts.map((q) => [q.x, q.y]))));
     }
     function cancel() { removeListeners(); }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
     dragCleanup.current = removeListeners;
   }
 
@@ -730,9 +750,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       setMarquee({ x1: start.x, y1: start.y, x2: p.x, y2: p.y });
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
       setMarquee(null);
     }
@@ -749,9 +767,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       }
     }
     function cancel() { removeListeners(); }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
     dragCleanup.current = removeListeners;
   }
 
@@ -787,9 +803,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       setMarquee({ x1: start.x, y1: start.y, x2: p.x, y2: p.y });
     }
     function removeListeners() {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      stopFollowing();
       dragCleanup.current = null;
     }
     function up(ev) {
@@ -809,23 +823,22 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       }
     }
     function cancel() { removeListeners(); setMarquee(null); }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
     dragCleanup.current = removeListeners;
   }
 
   return (
-    <div className="slide-frame" ref={frameRef} style={{ width: fit ? (fitWidth ?? '100%') : `${Math.min(92, zoom)}%`, aspectRatio: '16/9' }}>
+    <div className="slide-frame" ref={frameRef} style={frameStyle(fit, fitWidth, zoom, magnify)}>
       <ScaledSlide>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>
 
       {/* Interaction overlay — drag empty space to marquee-select, click to deselect.
           With a draw tool active it becomes a drawing surface (crosshair). */}
-      {/* `touch-action: manipulation`: a double tap on the slide is a double press (to type in a table or a text
-          box), not the browser zooming the page. */}
-      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'manipulation' }}
+      {/* `touch-action: none`: a finger on the slide drags, sweeps or taps, and a double tap is a double press (to
+          type in a table or a text box); the browser neither pans nor zooms the page under it, which would cancel
+          the drag. Two fingers zoom and pan the slide (usePinchZoom, on the area around it). */}
+      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'none' }}
         onPointerDownCapture={(e) => {
           if (!fieldEdit || e.target === fieldRef.current) return;
           // While an input method composes, a press elsewhere only asks the field to close when the composition
