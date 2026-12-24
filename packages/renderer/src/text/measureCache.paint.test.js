@@ -102,9 +102,22 @@ describe('createMeasureCache', () => {
     expect(spy.mock.calls.length).toBeGreaterThan(n);
   });
 
+  it('also bounds the text it holds: long strings (a line\'s growing prefixes) evict by characters', () => {
+    const cache = createMeasureCache({ limit: 100, maxChars: 30 }), measure = cache.measurer(context(), canvasFont), spy = countMeasures();
+    measure('short', style());
+    measure('a line of text that is long', style()); // 27 characters: together over 30, so 'short' goes
+    expect(cache.stats()).toMatchObject({ entries: 1 });
+    const n = spy.mock.calls.length;
+    measure('a line of text that is long', style());
+    expect(spy.mock.calls.length).toBe(n);
+    measure('a string longer than the whole character budget', style());
+    expect(cache.stats().entries).toBe(0); // never held: it alone exceeds the budget
+  });
+
   it('rejects a limit that is not a positive integer', () => {
     expect(() => createMeasureCache({ limit: 0 })).toThrow(/limit/);
     expect(() => createMeasureCache({ limit: 1.5 })).toThrow(/limit/);
+    expect(() => createMeasureCache({ maxChars: 0 })).toThrow(/limit/);
   });
 
   it('hands out metrics that cannot be changed under the cache', () => {

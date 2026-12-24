@@ -24,13 +24,25 @@ const SEP = '\u0000';
 /**
  * A bounded cache of text metrics, shared by every layout made with its
  * measurers. `measurer(ctx, resolveFont)` is a drop-in for officeview's
- * `createTextBodyMeasurer(ctx, resolveFont)`. At most `limit` metrics are
- * kept, the least recently used dropped first.
+ * `createTextBodyMeasurer(ctx, resolveFont)`. At most `limit` metrics, for
+ * at most `maxChars` characters of measured text, are kept, the least recently
+ * used dropped first. The character budget matters because layout measures
+ * each line's growing prefix (`last.text + text`), so a long unwrapped line
+ * would otherwise leave quadratically much text behind.
+ *
+ * Metrics are keyed on the context's settings, not on which faces its document
+ * has loaded: use one cache per font set (each paint env owns one).
  */
-export function createMeasureCache({ limit = 20_000 } = {}) {
-  if (!Number.isInteger(limit) || limit < 1) throw new Error('measure cache limit must be a positive integer');
-  const entries = new Map(); // key → metrics, in recency order (oldest first)
-  let hits = 0, misses = 0;
+export function createMeasureCache({ limit = 20_000, maxChars = 1_000_000 } = {}) {
+  for (const n of [limit, maxChars]) if (!Number.isInteger(n) || n < 1) throw new Error('measure cache limits must be positive integers');
+  const entries = new Map(); // key → { metrics, chars }, in recency order (oldest first)
+  let hits = 0, misses = 0, chars = 0;
+
+  const dropOldest = () => {
+    const [key, entry] = entries.entries().next().value;
+    entries.delete(key);
+    chars -= entry.chars;
+  };
 
   function measurer(ctx, resolveFont) {
     const measure = createTextBodyMeasurer(ctx, resolveFont);
@@ -48,23 +60,24 @@ export function createMeasureCache({ limit = 20_000 } = {}) {
     };
     return (text, style) => {
       const key = styleKey(style) + SEP + text;
-      let metrics = entries.get(key);
-      if (metrics) {
+      let entry = entries.get(key);
+      if (entry) {
         hits++;
-        entries.delete(key);
+        entries.delete(key); // re-added below as the most recent
       } else {
         misses++;
-        metrics = Object.freeze(measure(text, style));
+        entry = { metrics: Object.freeze(measure(text, style)), chars: text.length };
+        chars += entry.chars;
       }
-      entries.set(key, metrics);
-      if (entries.size > limit) entries.delete(entries.keys().next().value);
-      return metrics;
+      entries.set(key, entry);
+      while (entries.size > limit || chars > maxChars) dropOldest();
+      return entry.metrics;
     };
   }
 
   return {
     measurer,
-    clear: () => entries.clear(),
+    clear: () => { entries.clear(); chars = 0; },
     stats: () => ({ entries: entries.size, hits, misses }),
   };
 }
