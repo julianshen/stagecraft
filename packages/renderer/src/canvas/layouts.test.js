@@ -120,6 +120,16 @@ describe('layoutElements', () => {
     expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
   });
 
+  it('gives the thanks eyebrow and subtitle the 1840 px the block can grow to, as the layout does', () => {
+    const subtitle = `${'x'.repeat(56)} ${'x'.repeat(56)}`; // 113 × 16 px at 32 px: 1808
+    const eyebrow = `${'y'.repeat(63)} ${'y'.repeat(63)}`; // 127 × (10 + 4) px: 1778
+    const els = compile({ layout: 'thanks', title: 'T', subtitle, eyebrow });
+    for (const content of [subtitle, eyebrow]) {
+      const el = byContent(els, content);
+      expect([el.w, metrics.lines(el)]).toEqual([1840, 1]);
+    }
+  });
+
   it('collapses only the white space HTML collapses: a no-break or em space stays', () => {
     const els = compile({ layout: 'text', title: ' A\u00a0B \t\n C\u2003D\f', body: 'x' });
     expect(byContent(els, 'A\u00a0B C\u2003D')).toBeTruthy();

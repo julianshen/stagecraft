@@ -251,8 +251,9 @@ const COMPILERS = {
   thanks(c, slide, { deck }, { ink, bg }) {
     // The ring is a see-through border in the layout: under the text here, so a title that wraps up into it shows.
     c.circle(1500, 100, 320, { fill: bg, stroke: over('#ffffff', 0.1, bg), strokeWidth: 2 });
-    // Eyebrow, title and subtitle as one block centred on the slide's middle.
-    const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1760, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
+    // Eyebrow, title and subtitle as one block centred on the slide's middle; it has no right edge, so each may run
+    // to the slide's (1840 px from its left at 80).
+    const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
     const size = headingPx('thanks', deck);
     const title = slide.title || 'Thanks';
     const heading = { x: 80, w: 1840, size, weight: 600, ls: -0.05, lh: 0.9, color: ink };
@@ -275,7 +276,7 @@ const COMPILERS = {
     // Every line of the run is set at the heading's line, which the stop's larger font can make taller than its own.
     if (run.el && lineH > run.h / lines) run = c.block(title, { ...runSpec, breakLast, lh: lineH / run.el.fontSize });
     const titleH = run.el ? lineH * lines : stop.h;
-    const subtitle = c.block(slide.subtitle, { x: 80, w: 1760, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
+    const subtitle = c.block(slide.subtitle, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
     const top = c.h / 2 - (eyebrow.h + 40 + titleH + 40 + subtitle.h) / 2;
     c.place(eyebrow, top);
     const titleTop = top + eyebrow.h + 40;
