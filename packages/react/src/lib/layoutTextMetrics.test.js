@@ -27,6 +27,18 @@ describe('layoutTextMetrics', () => {
     expect(await layoutTextMetrics()).toBe(metrics);
   });
 
+  it('does not hold the export up for a font that never arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      const metrics = {};
+      textMetrics.mockReturnValue(metrics);
+      withFonts({ load: () => new Promise(() => {}) });
+      const got = layoutTextMetrics();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await got).toBe(metrics);
+    } finally { vi.useRealTimers(); }
+  }, 2000);
+
   it('gives none where there is no canvas to measure on, leaving the export its built-in widths', async () => {
     textMetrics.mockImplementation(() => { throw new Error('no 2d context'); });
     expect(await layoutTextMetrics()).toBeUndefined();

@@ -567,6 +567,10 @@ describe('layoutBackground', () => {
   });
 });
 
+it('writes a deck title that is not a string as text', () => {
+  expect(byContent(compile({ layout: 'cover', title: 'T' }, { deck: { title: 2026 } }), '2026')).toBeTruthy();
+});
+
 it('ignores a field format that is not an object', () => {
   const plain = compile({ layout: 'text', title: 'T', body: 'B' });
   expect(compile({ layout: 'text', title: 'T', body: 'B', fmt: { body: 'bold' } })).toEqual(plain);

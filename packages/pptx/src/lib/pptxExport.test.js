@@ -214,7 +214,7 @@ describe('the Chart layout\'s look (PPTX)', () => {
   it('colours one series of bars as the canvas does: the last bar stands out, with its values over the bars', async () => {
     const o = await chartOf('bar', one);
     expect(o.chartColors).toEqual(['A2B7E5', 'A2B7E5', '537FEB']);
-    expect(o).toMatchObject({ showValue: true, dataLabelPosition: 'outEnd', dataLabelColor: '222222' });
+    expect(o).toMatchObject({ showValue: true, dataLabelFormatCode: 'General', dataLabelPosition: 'outEnd', dataLabelColor: '222222' });
     const two = await chartOf('bar', [...one, { name: 'T', values: [3, 2, 1] }]);
     expect(two.chartColors).toEqual(CHART_SERIES_HEX);
     expect(two.showValue).toBeUndefined();
@@ -225,6 +225,11 @@ describe('the Chart layout\'s look (PPTX)', () => {
       expect(await chartOf(type, one)).toMatchObject({ valGridLine: { color: 'E9E7E2' }, valAxisLineShow: false, catAxisLineShow: false });
     }
     expect((await chartOf('donut', one)).valGridLine).toBeUndefined();
+  });
+
+  it('puts a donut\'s legend at its right, as the canvas does, and any other under the plot', async () => {
+    expect((await chartOf('donut', one)).legendPos).toBe('r');
+    expect((await chartOf('line', one)).legendPos).toBe('b');
   });
 });
 

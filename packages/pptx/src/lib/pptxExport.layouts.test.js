@@ -183,8 +183,15 @@ describe('the Chart layout', () => {
       expect(g.graphic).toEqual(chartGraphic(slide));
       const frames = objects(await exportOne(slide)).filter((o) => o.kind === 'graphicFrame');
       expect(frames).toHaveLength(1);
-      expectFrame(frames[0], g);
+      expectFrame(frames[0], { ...g, h: Math.min(g.h, 1040 - g.y) }); // a donut's drawing is taller than the slide has room for
     }
+  });
+
+  it('keeps the chart on the slide, however far down its heading pushes it', async () => {
+    const slide = { ...sample('chart'), chartType: 'donut', title: 'A long heading '.repeat(20) };
+    const [frame] = objects(await exportOne(slide, { headingScale: 1.6 })).filter((o) => o.kind === 'graphicFrame');
+    expect(frame.y + frame.h).toBeLessThanOrEqual(1080.1);
+    expect(frame.h).toBeGreaterThanOrEqual(199);
   });
 });
 

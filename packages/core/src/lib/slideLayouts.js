@@ -309,7 +309,7 @@ const COMPILERS = {
     // The ring is a see-through border in the layout: under the text here, so a title that runs beneath it shows.
     const middle = c.h / 2;
     c.circle(1480, middle - 170, 340, { fill: bg, stroke: over('#ffffff', 0.15, bg), strokeWidth: 2 });
-    topRow(c, ink, { text: (deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
+    topRow(c, ink, { text: String(deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
     // Eyebrow over title, sitting on a line 160 px above the bottom; the blocks have no right edge, so the eyebrow and
     // subtitle may run to the slide's (1840 px from their left at 80).
     const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });

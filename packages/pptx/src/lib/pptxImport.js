@@ -252,12 +252,34 @@ const flipsOf = (box) => ({ ...(box.flipH ? { flipH: true } : {}), ...(box.flipV
 // The rounded box whose corners are nearer a roundRect's own: 'shape' (8 px, as the export writes it) or 'rounded'
 // (28 px). The corner is a share (1/100,000) of the shorter side; without one it is PowerPoint's default, a sixth.
 function roundedType(spPr, { w, h }) {
-  const adj = /^val (\d+)$/.exec(attr(path(spPr, 'prstGeom', 'avLst', 'gd'), 'fmla') ?? '')?.[1];
-  if (adj == null) return 'rounded';
+  const adj = /^val (\d+)$/.exec(attr(path(spPr, 'prstGeom', 'avLst', 'gd'), 'fmla') ?? '')?.[1] ?? 16667;
   const side = Math.min(w, h), at = (px) => Math.min(px, side / 2);
   const corner = at((adj / 100000) * side);
   // A box too small to tell the two apart keeps the preset's name.
   return Math.abs(corner - at(SHAPES.shape.radius)) < Math.abs(corner - at(SHAPES.rounded.radius)) ? 'shape' : 'rounded';
+}
+
+// The part of a shape's box its text is set in: inside the body's insets (EMU; PowerPoint's defaults where it names
+// none), since a text element sets its text to its own edges. A box that does not wrap is only moved to where its text
+// starts, keeping the rest as slack for another font's wider words. An axis its insets would use up stays whole.
+function insideInsets(geo, sp, inh, align, k) {
+  const bodyPrs = [kid(kid(sp, 'txBody'), 'bodyPr'), ...inh.txBodies.map((tb) => kid(tb, 'bodyPr'))];
+  const inset = (name, d) => (firstOf(bodyPrs, (bp) => numAttr(bp, name)) ?? d) * k;
+  let l = inset('lIns', 91440), r = inset('rIns', 91440), t = inset('tIns', 45720), b = inset('bIns', 45720);
+  if (firstOf(bodyPrs, (bp) => attr(bp, 'wrap')) === 'none') {
+    if (align !== 'left') l = 0;
+    if (align !== 'right') r = 0;
+  }
+  if (l + r >= geo.w) l = r = 0;
+  if (t + b >= geo.h) t = b = 0;
+  // Uneven insets move the text's centre, along the box's own axes when it is turned.
+  const dx = (l - r) / 2, dy = (t - b) / 2, a = ((geo.rot || 0) * Math.PI) / 180;
+  const w = geo.w - l - r, h = geo.h - t - b;
+  return {
+    ...geo, w: round2(w), h: round2(h),
+    x: round2(geo.x + geo.w / 2 + dx * Math.cos(a) - dy * Math.sin(a) - w / 2),
+    y: round2(geo.y + geo.h / 2 + dx * Math.sin(a) + dy * Math.cos(a) - h / 2),
+  };
 }
 
 // Move a box's centre by a clockwise (y-down) turn of `deg` about (gx, gy) — the
@@ -674,7 +696,7 @@ class SlideReader {
         this.push({ type: 'path', ...geo, points: outlinePoints(type, geo.w, geo.h), ...stroke, ...opacityOf(ln.color.alpha) }, pairUp());
       }
     }
-    if (text) this.push({ type: 'text', ...geo, ...text }, gid);
+    if (text) this.push({ type: 'text', ...insideInsets(geo, sp, inh, text.align, this.ctx.fit.k), ...text }, gid);
   }
 
   // A straight line/connector: endpoints from the box + flips → a rotated bar

@@ -267,6 +267,11 @@ function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
   })), { x: inches(x), y: inches(y), w: inches(w), h: inches(h), colW: colW.map(inches), rowH: rows.map((r) => inches(r.h)) });
 }
 
+function chartBox({ y, h }) {
+  const height = Math.max(200, Math.min(h, 1040 - y));
+  return { y: Math.min(y, 1080 - height), h: height };
+}
+
 // A native, editable chart where the layout draws its graphic, in the same series colours and label size.
 function addChart(sld, el, slide) {
   const { type, barDir, data } = chartSpec(slide);
@@ -276,14 +281,16 @@ function addChart(sld, el, slide) {
   const gridline = items.find((it) => it.kind === 'line');
   const label = '888888', size = PT((CHART_FONTS.tick.fontSize * el.w) / el.graphic.w);
   sld.addChart(type, data, {
-    ...elementGeo(el),
+    // A donut's drawing is taller than the slide has room for (its foot is empty on the canvas): the chart ends above
+    // the slide's foot, or keeps a height it can be read at under a heading that leaves less.
+    ...elementGeo({ ...el, ...chartBox(el) }),
     // A copy, so pptxgenjs can't mutate the frozen source.
     chartColors: loneBars ? items.filter((it) => it.tag === 'bar').map((it) => cssToPptx(it.fill)) : [...CHART_SERIES_HEX],
-    ...(loneBars && { showValue: true, dataLabelPosition: 'outEnd', dataLabelColor: '222222', dataLabelFontFace: 'Inter', dataLabelFontSize: size }),
+    ...(loneBars && { showValue: true, dataLabelFormatCode: 'General', dataLabelPosition: 'outEnd', dataLabelColor: '222222', dataLabelFontFace: 'Inter', dataLabelFontSize: size }),
     ...(gridline && { valGridLine: { color: cssToPptx(gridline.stroke), size: PT(1) }, valAxisLineShow: false, catAxisLineShow: false }),
     // A doughnut has no category axis, so its slices are only identifiable via
     // the legend + on-slice percentages — always show those for doughnut/pie.
-    showLegend: data.length > 1 || type === 'doughnut', legendPos: 'b', legendColor: label, legendFontFace: 'Inter',
+    showLegend: data.length > 1 || type === 'doughnut', legendPos: type === 'doughnut' ? 'r' : 'b', legendColor: label, legendFontFace: 'Inter',
     showTitle: false,
     catAxisLabelColor: label, valAxisLabelColor: label,
     catAxisLabelFontFace: 'Inter', valAxisLabelFontFace: 'Inter',
