@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { estimatedMetrics as m } from './estimatedMetrics.js';
+
+const el = (over) => ({ x: 0, y: 0, w: 1000, h: 0, content: 'Hi', fontSize: 100, ...over });
+
+describe('estimatedMetrics', () => {
+  it('knows the template fonts\' lines: Inter\'s and JetBrains Mono\'s ascent, descent and normal line', () => {
+    expect(m.font(el())).toEqual({ ascent: 97, descent: 24, normal: 121 });
+    expect(m.font(el({ fontFamily: 'JetBrains Mono' }))).toEqual({ ascent: 102, descent: 30, normal: 132 });
+  });
+
+  it('measures a line by its glyphs, weight, spacing and font', () => {
+    expect(m.lastLineWidth(el())).toBeCloseTo(98, 0); // H 74 + i 24
+    expect(m.lastLineWidth(el({ bold: true }))).toBeCloseTo(102, 0);
+    expect(m.lastLineWidth(el({ letterSpacing: 5 }))).toBeCloseTo(108, 0);
+    expect(m.lastLineWidth(el({ fontFamily: 'JetBrains Mono', content: 'il' }))).toBeCloseTo(120, 0);
+  });
+
+  it('takes an ideograph as a full em and another unlisted character as an average one', () => {
+    expect(m.lastLineWidth(el({ content: '中文' }))).toBeCloseTo(200, 0);
+    expect(m.lastLineWidth(el({ content: 'é' }))).toBeCloseTo(60, 0);
+  });
+
+  it('wraps at spaces, splits a word wider than its line, and starts a line at each line break', () => {
+    expect(m.lines(el({ content: '' }))).toBe(0);
+    expect(m.lines(el({ content: 'one\ntwo' }))).toBe(2);
+    expect(m.lines(el({ content: 'Hi Hi Hi', w: 230 }))).toBe(2); // "Hi Hi" is 224
+    expect(m.lastLineWidth(el({ content: 'Hi Hi Hi', w: 230 }))).toBeCloseTo(98, 0);
+    expect(m.lines(el({ content: '中文中文中', w: 200 }))).toBe(3);
+    // A box set to its line's width, rounded to a hundredth of a px as the compilers do, still holds the line.
+    for (const content of ['02 / 12', 'all wired', 'Market']) {
+      const own = el({ content, fontSize: 13, letterSpacing: 0.325, w: Infinity });
+      expect(m.lines({ ...own, w: Math.floor(m.lastLineWidth(own) * 100) / 100 })).toBe(1);
+    }
+    expect(m.lines(el({ content: '中', w: 10 }))).toBe(1); // a glyph wider than the box still has its line
+  });
+});

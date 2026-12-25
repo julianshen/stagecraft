@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { chartSpec, chartData, renameCategory, renameSeries, chartTypeOf, CHART_TYPES, CHART_SERIES_OKLCH, CHART_SERIES_HEX } from './chartSpec.js';
-import { oklchToHex } from '../../../../tests/helpers/oklchToHex.js';
+import { oklchToHex } from './color.js';
 
 describe('renameSeries — inline chart series-name edit', () => {
   it('renames the target series and returns the full model with categories + other series intact', () => {

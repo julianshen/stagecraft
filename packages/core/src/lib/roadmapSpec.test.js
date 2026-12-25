@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { roadmapModel, renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_HEX, ROADMAP_OKLCH, ROADMAP_SCREEN_HEX } from './roadmapSpec.js';
-import { oklchToHex } from '../../../../tests/helpers/oklchToHex.js';
+import { roadmapModel, renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_HEX, ROADMAP_OKLCH } from './roadmapSpec.js';
+import { oklchToHex } from './color.js';
 
 describe('roadmapModel — defaults', () => {
   it('returns the demo roadmap (12 months, 4 lanes, TODAY marker) when the slide has no roadmap data', () => {
@@ -90,7 +90,7 @@ describe('roadmap palette', () => {
   });
 
   it('gives the screen palette in hex: the sRGB of each oklch colour', () => {
-    expect(ROADMAP_STATES.map((s) => ROADMAP_SCREEN_HEX[s])).toEqual(ROADMAP_STATES.map((s) => (
+    expect(ROADMAP_STATES.map((s) => ROADMAP_HEX[s])).toEqual(ROADMAP_STATES.map((s) => (
       ROADMAP_OKLCH[s].startsWith('#') ? ROADMAP_OKLCH[s].slice(1).replace(/./g, '$&$&').toUpperCase() : oklchToHex(ROADMAP_OKLCH[s]))));
   });
 });

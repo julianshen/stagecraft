@@ -37,7 +37,7 @@ missing · **P2** less common or polish. ✅ = fixed in this change.
 | # | Sev | Finding | Where | Recommendation |
 |---|---|---|---|---|
 | 1 | P0 | No `.pptx` import; the Import card made a blank deck | `HomeView.jsx`, `App.jsx` | ✅ `lib/pptxImport.js` + Home "Import PowerPoint" |
-| 2 | P0 | Export colour scheme ≠ canvas (dark export of light slides) | `pptxExport.js` `THEME_COLORS` | ✅ per-slide `SCHEMES` (light / ink / accent) mirroring `.slide` CSS |
+| 2 | P0 | Export colour scheme ≠ canvas (dark export of light slides) | `pptxExport.js` `THEME_COLORS` | ✅ each layout exports the compiled canvas layout, background included (`core/lib/slideLayouts.js`) |
 | 3 | P1 | Sections not exported | `pptxExport.js` | ✅ one PowerPoint section per deck section |
 | 4 | P1 | No freeform slide: every slide carries template chrome | `SlideRenderer.jsx` | ✅ `blank` layout (PowerPoint "Blank") + `bgColor` |
 | 5 | P1 | Text boxes always vertically centred | `ElementView`, export `valign:'middle'` | ✅ `valign` (top/middle/bottom) on canvas, gate, export, Properties |

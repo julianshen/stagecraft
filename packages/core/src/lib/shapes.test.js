@@ -3,7 +3,7 @@ import { SHAPES, shapeDef, isStrokeableShape, isFillableShape, hasVisibleStroke,
 
 describe('shapeDef', () => {
   it('resolves the menu rectangle type to a rect with a border radius', () => {
-    expect(shapeDef('shape')).toMatchObject({ pptx: 'rect', radius: 8 });
+    expect(shapeDef('shape')).toMatchObject({ pptx: 'roundRect', radius: 8 });
   });
   it('resolves rect to the sharp rectangle and the ellipse alias to circle', () => {
     expect(shapeDef('rect')).toMatchObject({ pptx: 'rect', radius: 0 });

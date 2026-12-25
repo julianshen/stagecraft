@@ -1,4 +1,4 @@
-// Text metrics for the layout compilers (renderer canvas/layouts.js) without a canvas: every glyph is half an em
+// Text metrics for the layout compilers (core lib/slideLayouts.js) without a canvas: every glyph is half an em
 // wide, the font's ascent and descent are 0.8 and 0.2 em, and a line wraps when its words outgrow the box.
 const size = (el) => el.fontSize;
 const advance = (el, text) => text.length * size(el) * 0.5 + text.length * (el.letterSpacing ?? 0);

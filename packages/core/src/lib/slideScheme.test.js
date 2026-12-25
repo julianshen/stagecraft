@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { oklchToHex } from '../../../../tests/helpers/oklchToHex.js';
+import { oklchToHex } from './color.js';
 import { slideBgClass, textInkOn, SCHEME_COLORS, SLIDE_ACCENT, schemeColors } from './slideScheme.js';
 
 describe('slideBgClass', () => {

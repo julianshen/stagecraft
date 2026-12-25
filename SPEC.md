@@ -245,7 +245,7 @@ Each is a fixed visual composition driven by the slide schema (§3.2):
 - **text** — title + body paragraph (eyebrow = section name by default).
 - **list** — title + bulleted points.
 - **roadmap** — swimlane Gantt graphic. 🟢 data-driven via `roadmapModel` (`lib/roadmapSpec.js`), shared by the canvas and the PPTX export; a slide may supply `months`/`lanes`/`todayIndex`, and falls back to the built-in demo when omitted. 🟢 In-app authoring via the inspector's **Data** tab (§7.2.5); the schema is also settable via MCP/agent or the Co-pilot.
-- **risks** — severity-coded rows (high/med/low). 🟢 Severity colours are single-sourced in `lib/riskSpec.js` (`SEVERITY_OKLCH` for the canvas, `SEVERITY_HEX` — exact sRGB — for the export), so the on-screen accents and the exported bullets match; unknown severities fall back to grey on both.
+- **risks** — severity-coded rows (high/med/low). 🟢 Severity colours are single-sourced in `lib/riskSpec.js` (`SEVERITY_OKLCH` for the canvas, `SEVERITY_HEX` — exact sRGB — for the export), so the on-screen accents and the exported ones match; unknown severities fall back to grey on both.
 - **thanks** — closing slide.
 - **blank** 🟢 — PowerPoint's "Blank": a plain `.slide` painted `bgColor` (hex-gated; a non-hex value keeps the white default on canvas and export alike), no chrome — the elements overlay is the content. Offered in the Layout grid; `createComponentSlide('blank')` seeds `{ bgColor: '#FFFFFF', elements: [] }`.
 
@@ -422,28 +422,23 @@ The app-owned deck state is wrapped in **`useDeckHistory`** (`src/hooks/useDeckH
 
 ## 12. PPTX export — `lib/pptxExport.js` 🟢
 
-`exportToPPTX(deck)` builds a `pptxgenjs` deck and triggers a download. Per-layout builders map slide schema → PPTX text/shape/table objects, using a **hex theme palette** keyed by `deck.theme` (indigo/amber/emerald/magenta/coral).
+`exportToPPTX(deck)` builds a `pptxgenjs` deck and triggers a download. A template layout exports what the canvas compiles it to (`lib/slideLayouts.js`): the same boxes, text, sizes and colours, mapped one to one, with the deck theme (`deck.theme`) supplying the accent. PowerPoint sets the text itself, so line breaks can still differ, and the monospace labels export as Courier New.
 
 | Layout | Mapping |
 |---|---|
-| cover / divider | dark or accent background, large title, chapter numeral |
-| agenda | numbered rows (n / title / desc) |
-| kpi | 3-col metric boxes (value, delta, label) |
-| table | native PPTX table (header + rows) |
-| split | two-column text + stats |
-| text / list / thanks | title + body/bullets |
-| risks | text representation 🟡 — each row is labelled `● {SEV}` (the severity spelled out, so the export reads without relying on colour — the traffic-light ramp is the classic red-green colour-blind case), coloured from the shared `SEVERITY_HEX` (`lib/riskSpec.js`, the exact sRGB of the canvas `SEVERITY_OKLCH`), so the export matches the on-screen severity colours; unknown severities fall back to grey on both surfaces. |
-| **roadmap** | 🟢 **native PPTX timeline** — month axis, status-coloured lane bars, optional TODAY marker, and a legend, built from the same `roadmapModel` (`lib/roadmapSpec.js`) the canvas uses, so they match. |
-| **chart** | 🟢 **native PPTX chart** (`addChart`) — editable in PowerPoint. Both the canvas SVG renderers and the export read the slide's `chart: { categories, series }` through the shared **`chartData`** helper (`lib/chartSpec.js`), so they show the same numbers; `chartSpec` maps the type (bar→vertical columns, line, area, pie/donut→doughnut, default line) for pptxgenjs. Both fall back to matching demo data when a slide carries none. |
-| **elements overlay** | 🟢 a `table` element exports as one native PowerPoint table at its box (equal columns and rows, the canvas's header band, rules and text size; a line break in a cell is a space; left out of a PowerPoint group, which cannot hold a table). 🟢 the free-form `slide.elements` layer (text / shapes / line / image) is drawn over every layout via `addElements`: px→inch at a single 192 px/in scale (font px×0.375→pt), rotation + opacity (→ `transparency`), shape-type → `pptxgenjs` `ShapeType` (rect/roundRect/ellipse/triangle/diamond/pentagon/hexagon/star5/rightArrow), a line as a rect at its real (adjustable) thickness, and images embedded from their data URL, honouring their fit (cover/contain → pptx `sizing` from the image's natural size; stretch, or an unreadable size, → stretched). 🟡 text auto-fit isn't reproduced exactly. |
+| cover / agenda / divider / kpi / split / text / list / risks / thanks | 🟢 text boxes and shapes at the canvas's own positions, over the layout's background |
+| table | 🟢 one native, editable PowerPoint table with the layout's column widths, row heights and cell styles |
+| **roadmap** | 🟢 **native PPTX timeline** — month axis, status-coloured lane bars, optional TODAY marker, and a legend, as shapes and text drawn from the same geometry as the canvas (`lib/chartGraphic.js`), in the same colours. |
+| **chart** | 🟢 **native PPTX chart** (`addChart`) — editable in PowerPoint, where the canvas draws its own and in its colours (one series of bars has its last bar stand out and its values over the bars). PowerPoint picks the axis scale. Both surfaces read the slide's `chart: { categories, series }` through the shared **`chartData`** helper (`lib/chartSpec.js`), so they show the same numbers; `chartSpec` maps the type (bar→vertical columns, line, area, pie/donut→doughnut, default line) for pptxgenjs. Both fall back to matching demo data when a slide carries none. |
+| **elements overlay** | 🟢 a `table` element exports as one native PowerPoint table at its box (equal columns and rows, the canvas's header band, rules and text size; a line break in a cell is a space; left out of a PowerPoint group, which cannot hold a table). 🟢 the free-form `slide.elements` layer (text / shapes / line / image) is drawn over every layout via `addElements`: px→inch at a single 192 px/in scale (font px×0.375→pt), rotation + opacity (→ `transparency`), shape-type → `pptxgenjs` `ShapeType` (rect/roundRect/ellipse/triangle/diamond/pentagon/hexagon/star5/rightArrow; a rounded box keeps its corner radius), text with no insets and the canvas's line spacing, a line as a rect at its real (adjustable) thickness, and images embedded from their data URL, honouring their fit (cover/contain → pptx `sizing` from the image's natural size; stretch, or an unreadable size, → stretched). 🟡 text auto-fit isn't reproduced exactly. |
 
 🟢 **Multi-series on the canvas** — `LineChart`/`BarChart`/`AreaChart` render every series (N lines / grouped bars / overlaid areas) on one shared axis (scaled to the max across all series), with a swatch legend naming each. A single series keeps the original look (area fill + value badge, no legend) so the demo is unchanged; a donut still composes a single series over its categories.
 
 🟢 **Series-colour parity** — canvas and export draw each series the same colour: one ordered palette in `chartSpec.js` (`CHART_SERIES_OKLCH` for the SVG canvas, `CHART_SERIES_HEX` — the exact sRGB equivalents — for pptxgenjs). The export uses it directly (no theme-tint) so it mirrors the screen.
 
-🟢 **Canvas colour-scheme parity** — each slide exports in the scheme the canvas renders it in (`SCHEMES` + `schemeFor` in `pptxExport.js`, mirroring the `.slide` CSS): content layouts white with `#0A0A0B` ink, an ink/accent cover, divider and thanks dark. The deck theme supplies only the accent (`THEME_ACCENT`). (Previously every slide exported on a dark theme background.)
+🟢 **Canvas colour-scheme parity** — each slide exports in the scheme the canvas renders it in (`layoutBackground` and the compiled text colours, from `lib/slideScheme.js`): content layouts white with `#0A0A0B` ink, an ink/accent cover, divider and thanks dark. The deck theme supplies only the accent (`THEME_ACCENT`). (Previously every slide exported on a dark theme background.)
 
-🟢 **PowerPoint sections** — one section per deck section that has exported slides (unnamed → "Section N", duplicate names uniquified); each builder files its slide via the per-slide render context's `slideOpts.sectionTitle` (pptxgenjs would otherwise drop section-less slides into "Default-N").
+🟢 **PowerPoint sections** — one section per deck section that has exported slides (unnamed → "Section N", duplicate names uniquified); the export loop files each slide with its `sectionTitle` (pptxgenjs would otherwise drop section-less slides into "Default-N").
 
 🟢 **Text anchor** — a text element's `valign` (top/middle/bottom, default middle) exports as the pptx `valign`, matching the canvas flex alignment.
 

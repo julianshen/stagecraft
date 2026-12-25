@@ -170,6 +170,14 @@ describe('importPptx — shapes, lines, pictures, tables', () => {
     expect(slide.elements[0]).toMatchObject({ type: 'rounded', fill: '#4472C4', stroke: '#000000', strokeWidth: 4, strokeDash: 'dashed' });
   });
 
+  it('imports a rounded rectangle as the box whose corners are nearer its own', async () => {
+    const box = (adj) => shape(2, 'roundRect', 0, 0, 400, 200, '<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill>').replace(/(prst="roundRect">)<a:avLst\/>/, `$1<a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst>`);
+    const typeAt = async (adj) => { const xml = box(adj); expect(xml).toContain(`val ${adj}`); return (await one(xml)).slide.elements[0].type; };
+    // The fixture's slide is imported at 1:1 or scaled; `adj` is of the shorter side either way.
+    expect(await typeAt(50000)).toBe('rounded');
+    expect(await typeAt(500)).toBe('shape');
+  });
+
   it('imports an unknown preset as a (sharp) rectangle and says so', async () => {
     const { slide, warnings } = await one(shape(2, 'cloud', 0, 0, 100, 100, '<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill>'));
     expect(slide.elements[0].type).toBe('rect');

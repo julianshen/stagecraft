@@ -274,7 +274,7 @@ function normalLine({ fontSize, fontFamily, weight, italic }) {
 }
 
 /**
- * Text metrics for the layout compilers (canvas/layouts.js), taken as the painter takes them: a text element's
+ * Text metrics for the layout compilers (core lib/slideLayouts.js), taken as the painter takes them: a text element's
  * lines and its last line's advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
  * scene will be painted with, and painting finds the words already measured. `font` is the font's ascent and
  * descent in whole px, as the browser rounds them, and the height of its `line-height: normal` line (gap included).

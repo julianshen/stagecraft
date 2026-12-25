@@ -1,9 +1,9 @@
 // The layout compilers' rules, with fake text metrics (tests/helpers/fakeTextMetrics.js). Where each block lands
 // against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
 import { describe, it, expect } from 'vitest';
-import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from './layouts.js';
-import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
-import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
+import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
+import { SAMPLE_DECK } from '../data/deck.js';
+import { isValidElement } from './deckUtils.js';
 import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
 
 const deck = { title: 'Deck', author: 'Ada', subtitle: 'Sub' };
@@ -564,5 +564,41 @@ describe('layoutBackground', () => {
     expect(layoutBackground({ layout: 'cover', bg: 'cream' })).toBe('#f5f1ea');
     expect(layoutBackground({ layout: 'cover', bg: 'accent' })).toBe('#537feb');
     expect(layoutBackground({ layout: 'cover', bg: 'toString' })).toBe('#ffffff');
+  });
+});
+
+it('ignores a field format that is not an object', () => {
+  const plain = compile({ layout: 'text', title: 'T', body: 'B' });
+  expect(compile({ layout: 'text', title: 'T', body: 'B', fmt: { body: 'bold' } })).toEqual(plain);
+});
+
+describe('for the PPTX export', () => {
+  it('takes another accent for the eyebrows, dots and accent background', () => {
+    const accent = '#2ecc71';
+    expect(byContent(compile({ layout: 'list', title: 'T', eyebrow: 'E' }, { ...context, accent }), 'E').color).toBe(accent);
+    expect(layoutBackground({ layout: 'cover', bg: 'accent' }, accent)).toBe(accent);
+    expect(layoutBackground({ layout: 'cover', bg: 'ink' }, accent)).toBe('#15171c');
+    expect(compile({ layout: 'thanks' }, { ...context, accent }).at(-1).fill).toBe(accent);
+    expect(JSON.stringify(compile({ layout: 'cover', bg: 'accent', title: 'T' }, { ...context, accent }))).not.toContain('#537feb');
+  });
+
+  it('gives the Table layout as one grid instead of boxes and text, for a surface with tables of its own', () => {
+    const slide = { layout: 'table', title: 'T', columns: ['A', 'B'], rows: [['1', '2', '3'], []] };
+    const drawn = compile(slide);
+    const grid = compile(slide, { ...context, native: true }).at(-1);
+    const box = drawn.find((el) => el.type === 'shape');
+    expect(grid).toMatchObject({ type: 'grid', x: box.x, y: box.y, w: box.w, h: box.h });
+    expect(grid.colW.reduce((a, b) => a + b)).toBeCloseTo(box.w, 1);
+    expect(grid.rows.reduce((a, r) => a + r.h, 0)).toBeCloseTo(box.h, 1);
+    expect(grid.rows.map((r) => r.cells.map((c) => c?.content ?? null))).toEqual([['A', 'B'], ['1', '2'], ['3', null], [null, null]]);
+    expect(grid.rows.map((r) => r.fill)).toEqual(['#f8f5ee', '#ffffff', '#ffffff', '#ffffff']);
+    // The heading over it is the same either way.
+    expect(byContent(compile(slide, { ...context, native: true }), 'T')).toEqual(byContent(drawn, 'T'));
+  });
+
+  it('gives a table with nothing in it one empty header cell', () => {
+    const grid = compile({ layout: 'table', title: 'T' }, { ...context, native: true }).at(-1);
+    expect(grid.rows.map((r) => r.cells)).toEqual([[null]]);
+    expect(grid.colW).toEqual([1760]);
   });
 });

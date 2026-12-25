@@ -249,6 +249,17 @@ const toPx = (box, fit) => ({
 // elements carry no flip keys).
 const flipsOf = (box) => ({ ...(box.flipH ? { flipH: true } : {}), ...(box.flipV ? { flipV: true } : {}) });
 
+// The rounded box whose corners are nearer a roundRect's own: 'shape' (8 px, as the export writes it) or 'rounded'
+// (28 px). The corner is a share (1/100,000) of the shorter side; without one it is PowerPoint's default, a sixth.
+function roundedType(spPr, { w, h }) {
+  const adj = /^val (\d+)$/.exec(attr(kid(kid(kid(spPr, 'prstGeom'), 'avLst'), 'gd'), 'fmla') ?? '')?.[1];
+  if (adj == null) return 'rounded';
+  const side = Math.min(w, h), at = (px) => Math.min(px, side / 2);
+  const corner = at((adj / 100000) * side);
+  // A box too small to tell the two apart keeps the preset's name.
+  return Math.abs(corner - at(SHAPES.shape.radius)) < Math.abs(corner - at(SHAPES.rounded.radius)) ? 'shape' : 'rounded';
+}
+
 // Move a box's centre by a clockwise (y-down) turn of `deg` about (gx, gy) — the
 // box itself keeps its size; callers add `deg` to its own rotation.
 function turnAbout(b, gx, gy, deg) {
@@ -626,7 +637,7 @@ class SlideReader {
     const ln = lineOf(firstOf([spPr, ...inh.spPrs], (p) => kid(p, 'ln')), this.ctx, styleLn);
     const known = PRST_TYPE[prst];
     if (prst && !known) this.warn(`Shape "${prst}" was imported as a rectangle.`);
-    const type = known || (prst ? 'rect' : null);
+    const type = prst === 'roundRect' ? roundedType(spPr, geo) : known || (prst ? 'rect' : null);
     if (ln?.arrow) this.warn('Arrowheads on lines and connectors were not imported.');
     if (['blipFill', 'pattFill', 'grpFill'].some((f) => kid(spPr, f))) {
       this.warn("Picture or pattern fills on shapes aren't supported — those shapes import without them.");

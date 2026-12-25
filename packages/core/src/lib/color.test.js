@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toHex, isHexColor, mixHex, hexToRgb } from './color.js';
+import { toHex, isHexColor, mixHex, hexToRgb, cssHex } from './color.js';
 
 describe('isHexColor', () => {
   it('accepts #rgb and #rrggbb (any case)', () => {
@@ -56,5 +56,14 @@ describe('mixHex', () => {
   });
   it('falls back via toHex for a non-hex input (no NaN channels)', () => {
     expect(mixHex('red', '#000000')).toBe('#282373'); // toHex('red')=#4f46e5 → (40,35,115)
+  });
+});
+
+describe('cssHex', () => {
+  it('converts the CSS colours the slide graphics use to hex', () => {
+    expect(cssHex('oklch(0.62 0.17 265)')).toBe('#537feb');
+    expect(cssHex('white')).toBe('#ffffff');
+    expect(cssHex('#eee')).toBe('#eeeeee');
+    expect(cssHex('nonsense')).toBe(toHex('nonsense'));
   });
 });

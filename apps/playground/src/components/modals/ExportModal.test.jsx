@@ -11,6 +11,8 @@ import { EXPORT_STORAGE_KEY } from '../../lib/exportSettings.js';
 const exportToPPTX = vi.hoisted(() => vi.fn(() => Promise.resolve('ok.pptx')));
 vi.mock('@stagecraft/pptx/lib/pptxExport.js', () => ({ exportToPPTX }));
 const exportToPDF = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const layoutTextMetrics = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@stagecraft/react/lib/layoutTextMetrics.js', () => ({ layoutTextMetrics }));
 vi.mock('../../lib/pdfExport.js', () => ({ exportToPDF }));
 
 const deck = { title: 'D', slides: [{ id: 'a' }, { id: 'b' }], sections: [{ id: 's', name: 'S', slides: ['a', 'b'] }] };
@@ -26,6 +28,15 @@ describe('ExportModal', () => {
     fireEvent.click(getByText(/Export PPTX/));
     await waitFor(() => expect(exportToPPTX).toHaveBeenCalledWith(deck, { includeNotes: true }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('exports PPTX with the browser\'s own text measurements', async () => {
+    const textMetrics = {};
+    layoutTextMetrics.mockResolvedValueOnce(textMetrics);
+    const { getByText } = render(<ExportModal deck={deck} onClose={vi.fn()} />);
+    fireEvent.click(getByText(/Export PPTX/));
+    await waitFor(() => expect(exportToPPTX).toHaveBeenCalled());
+    expect(exportToPPTX.mock.calls[0][1].textMetrics).toBe(textMetrics);
   });
 
   it('passes includeNotes:false when the NOTES option is set to exclude', async () => {
