@@ -55,7 +55,7 @@ function RenameInput({ value, onChange, onFinish, grid }) {
   return (
     <input
       autoFocus
-      className={cn('control-reset deck-rename focus-ring', grid && 'pointer-events-auto')}
+      className={cn('control-reset deck-rename focus-ring text-[13px]', grid && 'pointer-events-auto')}
       value={value}
       onClick={event => event.stopPropagation()}
       onChange={event => onChange(event.target.value)}
@@ -66,7 +66,7 @@ function RenameInput({ value, onChange, onFinish, grid }) {
       onBlur={() => onFinish(true)}
       style={{
         ...(grid ? { flex: 1, minWidth: 0 } : { width: '100%' }),
-        font: 'inherit', fontSize: 13, padding: '2px 4px', borderRadius: 4,
+        padding: '2px 4px', borderRadius: 4,
         border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--ink)',
       }}
     />

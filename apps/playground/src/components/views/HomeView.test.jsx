@@ -52,6 +52,18 @@ describe('HomeView', () => {
     expect(screen.getByText('Delete')).toBeInTheDocument();
   });
 
+  // A size set inline (or the `font` shorthand, which sets one) beats the 16 px rule for fields on a touch
+  // screen, and Safari would zoom the page on focus.
+  it('sizes the rename field with a class, not inline', () => {
+    render(<HomeView decks={decks} onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={noop} onDeleteDeck={noop} />);
+    fireEvent.click(screen.getByTitle('Actions: Meet Stagecraft'));
+    fireEvent.click(screen.getByText('Rename'));
+    const input = screen.getByDisplayValue('Meet Stagecraft');
+    expect(input.style.fontSize).toBe('');
+    expect(input.style.font).toBe('');
+    expect(input.className).toContain('text-[13px]');
+  });
+
   it('renames a deck inline via the actions menu', () => {
     const onRenameDeck = vi.fn();
     render(<HomeView decks={decks} onOpenDeck={noop} onNewDeck={noop} onOpenTemplates={noop} onRenameDeck={onRenameDeck} onDeleteDeck={noop} />);

@@ -283,6 +283,9 @@ describe('PropsPanel — imported text typography', () => {
     render(<PropsPanel selected={rect} setSelected={vi.fn()} />);
     const fields = screen.getAllByRole('spinbutton');
     expect(fields.map((f) => f.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Gradient angle', 'Stroke width']));
-    for (const field of fields) expect(field.style.fontSize, field.getAttribute('aria-label')).toBe('');
+    for (const field of fields) {
+      expect(field.style.fontSize, field.getAttribute('aria-label')).toBe('');
+      expect(field.className, field.getAttribute('aria-label')).toContain('text-[12.5px]');
+    }
   });
 });
