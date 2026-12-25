@@ -33,6 +33,14 @@ describe('waitForHit', () => {
     expect(stage.getIntersection({ x: 40, y: 50 })).toBe(node);
   });
 
+  it('waits out a frame that a busy machine draws more than a second late', async () => {
+    const layer = mountStage();
+    const node = new Rect({ name: 'target', x: 40, y: 50, width: 60, height: 40, fill: 'red' });
+    setTimeout(() => layer.add(node), 1300); // which draws it
+
+    await expect(waitForHit(stage, node)).resolves.toEqual({ x: 40, y: 50 });
+  });
+
   it('presses an explicit point and re-reads a node getter on every poll', async () => {
     const layer = mountStage();
     const node = new Rect({ name: 'target', x: 40, y: 50, width: 60, height: 40, fill: 'red' });
