@@ -243,12 +243,12 @@ function ToolbarRow({ layout, history, parts, imageInput, extras, trayOpen, setT
               <IconButton ref={moreRef} name="more-h" title="More tools" aria-haspopup="false" aria-controls={trayId} className={cn(trayOpen && 'bg-accent')} />
             </PopoverTrigger>
             {/* The tray closes once one of its controls has acted; a press that opens a picker keeps it, since the
-                picker lives inside it. */}
+                picker lives inside it, and so does a press on a tool that is not built yet, which does nothing. */}
             <PopoverContent id={trayId} align="end" role="group" aria-label="More tools"
               className="flex max-h-[calc(100dvh-16px)] w-[min(calc(100vw-16px),432px)] flex-col gap-1 overflow-y-auto"
               onClick={(event) => {
                 const control = event.target.closest('button');
-                if (control && !control.hasAttribute('aria-haspopup')) setTrayOpen(false);
+                if (control && !control.hasAttribute('aria-haspopup') && control.getAttribute('aria-disabled') !== 'true') setTrayOpen(false);
               }}>
               {/* Two columns of controls, each as wide as its column, with its name beside its icon. */}
               <ControlNames.Provider value>
