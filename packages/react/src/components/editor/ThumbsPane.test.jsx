@@ -121,6 +121,13 @@ describe('ThumbsPane memoization', () => {
     expect(renderSlide).toHaveBeenCalledTimes(3);
   });
 
+  it('re-renders every thumb when the slide size changes', () => {
+    const { rerender, renderSlide, props } = renderMemoPane();
+    renderSlide.mockClear();
+    rerender(<ThumbsPane {...props} deckCtx={{ deck: { ...memoDeck, size: { h: 1440 } } }} />);
+    expect(renderSlide).toHaveBeenCalledTimes(memoDeck.slides.length);
+  });
+
   it('re-renders every thumb on a heading-scale change — the renderer reads deck.headingScale for title size', () => {
     const { rerender, renderSlide, props } = renderMemoPane();
     renderSlide.mockClear();

@@ -4,13 +4,14 @@ import { IconButton, ScaledSlide } from '../ui/Primitives.jsx';
 import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
 import { useReorderDrag } from '../../hooks/useReorderDrag.js';
 import { useSectionRename } from '../../hooks/useSectionRename.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { shallowEqual } from '../../lib/shallowEqual.js';
 
 // flattenDeck rebuilds every slide wrapper per render, so wrapper identity
 // can't drive the memo — compare the wrapper's own values instead (untouched
 // slides keep field identity through applySlidePatch). The deck object also
 // changes identity per edit; only DECK_CHROME_FIELDS (the renderer's memo
-// contract) matter for a thumb's pixels.
+// contract) and the slide size matter for a thumb's pixels.
 //
 // Handler/render-prop identity is deliberately skipped. That's safe on two
 // conditions: (1) everything their closures READ is part of this comparison —
@@ -33,7 +34,8 @@ function thumbPropsEqual(prev, next) {
     if (prev[k] !== next[k]) return false;
   }
   return shallowEqual(prev.slide, next.slide)
-    && DECK_CHROME_FIELDS.every((f) => prev.deck?.[f] === next.deck?.[f]);
+    && DECK_CHROME_FIELDS.every((f) => prev.deck?.[f] === next.deck?.[f])
+    && slideDims(prev.deck).h === slideDims(next.deck).h;
 }
 
 // One thumbnail card. Memoized so a per-keystroke deck edit (Data tab,

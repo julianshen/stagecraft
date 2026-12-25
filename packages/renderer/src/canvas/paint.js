@@ -33,7 +33,8 @@ export const createPaintEnv = ({ imageLimit = 256 } = {}) => ({
   images: new Map(), imageLimit, pending: new Map(), fonts: new Map(), fontEpoch: 0,
   prepared: new WeakMap(),
   // Text metrics, shared by every box this env lays out (the K2 measure cache), and the font epoch they were taken at.
-  measures: createMeasureCache(), measuredEpoch: 0,
+  measures: createMeasureCache(), fontBoxes: new Map(), measuredEpoch: 0,
+  metrics: null, // textMetrics on this env, made when first asked for (envMetrics)
 });
 
 const rgba = (hex, a = 1) => ({ ...hexToRgb(hex), a });
@@ -248,21 +249,38 @@ const textBody = (node) => {
   };
 };
 
-// The env's cached measurer on `ctx`, after dropping metrics taken at an older font epoch (with a fallback face).
-function measurerFor(env, ctx) {
-  if (env.measuredEpoch !== env.fontEpoch) { env.measures.clear(); env.measuredEpoch = env.fontEpoch; }
-  return env.measures.measurer(ctx, canvasFont);
+// Drops metrics taken at an older font epoch (with a fallback face).
+function freshMetrics(env) {
+  if (env.measuredEpoch === env.fontEpoch) return;
+  env.measures.clear();
+  env.fontBoxes.clear();
+  env.measuredEpoch = env.fontEpoch;
 }
 
-// A font's ascent and descent in whole px, as the browser rounds them. `style` is a run's.
-function fontBox(ctx, style, fontSize) {
-  ctx.font = fontShorthand(style, canvasFont);
-  const box = ctx.measureText('Hg');
-  // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
-  return {
-    ascent: Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : fontSize * 0.8),
-    descent: Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : fontSize * 0.2),
-  };
+// A run style's font ascent and descent in whole px, as the browser rounds them.
+function fontBox(env, ctx, style) {
+  const font = fontShorthand(style, canvasFont);
+  let m = env.fontBoxes.get(font);
+  if (!m) {
+    ctx.font = font;
+    const box = ctx.measureText('Hg'), size = style.fontSizePt / 0.75;
+    // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
+    m = {
+      ascent: Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : size * 0.8),
+      descent: Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : size * 0.2),
+    };
+    env.fontBoxes.set(font, m);
+  }
+  return m;
+}
+
+// The env's cached measurer on `ctx`. officeview centres a line on the ascent and descent it is given; its own
+// measurer gives the ink of the letters, which sets a line about a tenth of an em too high. A page centres it on the
+// font's box, which is also what the layout compilers place boxes by (`textMetrics().font`).
+function measurerFor(env, ctx) {
+  freshMetrics(env);
+  const measure = env.measures.measurer(ctx, canvasFont);
+  return (text, style) => ({ ...measure(text, style), ...fontBox(env, ctx, style) });
 }
 
 // A context to measure on when the caller has none (a 1×1 canvas: measuring needs no pixels).
@@ -305,7 +323,7 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
       const key = `${weight} ${el.italic ? 'i' : ''} ${el.fontSize} ${el.fontFamily ?? ''}`;
       let m = fonts.get(key);
       if (!m) {
-        const { ascent, descent } = fontBox(ctx, bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, el.fontSize);
+        const { ascent, descent } = fontBox(env, ctx, bodyOf({ ...el, content: '' }).paragraphs[0].endProperties);
         fonts.set(key, (m = { ascent, descent, normal: normalLine({ ...el, weight }) ?? ascent + descent }));
       }
       return m;
@@ -317,16 +335,15 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   };
 }
 
+/** The env's own text metrics, shared by every scene built for it. */
+export const envMetrics = (env) => (env.metrics ??= textMetrics(env));
+
 function paintText(ctx, node, env) {
   if (!node.content) return;
   const p = prepared(env, node, (n) => ({ body: textBody(n), layout: null, epoch: -1 }));
   // Laid out once per node, and again only when fonts arrive (measured with the fallback before).
   if (p.epoch !== env.fontEpoch) {
     p.layout = layoutTextBody(p.body, node.w, node.h, measurerFor(env, ctx));
-    // officeview centres a line on the ink of its letters, about a tenth of an em too high; a page centres it on the
-    // font's own box, which is also what the layout compilers place boxes by (`textMetrics().font`).
-    const { ascent, descent } = fontBox(ctx, p.body.paragraphs[0].endProperties, node.fontSize);
-    for (const line of p.layout.lines) line.baseline = line.y + Math.floor((line.height - ascent - descent) / 2) + ascent;
     p.epoch = env.fontEpoch;
   }
   // officeview sets each segment's shadow from its style (clearing it when there

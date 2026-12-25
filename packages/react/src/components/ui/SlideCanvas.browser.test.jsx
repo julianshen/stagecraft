@@ -116,6 +116,17 @@ describe('<SlideCanvas> and the template layouts', () => {
     expect(labelOf(container)).toContain('U');
   });
 
+  it('leaves a Blank slide alone when only its place or the deck\'s details change: it prints neither', () => {
+    const slide = { id: 'b', layout: 'blank', elements: [{ id: 'e', type: 'text', x: 0, y: 0, w: 900, h: 90, content: 'Hi' }] }, env = createPaintEnv();
+    const view = (over = {}) => <SlideCanvas slide={slide} deck={deck} sectionName="Market" num={3} total={9} width={480} env={env} {...over} />;
+    const { rerender } = render(view());
+    const painted = paints();
+    rerender(view({ num: 4, total: 10, sectionName: 'Costs', deck: { ...deck, title: 'New' } }));
+    expect(painted).not.toHaveBeenCalled();
+    rerender(view({ deck: { ...deck, size: { h: 1440 } } }));
+    expect(painted).toHaveBeenCalled();
+  });
+
   it('lays a layout out again once its fonts have loaded', async () => {
     const slide = { id: 'd', layout: 'divider', title: 'Growth', chapter: 2 }, env = createPaintEnv();
     vi.spyOn(document.fonts, 'check').mockReturnValue(false);

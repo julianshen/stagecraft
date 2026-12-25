@@ -2,11 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import SlidePicture from './SlidePicture.jsx';
+import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
 import { generalSettings } from '../../lib/generalSettings.js';
 
 const slide = { id: 't', layout: 'text', title: 'Hello', body: 'B' };
 const view = <SlidePicture slide={slide} deck={{ title: 'Plan', author: 'Ada' }} sectionName="Market" num={3} total={9} />;
-afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+stubLocalStorage();
+afterEach(() => vi.restoreAllMocks());
 
 describe('<SlidePicture> without a canvas', () => {
   it('draws the slide as HTML unless the canvas renderer is turned on', () => {
