@@ -78,6 +78,14 @@ describe('<SlideCanvas>', () => {
     await waitFor(() => expect(canvasPixel(canvas, 960, 540).slice(0, 3)).toEqual([255, 0, 0]));
   });
 
+  it('repaints with the placeholder once a picture has failed to decode', async () => {
+    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: 'data:image/png;base64,AAAA' }]);
+    const { container } = render(<SlideCanvas slide={slide} deck={{}} width={480} env={createPaintEnv()} />);
+    const canvas = container.querySelector('canvas');
+    expect(canvasPixel(canvas, 100, 100).slice(0, 3)).toEqual([255, 255, 255]); // nothing while it decodes
+    await waitFor(() => expect(canvasPixel(canvas, 100, 100).slice(0, 3)).toEqual([0xec, 0xea, 0xe4]));
+  });
+
   it('frees its backing store when it unmounts (rails mount many)', () => {
     const { container, unmount } = render(<SlideCanvas slide={blank([])} deck={{}} width={480} />);
     const canvas = container.querySelector('canvas');
