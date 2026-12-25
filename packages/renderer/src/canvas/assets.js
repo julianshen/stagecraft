@@ -1,7 +1,7 @@
 // Assets gate the paint (docs/CANVAS-EDITOR.md §6, decision 5): every image a
 // scene shows is decoded, and every font its text uses is loaded, before the
 // paint can be right. Interactive surfaces paint at once and repaint when
-// ensureAssets reports a change (a missing image draws its placeholder
+// ensureAssets reports a change (an image still decoding draws nothing
 // meanwhile); anything that serialises pixels — thumbnail bitmaps, PDF,
 // toBlob — awaits it first, so a cold export never captures a blank image or
 // a fallback font.

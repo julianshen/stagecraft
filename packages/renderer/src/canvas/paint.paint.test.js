@@ -170,10 +170,14 @@ describe('images', () => {
     expect(near(at(800, 220), WHITE)).toBe(true); // above the 400×200 picture
   });
 
-  it('draws the placeholder for a missing or not-yet-decoded picture', () => {
+  it('draws the placeholder for a missing or undecodable picture, and nothing while one decodes', () => {
     const PLACEHOLDER = [0xec, 0xea, 0xe4];
-    expect(near(paint(scene([{ id: 'i', type: 'image', x: 600, y: 200, w: 400, h: 400 }]))(610, 210), PLACEHOLDER)).toBe(true);
-    expect(near(paint(scene([{ id: 'i', type: 'image', x: 600, y: 200, w: 400, h: 400, src: 'data:not-loaded' }]))(610, 210), PLACEHOLDER)).toBe(true);
+    const picture = { id: 'i', type: 'image', x: 600, y: 200, w: 400, h: 400 };
+    expect(near(paint(scene([picture]))(610, 210), PLACEHOLDER)).toBe(true);
+    const failed = createPaintEnv();
+    failed.images.set('data:bad', false);
+    expect(near(paint(scene([{ ...picture, src: 'data:bad' }]), failed)(610, 210), PLACEHOLDER)).toBe(true);
+    expect(near(paint(scene([{ ...picture, src: 'data:not-loaded' }]))(610, 210), [255, 255, 255])).toBe(true);
   });
 });
 

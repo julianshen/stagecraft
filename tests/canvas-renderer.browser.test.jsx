@@ -128,6 +128,12 @@ describe('the canvas renderer setting', () => {
     decoded.mockRestore();
   });
 
+  it('keeps showing a slide on a phone when the next one is badly written', () => {
+    turnOn();
+    const root = present(blankDeck([{ id: 'a' }, { id: 'b', elements: [null] }]), layoutSizeFor(390, 844), { width: 390, height: 800 });
+    expect(root.querySelectorAll('.presenter-current canvas')).toHaveLength(1);
+  });
+
   it('shows each deck\'s first slide on its Home card', async () => {
     turnOn();
     const store = createDeckStore(SAMPLE_DECK);

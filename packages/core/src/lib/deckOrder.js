@@ -140,8 +140,9 @@ export function flattenDeck(deck) {
   const arr = [];
   if (!deck || !Array.isArray(deck.sections) || !Array.isArray(deck.slides)) return arr;
   deck.sections.forEach((sec) => {
-    (sec.slides || []).forEach((sid) => {
-      const s = deck.slides.find((x) => x.id === sid);
+    if (!Array.isArray(sec?.slides)) return;
+    sec.slides.forEach((sid) => {
+      const s = deck.slides.find((x) => x && x.id === sid);
       if (s) arr.push({ ...s, sectionId: sec.id, sectionName: sec.name });
     });
   });

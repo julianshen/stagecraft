@@ -71,7 +71,7 @@ describe('<SlideCanvas>', () => {
     expect([...canvas.getContext('2d').getImageData(500, canvas.height - 1, 1, 1).data]).toEqual([255, 255, 255, 255]);
   });
 
-  it('repaints once a picture has decoded (the placeholder shows meanwhile)', async () => {
+  it('repaints once a picture has decoded', async () => {
     const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: solidPng('#ff0000'), fit: 'stretch' }]);
     const { container } = render(<div style={{ width: 480 }}><SlideCanvas slide={slide} deck={{}} env={createPaintEnv()} /></div>);
     const canvas = container.querySelector('canvas');

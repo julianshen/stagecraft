@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { flattenDeck, moveSlide, duplicateSlide, addSection, renameSection, deleteSection, applySlideOrder, appendSlide } from './deckOrder.js';
 
 describe('flattenDeck', () => {
+  it('skips a section or slide that is not one (a deck can come from any API client)', () => {
+    const d = { sections: [null, { id: 's0', slides: 'a' }, { id: 's1' }, { id: 's2', name: 'S', slides: ['a', null] }], slides: [null, { id: 'a' }] };
+    expect(flattenDeck(d)).toEqual([{ id: 'a', sectionId: 's2', sectionName: 'S' }]);
+  });
+
   const deck = {
     sections: [
       { id: 's1', name: 'Intro', slides: ['a', 'b'] },
