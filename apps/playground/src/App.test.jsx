@@ -112,6 +112,22 @@ describe('App — Files opened first', () => {
     expect(srv.state.rev).toBe(1);
     expect(document.querySelector('.home-sub')).toHaveTextContent('You have 1 deck in your library.');
   });
+
+  it('lists the decks again once an edit made just before leaving the editor is saved', async () => {
+    store.set('stagecraft.view', 'editor');
+    const srv = makeServer();
+    vi.stubGlobal('fetch', srv.fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'emerald theme' }));
+    fireEvent.click(within(document.querySelector('.topbar')).getByText('Files'));
+    await flush();
+    const lists = () => srv.fetchFn.mock.calls.filter(([url, init]) => url === '/api/decks' && !init?.method).length;
+    const before = lists();
+    await flush(300);
+    expect(srv.state.deck.theme).toBe('emerald');
+    expect(lists()).toBe(before + 1);
+  });
 });
 
 describe('App — Import PowerPoint', () => {

@@ -149,6 +149,16 @@ export function flattenDeck(deck) {
 }
 
 /**
+ * A deck's first shown slide, its place, and the deck without its slides: all a picture of the deck needs.
+ * `slide` is null for a deck that shows none.
+ */
+export function deckCover(deck) {
+  const { slides, sections, ...details } = deck ?? {};
+  const flat = flattenDeck(deck);
+  return { slide: flat[0] ?? null, sectionName: flat[0]?.sectionName, num: 1, total: flat.length, deck: details };
+}
+
+/**
  * Append a new slide to the deck: into the pool and the last section. A
  * closing 'thanks' slide stays the deck's final slide — new slides are
  * inserted just before it (template skeletons end with one; appending after

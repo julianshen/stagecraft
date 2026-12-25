@@ -170,6 +170,24 @@ describe('decks library REST', () => {
     expect((await handleApiRequest(store, req('GET', '/api/decks/nope'))).status).toBe(404);
   });
 
+  it('GET /api/decks/:id/cover returns the first slide shown and what it prints, without the other slides', async () => {
+    const store = createDeckStore({ ...deck(), author: 'Ada', sections: [{ id: 's0', name: 'Empty', slides: [] }, { id: 's1', name: 'Intro', slides: ['b', 'a'] }] });
+    const r = await handleApiRequest(store, req('GET', `/api/decks/${store.activeId}/cover`));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ slide: { id: 'b' }, sectionName: 'Intro', num: 1, total: 2, deck: { title: 'Demo', author: 'Ada' } });
+    expect(r.body.deck).not.toHaveProperty('slides');
+    expect((await handleApiRequest(store, req('GET', '/api/decks/nope/cover'))).status).toBe(404);
+  });
+
+  it('GET /api/decks/:id/cover has no slide for an empty deck, and the deck\'s name for a missing title', async () => {
+    const store = createDeckStore();
+    const { id } = (await handleApiRequest(store, req('POST', '/api/decks', { name: 'Fresh' }))).body;
+    const cover = async () => (await handleApiRequest(store, req('GET', `/api/decks/${id}/cover`))).body;
+    expect((await cover()).slide).toBeNull();
+    await handleApiRequest(store, req('POST', '/api/slides', { title: 'One' }));
+    expect(await cover()).toMatchObject({ slide: { title: 'One' }, deck: { title: 'Fresh' } });
+  });
+
   it('POST /api/decks/:id/activate switches the active deck and returns it', async () => {
     const store = createDeckStore(deck());
     const first = store.activeId;

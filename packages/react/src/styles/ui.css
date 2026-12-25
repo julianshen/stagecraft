@@ -2828,6 +2828,12 @@
       background-color: color-mix(in oklab, var(--color-black) 20%, transparent);
     }
   }
+.stagecraft-editor .bg-card\/85 {
+    background-color: var(--sc-card);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--sc-card) 85%, transparent);
+    }
+  }
 .stagecraft-editor .bg-input {
     background-color: var(--sc-input);
   }

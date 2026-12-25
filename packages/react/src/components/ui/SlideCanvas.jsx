@@ -1,6 +1,6 @@
 // A slide drawn on a <canvas> by the Phase K painter: the read-only surface
-// thumbnails and the sorter show with the `canvasRenderer` setting on (see
-// SlidePicture), and the presenter and Home cards switch to next (K4).
+// thumbnails, the sorter, the presenter and Home cards show with the
+// `canvasRenderer` setting on (see SlidePicture).
 //
 // The backing store is the CSS size × devicePixelRatio, so text and edges are
 // crisp at any size; the painter works in slide px under one transform. The
@@ -15,6 +15,7 @@ import { paintSlide, envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
 import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
+import { useNearScreen } from '../../lib/useNearScreen.js';
 import { shallowEqual } from '../../lib/shallowEqual.js';
 
 const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
@@ -23,6 +24,7 @@ const nodeText = (n) => (n.kind === 'text' ? [n.content] : n.kind === 'table' &&
 export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
 
 const NONE = Object.freeze({});
+const CONTAIN = Object.freeze({ height: '100%', objectFit: 'contain' });
 
 // The last value that was shallowly different, so an equal copy keeps its identity.
 function useSteady(value) {
@@ -31,22 +33,11 @@ function useSteady(value) {
   return ref.current;
 }
 
-// Whether `ref`'s element is on the screen or within a screenful of it (true where a browser cannot say).
-function useNearScreen(ref) {
-  const [near, setNear] = useState(false);
-  useLayoutEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
-    const { top, bottom } = ref.current.getBoundingClientRect();
-    setNear(bottom >= -window.innerHeight && top <= 2 * window.innerHeight); // before the first paint; the observer answers after it
-    const io = new IntersectionObserver((entries) => setNear(entries.at(-1).isIntersecting), { rootMargin: '100%', scrollMargin: '100%' });
-    io.observe(ref.current);
-    return () => io.disconnect();
-  }, [ref]);
-  return near;
-}
-
-/** `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print. */
-export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num, total, width, env = sharedPaintEnv, label, className, style }) {
+/**
+ * `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print.
+ * `fit="contain"` fills the container's box with the slide whole inside it (else the height follows the width).
+ */
+export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num, total, width, fit, env = sharedPaintEnv, label, className, style }) {
   const canvasRef = useRef(null);
   const [measured, setMeasured] = useState(0);
   const near = useNearScreen(canvasRef);
@@ -68,16 +59,20 @@ export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num,
   );
   const cssW = width ?? measured;
 
-  // Track the container's width (unless one was given).
+  // Track the width the slide is shown at (unless one was given): the container's, or less in a frame too low for it.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (width != null) return undefined;
-    setMeasured(canvas.offsetWidth); // the layout width, as the observer's contentRect (untransformed by a scaled ancestor)
+    const measure = (w, h) => {
+      const byHeight = (h * slideW) / slideH;
+      setMeasured(fit === 'contain' && byHeight < w - 1 ? byHeight : w); // under a pixel is rounding
+    };
+    measure(canvas.offsetWidth, canvas.offsetHeight); // the layout size, as the observer's contentRect (untransformed by a scaled ancestor)
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(([entry]) => setMeasured(entry.contentRect.width));
+    const ro = new ResizeObserver(([{ contentRect }]) => measure(contentRect.width, contentRect.height));
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [width]);
+  }, [width, fit, slideW, slideH]);
 
   // Size the backing store (only when its pixel size changes) and paint.
   useLayoutEffect(() => {
@@ -92,8 +87,8 @@ export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num,
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return; // no canvas support (jsdom)
-    const k = canvas.width / scene.w;
-    ctx.setTransform(k, 0, 0, k, 0, 0);
+    // Each way by itself: a height rounded up to a whole pixel would leave a last row that shows the slide before.
+    ctx.setTransform(canvas.width / scene.w, 0, 0, canvas.height / scene.h, 0, 0);
     paintSlide(ctx, scene, env);
   }, [scene, cssW, dpr, env, assetsRev, near]);
 
@@ -120,7 +115,7 @@ export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num,
       role="img"
       aria-label={label ?? (sceneText(scene) || (typeof slide?.title === 'string' ? slide.title : ''))}
       className={className}
-      style={{ display: 'block', width: width ?? '100%', aspectRatio: `${scene.w} / ${scene.h}`, ...style }}
+      style={{ display: 'block', width: width ?? '100%', aspectRatio: `${scene.w} / ${scene.h}`, ...(fit === 'contain' && CONTAIN), ...style }}
     />
   );
 }

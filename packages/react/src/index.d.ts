@@ -117,6 +117,8 @@ export function SlideCanvas(props: {
   total?: number;
   /** Height follows the deck's aspect ratio; omitted width follows the container. */
   width?: number;
+  /** Fill the container's box, the slide whole inside it, instead of following its width. */
+  fit?: 'contain';
   label?: string;
   env?: SlideCanvasPaintEnvironment;
   className?: string;

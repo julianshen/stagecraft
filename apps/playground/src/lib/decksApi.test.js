@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { listDecks, createDeck, openDeck, renameDeck, deleteDeck, themeTint, initials, relativeTime } from './decksApi.js';
+import { listDecks, getDeckCover, createDeck, openDeck, renameDeck, deleteDeck, themeTint, initials, relativeTime } from './decksApi.js';
 
 const resolving = (value) => vi.fn().mockResolvedValue({ ok: true, json: async () => value });
 const failing = (status = 500) => vi.fn().mockResolvedValue({ ok: false, status, json: async () => ({ error: 'boom' }) });
@@ -10,6 +10,13 @@ describe('decksApi requests', () => {
     const r = await listDecks(fetchFn);
     expect(fetchFn).toHaveBeenCalledWith('/api/decks');
     expect(r).toEqual([{ id: 'a' }]);
+  });
+
+  it('getDeckCover GETs one deck\'s cover, and throws when there is none', async () => {
+    const fetchFn = resolving({ slide: null });
+    expect(await getDeckCover('a/b', fetchFn)).toEqual({ slide: null });
+    expect(fetchFn).toHaveBeenCalledWith('/api/decks/a%2Fb/cover');
+    await expect(getDeckCover('x', failing(404))).rejects.toThrow('404');
   });
 
   it('createDeck POSTs the name', async () => {

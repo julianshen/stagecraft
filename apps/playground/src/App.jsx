@@ -150,15 +150,15 @@ export default function App({ tabOnly = false }) {
     return () => cancelAnimationFrame(frame);
   }, [view]);
 
-  // Refresh the library whenever Home is shown (badges/edited times stay current), and once the editor's opening
-  // save has landed: a library that starts empty (a static build's, lib/tabServer.js) has the deck only then.
-  const seeded = savedAt != null;
+  // Refresh the library whenever Home is shown (badges/edited times stay current), and once a save has landed: the
+  // last edit's may still be on its way, and a library that starts empty (a static build's, lib/tabServer.js) has its
+  // deck only after the editor's opening save.
   useEffect(() => {
     if (view !== 'home') return;
     let cancelled = false;
     listDecks().then((d) => { if (!cancelled && Array.isArray(d)) { setDecks(d); const a = d.find((x) => x.active); if (a) setActiveDeckId(a.id); } }).catch(() => {});
     return () => { cancelled = true; };
-  }, [view, seeded]);
+  }, [view, savedAt]);
 
   // Open a saved deck: activate it server-side, adopt its content, go to the
   // editor. Stay on Home if the request fails.

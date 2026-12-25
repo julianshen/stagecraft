@@ -40,6 +40,19 @@ describe('<SlideCanvas>', () => {
     expect(container.querySelector('canvas').getBoundingClientRect().width).toBeCloseTo(192, 0);
   });
 
+  it('fits whole inside a frame of any shape with fit="contain", at the pixels it is shown at', () => {
+    const drawn = (width, height) => {
+      const { container } = render(<div style={{ width, height }}><SlideCanvas slide={blank([])} deck={{}} fit="contain" /></div>);
+      const canvas = container.querySelector('canvas');
+      expect([canvas.offsetWidth, canvas.offsetHeight]).toEqual([width, height]);
+      expect(getComputedStyle(canvas).objectFit).toBe('contain');
+      return [canvas.width / devicePixelRatio, canvas.height / devicePixelRatio];
+    };
+    expect(drawn(480, 270)).toEqual([480, 270]);
+    expect(drawn(480, 600)).toEqual([480, 270]);
+    expect(drawn(900, 270)).toEqual([480, 270]);
+  });
+
   it('paints the slide on mount', () => {
     const slide = blank([{ id: 'r', type: 'rect', x: 0, y: 0, w: 960, h: 1080, fill: '#ff0000' }], { bgColor: '#0000ff' });
     const { container } = render(<div style={{ width: 480 }}><SlideCanvas slide={slide} deck={{}} env={createPaintEnv()} /></div>);
@@ -58,6 +71,14 @@ describe('<SlideCanvas>', () => {
     rerender(<SlideCanvas slide={blue} deck={{}} width={480} env={env} />);
     expect([canvas.width, canvas.height]).toEqual(size);
     expect(canvasPixel(canvas, 960, 540).slice(0, 3)).toEqual([0, 0, 255]);
+  });
+
+  it('leaves nothing of the last slide along its foot, where the height comes to part of a pixel', () => {
+    const { container, rerender } = render(<SlideCanvas slide={blank([], { bgColor: '#0000ff' })} deck={{}} width={1082} />);
+    rerender(<SlideCanvas slide={blank([], { bgColor: '#ffffff' })} deck={{}} width={1082} />);
+    const canvas = container.querySelector('canvas');
+    expect(canvas.height).toBeGreaterThan((canvas.width * 1080) / 1920); // 608.6 rows, rounded up
+    expect([...canvas.getContext('2d').getImageData(500, canvas.height - 1, 1, 1).data]).toEqual([255, 255, 255, 255]);
   });
 
   it('repaints once a picture has decoded (the placeholder shows meanwhile)', async () => {

@@ -151,7 +151,7 @@ Every control in U8 is either wired or hidden behind the shared `SoonTag`:
 - ✅ Status-bar values bind to the real settings.
 - ✅ Export shows no invented size; its footer states the format and slide count. Export defaults (format, notes) are wired; the rest are `SoonTag`ged.
 - ✅ **Start with AI** opens a "make a deck about…" dialog that drafts an outline (reviewable) and then generates the slides into a new deck.
-- Home cards render slide 1 through `<SlideCanvas>`. *(Delivered by K4.)*
+- ✅ Home cards render slide 1 through `<SlideCanvas>` with the `canvasRenderer` setting on. *(K4.2.)*
 
 ---
 
@@ -572,7 +572,7 @@ Full design, options and test strategy: [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md). 
 | K1 ✅ | Drawing core: scene builder for elements (slide height read from the deck, never hard-coded, so D3 slide size needs no canvas refactor), preset geometry, fills/gradients/lines/arrows, images (all A3 fit modes: `cover`, `contain`, `stretch`), `paintSlide`, `<SlideCanvas>` (DPR), `ensureAssets` (fonts + image decode; exports await it) | M | K0, A3 |
 | K2 | Text engine (officeview layout + measurer, **measure cache** ✅ (ADR 0001 budget), font epochs, layout cache, insets/anchors/**autofit**/bullets) **+ F-TXT-3 model**: `paragraphs`/runs schema, validator, `normalizeDeck` migration, MCP schema, and canvas painting + PPTX export/import of **every** F-TXT-3 run and paragraph property (all run styles, align, level, bullets/numbering, indent/hanging, spacing, line spacing; `link` excepted, C5) | L | K1 |
 | K3 | Layouts and content as scenes: 12 layout compilers (`cover`, `agenda`, `divider`, `kpi`, `chart`, `split`, `table`, `text`, `list`, `roadmap`, `risks`, `thanks`; `blank` has no template content and is complete from K1, so all 13 layouts are covered), chart painter (from `chartSpec.js`), roadmap/risks painters; **PPTX layout builders export from the compiled scene** (one geometry source). K3.1 ✅ text-only layouts and K3.2 ✅ boxed layouts (`kpi`, `split`, `risks`, `table`, the table's grid as boxes, rules and text) compiled (`core/lib/slideLayouts.js`); K3.3 ✅ chart and roadmap: one geometry (`core/lib/chartGraphic.js`) the SVG and a canvas graphic painter both draw; K3.4 ✅ PPTX export from the compiled layouts, table and charts still native | L | K2 |
-| K4 | Read-only surfaces on canvas, behind a setting: K4.1 ✅ thumbnails/sorter (scene memoised by a render key that includes deck-wide inputs), presenter, **Home slide-1 cards (U13)**, PDF export via canvas | M | K3 |
+| K4 | Read-only surfaces on canvas, behind a setting: K4.1 ✅ thumbnails/sorter (scene memoised by a render key that includes deck-wide inputs), K4.2 ✅ presenter and **Home slide-1 cards (U13)**, K4.3 PDF export via canvas | M | K3 |
 | K5 | Konva editor stage: select/drag/guides/Transformer/marquee/draw/pen/context-menu/collab, **zoom + Fit + pan (U8)**; text via DOM overlay for plain-string text only (multi-run text is read-only until K6, [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md) §7) | L | K4 |
 | K6 | Canvas-native text editing: caret map, hidden-textarea input + IME, selection, `lib/richText.js` edit operations, rich-run editing (F-TXT-1, editing half of F-TXT-3) | L | K5 |
 | K7 | Cut-over: remove DOM renderer, overlay, `modern-screenshot`, flags; update SPEC/CLAUDE.md | S | K6 |
