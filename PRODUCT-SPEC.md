@@ -277,7 +277,8 @@ part of the "chrome should shrink, canvas should grow" principle, not fixed chro
 
 ### 5.2 Home / Files
 
-- **Primary object: the deck card.** Cover tint + initials (derived, not uploaded — no image
+- **Primary object: the deck card.** Cover tint + initials, or the deck's first slide
+  with the experimental Canvas renderer on, less any picture it would load from the web (derived, not uploaded — no image
   upload flow exists or is planned for deck covers), title, relative edited time, LIVE badge.
   This is deliberately lightweight — no deck-level metadata form, because the product's
   stance is a deck's identity *is* its title and its content, not a separate record.

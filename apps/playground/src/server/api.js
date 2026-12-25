@@ -6,7 +6,7 @@
 // route is unhandled (the caller then falls through to next()).
 
 import { LOCAL_DEFAULT_BASE } from '../lib/llmClient.js';
-import { appendSlide } from '@stagecraft/core/lib/deckOrder.js';
+import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
 import { normalizeDeck, normalizeSlide } from '@stagecraft/core/lib/normalizeDeck.js';
 
 let deckSeq = 0;
@@ -326,6 +326,15 @@ export async function handleApiRequest(store, req, deps = {}) {
     store.activeId = id;
     bump(store, null); // activation advances rev (clients re-adopt) but isn't an edit
     return ok({ deck: store.deck, rev: store.rev });
+  }
+
+  // What Home draws on a deck's card. One at a time, since a slide can hold megabytes of pictures.
+  const coverMatch = path.match(/^\/api\/decks\/([^/]+)\/cover$/);
+  if (coverMatch && method === 'GET') {
+    const rec = store.decks[coverMatch[1]];
+    if (!rec) return ok({ error: 'Not found' }, 404);
+    const cover = deckCover(rec.deck);
+    return ok({ ...cover, deck: { ...cover.deck, title: cover.deck.title || rec.name } });
   }
 
   const deckIdMatch = path.match(/^\/api\/decks\/([^/]+)$/);

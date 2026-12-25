@@ -17,3 +17,12 @@ export function cssRgba(css) {
   const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
   return [r, g, b, a / 255];
 }
+
+/** A 1×1 PNG of one colour as a data URL, made by the browser itself. */
+export function solidPng(color) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  return canvas.toDataURL('image/png');
+}

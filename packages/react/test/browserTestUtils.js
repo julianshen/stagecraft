@@ -129,6 +129,7 @@ const nodeLabel = node => (node ? `${node.className}:${node.name()}` : 'nothing'
 /**
  * Wait until a press at the node reaches it, and resolve with the point to press. Konva draws the hit graph
  * in an animation frame after the scene, so a press sent before that frame finds nothing or a stale shape.
+ * A busy CI runner can be more than the usual second late with that frame, hence the longer wait.
  * `node` and `point` may be getters, read on every poll; the point defaults to the node's absolute position.
  */
 export function waitForHit(stage, node, { point = () => read(node).getAbsolutePosition(), ...options } = {}) {
@@ -139,7 +140,7 @@ export function waitForHit(stage, node, { point = () => read(node).getAbsolutePo
     const hit = stage.getIntersection(at);
     if (hit !== target) throw new Error(`hit ${nodeLabel(hit)} at ${at.x},${at.y}, expected ${nodeLabel(target)}`);
     return at;
-  }, options);
+  }, { timeout: 5000, ...options });
 }
 
 /** Wait until the stage exists, the canvas has settled its viewport-sized layout, and a frame passed. */

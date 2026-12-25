@@ -5,21 +5,11 @@ import { render, waitFor } from '@testing-library/react';
 import SlideCanvas from './SlideCanvas.jsx';
 import { createPaintEnv } from '@stagecraft/renderer/canvas/paint.js';
 import { getSharedFontAvailability, setSharedFontAvailability } from '@stagecraft/renderer';
-import { pixelAt } from '../../../../../tests/helpers/pixels.js';
+import { pixelAt, solidPng } from '../../../../../tests/helpers/pixels.js';
 
 const blank = (elements, extra = {}) => ({ id: 's', layout: 'blank', elements, ...extra });
 // The RGBA at slide point (x, y) on a rendered SlideCanvas.
 const canvasPixel = (canvas, x, y) => pixelAt(canvas.getContext('2d'), canvas.width / 1920, x, y);
-
-// A 1×1 red PNG, made by the browser itself.
-const redPng = () => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ff0000';
-  g.fillRect(0, 0, 1, 1);
-  return c.toDataURL('image/png');
-};
 
 describe('<SlideCanvas>', () => {
   it('sizes its backing store to its CSS size × devicePixelRatio, at the slide\'s aspect ratio', () => {
@@ -38,6 +28,19 @@ describe('<SlideCanvas>', () => {
   it('takes an explicit width instead of its container\'s', () => {
     const { container } = render(<SlideCanvas slide={blank([])} deck={{}} width={192} />);
     expect(container.querySelector('canvas').getBoundingClientRect().width).toBeCloseTo(192, 0);
+  });
+
+  it('fits whole inside a frame of any shape with fit="contain", at the pixels it is shown at', () => {
+    const drawn = (width, height) => {
+      const { container } = render(<div style={{ width, height }}><SlideCanvas slide={blank([])} deck={{}} fit="contain" /></div>);
+      const canvas = container.querySelector('canvas');
+      expect([canvas.offsetWidth, canvas.offsetHeight]).toEqual([width, height]);
+      expect(getComputedStyle(canvas).objectFit).toBe('contain');
+      return [canvas.width / devicePixelRatio, canvas.height / devicePixelRatio];
+    };
+    expect(drawn(480, 270)).toEqual([480, 270]);
+    expect(drawn(480, 600)).toEqual([480, 270]);
+    expect(drawn(900, 270)).toEqual([480, 270]);
   });
 
   it('paints the slide on mount', () => {
@@ -60,11 +63,27 @@ describe('<SlideCanvas>', () => {
     expect(canvasPixel(canvas, 960, 540).slice(0, 3)).toEqual([0, 0, 255]);
   });
 
-  it('repaints once a picture has decoded (the placeholder shows meanwhile)', async () => {
-    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: redPng(), fit: 'stretch' }]);
+  it('leaves nothing of the last slide along its foot, where the height comes to part of a pixel', () => {
+    const { container, rerender } = render(<SlideCanvas slide={blank([], { bgColor: '#0000ff' })} deck={{}} width={1082} />);
+    rerender(<SlideCanvas slide={blank([], { bgColor: '#ffffff' })} deck={{}} width={1082} />);
+    const canvas = container.querySelector('canvas');
+    expect(canvas.height).toBeGreaterThan((canvas.width * 1080) / 1920); // 608.6 rows, rounded up
+    expect([...canvas.getContext('2d').getImageData(500, canvas.height - 1, 1, 1).data]).toEqual([255, 255, 255, 255]);
+  });
+
+  it('repaints once a picture has decoded', async () => {
+    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: solidPng('#ff0000'), fit: 'stretch' }]);
     const { container } = render(<div style={{ width: 480 }}><SlideCanvas slide={slide} deck={{}} env={createPaintEnv()} /></div>);
     const canvas = container.querySelector('canvas');
     await waitFor(() => expect(canvasPixel(canvas, 960, 540).slice(0, 3)).toEqual([255, 0, 0]));
+  });
+
+  it('repaints with the placeholder once a picture has failed to decode', async () => {
+    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: 'data:image/png;base64,AAAA' }]);
+    const { container } = render(<SlideCanvas slide={slide} deck={{}} width={480} env={createPaintEnv()} />);
+    const canvas = container.querySelector('canvas');
+    expect(canvasPixel(canvas, 100, 100).slice(0, 3)).toEqual([255, 255, 255]); // nothing while it decodes
+    await waitFor(() => expect(canvasPixel(canvas, 100, 100).slice(0, 3)).toEqual([0xec, 0xea, 0xe4]));
   });
 
   it('frees its backing store when it unmounts (rails mount many)', () => {

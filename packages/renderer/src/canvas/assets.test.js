@@ -65,13 +65,13 @@ describe('ensureAssets', () => {
     expect(loadImage).toHaveBeenCalledTimes(1);
   });
 
-  it('remembers a failed decode (the placeholder stays) instead of retrying on every paint', async () => {
+  it('reports a failed decode once (its placeholder is due), and does not retry it on every paint', async () => {
     const env = createPaintEnv();
     const loadImage = vi.fn(async () => { throw new Error('bad image'); });
     const sc = scene([{ id: 'a', type: 'image', ...box, src: 'data:bad' }]);
-    expect(await ensureAssets(sc, env, { loadImage, fonts: noFonts })).toBe(false);
+    expect(await ensureAssets(sc, env, { loadImage, fonts: noFonts })).toBe(true);
     expect(env.images.get('data:bad')).toBe(false);
-    await ensureAssets(sc, env, { loadImage, fonts: noFonts });
+    expect(await ensureAssets(sc, env, { loadImage, fonts: noFonts })).toBe(false);
     expect(loadImage).toHaveBeenCalledTimes(1);
   });
 

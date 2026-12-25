@@ -140,12 +140,23 @@ export function flattenDeck(deck) {
   const arr = [];
   if (!deck || !Array.isArray(deck.sections) || !Array.isArray(deck.slides)) return arr;
   deck.sections.forEach((sec) => {
-    (sec.slides || []).forEach((sid) => {
-      const s = deck.slides.find((x) => x.id === sid);
+    if (!Array.isArray(sec?.slides)) return;
+    sec.slides.forEach((sid) => {
+      const s = deck.slides.find((x) => x && x.id === sid);
       if (s) arr.push({ ...s, sectionId: sec.id, sectionName: sec.name });
     });
   });
   return arr;
+}
+
+/**
+ * A deck's first shown slide, how many it shows, and the deck without its slides: all a picture of the deck needs.
+ * `slide` is null for a deck that shows none.
+ */
+export function deckCover(deck) {
+  const { slides, sections, ...details } = deck ?? {};
+  const flat = flattenDeck(deck);
+  return { slide: flat[0] ?? null, total: flat.length, deck: details };
 }
 
 /**

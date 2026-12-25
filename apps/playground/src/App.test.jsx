@@ -112,6 +112,54 @@ describe('App — Files opened first', () => {
     expect(srv.state.rev).toBe(1);
     expect(document.querySelector('.home-sub')).toHaveTextContent('You have 1 deck in your library.');
   });
+
+  it('lists the decks again once an edit made just before leaving the editor is saved', async () => {
+    store.set('stagecraft.view', 'editor');
+    const srv = makeServer();
+    vi.stubGlobal('fetch', srv.fetchFn);
+    render(<App />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'emerald theme' }));
+    fireEvent.click(within(document.querySelector('.topbar')).getByText('Files'));
+    await flush();
+    const lists = () => srv.fetchFn.mock.calls.filter(([url, init]) => url === '/api/decks' && !init?.method).length;
+    const before = lists();
+    await flush(300);
+    expect(srv.state.deck.theme).toBe('emerald');
+    expect(lists()).toBe(before + 1);
+  });
+
+  it('keeps a deck\'s new name when a list asked for before the rename answers after it', async () => {
+    store.set('stagecraft.view', 'editor');
+    const srv = makeServer();
+    let name = 'Old name', hold = null;
+    const answer = (body) => ({ ok: true, json: async () => body });
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      if (url === '/api/decks/d1') { name = JSON.parse(init.body).name; return Promise.resolve(answer({ ok: true })); }
+      if (url !== '/api/decks') return srv.fetchFn(url, init);
+      const list = answer([{ id: 'd1', name, slides: 1, updatedAt: 1, active: true }]);
+      return hold ? new Promise((resolve) => { hold.push(() => resolve(list)); }) : Promise.resolve(list);
+    }));
+    render(<App />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'emerald theme' }));
+    fireEvent.click(within(document.querySelector('.topbar')).getByText('Files'));
+    await flush();
+    hold = [];
+    await flush(300); // the save lands, and its list is still on the way
+    const [release] = hold;
+    hold = null;
+    fireEvent.click(screen.getByRole('button', { name: 'Actions: Old name' }));
+    fireEvent.click(screen.getByText('Rename'));
+    const field = screen.getByDisplayValue('Old name');
+    fireEvent.change(field, { target: { value: 'New name' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Actions: New name' })).toBeInTheDocument();
+    release();
+    await flush();
+    expect(screen.getByRole('button', { name: 'Actions: New name' })).toBeInTheDocument();
+  });
 });
 
 describe('App — Import PowerPoint', () => {

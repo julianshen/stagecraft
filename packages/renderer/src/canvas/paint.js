@@ -214,7 +214,8 @@ export function touchImage(env, src) {
 // Fill / Fit / Stretch, as CSS object-fit cover / contain / fill draw them.
 function paintImage(ctx, node, env) {
   const img = node.src ? touchImage(env, node.src) : null;
-  if (!img) { paintPlaceholder(ctx, node); return; } // none, not decoded yet, or failed
+  if (img === undefined) return; // still decoding: nothing, as HTML shows, and no placeholder flashing by in a slide show
+  if (!img) { paintPlaceholder(ctx, node); return; } // none, or it failed
   const { w, h, fit } = node;
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   if (fit === 'stretch' || !(iw > 0 && ih > 0)) { ctx.drawImage(img, 0, 0, w, h); return; }

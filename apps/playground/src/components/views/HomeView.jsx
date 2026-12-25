@@ -3,7 +3,9 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
+import { readGeneralSettings } from '@stagecraft/react/lib/generalSettings.js';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
+import DeckCover from '../DeckCover.jsx';
 import { deckCardClasses } from '../deckCardClasses.js';
 import { themeTint, initials, relativeTime } from '../../lib/decksApi.js';
 
@@ -18,19 +20,8 @@ function toCard(meta) {
     tint: themeTint(meta.theme),
     cover: initials(name),
     active: !!meta.active,
+    updatedAt: meta.updatedAt,
   };
-}
-
-function DeckCover({ deck }) {
-  return (
-    <div style={{ width: '100%', height: '100%', background: deck.tint, position: 'relative', color: 'white', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', bottom: 10, left: 12, fontFamily: 'var(--f-mono)', fontSize: 10, opacity: 0.6 }}>{deck.slides} slides</div>
-      <div style={{ position: 'absolute', top: 10, right: 12, fontFamily: 'var(--f-mono)', fontSize: 10, opacity: 0.7 }}>{deck.cover}</div>
-      <div style={{ position: 'absolute', bottom: 14, right: 14, width: 34, height: 34, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.3)' }}/>
-      <div style={{ position: 'absolute', bottom: 20, right: 24, width: 18, height: 18, borderRadius: '50%', background: 'rgba(255,255,255,0.8)' }}/>
-      <div style={{ position: 'absolute', left: '10%', top: '45%', fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'white', lineHeight: 1.1, maxWidth: '65%' }}>{deck.name}</div>
-    </div>
-  );
 }
 
 const TABLE_ROW = 'row grid grid-cols-[1fr_110px_120px_140px_100px] items-center border-b border-border px-3.5 py-2.5';
@@ -84,6 +75,7 @@ function greeting(now) {
 export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemplates, onStartWithAI, onImportPptx, onRenameDeck, onDeleteDeck, searchQuery = '', tabOnly = false }) {
   const [sortDir, setSortDir] = useState(null); // null = incoming order · 'desc' | 'asc' by edited time
   const [view, setView] = useState('grid');
+  const [{ canvasRenderer }] = useState(readGeneralSettings); // cards show their deck's first slide (CANVAS-EDITOR.md, K4)
   // Below the wide size the Library column goes (it has one working entry, and its room is the cards'); a
   // narrow screen also puts the cards two to a row.
   const layoutSize = useLayoutSize().size;
@@ -260,7 +252,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   hidden={renaming === d.id}
                 />
                 <div className={cn('pointer-events-none', deckCardClasses.cover)} aria-hidden="true">
-                  <DeckCover deck={d}/>
+                  <DeckCover deck={d} picture={canvasRenderer}/>
                 </div>
                 <div className={deckCardClasses.detail} aria-hidden={renaming !== d.id}>
                   <div className={deckCardClasses.title}>
@@ -278,7 +270,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   </div>
                 </div>
                 <div className="absolute top-2 right-2 z-2" onClick={event => event.stopPropagation()}>
-                  <IconButton name="more-h" size={13} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
+                  <IconButton name="more-h" size={13} className={canvasRenderer ? 'bg-card/85' : undefined} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
                   {menuId === d.id && (
                     <DeckMenu confirmingDelete={confirmingDelete} onRename={() => startRename(d)} onDelete={() => deleteFromMenu(d.id)}/>
                   )}

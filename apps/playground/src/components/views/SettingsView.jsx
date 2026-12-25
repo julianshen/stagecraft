@@ -468,7 +468,7 @@ function GeneralSettings() {
         <ToggleRow title="Autosave" sub="Changes save continuously — always on." on disabled tag={<SoonTag label="Always on"/>}/>
         <ToggleRow title="Snap to grid" sub="8px grid with smart guides." on={settings.snapToGrid} onChange={v => save({ snapToGrid: v })}/>
         <ToggleRow title="Show rulers" sub="Pixel rulers on the canvas edges." on={settings.showRulers} onChange={v => save({ showRulers: v })}/>
-        <ToggleRow title="Canvas renderer" sub="Experimental: draw slide thumbnails and the sorter on canvas instead of HTML." on={settings.canvasRenderer} onChange={v => save({ canvasRenderer: v })}/>
+        <ToggleRow title="Canvas renderer" sub="Experimental: draw thumbnails, the sorter and the slide show on canvas, and show each deck on its Home card." on={settings.canvasRenderer} onChange={v => save({ canvasRenderer: v })}/>
         <ToggleRow title="Spell check" sub="Underline misspellings while typing." disabled tag={<SoonTag/>}/>
       </Section>
       <Section label="Presenting">

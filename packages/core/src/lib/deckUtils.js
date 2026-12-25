@@ -154,7 +154,7 @@ const isKnownElementType = (t) => typeof t === 'string' && (t === 'text' || t ==
 // An overlay image must be an embedded data URL — the app never fetches remote
 // images (privacy/offline), and the exporter passes `src` straight to addImage.
 // A remote/other URL would trigger a network load on the canvas and break export.
-const isDataImage = (v) => typeof v === 'string' && v.startsWith('data:image/');
+export const isDataImage = (v) => typeof v === 'string' && v.startsWith('data:image/');
 // A freehand path's geometry: ≥2 points, each a finite [x, y] pair (normalized
 // 0..1 to the element box — see pathFromStroke). The renderer draws a polyline
 // and the export a custGeom path from these, so a non-pair / <2 points would

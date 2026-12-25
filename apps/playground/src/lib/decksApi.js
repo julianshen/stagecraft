@@ -51,6 +51,11 @@ export async function listDecks(fetchFn = globalThis.fetch) {
   return jsonOrThrow(await fetchFn('/api/decks'), 'listDecks');
 }
 
+// A deck's first slide (null if it has none) with what drawing it takes: { slide, total, deck }.
+export async function getDeckCover(id, fetchFn = globalThis.fetch) {
+  return jsonOrThrow(await fetchFn(`/api/decks/${encodeURIComponent(id)}/cover`), 'getDeckCover');
+}
+
 // Create a deck. `deck` optionally seeds its content (e.g. from a template);
 // omitted → the server creates a blank deck. `requestId` is an idempotency key:
 // re-sending it replays the deck the first request created (a lost response).

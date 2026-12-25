@@ -1,7 +1,7 @@
 // Assets gate the paint (docs/CANVAS-EDITOR.md §6, decision 5): every image a
 // scene shows is decoded, and every font its text uses is loaded, before the
 // paint can be right. Interactive surfaces paint at once and repaint when
-// ensureAssets reports a change (a missing image draws its placeholder
+// ensureAssets reports a change (an image still decoding draws nothing
 // meanwhile); anything that serialises pixels — thumbnail bitmaps, PDF,
 // toBlob — awaits it first, so a cold export never captures a blank image or
 // a fallback font.
@@ -63,12 +63,13 @@ function store(env, src, img) {
   while (env.images.size > env.imageLimit) env.images.delete(env.images.keys().next().value);
 }
 
-// Decode `src` into env.images (false on failure), sharing an in-flight decode.
+// Decode `src` into env.images (false on failure), sharing an in-flight decode. Either way what is drawn changes:
+// from nothing to the picture, or to its placeholder.
 function loadInto(env, src, loadImage) {
   if (!env.pending.has(src)) {
     env.pending.set(src, Promise.resolve()
       .then(() => loadImage(src))
-      .then((img) => { store(env, src, img); return true; }, () => { store(env, src, false); return false; })
+      .then((img) => { store(env, src, img); return true; }, () => { store(env, src, false); return true; })
       .finally(() => env.pending.delete(src)));
   }
   return env.pending.get(src);
@@ -113,7 +114,7 @@ function loadFont(env, spec, chars, fonts, fontAvailability) {
 
 /**
  * Make everything `scene` draws ready on `env`. Resolves to whether anything
- * changed (an image decoded, or a font arrived — which bumps `env.fontEpoch`,
+ * changed (an image decoded or failed to, or a font arrived — which bumps `env.fontEpoch`,
  * so cached text layouts measured with the fallback are dropped), i.e. whether
  * a surface that already painted should paint again.
  */
