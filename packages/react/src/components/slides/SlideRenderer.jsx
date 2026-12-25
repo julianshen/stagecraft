@@ -99,14 +99,18 @@ function EdLabel({ editable, value, text, tx, ty, box, font, fill, anchor, onCom
 // A chart of `type`, drawn from the slide's data through chartData (the export's source too), so a data-less chart
 // shows the same default on canvas and in the export. A label edit commits the whole {chart} model (renameCategory,
 // renameSeries), so a data-less chart keeps its default series; a donut's legend names are its categories.
-export function ChartByType({ type, slide, editable = false, onCommitPatch }) {
-  const edits = { category: renameCategory, series: renameSeries };
+// A label edit on a slide's graphic, as the patch its field's model edit makes.
+const commitVia = (edits, slide, commit) => ([field, ...at], v) => commit?.(edits[field](slide, ...at, v));
+const CHART_EDITS = { category: renameCategory, series: renameSeries };
+const ROADMAP_EDITS = { month: renameMonth, lane: renameLane, milestone: relabelMilestone };
+
+export function ChartByType({ type, slide, editable, onCommitPatch }) {
   return <GraphicSvg graphic={chartGraphic({ ...slide, chartType: type })} editable={editable}
-    onEdit={([field, i], v) => onCommitPatch?.(edits[field](slide, i, v))}/>;
+    onEdit={commitVia(CHART_EDITS, slide, onCommitPatch)}/>;
 }
 
 // One chart from bare data (the default data when there is none), its label edits reported by index.
-function chartFrom(chartType, { categories, series, editable = false, onRenameCat, onRenameSeries }) {
+function chartFrom(chartType, { categories, series, editable, onRenameCat, onRenameSeries }) {
   const edits = { category: onRenameCat, series: onRenameSeries };
   return <GraphicSvg graphic={chartGraphic({ chartType, chart: { categories, series } })} editable={editable}
     onEdit={([field, i], v) => edits[field]?.(i, v)}/>;
@@ -116,10 +120,8 @@ export const BarChart = (props = {}) => chartFrom('bar', props);
 export const AreaChart = (props = {}) => chartFrom('area', props);
 export const DonutChart = ({ values, ...props } = {}) => chartFrom('donut', { ...props, series: values && [{ values }] });
 
-export function RoadmapGraphic({ slide, editable = false, onCommitPatch } = {}) {
-  const edits = { month: renameMonth, lane: renameLane, milestone: relabelMilestone };
-  return <GraphicSvg graphic={roadmapGraphic(slide)} editable={editable}
-    onEdit={([field, ...at], v) => onCommitPatch?.(edits[field](slide, ...at, v))}/>;
+export function RoadmapGraphic({ slide, editable, onCommitPatch } = {}) {
+  return <GraphicSvg graphic={roadmapGraphic(slide)} editable={editable} onEdit={commitVia(ROADMAP_EDITS, slide, onCommitPatch)}/>;
 }
 
 // Free-form element overlay (the canvas-editing layer), rendered on top of the
@@ -485,7 +487,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
             <div style={{ display:'flex', gap:28, marginTop:24, fontFamily:'var(--f-mono)', fontSize:18 }}>
               {ROADMAP_STATES.map(st => (
                 <span key={st} style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ width:14, height:14, background:ROADMAP_OKLCH[st], borderRadius:2 }}/>{ROADMAP_LABELS[st]}
+                  <span style={{ width:14, height:14, background:ROADMAP_OKLCH[st], borderRadius:2 }}/><span>{ROADMAP_LABELS[st]}</span>
                 </span>
               ))}
             </div>

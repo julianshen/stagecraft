@@ -18,8 +18,8 @@ import { isHexColor, hexToRgb } from '@stagecraft/core/lib/color.js';
 import { SLIDE_H } from '@stagecraft/core/lib/elements.js';
 import { SEVERITY_HEX } from '@stagecraft/core/lib/riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
-import { ROADMAP_STATES, ROADMAP_LABELS } from '@stagecraft/core/lib/roadmapSpec.js';
-import { chartGraphic, roadmapGraphic } from '@stagecraft/core/lib/chartGraphic.js';
+import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_SCREEN_HEX } from '@stagecraft/core/lib/roadmapSpec.js';
+import { chartGraphic, roadmapGraphic, shown } from '@stagecraft/core/lib/chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -52,7 +52,6 @@ const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total 
 // HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
 // drops them at the ends; a no-break or typographic space is a character like any other.
 // What React shows for a value written into the markup: nothing for null, undefined or a boolean.
-const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
 const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
 // A graphic's height at width w: its own aspect, as an SVG 100 % wide is drawn.
@@ -281,9 +280,6 @@ function columnsOf(ncol) {
   return fr.reduce((xs, f) => [...xs, xs.at(-1) + f * unit], [111]);
 }
 
-// The roadmap's states, by the colour each is drawn in (ROADMAP_OKLCH as hex).
-const STATE_HEX = { done: '#349d62', inflight: '#537feb', atrisk: '#e85854', planned: '#dddddd' };
-
 const COMPILERS = {
   cover(c, slide, { deck }, { ink, bg }) {
     // The ring is a see-through border in the layout: under the text here, so a title that runs beneath it shows.
@@ -418,7 +414,7 @@ const COMPILERS = {
     // The chart in a white box with a rule round it and 30 px of padding.
     const { y } = flow;
     const g = chartGraphic(slide);
-    c.box(10, 80, y, 1760, 1 + 30 + heightOf(g, 1698) + 30 + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 });
+    c.box(10, 80, y, 1760, 1 + 30 + heightOf(g, 1698) + 30 + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 }); // pushed first, so under it
     c.graphic(g, 111, y + 31, 1698);
   },
 
@@ -432,7 +428,7 @@ const COMPILERS = {
       const name = c.block(ROADMAP_LABELS[state], { x: x + 24, w: 1e6, size: 18, mono: true, color: ink });
       const w = Math.ceil(c.lastLineWidth(name.el) * 100) / 100;
       name.el.w = w;
-      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: STATE_HEX[state] });
+      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: `#${ROADMAP_SCREEN_HEX[state].toLowerCase()}` });
       c.place(name, top);
       x += 24 + w + 28;
     }

@@ -19,16 +19,17 @@ import { roadmapModel, ROADMAP_OKLCH } from './roadmapSpec.js';
 const MONO = 'JetBrains Mono';
 const SANS = 'Inter';
 const font = (fontSize, fontFamily, fontWeight) => Object.freeze(fontWeight ? { fontSize, fontFamily, fontWeight } : { fontSize, fontFamily });
+const SMALL_MONO = font(18, MONO), NAME = font(20, SANS, 600);
 export const CHART_FONTS = Object.freeze({
-  tick: font(18, MONO), category: font(18, MONO), value: font(18, MONO, 600), bar: font(20, MONO, 600),
-  legend: font(20, SANS, 600), total: font(44, MONO, 600), totalLabel: font(20, MONO), slice: font(26, SANS, 600), share: font(26, MONO),
-  month: font(16, MONO), today: font(16, MONO, 600), lane: font(20, SANS, 600), milestone: font(16, SANS, 500),
+  tick: SMALL_MONO, category: SMALL_MONO, value: font(18, MONO, 600), bar: font(20, MONO, 600),
+  legend: NAME, total: font(44, MONO, 600), totalLabel: font(20, MONO), slice: font(26, SANS, 600), share: font(26, MONO),
+  month: font(16, MONO), today: font(16, MONO, 600), lane: NAME, milestone: font(16, SANS, 500),
 });
 
 // What React shows for a label written into the markup: nothing for null, undefined or a boolean.
-const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
-const label = (value, x, y, font, fill, field, box, anchor) => ({ kind: 'text', x, y, text: shown(value), font, fill, ...(anchor && { anchor }), edit: { field, value, box } });
+export const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
 const text = (value, x, y, font, fill, anchor) => ({ kind: 'text', x, y, text: shown(value), font, fill, ...(anchor && { anchor }) });
+const label = (value, x, y, font, fill, field, box, anchor) => ({ ...text(value, x, y, font, fill, anchor), edit: { field, value, box } });
 
 // ---- Charts ----
 const CW = 1600, CH = 560, CP = 60;

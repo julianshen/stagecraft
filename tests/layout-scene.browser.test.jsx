@@ -65,20 +65,6 @@ const SLIDES = [
   { ...sample('table'), id: 'table-odd', title: '', columns: ['One', 'Two'], rows: [['a', 'b', 'an extra cell'], [], ['A cell long enough that it has to wrap onto a second line, and then onto a third, in a column half the table wide', '+1']] },
 ];
 
-// The roadmap legend's swatches as drawn. Unlock (which leaves a roadmap locked) does not look inside a box with text
-// of its own, as each legend entry is, so it reads no swatch; the DOM draws one, and so does the compiled slide.
-function swatches(root) {
-  const base = root.getBoundingClientRect();
-  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  return [...root.querySelectorAll('.slide span > span')].filter((el) => !el.textContent).map((el) => {
-    const r = el.getBoundingClientRect();
-    ctx.fillStyle = getComputedStyle(el).backgroundColor;
-    ctx.fillRect(0, 0, 1, 1);
-    const fill = `#${[...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    return { type: 'rect', x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, fill };
-  });
-}
-
 describe('a template layout compiled to elements', () => {
   it('covers every template layout', () => {
     expect([...COMPILED_LAYOUTS].sort()).toEqual(['agenda', 'chart', 'cover', 'divider', 'kpi', 'list', 'risks', 'roadmap', 'split', 'table', 'text', 'thanks']);
@@ -100,7 +86,7 @@ describe('a template layout compiled to elements', () => {
       return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
     });
     const before = textRuns(root);
-    const shapes = [...unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text'), ...swatches(root)];
+    const shapes = unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text');
     cleanup();
 
     const compiled = layoutElements(slide, CONTEXT, textMetrics());

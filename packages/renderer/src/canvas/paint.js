@@ -370,18 +370,13 @@ const GRAPHIC_PAINTERS = {
     ctx.lineTo(it.x2, it.y2);
     strokeWith(ctx, it);
   },
-  path(ctx, it) {
+  path(ctx, it, gradient) {
     ctx.beginPath();
     it.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     if (it.closed) ctx.closePath();
-    if (it.gradient || it.fill) {
-      if (it.gradient) {
-        // Top to bottom of the path's own bounds (SVG's objectBoundingBox).
-        const ys = it.points.map(([, y]) => y);
-        const fill = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
-        for (const [offset, alpha] of it.gradient.stops) fill.addColorStop(offset, withAlpha(it.gradient.color, alpha));
-        ctx.fillStyle = fill;
-      } else ctx.fillStyle = it.fill;
+    const fill = gradient ? gradientOn(ctx, gradient) : it.fill;
+    if (fill) {
+      ctx.fillStyle = fill;
       faded(ctx, it.fillOpacity ?? 1, () => ctx.fill());
     }
     strokeWith(ctx, it);
@@ -403,8 +398,8 @@ const GRAPHIC_PAINTERS = {
     ctx.fillStyle = fill;
     ctx.fill();
   },
-  text(ctx, it) {
-    ctx.font = graphicFont(it.font);
+  text(ctx, it, font) {
+    ctx.font = font;
     ctx.textAlign = it.anchor === 'middle' ? 'center' : it.anchor === 'end' ? 'right' : 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = it.fill;
@@ -412,12 +407,31 @@ const GRAPHIC_PAINTERS = {
   },
 };
 
-function paintGraphic(ctx, { w, h, graphic }) {
+// What each item needs that does not change between paints, worked out once per node: a label's font, a gradient's
+// span (top to bottom of the path's own bounds, SVG's objectBoundingBox) and its stops' colours.
+function prepareGraphic({ graphic }) {
+  return graphic.items.map((it) => {
+    if (it.kind === 'text') return graphicFont(it.font);
+    if (it.kind !== 'path' || !it.gradient) return null;
+    const ys = it.points.map(([, y]) => y);
+    return { y0: Math.min(...ys), y1: Math.max(...ys), stops: it.gradient.stops.map(([offset, alpha]) => [offset, withAlpha(it.gradient.color, alpha)]) };
+  });
+}
+
+function gradientOn(ctx, { y0, y1, stops }) {
+  const fill = ctx.createLinearGradient(0, y0, 0, y1);
+  for (const [offset, color] of stops) fill.addColorStop(offset, color);
+  return fill;
+}
+
+function paintGraphic(ctx, node, env) {
+  const { w, h, graphic } = node;
+  const prep = prepared(env, node, prepareGraphic);
   ctx.scale(w / graphic.w, h / graphic.h);
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
   ctx.miterLimit = 4;
-  for (const it of graphic.items) GRAPHIC_PAINTERS[it.kind](ctx, it);
+  graphic.items.forEach((it, i) => GRAPHIC_PAINTERS[it.kind](ctx, it, prep[i]));
 }
 
 const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable, graphic: paintGraphic };
