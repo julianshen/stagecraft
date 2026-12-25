@@ -419,6 +419,15 @@ describe('the table layout', () => {
     expect(byContent(small, 'y')).toMatchObject({ y: 300 + 4.5, h: 26, lineSpacing: 2 });
   });
 
+  it('makes a row as tall as its cell that wraps, moving the rows after it down', () => {
+    const long = Array(30).fill('word').join(' '); // 149 glyphs of 13 px: three lines in an 849 px column
+    const els = compile({ layout: 'table', columns: ['A', 'B'], rows: [[long, 'x'], ['y', 'z']] });
+    expect(byContent(els, long)).toMatchObject({ y: 300, h: 78 });
+    expect(byContent(els, 'x').y).toBe(300 + 26); // centred on the three lines
+    expect(byContent(els, 'y').y).toBe(272 + 28 + 78 + 28 + 1 + 28);
+    expect(at(shapes(els)[0])).toEqual([80, 208, 1760, 1 + 63 + 134 + 1 + 82 + 1]);
+  });
+
   it('leaves an empty cell out, but still draws an empty badge, as its padding', () => {
     const six = compile({ layout: 'table', columns: ['a', 'b', 'c', 'd', 'e', 'f'], rows: [['', '', '', '', '', '']] });
     const badge = shapes(six).find((el) => el.fill === '#f5eee0');

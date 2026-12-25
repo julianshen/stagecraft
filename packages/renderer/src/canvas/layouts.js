@@ -414,7 +414,8 @@ const COMPILERS = {
       return { ...text, x, badge: c.strutOf(BADGE) }; // its background is the badge font's height, and 4 / 12 px of padding
     };
     // A row of cells as the grid lays them out, `ncol` to a line; each line as tall as its tallest cell.
-    const height = (cells) => (cells.b?.el || cells.badge ? cells.line : 0);
+    // A cell is as tall as its lines; an empty one takes none, but an empty badge keeps its line open.
+    const height = (cell) => (cell.b.el ? cell.b.h : cell.badge ? cell.line : 0);
     const lines = (cells) => {
       const out = [];
       for (let i = 0; i < cells.length; i += ncol) {
