@@ -56,9 +56,9 @@ export default function Ruler({ area, slide }) {
         stopResize();
         stopResize = observeResize([scroller, frame], measure);
       }
-      if (!frame || !across.current || !down.current) return;
-      const paper = frame.getBoundingClientRect();
-      if (!paper.width) return;
+      const paper = frame?.getBoundingClientRect();
+      // No slide to measure: no ticks.
+      if (!paper?.width || !across.current || !down.current) { setView(UNMEASURED); return; }
       const next = {
         x: paper.left - across.current.getBoundingClientRect().left,
         y: paper.top - down.current.getBoundingClientRect().top,
@@ -68,9 +68,10 @@ export default function Ruler({ area, slide }) {
     };
     measure();
     scroller.addEventListener('scroll', measure, { passive: true });
-    // The frame is replaced, or moves with nothing resized, when the scroller's content changes.
+    // The frame is a child of the scroller: one that appears or is replaced is picked up here. What happens
+    // inside the frame (a drag, typing) cannot move it, so it is not watched.
     const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure);
-    mutations?.observe(scroller, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    mutations?.observe(scroller, { childList: true });
     return () => {
       stopResize();
       scroller.removeEventListener('scroll', measure);
