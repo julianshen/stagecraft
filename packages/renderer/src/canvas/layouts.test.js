@@ -140,6 +140,22 @@ describe('layoutElements', () => {
     }
   });
 
+  it('shows nothing for a boolean field, as React renders none', () => {
+    const table = compile({ layout: 'table', columns: ['Flag', 'B'], rows: [[false, true]] });
+    expect(texts(table).map((el) => el.content)).not.toEqual(expect.arrayContaining(['false']));
+    expect(texts(table).map((el) => el.content)).not.toEqual(expect.arrayContaining(['true']));
+    const kpi = compile({ layout: 'kpi', title: true, kpis: [{ label: false, val: 1 }] });
+    expect(texts(kpi).map((el) => el.content)).toEqual(expect.arrayContaining(['1']));
+    expect(texts(kpi).some((el) => el.content === 'true' || el.content === 'FALSE')).toBe(false);
+  });
+
+  it('lets text with no spaces shrink to an ideograph in a flex row, where CSS may break between them', () => {
+    const cjk = '\u6f22'.repeat(120); // one ideograph of 9 px, 120 times: 1080 px
+    const both = compile({ layout: 'cover', title: 'T', kicker: cjk }, { deck: { title: Array(40).fill('LL').join(' ') } });
+    expect(byContent(both, cjk).w).toBeLessThan(1080);
+    expect(byContent(both, cjk).x + byContent(both, cjk).w).toBeCloseTo(1840, 0);
+  });
+
   it('collapses only the white space HTML collapses: a no-break or em space stays', () => {
     const els = compile({ layout: 'text', title: ' A\u00a0B \t\n C\u2003D\f', body: 'x' });
     expect(byContent(els, 'A\u00a0B C\u2003D')).toBeTruthy();

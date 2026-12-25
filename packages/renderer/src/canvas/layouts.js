@@ -48,7 +48,9 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total ?? num)}`);
 // HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
 // drops them at the ends; a no-break or typographic space is a character like any other.
-const collapse = (v) => (v == null ? '' : String(v)).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
+// What React shows for a value written into the markup: nothing for null, undefined or a boolean.
+const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
+const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
@@ -157,7 +159,8 @@ function flexRow(c, x, w, left, right) {
     const { el } = c.block(text, { ...spec, x, w: 1e6 });
     return (el ? c.lastLineWidth(el) : 0) + 2 * (spec.padX ?? 0);
   };
-  const longest = (spec) => Math.max(...collapse(spec.text).split(' ').map((word) => natural(spec, word)));
+  // CSS may break at a space, and on either side of an ideograph (text with no spaces, as Chinese or Japanese is set).
+  const longest = (spec) => Math.max(...collapse(spec.text).split(/ |(?<=\p{Ideographic})|(?=\p{Ideographic})/u).map((word) => natural(spec, word)));
   const [nl, nr] = [natural(left), natural(right)];
   let [wl, wr] = [nl, nr];
   if (nl + nr > w) { // shrink, each in proportion to its width, but not below its longest word
@@ -221,8 +224,6 @@ function heading(c, slide, context, ink, { top, w, eyebrow, title = slide.title,
   return flow;
 }
 
-// What React shows for a value written into the markup: nothing for null, undefined or a boolean.
-const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
 // A number's colour by its sign, as the split stats and table cells colour theirs.
 const signed = (v, otherwise) => (shown(v).startsWith('-') ? DOWN : shown(v).startsWith('+') ? UP : otherwise);
 
