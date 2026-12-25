@@ -27,6 +27,13 @@ body { overflow: hidden; }
 .app.stagecraft-editor[data-sc-layout-short] :is(input, select, textarea) {
   font-size: 16px;
 }
+/* A touch screen of any size does the same: Safari on an iPad zooms on a small field too. The fields typed into
+   on the slide set their own size inline. */
+@media (pointer: coarse) {
+  .app.stagecraft-editor :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
 
 .app.stagecraft-editor {
   width: 100%;

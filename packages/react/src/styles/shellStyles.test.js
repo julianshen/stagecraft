@@ -460,6 +460,17 @@ describe('the editor on a touch screen', () => {
     expect(bars).toEqual([TOUCH['--topbar-h']]);
   });
 
+  // Safari on an iPhone and an iPad zooms the page when a focused field's text is under 16 px. The rule
+  // out-specifies a field's own size class; a size set inline would still win.
+  it('gives every field in the app 16 px text on a touch screen', () => {
+    const rules = [];
+    postcss.parse(readCss('apps/playground/src/host.css')).walkAtRules('media', (media) => {
+      if (/pointer:\s*coarse/.test(media.params)) media.walkRules((rule) => rules.push(rule));
+    });
+    const rule = rules.find((r) => r.selectors.includes('.app.stagecraft-editor :is(input, select, textarea)'));
+    expect(rule?.nodes.find((d) => d.prop === 'font-size')?.value).toBe('16px');
+  });
+
   it('draws a large button at the large control height', () => {
     const tokens = readCss('packages/react/src/ui/tokens.css');
     expect(tokens).toContain('--sc-control-h-lg: var(--ctrl-h-lg, 32px)');

@@ -64,9 +64,10 @@ const DASHED_DIVIDER_CLS = 'border-0 border-t border-dashed border-border first:
 const RANGE_CLS = 'control-reset focus-ring range appearance-none [-webkit-appearance:none] w-full h-1 rounded-[2px] bg-secondary range-thumb';
 // A connection field is 280 px on a wide screen and shares the row with its action on a narrow one.
 const CONNECTION_FIELD_CLS = 'w-[280px] max-w-full min-w-0 shrink';
-// Its small monospaced text is set inline, which beats every rule; on a phone the size is left to the shell's
-// 16 px rule for fields, below which Safari zooms the page on focus.
-const connectionFieldStyleFor = (phone) => (phone ? { fontFamily: 'var(--f-mono)' } : { fontFamily: 'var(--f-mono)', fontSize: 11.5 });
+// Its small monospaced text is set inline, which beats every rule; on a phone and on a touch screen the size is
+// left to the shell's 16 px rule for fields, below which Safari zooms the page on focus.
+const connectionFieldStyleFor = (touch) => (touch ? { fontFamily: 'var(--f-mono)' } : { fontFamily: 'var(--f-mono)', fontSize: 11.5 });
+const coarsePointer = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 const SELECT_CLS = 'select relative inline-flex items-center rounded-md border px-2 text-[12.5px] text-foreground';
 const SELECT_CONTROL_CLS = 'control-reset appearance-none [-webkit-appearance:none] text-[12.5px] text-foreground cursor-pointer focus-ring';
 const PARAM_HEAD_CLS = 'flex items-center justify-between text-[12.5px] font-medium mb-2';
@@ -216,7 +217,7 @@ function AISettings() {
     list.map(m => ({ ...m, providerName: PROVIDERS.find(p => p.id === pid)?.name || pid })));
 
   const layout = useLayoutSize();
-  const connectionFieldStyle = connectionFieldStyleFor(layout.size === 'compact' || layout.short);
+  const connectionFieldStyle = connectionFieldStyleFor(layout.size === 'compact' || layout.short || coarsePointer());
   const testButton = (
     <button className="control-reset focus-ring" onClick={testConn} disabled={test.phase === 'testing'} style={{ height: 30 }}>
       {test.phase === 'testing' ? <><Icon name="refresh" size={12} style={{ animation: 'stagecraft-spin .65s linear infinite' }}/> Testing…</>

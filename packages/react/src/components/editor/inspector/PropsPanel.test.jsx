@@ -276,4 +276,16 @@ describe('PropsPanel — imported text typography', () => {
     fireEvent.click(screen.getByTitle('Anchor top'));
     expect(setSelected).toHaveBeenCalledWith(expect.objectContaining({ valign: 'top' }));
   });
+  // A size set inline beats every rule, so the 16 px rule for fields on a touch screen could not replace it
+  // and Safari would zoom the page on focus.
+  it('sizes its number fields with a class, not inline', () => {
+    const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#000000', strokeWidth: 2, shadow: { ...DEFAULT_SHADOW }, gradient: { ...DEFAULT_GRADIENT } };
+    render(<PropsPanel selected={rect} setSelected={vi.fn()} />);
+    const fields = screen.getAllByRole('spinbutton');
+    expect(fields.map((f) => f.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Gradient angle', 'Stroke width']));
+    for (const field of fields) {
+      expect(field.style.fontSize, field.getAttribute('aria-label')).toBe('');
+      expect(field.className, field.getAttribute('aria-label')).toContain('text-[12.5px]');
+    }
+  });
 });
