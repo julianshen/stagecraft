@@ -237,3 +237,60 @@ describe('focus in the tray', () => {
     expect(document.activeElement).toBe(within(toolbar).getByRole('button', MORE));
   });
 });
+
+// A finger never sees a tooltip, so in the tray every control shows its name beside its icon (Figma: Tablet · Editor ·
+// portrait, More tools open). On the row the same controls stay icons.
+describe('the names in the tray', () => {
+  // The Touch density's sizes (main.css, `pointer: coarse`), set here because the test browser has a mouse.
+  const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px', '--swatch-gap': '16px' };
+  const shown = (button) => button.innerText.trim().split('\n')[0].trim();
+  // Every piece of text in the button is drawn whole, inside the button.
+  const whole = (button) => [...button.querySelectorAll('span')].filter((span) => span.textContent.trim() && !span.children.length)
+    .every((span) => span.scrollWidth <= span.clientWidth && inside(boxOf(span), boxOf(button)));
+  async function openTray(width, height, props) {
+    const toolbar = open(width, height, props);
+    await userEvent.setup().click(within(toolbar).getByRole('button', MORE));
+    return screen.findByRole('group', MORE);
+  }
+
+  it.each([[660, 800], [1024, 768]])('shows the name of every control, whole, at %i px', async (width, height) => {
+    const tray = await openTray(width, height);
+    const buttons = [...tray.querySelectorAll(':scope > [data-tray-part] > button')];
+    expect(buttons.length).toBeGreaterThan(8);
+    for (const button of buttons) {
+      expect(shown(button), nameOf(button)).not.toBe('');
+      // A control named by a label or a tooltip shows that name, without its shortcut.
+      if (button.getAttribute('aria-label') || button.title) expect(nameOf(button).startsWith(shown(button)), `${nameOf(button)} shows "${shown(button)}"`).toBe(true);
+      expect(whole(button), nameOf(button)).toBe(true);
+      expect(inside(boxOf(button), boxOf(tray)), nameOf(button)).toBe(true);
+    }
+  });
+
+  it('keeps the shortcut out of the name it shows, and says what is coming soon', async () => {
+    const tray = await openTray(1024, 768);
+    expect(shown(within(tray).getByRole('button', { name: /^Bring to front/ }))).toBe('Bring to front');
+    const soon = within(tray).getByRole('button', { name: /^Version history/ });
+    expect(shown(soon)).toBe('Version history');
+    expect(soon.querySelector('.soon-tag')).not.toBeNull();
+  });
+
+  it('leaves the same controls as icons on the row', () => {
+    const toolbar = open(1600);
+    for (const name of ['Align left', 'Auto-arrange', 'Components']) expect(within(toolbar).getByRole('button', { name }).innerText.trim(), name).toBe('');
+    expect(within(toolbar).getByTitle('Add text').innerText.trim()).toBe('');
+  });
+
+  it.each([['portrait', 834, 1194], ['landscape', 1194, 834]])('is finger-sized and on screen on an iPad held %s', async (_, width, height) => {
+    const tray = await openTray(width, height, { style: { height: '100%', ...TOUCH } });
+    const box = boxOf(tray);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(width);
+    expect(box.bottom).toBeLessThanOrEqual(height);
+    for (const button of tray.querySelectorAll(':scope > [data-tray-part] > button')) {
+      expect(boxOf(button).height, nameOf(button)).toBeGreaterThanOrEqual(44);
+      expect(shown(button), nameOf(button)).not.toBe('');
+      expect(whole(button), nameOf(button)).toBe(true);
+      expect(pressable(button), nameOf(button)).toBe(true);
+    }
+  });
+});

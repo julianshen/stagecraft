@@ -1273,6 +1273,9 @@
 .stagecraft-editor .max-h-\[320px\], .stagecraft-presentation .max-h-\[320px\] {
     max-height: 320px;
   }
+.stagecraft-editor .max-h-\[calc\(100dvh-16px\)\], .stagecraft-presentation .max-h-\[calc\(100dvh-16px\)\] {
+    max-height: calc(100dvh - 16px);
+  }
 .stagecraft-editor .min-h-0, .stagecraft-presentation .min-h-0 {
     min-height: 0px;
   }
@@ -1344,6 +1347,9 @@
 .stagecraft-editor .w-\[720px\], .stagecraft-presentation .w-\[720px\] {
     width: 720px;
   }
+.stagecraft-editor .w-\[min\(calc\(100vw-16px\)\,432px\)\], .stagecraft-presentation .w-\[min\(calc\(100vw-16px\)\,432px\)\] {
+    width: min(calc(100vw - 16px), 432px);
+  }
 .stagecraft-editor .w-full, .stagecraft-presentation .w-full {
     width: 100%;
   }
@@ -1361,9 +1367,6 @@
   }
 .stagecraft-editor .max-w-\[min\(360px\,calc\(100vw-40px\)\)\], .stagecraft-presentation .max-w-\[min\(360px\,calc\(100vw-40px\)\)\] {
     max-width: min(360px, calc(100vw - 40px));
-  }
-.stagecraft-editor .max-w-\[min\(calc\(100vw-16px\)\,360px\)\], .stagecraft-presentation .max-w-\[min\(calc\(100vw-16px\)\,360px\)\] {
-    max-width: min(calc(100vw - 16px), 360px);
   }
 .stagecraft-editor .fmt-size, .stagecraft-presentation .fmt-size {
     min-width: 24px;
@@ -2131,6 +2134,21 @@
   }
 .stagecraft-editor .\[\&\>\*\]\:shrink-0 > *, .stagecraft-presentation .\[\&\>\*\]\:shrink-0 > * {
     flex-shrink: 0;
+  }
+.stagecraft-editor .\[\&\>button\]\:w-full > button, .stagecraft-presentation .\[\&\>button\]\:w-full > button {
+    width: 100%;
+  }
+.stagecraft-editor .\[\&\>button\]\:min-w-0 > button, .stagecraft-presentation .\[\&\>button\]\:min-w-0 > button {
+    min-width: 0px;
+  }
+.stagecraft-editor .\[\&\>button\]\:justify-start > button, .stagecraft-presentation .\[\&\>button\]\:justify-start > button {
+    justify-content: flex-start;
+  }
+.stagecraft-editor .\[\&\>button\]\:gap-2 > button, .stagecraft-presentation .\[\&\>button\]\:gap-2 > button {
+    gap: calc(var(--spacing) * 2);
+  }
+.stagecraft-editor .\[\&\>button\]\:px-2 > button, .stagecraft-presentation .\[\&\>button\]\:px-2 > button {
+    padding-inline: calc(var(--spacing) * 2);
   }
 .stagecraft-editor .\[\&\>div\]\:\!block > div, .stagecraft-presentation .\[\&\>div\]\:\!block > div {
     display: block !important;

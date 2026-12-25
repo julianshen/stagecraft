@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
+import { ControlName, ControlNames } from '../../ui/control-label.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
 import { menuRowHighlightedClass, menuRowIdleClass, useRowPointer } from '../../ui/menu-parts.jsx';
@@ -57,6 +58,7 @@ export const ICON_BUTTON_ACTIVE_CLASS = 'active bg-accent-wash text-primary hove
 
 export const IconButton = forwardRef(function IconButton({ name, active, title, size = 14, onClick, style, className, disabled, soon = false, ...rest }, ref) {
   const label = soon ? `${title} — coming soon` : title;
+  const named = useContext(ControlNames);
   return (
     <UiButton
       variant="ghost"
@@ -81,6 +83,9 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
       {...rest}
     >
       <Icon name={name} size={size} />
+      {/* The tooltip without the shortcut it ends with. */}
+      <ControlName>{title?.split(' · ')[0]}</ControlName>
+      {soon && named && <SoonTag/>}
     </UiButton>
   );
 });
