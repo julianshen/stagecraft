@@ -249,8 +249,11 @@ const textBody = (node) => {
   };
 };
 
-// Drops metrics taken at an older font epoch (with a fallback face).
+// Drops metrics taken at an older font epoch (with a fallback face), and gives an env a host built by hand (from the
+// public fields alone) the caches it lacks.
 function freshMetrics(env) {
+  env.measures ??= createMeasureCache();
+  env.fontBoxes ??= new Map();
   if (env.measuredEpoch === env.fontEpoch) return;
   env.measures.clear();
   env.fontBoxes.clear();

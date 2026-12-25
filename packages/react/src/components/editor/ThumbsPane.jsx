@@ -13,7 +13,7 @@ import { shallowEqual } from '../../lib/shallowEqual.js';
 // changes identity per edit; only DECK_CHROME_FIELDS (the renderer's memo
 // contract) and the slide size matter for a thumb's pixels.
 //
-// Handler/render-prop identity is deliberately skipped. That's safe on two
+// Handler and `renderSlide` identity is deliberately skipped (`renderThumb` is compared). That's safe on two
 // conditions: (1) everything their closures READ is part of this comparison —
 // the drag closure captures `sec`, whose `.slides` rides along as the
 // `secSlides` sentinel prop, so a section-order change trips the comparator and
@@ -25,7 +25,7 @@ import { shallowEqual } from '../../lib/shallowEqual.js';
 // Unknown props fail CLOSED: anything not explicitly skipped is compared with
 // ===, so a future Thumb prop participates by default (worst case it defeats
 // the memo, never staleness).
-const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick', 'renderSlide', 'renderThumb']);
+const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick', 'renderSlide']);
 function thumbPropsEqual(prev, next) {
   const keys = Object.keys(next);
   if (keys.length !== Object.keys(prev).length) return false;

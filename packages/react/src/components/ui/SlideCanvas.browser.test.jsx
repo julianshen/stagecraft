@@ -135,6 +135,15 @@ describe('<SlideCanvas> and the template layouts', () => {
     await waitFor(() => expect(near.width).toBe(0));
   });
 
+  it('draws with a paint environment a host built from its public fields alone', () => {
+    const env = { images: new Map(), imageLimit: 64, pending: new Map(), fonts: new Map(), fontEpoch: 0, prepared: new WeakMap() };
+    const elements = [{ id: 'e', type: 'text', x: 0, y: 0, w: 900, h: 90, content: 'Hi' }];
+    for (const slide of [{ id: 'c', layout: 'cover', bg: 'ink', title: 'Q3' }, { id: 'b', layout: 'blank', bgColor: '#15171c', elements }]) {
+      const { container } = render(<SlideCanvas slide={slide} deck={deck} width={200} env={{ ...env }} />);
+      expect(canvasPixel(container.querySelector('canvas'), 190, 100).slice(0, 3)).toEqual([0x15, 0x17, 0x1c]);
+    }
+  });
+
   it('leaves a Blank slide alone when only its place or the deck\'s details change: it prints neither', () => {
     const slide = { id: 'b', layout: 'blank', elements: [{ id: 'e', type: 'text', x: 0, y: 0, w: 900, h: 90, content: 'Hi' }] }, env = createPaintEnv();
     const view = (over = {}) => <SlideCanvas slide={slide} deck={deck} sectionName="Market" num={3} total={9} width={480} env={env} {...over} />;

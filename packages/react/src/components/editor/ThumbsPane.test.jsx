@@ -121,6 +121,14 @@ describe('ThumbsPane memoization', () => {
     expect(renderSlide).toHaveBeenCalledTimes(3);
   });
 
+  it('follows a renderThumb that is added, replaced or taken away', () => {
+    const { rerender, props, container } = renderMemoPane();
+    const show = (extra) => { rerender(<ThumbsPane {...props} {...extra} />); return container.querySelector('.thumb-slide').textContent; };
+    expect(show({ renderThumb: () => 'one' })).toBe('one');
+    expect(show({ renderThumb: () => 'two' })).toBe('two');
+    expect(show({})).not.toBe('two');
+  });
+
   it('re-renders every thumb when the slide size changes', () => {
     const { rerender, renderSlide, props } = renderMemoPane();
     renderSlide.mockClear();
