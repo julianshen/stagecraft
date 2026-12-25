@@ -191,6 +191,37 @@ describe('text', () => {
     expect(ink(bottomRight, range(box.x, box.x + 200), range(box.y, box.y + 200))).toBe(false);
   });
 
+  it('sets every line on the baseline the page sets it on, at any line height, size, font and anchor', () => {
+    // The foot of the capital Hs painted, against the foot of an empty inline block, which stands on the baseline.
+    const pageBaseline = (family, size, lineHeight) => {
+      const line = document.createElement('div');
+      line.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;font:400 ${size}px/${lineHeight} ${canvasFont(family)}`;
+      line.innerHTML = 'H<span style="display:inline-block;width:1px;height:0"></span>';
+      document.body.append(line);
+      const at = line.lastChild.getBoundingClientRect().bottom - line.getBoundingClientRect().top;
+      line.remove();
+      return at;
+    };
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 700 });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const feet = (el) => {
+      paintSlide(ctx, scene([el]), createPaintEnv());
+      const { data } = ctx.getImageData(0, 0, 400, 700);
+      const inked = (y) => { for (let x = 0; x < 400; x += 1) if (data[(y * 400 + x) * 4] < 128) return true; return false; };
+      return Array.from({ length: 699 }, (_, y) => y).filter((y) => inked(y) && !inked(y + 1)).map((y) => y + 1);
+    };
+    for (const fontFamily of ['Inter', 'JetBrains Mono', 'Arial', 'Georgia']) for (const fontSize of [40, 140]) for (const lineHeight of [1, 1.2, 1.5]) {
+      const baseline = 20 + pageBaseline(fontFamily, fontSize, lineHeight), advance = fontSize * lineHeight;
+      const el = { id: 't', type: 'text', x: 10, y: 20, w: 380, h: advance * 2, content: 'H\nH', fontFamily, fontSize, lineSpacing: lineHeight, color: '#000000' };
+      for (const valign of ['top', 'bottom']) {
+        const got = feet({ ...el, valign });
+        expect(got, `${fontFamily} ${fontSize}/${lineHeight} ${valign}`).toHaveLength(2);
+        expect(Math.abs(got[0] - baseline), `${fontFamily} ${fontSize}/${lineHeight} ${valign}`).toBeLessThanOrEqual(1);
+        expect(Math.abs(got[1] - baseline - advance)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   it('draws nothing for an empty text box or a zero-width pen stroke (and prepares nothing to)', () => {
     const env = createPaintEnv();
     const sc = scene([

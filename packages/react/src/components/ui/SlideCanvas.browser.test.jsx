@@ -1,9 +1,10 @@
 // <SlideCanvas> in a real browser (the `chromium` project): DPR-sized backing
 // store, a paint on mount, and a repaint once an image has decoded.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import SlideCanvas from './SlideCanvas.jsx';
 import { createPaintEnv } from '@stagecraft/renderer/canvas/paint.js';
+import { getSharedFontAvailability, setSharedFontAvailability } from '@stagecraft/renderer';
 import { pixelAt } from '../../../../../tests/helpers/pixels.js';
 
 const blank = (elements, extra = {}) => ({ id: 's', layout: 'blank', elements, ...extra });
@@ -80,8 +81,66 @@ describe('<SlideCanvas>', () => {
     expect(getByRole('img').getAttribute('aria-label')).toBe('Quarterly results. Up 12%');
     const { getAllByRole } = render(<SlideCanvas slide={blank([])} deck={{}} width={480} label="Slide 3" />);
     expect(getAllByRole('img')[1].getAttribute('aria-label')).toBe('Slide 3');
-    // A slide without text on its canvas yet (a template layout before K3) falls back to its title.
-    const { getAllByRole: again } = render(<SlideCanvas slide={{ id: 'c', layout: 'cover', title: 'Q3 Review' }} deck={{}} width={480} />);
+    // A layout the canvas cannot draw falls back to its title.
+    const { getAllByRole: again } = render(<SlideCanvas slide={{ id: 'c', layout: 'mystery', title: 'Q3 Review' }} deck={{}} width={480} />);
     expect(again('img')[2].getAttribute('aria-label')).toBe('Q3 Review');
+  });
+});
+
+describe('<SlideCanvas> and the template layouts', () => {
+  const deck = { title: 'Plan', author: 'Ada' };
+  const labelOf = (container) => container.querySelector('canvas').getAttribute('aria-label');
+  const paints = () => vi.spyOn(CanvasRenderingContext2D.prototype, 'setTransform');
+  afterEach(() => vi.restoreAllMocks());
+
+  it('draws a layout\'s own content on its background, with the slide\'s place in the deck', () => {
+    const { container } = render(<SlideCanvas slide={{ id: 'c', layout: 'cover', bg: 'ink', title: 'Q3 Review' }} deck={deck} width={480} env={createPaintEnv()} />);
+    expect(canvasPixel(container.querySelector('canvas'), 10, 10).slice(0, 3)).toEqual([0x15, 0x17, 0x1c]);
+    expect(labelOf(container)).toContain('Q3 Review');
+    const { container: text } = render(<SlideCanvas slide={{ id: 't', layout: 'text', title: 'T', body: 'B' }} deck={deck} sectionName="Market" num={3} total={9} width={480} env={createPaintEnv()} />);
+    for (const words of ['PLAN', 'Market', 'Ada', '03 / 09']) expect(labelOf(text)).toContain(words);
+  });
+
+  it('draws again when anything it shows changes, and not for another deck edit', () => {
+    const slide = { id: 't', layout: 'text', title: 'T', body: 'B' }, env = createPaintEnv();
+    const view = (over = {}) => <SlideCanvas slide={slide} deck={deck} sectionName="Market" num={3} total={9} width={480} env={env} {...over} />;
+    const { container, rerender } = render(view());
+    const painted = paints();
+    rerender(view({ slide: { ...slide }, deck: { ...deck, slides: [{ id: 'other' }] } })); // flattenDeck wraps every slide anew
+    expect(painted).not.toHaveBeenCalled();
+    for (const over of [{ num: 4 }, { total: 10 }, { sectionName: 'Costs' }, { deck: { ...deck, title: 'New' } }, { deck: { ...deck, headingScale: 1.2 } }, { slide: { ...slide, title: 'U' } }]) {
+      painted.mockClear();
+      rerender(view(over));
+      expect(painted, JSON.stringify(over)).toHaveBeenCalled();
+    }
+    expect(labelOf(container)).toContain('U');
+  });
+
+  it('lays a layout out again once its fonts have loaded', async () => {
+    const slide = { id: 'd', layout: 'divider', title: 'Growth', chapter: 2 }, env = createPaintEnv();
+    vi.spyOn(document.fonts, 'check').mockReturnValue(false);
+    let arrive;
+    const loaded = new Promise((resolve) => { arrive = resolve; });
+    vi.spyOn(document.fonts, 'load').mockReturnValue(loaded);
+    const available = getSharedFontAvailability();
+    setSharedFontAvailability({ ...available, isAvailable: () => false });
+    try {
+      const { container } = render(<SlideCanvas slide={slide} deck={deck} num={1} total={2} width={960} env={env} />);
+      const canvas = container.querySelector('canvas');
+      const picture = (c) => c.toDataURL();
+      const before = picture(canvas);
+      // The face that arrives is half as wide again as the fallback.
+      const measureText = CanvasRenderingContext2D.prototype.measureText;
+      vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText').mockImplementation(function measure(text) {
+        const m = measureText.call(this, text);
+        return { width: m.width * 1.5, fontBoundingBoxAscent: m.fontBoundingBoxAscent, fontBoundingBoxDescent: m.fontBoundingBoxDescent, actualBoundingBoxAscent: m.actualBoundingBoxAscent, actualBoundingBoxDescent: m.actualBoundingBoxDescent };
+      });
+      arrive([{}]);
+      await waitFor(() => expect(picture(canvas)).not.toBe(before));
+      const { container: fresh } = render(<SlideCanvas slide={slide} deck={deck} num={1} total={2} width={960} env={createPaintEnv()} />);
+      await waitFor(() => expect(picture(canvas)).toBe(picture(fresh.querySelector('canvas'))));
+    } finally {
+      setSharedFontAvailability(available);
+    }
   });
 });

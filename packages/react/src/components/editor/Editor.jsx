@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
+import SlidePicture from '../ui/SlidePicture.jsx';
 import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { isHexColor } from '@stagecraft/core/lib/color.js';
@@ -316,6 +317,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     <Slide slide={slide} deck={ctx.deck} sectionName={ctx.sectionName} num={ctx.num} total={ctx.total} />
   ), []);
 
+  const renderThumb = useCallback((slide, ctx) => <SlidePicture slide={slide} {...ctx} />, []);
+
   // Canvas-only variant: slide text is editable in place. A commit emits the
   // field's path + value; we build the patch here (fieldPatch) and route it
   // through applyAIPatch (the Co-pilot's validated path), tagged to the exact
@@ -334,6 +337,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
       currentSlideId={curId || undefined}
       onCurrentSlideChange={setCurId}
       renderSlide={renderSlide}
+      renderThumb={renderThumb}
       renderCanvasSlide={renderCanvasSlide}
       layoutVariant={layoutVariant}
       theme={{ accent, density }}

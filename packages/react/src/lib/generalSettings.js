@@ -7,16 +7,18 @@ export const MAX_PRESENT_TARGET = 600; // minutes
 
 const isTargetMinutes = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_PRESENT_TARGET;
 
-// Both toggles default ON — the canvas behaved this way before the toggles
+// Snapping and rulers default ON — the canvas behaved this way before the toggles
 // existed, so an absent/malformed store preserves today's behavior.
+// `canvasRenderer` draws read-only slides on canvas instead of HTML (SlidePicture); off until Phase K cuts over.
 // `presentTarget` is the presenter's talk target in whole minutes; 0 = none.
 export const generalSettings = createSettingsStore(
   'stagecraft.general',
-  Object.freeze({ snapToGrid: true, showRulers: true, presentTarget: 0 }),
+  Object.freeze({ snapToGrid: true, showRulers: true, presentTarget: 0, canvasRenderer: false }),
   {
     snapToGrid: (v) => typeof v === 'boolean',
     showRulers: (v) => typeof v === 'boolean',
     presentTarget: isTargetMinutes,
+    canvasRenderer: (v) => typeof v === 'boolean',
   },
 );
 

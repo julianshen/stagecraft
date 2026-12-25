@@ -4,6 +4,7 @@ import { IconButton, ScaledSlide } from '../ui/Primitives.jsx';
 import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
 import { useReorderDrag } from '../../hooks/useReorderDrag.js';
 import { useSectionRename } from '../../hooks/useSectionRename.js';
+import { shallowEqual } from '../../lib/shallowEqual.js';
 
 // flattenDeck rebuilds every slide wrapper per render, so wrapper identity
 // can't drive the memo — compare the wrapper's own values instead (untouched
@@ -23,11 +24,7 @@ import { useSectionRename } from '../../hooks/useSectionRename.js';
 // Unknown props fail CLOSED: anything not explicitly skipped is compared with
 // ===, so a future Thumb prop participates by default (worst case it defeats
 // the memo, never staleness).
-const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick', 'renderSlide']);
-function shallowEqual(a, b) {
-  const ka = Object.keys(a), kb = Object.keys(b);
-  return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
-}
+const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick', 'renderSlide', 'renderThumb']);
 function thumbPropsEqual(prev, next) {
   const keys = Object.keys(next);
   if (keys.length !== Object.keys(prev).length) return false;
@@ -42,7 +39,8 @@ function thumbPropsEqual(prev, next) {
 // One thumbnail card. Memoized so a per-keystroke deck edit (Data tab,
 // Co-pilot) re-renders only the edited slide's thumb instead of all N —
 // each thumb is a full <Slide> render behind a ResizeObserver.
-const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
+const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, renderThumb, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
+  const place = { deck, sectionName: slide.sectionName, num: idx + 1, total };
   return (
     <button
       type="button"
@@ -69,16 +67,15 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
     >
       <div className="thumb-num">{String(idx + 1).padStart(2, '0')}</div>
       <div className="thumb-slide">
-        <ScaledSlide>
-          {renderSlide(slide, { deck, sectionName: slide.sectionName, num: idx + 1, total })}
-        </ScaledSlide>
+        {renderThumb ? renderThumb(slide, place) : <ScaledSlide>{renderSlide(slide, place)}</ScaledSlide>}
         {nComments > 0 && <div className="thumb-comments">{nComments}</div>}
       </div>
     </button>
   );
 }, thumbPropsEqual);
 
-export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
+// `renderThumb` draws a whole thumbnail at its frame's width; without it, `renderSlide`'s slide is scaled to fit.
+export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, renderThumb, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
   const [collapsed, setCollapsed] = useState(new Set());
   const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
   const idxById = new Map(flat.map((slide, index) => [slide.id, index]));
@@ -170,6 +167,7 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   nComments={commentCounts.get(sid) || 0}
                   deck={deckCtx.deck}
                   renderSlide={renderSlide}
+                  renderThumb={renderThumb}
                   onPick={onPick}
                   tabIndex={sid === rovingTarget ? 0 : -1}
                   onFocusThumb={setRovingId}

@@ -1,5 +1,5 @@
-import { IconButton, ScaledSlide } from '@stagecraft/react/components/ui/Primitives.jsx';
-import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
+import { IconButton } from '@stagecraft/react/components/ui/Primitives.jsx';
+import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
 import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import { useReorderDrag } from '@stagecraft/react/hooks/useReorderDrag.js';
 import { useSectionRename } from '@stagecraft/react/hooks/useSectionRename.js';
@@ -86,9 +86,7 @@ export default function SorterGrid({ deck, flat, active, setActive, onOpenSlide,
                     {...(editable ? dragProps(s.id, sec) : {})}
                   >
                     <div className="cover relative aspect-video overflow-hidden bg-white">
-                      <ScaledSlide>
-                        <Slide slide={s} deck={deck} sectionName={s.sectionName} num={idx + 1} total={flat.length}/>
-                      </ScaledSlide>
+                      <SlidePicture slide={s} deck={deck} sectionName={s.sectionName} num={idx + 1} total={flat.length}/>
                     </div>
                     <div className="foot flex items-center justify-between border-t border-border bg-muted px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">
                       <span>{String(idx + 1).padStart(2, '0')}</span>
