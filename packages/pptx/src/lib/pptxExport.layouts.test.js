@@ -1,31 +1,22 @@
 // Scene ↔ export parity (docs/CANVAS-EDITOR.md §6, decision 8): a template layout exports what the canvas compiles it
 // to (core lib/slideLayouts.js), read back from the real pptxgenjs writer's XML: the same frames, text and run styles.
 import { describe, expect, it } from 'vitest';
-import JSZip from 'jszip';
-import { writePptx } from './pptxExport.js';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { layoutElements, COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
 import { chartGraphic, roadmapGraphic } from '@stagecraft/core/lib/chartGraphic.js';
 import { cssHex, pptxHex } from '@stagecraft/core/lib/color.js';
 import { shapeDef } from '@stagecraft/core/lib/shapes.js';
 import { fakeMetrics } from '../../../../tests/helpers/fakeTextMetrics.js';
+import { A, P, EMU_PER_PX, all, exportedSlides } from '../../../../tests/helpers/pptxXml.js';
 
-const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
-const EMU_PER_PX = 4762.5; // 914,400 EMU per inch at 192 slide px per inch
 const THEME = { indigo: '#7C5FDC', emerald: '#2ECC71' };
 
-const all = (node, ns, tag) => [...node.getElementsByTagNameNS(ns, tag)];
 const first = (node, ns, tag) => all(node, ns, tag)[0];
 const attr = (node, name) => (node?.hasAttribute(name) ? Number(node.getAttribute(name)) : null);
 const colorOf = (node) => first(node, A, 'srgbClr')?.getAttribute('val');
 const childNamed = (node, tag) => [...node.children].find((c) => c.localName === tag);
 
-async function exportSlides(deck, options) {
-  const zip = await JSZip.loadAsync(await writePptx(deck, { textMetrics: fakeMetrics, ...options }));
-  const count = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length;
-  return Promise.all(Array.from({ length: count }, async (_, i) => new DOMParser().parseFromString(await zip.file(`ppt/slides/slide${i + 1}.xml`).async('string'), 'application/xml')));
-}
+const exportSlides = (deck, options) => exportedSlides(deck, { textMetrics: fakeMetrics, ...options });
 const deckOf = (slide, over) => ({ title: 'Deck', author: 'Ada', theme: 'indigo', ...over, sections: [{ id: 's', name: 'Market', slides: [slide.id] }], slides: [slide] });
 const exportOne = async (slide, over) => (await exportSlides(deckOf(slide, over)))[0];
 
@@ -127,6 +118,11 @@ describe('a template layout exports its compiled scene', () => {
     expect(got.find((o) => o.text === 'DECK').wrap).toBe('none'); // a box as wide as its words
     expect(got.find((o) => o.text === 'Title').wrap).toBe('square');
     expect(got.find((o) => o.text === 'Body').wrap).toBe('square');
+    // Text that happens to fill its own column still wraps: only a box sized to its words does not.
+    const width = fakeMetrics.lastLineWidth({ x: 0, y: 0, w: 1e6, h: 0, content: 'x', fontSize: 32 });
+    const full = 'x'.repeat(Math.floor(1450 / width));
+    const body = objects(await exportOne({ id: 't', layout: 'text', title: 'Title', body: full })).find((o) => o.text === full);
+    expect(body.wrap).toBe('square');
   });
 
   it('exports with built-in text metrics when the host gives none (Node has no canvas)', async () => {

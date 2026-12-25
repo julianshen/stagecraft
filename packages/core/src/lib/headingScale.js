@@ -4,7 +4,7 @@
 // `deck.headingScale`; the renderer and the PPTX export both resolve it through
 // `resolveHeadingScale` so the canvas and export scale identically and a malformed
 // (gate-bypassing) value can't break layout. Per-slide `fmt.fontSize` overrides are
-// unaffected (they're absolute) — see fmtText's `scale` handling for the parity math.
+// unaffected (they're absolute) — the layout compilers, which the export draws from, read both the same way.
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 
 export const HEADING_SCALE_RANGE = Object.freeze({ min: 0.6, max: 1.6, default: 1 });
@@ -30,8 +30,7 @@ export const resolveHeadingScale = (deck) => {
 
 // The rendered title px for a layout under the deck's heading scale — the single
 // source the canvas renderer (its <h1> size) and the Design panel readout share, so
-// the editor's reported size can't drift from what the slide actually renders. (The
-// export scales pt the same proportion via fmtText's `scale`.) Unknown layouts fall
+// the editor's reported size can't drift from what the slide actually renders. Unknown layouts fall
 // back to the 72px the renderer's own default uses.
 export const headingPx = (layout, deck) =>
   Math.round((CANVAS_BASELINE_PX[layout]?.title ?? 72) * resolveHeadingScale(deck));

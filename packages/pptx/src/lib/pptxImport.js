@@ -252,7 +252,7 @@ const flipsOf = (box) => ({ ...(box.flipH ? { flipH: true } : {}), ...(box.flipV
 // The rounded box whose corners are nearer a roundRect's own: 'shape' (8 px, as the export writes it) or 'rounded'
 // (28 px). The corner is a share (1/100,000) of the shorter side; without one it is PowerPoint's default, a sixth.
 function roundedType(spPr, { w, h }) {
-  const adj = /^val (\d+)$/.exec(attr(kid(kid(kid(spPr, 'prstGeom'), 'avLst'), 'gd'), 'fmla') ?? '')?.[1];
+  const adj = /^val (\d+)$/.exec(attr(path(spPr, 'prstGeom', 'avLst', 'gd'), 'fmla') ?? '')?.[1];
   if (adj == null) return 'rounded';
   const side = Math.min(w, h), at = (px) => Math.min(px, side / 2);
   const corner = at((adj / 100000) * side);

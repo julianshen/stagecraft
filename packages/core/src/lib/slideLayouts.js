@@ -14,11 +14,11 @@ import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 import { headingPx } from './headingScale.js';
 import { fmtKey } from './slideFmt.js';
-import { isHexColor, hexToRgb } from './color.js';
+import { isHexColor, cssHex, hexToRgb } from './color.js';
 import { SLIDE_H } from './elements.js';
 import { SEVERITY_HEX } from './riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
-import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_HEX } from './roadmapSpec.js';
+import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
 import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
@@ -57,7 +57,7 @@ const round = (v) => Math.round(v * 100) / 100;
 const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
-function compiler(slide, metrics, height, accent) {
+function compiler(slide, metrics, height, accent, native) {
   const elements = [];
   const fmtOf = (path) => {
     const f = path && slide.fmt?.[fmtKey(path)];
@@ -123,6 +123,9 @@ function compiler(slide, metrics, height, accent) {
       get y() { return y + gap; },
     };
   }
+  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only for the export:
+  // an element a deck can hold has no such field.
+  const hug = (el) => { if (native && el) el.nowrap = true; };
   const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });
   function circle(x, y, d, { fill, stroke, strokeWidth }) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
@@ -160,7 +163,7 @@ function compiler(slide, metrics, height, accent) {
     if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, accent, elements, push, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, accent, elements, fmtOf, hug, push, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -188,7 +191,9 @@ function flexRow(c, x, w, left, right) {
   [wl, wr] = [ceil(wl), ceil(wr)];
   const item = (spec, bx, bw) => {
     const pad = spec.padX ?? 0;
-    return { ...c.block(spec.text, { ...spec, x: bx + pad, w: bw - 2 * pad }), x: bx, w: bw };
+    const b = c.block(spec.text, { ...spec, x: bx + pad, w: bw - 2 * pad });
+    if (bw >= natural(spec)) c.hug(b.el);
+    return { ...b, x: bx, w: bw };
   };
   return [item(left, x, wl), item(right, Math.max(x + w - wr, x + wl), wr)];
 }
@@ -228,13 +233,13 @@ function chrome(c, ink, { deck, sectionName, num, total }) {
 }
 
 // `.slide-eyebrow`: the label over a white layout's title, in the accent.
-const EYEBROW = { size: 18, mono: true, ls: 0.15, upper: true, weight: 500 };
+const eyebrowOf = (c, content, spec) => c.block(content, { size: 18, mono: true, ls: 0.15, upper: true, weight: 500, color: c.accent, x: 80, ...spec });
 
 // Eyebrow over title, flowed down from `top` across `w`: the title's own margin under it. Returns where the next
 // block starts.
 function heading(c, slide, context, ink, { top, w, eyebrow, title = slide.title, after, lh }) {
   const flow = c.stack(top);
-  flow.put(c.block(slide.eyebrow || eyebrow, { ...EYEBROW, color: c.accent, x: 80, w, path: ['eyebrow'] }), { after: 24 });
+  flow.put(eyebrowOf(c, slide.eyebrow || eyebrow, { w, path: ['eyebrow'] }), { after: 24 });
   flow.put(c.block(title, { x: 80, w, size: headingPx(slide.layout, context.deck), weight: 600, ls: -0.03, lh, color: ink, path: ['title'] }), { after });
   return flow;
 }
@@ -280,6 +285,23 @@ function columnsOf(ncol) {
   const fr = ncol === 6 ? SIX_COLUMNS : Array(ncol).fill(1);
   const unit = 1698 / fr.reduce((a, b) => a + b, 0);
   return fr.reduce((xs, f) => [...xs, xs.at(-1) + f * unit], [111]);
+}
+
+// The Table layout as one grid, for a surface with tables of its own, from its column edges and measured lines: a cell
+// past the last column on a row of its own, the box's border and padding in the outer columns, each row's padding and
+// rule in its height.
+function tableGrid({ xs, head, rows, y }) {
+  const last = xs.length - 2, edge = xs[0] - 80; // the box starts at 80, its first column inside its border and padding
+  const gridRows = (ls, pad, rule, fill) => (ls.length ? ls : [{ cells: [], h: 0 }]).map((l, i, { length }) => ({
+    fill, h: round(l.h + (i === 0 ? pad : 0) + (i === length - 1 ? pad + rule : 0)),
+    cells: xs.slice(1).map((_, k) => l.cells[k]?.b.el ?? null),
+  }));
+  // The header row takes the box's top border and its own rule, and the bottom border too when no row follows.
+  const all = [...gridRows(head, 22, rows.length ? 2 : 3, CREAM), ...rows.flatMap((r) => gridRows(r, 28, 1, WHITE))];
+  return {
+    type: 'grid', x: 80, y: round(y), w: 1760, h: round(all.reduce((sum, r) => sum + r.h, 0)), pad: edge, rule: RULE, rows: all,
+    colW: xs.slice(1).map((x, i) => round(x - xs[i] + (i === 0 ? edge : 0) + (i === last ? edge : 0))),
+  };
 }
 
 const COMPILERS = {
@@ -339,7 +361,7 @@ const COMPILERS = {
   text(c, slide, context, { ink }) {
     chrome(c, ink, context);
     const flow = c.stack(200);
-    flow.put(c.block(context.sectionName, { ...EYEBROW, color: c.accent, x: 80, w: 1500 }), { after: 24 });
+    flow.put(eyebrowOf(c, context.sectionName, { w: 1500 }), { after: 24 });
     flow.put(c.block(slide.title, { x: 80, w: 1500, size: headingPx('text', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 50 });
     // The paragraph's own 1em margins, at the size it is set in.
     const body = c.block(slide.body, { x: 80, w: 1500, size: CANVAS_BASELINE_PX.text.body, lh: 1.5, color: BODY, path: ['body'] });
@@ -368,7 +390,7 @@ const COMPILERS = {
   kpi(c, slide, context, { ink }) {
     chrome(c, ink, context);
     const flow = c.stack(140);
-    flow.put(c.block(slide.eyebrow || 'Scorecard', { ...EYEBROW, color: c.accent, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
+    flow.put(eyebrowOf(c, slide.eyebrow || 'Scorecard', { w: 1760, path: ['eyebrow'] }), { after: 24 });
     let { y } = flow;
     // The title and the note at the row's two ends, on one baseline.
     const titleRow = baselineRow(c, flexRow(c, 80, 1760,
@@ -430,7 +452,8 @@ const COMPILERS = {
       const name = c.block(ROADMAP_LABELS[state], { x: x + 24, w: 1e6, size: 18, mono: true, color: ink });
       const w = Math.ceil(c.lastLineWidth(name.el) * 100) / 100;
       name.el.w = w;
-      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: `#${ROADMAP_HEX[state].toLowerCase()}` });
+      c.hug(name.el);
+      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: cssHex(ROADMAP_OKLCH[state]) });
       c.place(name, top);
       x += 24 + w + 28;
     }
@@ -473,21 +496,7 @@ const COMPILERS = {
     const headH = 22 + sum(head) + 22 + 1;
     const rowHs = rows.map((r) => 28 + sum(r) + 28);
     const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
-    if (context.native) {
-      // The same table as one grid: a cell past the last column on a row of its own, the box's border and padding in
-      // the outer columns, each row's padding and rule in its height.
-      const edge = 111 - 80;
-      const colW = xs.slice(1).map((x, i) => round(x - xs[i] + (i === 0 ? edge : 0) + (i === ncol - 1 ? edge : 0)));
-      const gridRows = (ls, pad, extra, fill) => (ls.length ? ls : [{ cells: [], h: 0 }]).map((l, i, { length }) => ({
-        fill, h: round(l.h + (i === 0 ? pad : 0) + (i === length - 1 ? pad + extra : 0)),
-        cells: Array.from({ length: ncol }, (_, k) => l.cells[k]?.b.el ?? null),
-      }));
-      c.push({
-        type: 'grid', x: 80, y: round(y), w: 1760, h: round(headH + rowsH + 2), colW, pad: edge, rule: RULE,
-        rows: [...gridRows(head, 22, rows.length ? 2 : 3, CREAM), ...rows.flatMap((r) => gridRows(r, 28, 1, WHITE))],
-      });
-      return;
-    }
+    if (context.native) { c.push(tableGrid({ xs, head, rows, y })); return; }
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
     // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
     // two past the corner arcs, as on a slide Unlock makes. Exact once elements can clip or round single corners.)
@@ -560,7 +569,7 @@ const COMPILERS = {
     // elements carry runs, the two are separate boxes, the stop on the run's last baseline. (A run wrapped at a smaller
     // size than the heading keeps its own line height here, where the heading's line sets it in the layout.)
     const runSpec = { ...heading, lsPx: -0.05 * size, path: ['title'] };
-    let run = slide.fmt?.title ? c.block(title, runSpec) : { h: 0 };
+    let run = c.fmtOf(['title']) ? c.block(title, runSpec) : { h: 0 };
     let breakLast = false;
     const stop = c.block(run.el ? '.' : `${title}.`, heading);
     // The stop cannot be parted from the run's last word: one that would pass the edge takes the word to a new line
@@ -595,14 +604,15 @@ const COMPILERS = {
  * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a layout not
  * compiled here. `context` is what the DOM renderer is given besides the slide, { deck, sectionName, num, total },
  * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow. The PPTX
- * export also gives an `accent` (hex, the deck theme's) in place of the slide accent, and `native` for the Table
+ * export also gives an `accent` (hex, the deck theme's) in place of the slide accent, and `native` for text boxes
+ * sized to their one line marked `nowrap` and the Table
  * layout as one { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
  */
 export function layoutElements(slide, context = {}, metrics) {
   const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
   if (!compile) return [];
   const accent = context?.accent ?? ACCENT;
-  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent);
+  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.native);
   compile(c, slide, context ?? {}, schemeOf(slide, accent));
   return c.elements;
 }

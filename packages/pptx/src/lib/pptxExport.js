@@ -33,6 +33,8 @@ const SLIDE_IN_W = 10; // LAYOUT_16x9 width in inches
 const PX_PER_IN = SLIDE_W / SLIDE_IN_W;
 const IN = (px) => +(px / PX_PER_IN).toFixed(4);
 const PT = (px) => +((px * 72) / PX_PER_IN).toFixed(2);
+const inches = (px) => px / PX_PER_IN; // unrounded, for a table: its tracks must add up to its frame
+const cssToPptx = (css) => pptxHex(cssHex(css)); // the slide graphics' colours, oklch included
 const clampPct = (v) => Math.max(0, Math.min(100, v));
 // pptxgenjs 3.12 coalesces a falsy shadow field to its OWN default (blur||8,
 // offset||4, angle||270, opacity||0.75), so a genuine 0 — a centred glow, a
@@ -65,7 +67,7 @@ function elementGeo(el, objectName) {
   const g = { x: IN(num(el.x)), y: IN(num(el.y)), w: IN(num(el.w)), h: IN(num(el.h)) };
   const rot = num(el.rot);
   if (rot) g.rotate = rot; // pptx rotates about the shape centre, like the canvas
-  if (el.id != null) g.objectName = objectName; // shared with the post-processor's patch plan
+  if (objectName) g.objectName = objectName; // shared with the post-processor's patch plan
   // Flips are native xfrm attributes (PowerPoint handles flipped text itself).
   if (el.flipH) g.flipH = true;
   if (el.flipV) g.flipV = true;
@@ -88,14 +90,12 @@ function imageSizing(el, geo) {
 }
 
 // A table element → one native PowerPoint table at the element's box: equal columns and rows, the header
-// band, rules and text size the canvas draws (TABLE_STYLE, tableMetrics). Inches are passed unrounded, since a
-// table's tracks must add up to its frame. A table has no rotation, flip, opacity or shadow, so none is written
+// band, rules and text size the canvas draws (TABLE_STYLE, tableMetrics). A table has no rotation, flip, opacity or shadow, so none is written
 // even if a stored one carries them.
 function addTableElement(sld, el, objectName) {
-  const inches = (px) => px / PX_PER_IN;
   const display = tableDisplay(el);
   const { x, y, w, h } = display.box;
-  const box = { x: inches(x), y: inches(y), w: inches(w), h: inches(h), ...(el.id != null ? { objectName } : {}) };
+  const box = { x: inches(x), y: inches(y), w: inches(w), h: inches(h), ...(objectName && { objectName }) };
   if (!display.lines) {
     // Malformed stored cells or box: the same labelled box the canvas shows, never a repaired table.
     sld.addText(TABLE_PLACEHOLDER.label, {
@@ -144,7 +144,7 @@ function addElements(pptx, sld, slide, objectNames) {
   }
 }
 
-function addElement(pptx, sld, el, objectName, textOpts) {
+function addElement(pptx, sld, el, objectName) {
   const ST = pptx.ShapeType;
   if (el.type === 'table') { addTableElement(sld, el, objectName); return; }
   const geo = elementGeo(el, objectName);
@@ -175,7 +175,8 @@ function addElement(pptx, sld, el, objectName, textOpts) {
       ...geo, ...textStyle(el), underline: !!el.underline, align: el.align || 'left', valign: valignOf(el),
       // The canvas sets text to the box's edges, and PowerPoint's single line (100 %) is the canvas's 1.2 em.
       margin: 0, lineSpacingMultiple: lineSpacingOf(el) / 1.2,
-      ...withOpacity, ...withShadow, ...textOpts,
+      ...(el.nowrap && { wrap: false }), // a compiled box as wide as its words
+      ...withOpacity, ...withShadow,
     });
     return;
   }
@@ -241,21 +242,15 @@ const faceOf = (el) => (el.fontFamily ? { ...el, fontFamily: 'Courier New' } : e
 
 function addLayout(pptx, sld, slide, context, metrics) {
   for (const el of layoutElements(slide, { ...context, native: true }, metrics)) {
-    const { id: _, ...drawn } = el; // PowerPoint names it: an id here is not one of the slide's elements
     if (el.type === 'grid') addGrid(sld, el);
-    else if (el.type === 'graphic') (slide.layout === 'chart' ? addChart : addGraphic)(pptx, sld, el, slide, metrics);
-    else if (el.type !== 'text') addElement(pptx, sld, drawn);
-    else {
-      // A box as wide as its words stays on one line, whatever font PowerPoint sets it in; other text wraps.
-      const hugs = metrics.lines(el) === 1 && metrics.lastLineWidth(el) > el.w - 1;
-      addElement(pptx, sld, faceOf(drawn), undefined, hugs ? { wrap: false } : undefined);
-    }
+    else if (el.type !== 'graphic') addElement(pptx, sld, faceOf(el));
+    else if (slide.layout === 'chart') addChart(sld, el, slide);
+    else addGraphic(pptx, sld, el, metrics);
   }
 }
 
 // The Table layout's grid as one native table: rules between rows and round the outside, text inset at the two ends.
 function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
-  const inches = (px) => px / PX_PER_IN; // unrounded: the tracks must add up to the frame
   const line = { type: 'solid', color: pptxHex(rule), pt: PT(1) }, none = { type: 'none' };
   sld.addTable(rows.map(({ cells, fill }) => cells.map((el, i) => {
     const [first, last] = [i === 0, i === cells.length - 1];
@@ -273,20 +268,19 @@ function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
 }
 
 // A native, editable chart where the layout draws its graphic, in the same series colours and label size.
-function addChart(pptx, sld, el, slide) {
+function addChart(sld, el, slide) {
   const { type, barDir, data } = chartSpec(slide);
   const { items } = el.graphic;
-  const hex = (css) => pptxHex(cssHex(css));
   // One series of bars has a colour per bar, and its values over them; the rest take the series palette the canvas uses.
   const loneBars = type === 'bar' && data.length === 1;
   const gridline = items.find((it) => it.kind === 'line');
   const label = '888888', size = PT((CHART_FONTS.tick.fontSize * el.w) / el.graphic.w);
   sld.addChart(type, data, {
-    ...elementGeo({ ...el, id: undefined }),
+    ...elementGeo(el),
     // A copy, so pptxgenjs can't mutate the frozen source.
-    chartColors: loneBars ? items.filter((it) => it.tag === 'bar').map((it) => hex(it.fill)) : [...CHART_SERIES_HEX],
+    chartColors: loneBars ? items.filter((it) => it.tag === 'bar').map((it) => cssToPptx(it.fill)) : [...CHART_SERIES_HEX],
     ...(loneBars && { showValue: true, dataLabelPosition: 'outEnd', dataLabelColor: '222222', dataLabelFontFace: 'Inter', dataLabelFontSize: size }),
-    ...(gridline && { valGridLine: { color: hex(gridline.stroke), size: PT(1) }, valAxisLineShow: false, catAxisLineShow: false }),
+    ...(gridline && { valGridLine: { color: cssToPptx(gridline.stroke), size: PT(1) }, valAxisLineShow: false, catAxisLineShow: false }),
     // A doughnut has no category axis, so its slices are only identifiable via
     // the legend + on-slice percentages — always show those for doughnut/pie.
     showLegend: data.length > 1 || type === 'doughnut', legendPos: 'b', legendColor: label, legendFontFace: 'Inter',
@@ -300,7 +294,7 @@ function addChart(pptx, sld, el, slide) {
 }
 
 // A roadmap's drawing (core lib/chartGraphic.js roadmapGraphic: rects, lines and labels) as native shapes and text.
-function addGraphic(pptx, sld, el, slide, metrics) {
+function addGraphic(pptx, sld, el, metrics) {
   const { graphic } = el;
   const k = el.w / graphic.w;
   const X = (v) => IN(el.x + v * k), Y = (v) => IN(el.y + v * k), S = (v) => IN(v * k);
@@ -308,21 +302,21 @@ function addGraphic(pptx, sld, el, slide, metrics) {
     if (it.kind === 'line') {
       sld.addShape(pptx.ShapeType.line, {
         x: X(it.x1), y: Y(it.y1), w: S(it.x2 - it.x1), h: S(it.y2 - it.y1),
-        line: { color: pptxHex(cssHex(it.stroke)), width: PT((it.width ?? 1) * k), ...(it.dash && { dashType: 'dash' }) },
+        line: { color: cssToPptx(it.stroke), width: PT((it.width ?? 1) * k), ...(it.dash && { dashType: 'dash' }) },
       });
     } else if (it.kind === 'rect') {
       sld.addShape(pptx.ShapeType.roundRect, {
         x: X(it.x), y: Y(it.y), w: S(it.w), h: S(it.h), rectRadius: S(Math.min(it.rx, it.w / 2, it.h / 2)),
-        fill: { color: pptxHex(cssHex(it.fill)), transparency: 100 - 100 * it.opacity },
+        fill: { color: cssToPptx(it.fill), transparency: 100 - 100 * it.opacity },
       });
     } else if (it.text) {
       // One line at its baseline: a box from the font's ascent over it, never wrapped, as the canvas draws it.
       const { fontSize, fontFamily, fontWeight = 400 } = it.font;
       const type = { fontSize: fontSize * k, bold: fontWeight >= 600, content: it.text, color: cssHex(it.fill), ...(fontFamily !== 'Inter' && { fontFamily }) };
       const { ascent, descent } = metrics.font({ ...type, weight: fontWeight });
-      const box = { type: 'text', x: el.x + it.x * k, y: el.y + it.y * k - ascent, h: ascent + descent, valign: 'top', ...type };
+      const box = { type: 'text', nowrap: true, x: el.x + it.x * k, y: el.y + it.y * k - ascent, h: ascent + descent, valign: 'top', ...type };
       const w = metrics.lastLineWidth({ ...box, w: 1e6 });
-      addElement(pptx, sld, faceOf({ ...box, w }), undefined, { wrap: false });
+      addElement(pptx, sld, faceOf({ ...box, w }));
     }
   }
 }
