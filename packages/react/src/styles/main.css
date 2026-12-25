@@ -133,6 +133,7 @@
     --left-w: 240px;
     --right-w: 312px;
     --pane-pad: 16px 16px;
+    --swatch-gap: 16px;
   }
   .stagecraft-editor {
     -webkit-user-select: none;

@@ -432,7 +432,7 @@ describe('the editor on a touch screen', () => {
   const TOUCH = {
     '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px',
     '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px',
-    '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px',
+    '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px', '--swatch-gap': '16px',
   };
   // Every way the editor root can be written, so the Touch sizes win over a Compact or Cozy choice made on the
   // root itself (0,2,0) or on an ancestor (0,3,0): each selector ties the density block's and comes after it.

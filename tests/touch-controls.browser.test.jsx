@@ -17,7 +17,7 @@ useDesktopPage();
 afterEach(cleanup);
 
 // The Figma Density collection's Touch mode, as main.css sets it under (pointer: coarse).
-const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px' };
+const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px', '--swatch-gap': '16px' };
 
 function open(tokens = {}) {
   const view = render(
@@ -77,17 +77,22 @@ describe('the inspector tabs', () => {
 });
 
 describe('the theme swatches', () => {
-  // No density token sizes them: Figma has them at 28 px in the desktop and the tablet frame.
-  it('are 28 px, 10 px apart, with a press area that reaches halfway to the next one', () => {
-    const container = open();
+  // Figma has them at 28 px in the desktop and the tablet frame. On touch they sit further apart, so each has a
+  // full control of press area without growing.
+  it.each([['a desktop', {}, 10, 4], ['Touch', TOUCH, 16, 7]])('are 28 px on %s, with a press area that reaches halfway to the next one', (_, tokens, gap, reach) => {
+    const container = open(tokens);
     const all = swatches(container);
     expect(all.length).toBeGreaterThan(3);
     for (const swatch of all) expect([box(swatch).width, box(swatch).height]).toEqual([28, 28]);
-    expect(box(all[1]).left - box(all[0]).right).toBe(10);
-    // A press in the gap, 4 px outside a swatch, still lands on that swatch.
+    expect(box(all[1]).left - box(all[0]).right).toBe(gap);
+    // All on one row, inside the panel.
+    expect(new Set(all.map((swatch) => box(swatch).top)).size).toBe(1);
+    expect(box(all.at(-1)).right).toBeLessThanOrEqual(box(container.querySelector('.swatch-grid')).right);
+    // A press in the gap, just short of halfway to the next swatch, still lands on this one.
     const first = box(all[0]);
-    expect(document.elementFromPoint(first.right + 4, first.top + 14)).toBe(all[0]);
-    expect(document.elementFromPoint(first.left + 14, first.bottom + 4)).toBe(all[0]);
+    expect(document.elementFromPoint(first.right + reach, first.top + 14)).toBe(all[0]);
+    expect(document.elementFromPoint(first.left + 14, first.bottom + reach)).toBe(all[0]);
+    expect(document.elementFromPoint(first.right + gap - reach, first.top + 14)).toBe(all[1]);
   });
 });
 
