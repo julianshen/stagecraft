@@ -14,6 +14,14 @@ async function decoded(jpeg) {
   return { ctx, k: bitmap.width / 1920, size: [bitmap.width, bitmap.height] };
 }
 
+// The test server's `path` under an address that counts as another site. It listens on one of localhost's two addresses, and
+// which one depends on the machine.
+async function sameServerElsewhere(path) {
+  const urls = ['127.0.0.1', '[::1]', 'localhost'].filter((host) => host !== window.location.hostname)
+    .map((host) => new URL(path, `http://${host}:${window.location.port}`));
+  return Promise.any(urls.map((url) => fetch(url, { mode: 'no-cors' }).then(() => url)));
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('slideRasterizer', () => {
@@ -67,8 +75,7 @@ describe('slideRasterizer', () => {
   });
 
   it('draws a picture from another site that allows it, and the placeholder for one it cannot have', async () => {
-    const elsewhere = new URL('/apps/playground/public/icon-512.png', window.location.href);
-    elsewhere.hostname = elsewhere.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const elsewhere = await sameServerElsewhere('/apps/playground/public/icon-512.png');
     const jpegOf = (src) => slideRasterizer()({ slide: picture(src), deck: {} });
     const here = await jpegOf(elsewhere.pathname);
     expect(await jpegOf(elsewhere.href)).toEqual(here); // loaded as a page's own is, it would make reading the canvas throw
