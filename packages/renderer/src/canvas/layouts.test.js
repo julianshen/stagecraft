@@ -149,6 +149,13 @@ describe('layoutElements', () => {
     expect(texts(kpi).some((el) => el.content === 'true' || el.content === 'FALSE')).toBe(false);
   });
 
+  it('lets a hyphenated label shrink to the piece after a hyphen, where CSS may break, keeping its sibling on the slide', () => {
+    const title = 'Quarter-over-quarter-'.repeat(4);
+    const els = compile({ layout: 'kpi', title, note: 'FY26' });
+    expect(byContent(els, 'FY26').x + byContent(els, 'FY26').w).toBeLessThanOrEqual(1840);
+    expect(byContent(els, title).x + byContent(els, title).w).toBeLessThanOrEqual(1840);
+  });
+
   it('lets text with no spaces shrink to an ideograph in a flex row, where CSS may break between them', () => {
     const cjk = '\u6f22'.repeat(120); // one ideograph of 9 px, 120 times: 1080 px
     const both = compile({ layout: 'cover', title: 'T', kicker: cjk }, { deck: { title: Array(40).fill('LL').join(' ') } });
