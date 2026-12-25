@@ -435,7 +435,7 @@ function paintGraphic(ctx, node, env) {
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
   ctx.miterLimit = 4;
-  ctx.textRendering = 'geometricPrecision'; // SVG text's advances: the default skips kerning across a space
+  ctx.textRendering = 'optimizeLegibility'; // kerning across a space, as SVG text has it (geometricPrecision would also drop hinting)
   graphic.items.forEach((it, i) => GRAPHIC_PAINTERS[it.kind](ctx, it, prep[i]));
 }
 
