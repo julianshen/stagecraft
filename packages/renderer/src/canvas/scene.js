@@ -11,9 +11,10 @@
 // outlines centred on the edge.
 //
 // K1 covers the `elements` overlay, which is the whole of a `blank` slide.
-// Template layouts' own content (titles, KPI tiles, charts…) is compiled in K3;
-// until then their scenes are flagged `template: true`.
+// K3 compiles template layouts' own content to elements (canvas/layouts.js);
+// a layout not compiled yet is flagged `template: true`.
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
+import { COMPILED_LAYOUTS, layoutElements, layoutBackground } from './layouts.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
@@ -113,17 +114,21 @@ export function elementNode(el) {
 
 /**
  * A slide's scene at `dims` (the deck's slideDims): its size, background, and
- * element nodes in z-order. `template` marks layouts whose own content (and
- * background) K3 compiles; until then their scene is just white plus their
- * elements.
+ * draw nodes in z-order. A layout canvas/layouts.js compiles draws its own
+ * content (as elements, under the slide's own) on its layout background, given
+ * `layout`: the slide's context ({ deck, sectionName, num, total }) and the
+ * text `metrics` its blocks are stacked with. `template` marks a layout whose
+ * content is not drawn (not compiled yet, or no metrics): white plus elements.
  */
-export function buildScene(slide, { w, h } = slideDims()) {
+export function buildScene(slide, { w, h } = slideDims(), { metrics, ...context } = {}) {
   const blank = slide?.layout === 'blank';
+  const compiled = !!metrics && COMPILED_LAYOUTS.has(slide?.layout);
   const elements = Array.isArray(slide?.elements) ? slide.elements : [];
+  const content = compiled ? layoutElements(slide, { ...context, height: h }, metrics) : [];
   return {
     w, h,
-    background: blank && isHexColor(slide.bgColor) ? slide.bgColor : '#ffffff',
-    template: !blank,
-    nodes: elements.map(elementNode).filter(Boolean),
+    background: blank && isHexColor(slide.bgColor) ? slide.bgColor : compiled ? layoutBackground(slide) : '#ffffff',
+    template: !blank && !compiled,
+    nodes: [...content, ...elements].map(elementNode).filter(Boolean),
   };
 }

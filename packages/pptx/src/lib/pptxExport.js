@@ -12,7 +12,7 @@ import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFi
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
-import { LIGHT_INK, slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
+import { LIGHT_INK, SCHEME_COLORS, slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
 import { postProcess, planFor, slideObjectNames } from './pptxPost.js';
 
@@ -27,13 +27,14 @@ const THEME_ACCENT = {
 // shared with SlideRenderer) and matching the `.slide*` CSS in styles/slides.css. bg/ink/
 // body/muted/panel/rule are the tokens every builder reads, so a slide exports in
 // the scheme it renders in. A Map so a deck-supplied class can't hit a prototype key.
-const LIGHT = { bg: 'FFFFFF', ink: '0A0A0B', body: '333333', muted: '888888', panel: 'F7F5F0', rule: 'E8E5DF' };
-const INK = { bg: '15171C', ink: LIGHT_INK.ink, body: 'CCCCCC', muted: 'AAAAAA', panel: '1F2228', rule: '33363D' };
+// bg/ink come from SCHEME_COLORS (slideScheme.js), shared with the canvas layout compilers.
+const LIGHT = { ...SCHEME_COLORS[''], body: '333333', muted: '888888', panel: 'F7F5F0', rule: 'E8E5DF' };
+const INK = { ...SCHEME_COLORS.ink, body: 'CCCCCC', muted: 'AAAAAA', panel: '1F2228', rule: '33363D' };
 const SCHEMES = new Map([
   ['', LIGHT],
   ['ink', INK],
-  ['dark', { ...INK, bg: '0C0E12', ink: LIGHT_INK.dark }],
-  ['cream', { ...LIGHT, bg: 'F5F1EA', ink: '1A1A1A' }],
+  ['dark', { ...INK, ...SCHEME_COLORS.dark }],
+  ['cream', { ...LIGHT, ...SCHEME_COLORS.cream }],
 ]);
 function schemeFor(slide, accent) {
   // A blank slide is light content on its own hex bgColor (white fallback, like the canvas).
