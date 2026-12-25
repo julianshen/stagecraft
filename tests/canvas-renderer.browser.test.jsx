@@ -49,6 +49,21 @@ describe('the canvas renderer setting', () => {
     }
   });
 
+  it('fits a slide of another shape inside its frame, cutting nothing off', () => {
+    turnOn();
+    const deck = { ...SAMPLE_DECK, size: { h: 1440 } };
+    const views = [
+      [render(<div style={{ height: 800 }}><StagecraftEditor defaultDeck={deck} /></div>).container, '.thumb-slide'],
+      [render(<div className="stagecraft-editor" style={{ height: 800 }}><SorterView deck={deck} onOpenSlide={() => {}} /></div>).container, '.sorter-card .cover'],
+    ];
+    for (const [root, frame] of views) {
+      const box = root.querySelector(frame), canvas = box.querySelector('canvas');
+      expect(canvas.getBoundingClientRect().height).toBeLessThanOrEqual(box.getBoundingClientRect().height + 0.5);
+      expect(getComputedStyle(canvas).objectFit).toBe('contain');
+      expect(canvas.width / canvas.height).toBeCloseTo(1920 / 1440, 1);
+    }
+  });
+
   it('keeps HTML for a layout the canvas does not draw', () => {
     turnOn();
     const { container } = render(<div className="stagecraft-editor" style={{ width: 400, height: 225 }}><SlidePicture slide={{ id: 'x', layout: 'mystery', title: 'T' }} deck={SAMPLE_DECK} num={1} total={1} /></div>);

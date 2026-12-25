@@ -116,6 +116,25 @@ describe('<SlideCanvas> and the template layouts', () => {
     expect(labelOf(container)).toContain('U');
   });
 
+  it('holds pixels only while it is near the screen, so a long deck does not run out of canvas memory', async () => {
+    const slide = { id: 'c', layout: 'cover', bg: 'ink', title: 'Q3' };
+    const { container } = render(
+      <div style={{ height: 300, overflow: 'auto' }}>
+        <SlideCanvas slide={slide} deck={deck} width={200} />
+        <div style={{ height: 9000 }} />
+        <SlideCanvas slide={slide} deck={deck} width={200} />
+      </div>,
+    );
+    const [near, far] = container.querySelectorAll('canvas'), box = far.getBoundingClientRect();
+    expect(near.width).toBeGreaterThanOrEqual(200);
+    expect(far.width).toBe(0);
+    expect(Math.round(box.height)).toBe(113); // it keeps its place all the same
+    far.scrollIntoView();
+    await waitFor(() => expect(far.width).toBe(near.width || 200));
+    expect(canvasPixel(far, 10, 10).slice(0, 3)).toEqual([0x15, 0x17, 0x1c]);
+    await waitFor(() => expect(near.width).toBe(0));
+  });
+
   it('leaves a Blank slide alone when only its place or the deck\'s details change: it prints neither', () => {
     const slide = { id: 'b', layout: 'blank', elements: [{ id: 'e', type: 'text', x: 0, y: 0, w: 900, h: 90, content: 'Hi' }] }, env = createPaintEnv();
     const view = (over = {}) => <SlideCanvas slide={slide} deck={deck} sectionName="Market" num={3} total={9} width={480} env={env} {...over} />;

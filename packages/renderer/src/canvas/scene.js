@@ -71,6 +71,7 @@ const textNode = (el) => ({
   fontSize: Number.isFinite(el.fontSize) && el.fontSize > 0 ? el.fontSize : 48,
   bold: !!el.bold,
   italic: !!el.italic,
+  underline: !!el.underline,
   align: ALIGNS.includes(el.align) ? el.align : 'left',
   valign: valignOf(el),
   fontFamily: typeof el.fontFamily === 'string' && el.fontFamily.trim() ? el.fontFamily.trim() : null,

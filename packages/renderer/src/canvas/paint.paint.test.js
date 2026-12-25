@@ -222,6 +222,28 @@ describe('text', () => {
     }
   });
 
+  it('underlines each line of underlined text, as wide as its words', () => {
+    const el = { id: 't', type: 'text', x: 200, y: 200, w: 1200, h: 480, content: 'HHHH\nHH', fontSize: 200, lineSpacing: 1.2, color: '#ff0000' };
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    // The rows inked in the gap between the first two letters, where only an underline can be.
+    const run = (extra) => {
+      paintSlide(ctx, scene([{ ...el, ...extra }]), createPaintEnv());
+      const { data } = ctx.getImageData(0, 0, 1920, 1080);
+      const red = (x, y) => data[(y * 1920 + x) * 4 + 1] < 128;
+      const rows = Array.from({ length: 1080 }, (_, y) => y).filter((y) => { for (let x = 210; x < 480; x += 1) if (!red(x, y)) return false; return true; });
+      const width = (y) => { let last = 0; for (let x = 0; x < 1920; x += 1) if (red(x, y)) last = x; return last - 200; };
+      return { rows, width };
+    };
+    expect(run({}).rows).toEqual([]);
+    const { rows, width } = run({ underline: true });
+    const first = rows.filter((y) => y < 440), second = rows.filter((y) => y >= 440);
+    expect(first.length).toBeGreaterThan(4);
+    expect(second.length).toBe(first.length);
+    expect(second[0] - first[0]).toBe(240);
+    expect(Math.abs(width(first[1]) - 2 * width(second[1]))).toBeLessThan(20);
+  });
+
   it('draws nothing for an empty text box or a zero-width pen stroke (and prepares nothing to)', () => {
     const env = createPaintEnv();
     const sc = scene([

@@ -31,10 +31,25 @@ function useSteady(value) {
   return ref.current;
 }
 
+// Whether `ref`'s element is on the screen or within a screenful of it (true where a browser cannot say).
+function useNearScreen(ref) {
+  const [near, setNear] = useState(false);
+  useLayoutEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
+    const { top, bottom } = ref.current.getBoundingClientRect();
+    setNear(bottom >= -window.innerHeight && top <= 2 * window.innerHeight); // before the first paint; the observer answers after it
+    const io = new IntersectionObserver((entries) => setNear(entries.at(-1).isIntersecting), { rootMargin: '100%', scrollMargin: '100%' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref]);
+  return near;
+}
+
 /** `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print. */
 export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num, total, width, env = sharedPaintEnv, label, className, style }) {
   const canvasRef = useRef(null);
   const [measured, setMeasured] = useState(0);
+  const near = useNearScreen(canvasRef);
   const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
   const [assetsRev, assetsChanged] = useReducer((n) => n + 1, 0);
   // The scene's render key (docs/CANVAS-EDITOR.md §6, decision 2): the slide, the slide size, and for a template layout
@@ -67,6 +82,8 @@ export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num,
   // Size the backing store (only when its pixel size changes) and paint.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
+    // Off the screen it holds no pixels: a phone gives all of a page's canvases a fixed amount of memory between them.
+    if (!near) { canvas.width = canvas.height = 0; return; }
     if (!(cssW > 0)) return;
     const pw = Math.round(cssW * dpr), ph = Math.round((cssW * scene.h * dpr) / scene.w);
     if (canvas.width !== pw || canvas.height !== ph) {
@@ -78,16 +95,17 @@ export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num,
     const k = canvas.width / scene.w;
     ctx.setTransform(k, 0, 0, k, 0, 0);
     paintSlide(ctx, scene, env);
-  }, [scene, cssW, dpr, env, assetsRev]);
+  }, [scene, cssW, dpr, env, assetsRev, near]);
 
   // Render again (a new layout if fonts came, then a repaint) once the scene's pictures have decoded and its fonts have loaded.
   // Re-checked after a resize too: a picture the bounded image cache dropped
   // while this canvas sat unpainted decodes again (a cheap no-op otherwise).
   useEffect(() => {
+    if (!near) return undefined;
     let live = true;
     ensureAssets(scene, env).then((changed) => { if (changed && live) assetsChanged(); });
     return () => { live = false; };
-  }, [scene, cssW, env]);
+  }, [scene, cssW, env, near]);
 
   // Free the backing store when the canvas goes (thumbnail rails mount many).
   // The canvas is captured on mount: React clears the ref before this cleanup runs.

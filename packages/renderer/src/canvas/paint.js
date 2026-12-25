@@ -229,9 +229,9 @@ function paintImage(ctx, node, env) {
 
 // K1's text: the plain content as one run per line, laid out by officeview,
 // with its letter spacing (px → pt). The rich-text model (runs, bullets,
-// insets, autofit, underline) comes later — until then a weight paints as
+// insets, autofit) comes later — until then a weight paints as
 // regular or bold (officeview's font shorthand has no numeric weight; 600 and
-// up is bold) and there is no underline.
+// up is bold). officeview draws no underline, so paintText does.
 // Each paragraph's end properties carry the box's style too: officeview sizes
 // an empty paragraph (a blank line) from them, not from its empty run.
 const textBody = (node) => {
@@ -335,8 +335,23 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   };
 }
 
-/** The env's own text metrics, shared by every scene built for it. */
-export const envMetrics = (env) => (env.metrics ??= textMetrics(env));
+// A rule under each line's words, a tenth of an em below the baseline (a canvas cannot read the font's own place for it).
+function underline(ctx, node, lines) {
+  ctx.fillStyle = css(node.color);
+  for (const line of lines) {
+    const words = line.segments.filter((seg) => seg.text.trim());
+    if (!words.length) continue;
+    const last = words.at(-1);
+    ctx.fillRect(words[0].x, line.baseline + node.fontSize * 0.1, last.x + last.width - words[0].x, Math.max(1, node.fontSize * 0.06));
+  }
+}
+
+/** The env's own text metrics, shared by every scene built for it; null where the browser has no canvas to measure on. */
+export function envMetrics(env) {
+  const ctx = env.metrics ? null : measuringContext();
+  if (ctx) env.metrics = textMetrics(env, ctx);
+  return env.metrics;
+}
 
 function paintText(ctx, node, env) {
   if (!node.content) return;
@@ -357,6 +372,7 @@ function paintText(ctx, node, env) {
   // the export (the DOM's overflow: hidden only approximated it). K2's autofit
   // is what keeps text inside its box.
   paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
+  if (node.underline) underline(ctx, node, p.layout.lines);
 }
 
 // ---- A chart or roadmap (core lib/chartGraphic.js), painted as its SVG draws it ----
