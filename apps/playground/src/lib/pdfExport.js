@@ -39,17 +39,19 @@ export async function exportToPDF(deck, { range = null } = {}) {
   const { jsPDF } = await import('jspdf');
   const settings = readGeneralSettings();
   const canvasJpeg = slideRasterizer();
-  const { w, h } = slideDims(deck);
-  const orientation = w >= h ? 'landscape' : 'portrait'; // jsPDF swaps the sides of a page that is not as it says
-  const doc = new jsPDF({ orientation, unit: 'px', format: [w, h] });
+  let doc;
 
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i];
     const props = { slide, deck, sectionName: slide.sectionName, num: i + 1, total: slides.length };
     const onCanvas = drawsOnCanvas(slide, settings);
+    const { w, h } = slideDims(onCanvas ? deck : null); // a slide's HTML has one size, whatever the deck's
     const image = await (onCanvas ? canvasJpeg(props) : htmlPng(props, w, h));
-    if (i > 0) doc.addPage([w, h], orientation);
-    // Named, or jsPDF goes by the first half of a picture's bytes, and slides alike in their upper part share one.
+    const orientation = w >= h ? 'landscape' : 'portrait'; // jsPDF swaps the sides of a page that is not as it says
+    if (doc) doc.addPage([w, h], orientation);
+    else doc = new jsPDF({ orientation, unit: 'px', format: [w, h] });
+    // Named: jsPDF would tell pictures apart by the first half of their bytes, which slides alike in their upper part
+    // could share (not as Chromium writes a JPEG, but another browser may).
     doc.addImage(image, onCanvas ? 'JPEG' : 'PNG', 0, 0, w, h, `slide ${i + 1}`);
   }
 

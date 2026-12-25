@@ -184,7 +184,7 @@ describe('exportToPDF', () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
 
-    it('names each page\'s picture', async () => { // unnamed, two slides alike in their upper part would share one: jsPDF tells pictures apart by the first half of their bytes
+    it('names each page\'s picture', async () => { // so that jsPDF never takes one for another by its first bytes
       await exportToPDF(deck(3));
       const names = addImage.mock.calls.map((call) => call[6]);
       expect(names.every(Boolean)).toBe(true);
@@ -204,6 +204,14 @@ describe('exportToPDF', () => {
       expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ orientation: 'landscape', format: [1920, 1440] }));
       expect(addPage).toHaveBeenCalledWith([1920, 1440], 'landscape');
       expect(addImage.mock.calls[1].slice(1, 6)).toEqual(['JPEG', 0, 0, 1920, 1440]);
+    });
+
+    it('keeps the page of an HTML slide at the height HTML slides have', async () => {
+      drawsOnCanvas.mockImplementation((slide) => slide.id !== 's1');
+      await exportToPDF({ ...deck(2), size: { h: 1440 } });
+      expect(addPage).toHaveBeenCalledWith([1920, 1080], 'landscape');
+      expect(addImage.mock.calls[1].slice(1, 6)).toEqual(['PNG', 0, 0, 1920, 1080]);
+      expect(domToPng.captures[0].h).toBe('1080px');
     });
 
     it('stands a page up for a deck taller than it is wide', async () => { // jsPDF would swap the sides of a "landscape" one

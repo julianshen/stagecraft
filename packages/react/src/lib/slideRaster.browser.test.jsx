@@ -32,6 +32,31 @@ describe('slideRasterizer', () => {
     expect(near(pixelAt(ctx, k, 400, 250), [255, 255, 255])).toBe(true);
   });
 
+  it('fits a tall deck in the pixels a phone allows one canvas', async () => {
+    const { ctx, k, size: [w, h] } = await decoded(await slideRasterizer()({ slide: picture(solidPng('rgb(10 120 200)')), deck: { size: { h: 2560 } } }));
+    expect(w * h).toBeLessThanOrEqual(4096 * 4096);
+    expect(w * h).toBeGreaterThan(0.99 * 4096 * 4096);
+    expect(w / h).toBeCloseTo(1920 / 2560, 3);
+    expect(near(pixelAt(ctx, k, 400, 250), [10, 120, 200])).toBe(true);
+  });
+
+  it('smooths text in greys, not in the colours of a screen', async () => { // which a canvas said to be opaque may get
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    await slideRasterizer()({ slide: picture(solidPng('red')), deck: {} });
+    expect(getContext.mock.calls.some(([, options]) => options?.alpha === false)).toBe(false);
+  });
+
+  it('asks again, past the cache, for a picture the page has loaded without the right to read it', async () => {
+    const png = solidPng('rgb(10 120 200)');
+    const decode = HTMLImageElement.prototype.decode;
+    const cached = vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValueOnce(new Error('no CORS header')).mockImplementation(decode);
+    const fetched = vi.spyOn(window, 'fetch').mockResolvedValue(new Response());
+    const { ctx, k } = await decoded(await slideRasterizer()({ slide: picture(png), deck: {} }));
+    expect(fetched).toHaveBeenCalledWith(png, { cache: 'reload' });
+    expect(cached).toHaveBeenCalledTimes(2);
+    expect(near(pixelAt(ctx, k, 400, 250), [10, 120, 200])).toBe(true);
+  });
+
   it('draws a template slide with its place in the deck', async () => {
     const raster = slideRasterizer();
     const slide = { id: 't', layout: 'text', title: 'Hello', body: 'B' };
