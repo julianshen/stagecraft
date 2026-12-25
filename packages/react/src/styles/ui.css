@@ -186,6 +186,18 @@
     justify-content: center;
     color: var(--ink-3);
   }
+.stagecraft-editor .ruler-track, .stagecraft-presentation .ruler-track {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    .canvas-ruler-h > & {
+      left: 20px;
+    }
+  }
 .stagecraft-editor .zoom-fit, .stagecraft-presentation .zoom-fit {
     position: absolute;
     top: 10px;
@@ -250,6 +262,30 @@
     white-space: nowrap;
     font-family: var(--f-sans);
   }
+.stagecraft-editor .ruler-strip, .stagecraft-presentation .ruler-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+.stagecraft-editor .ruler-tick-x, .stagecraft-presentation .ruler-tick-x {
+    position: absolute;
+    top: 0;
+    height: 20px;
+    border-left-width: 1px;
+    border-left-style: solid;
+    border-left-color: var(--line);
+    padding-left: 3px;
+    padding-top: 4px;
+    line-height: 1;
+    white-space: nowrap;
+    &.minor {
+      top: 15px;
+      height: 5px;
+    }
+    & > span {
+      display: block;
+    }
+  }
 .stagecraft-editor .lib-chip-name, .stagecraft-presentation .lib-chip-name {
     position: absolute;
     bottom: 0;
@@ -267,6 +303,27 @@
     border-top-style: solid;
     border-top-color: var(--line);
     text-align: center;
+  }
+.stagecraft-editor .ruler-tick-y, .stagecraft-presentation .ruler-tick-y {
+    position: absolute;
+    left: 0;
+    width: 20px;
+    border-top-width: 1px;
+    border-top-style: solid;
+    border-top-color: var(--line);
+    padding-top: 3px;
+    padding-left: 4px;
+    line-height: 1;
+    white-space: nowrap;
+    &.minor {
+      left: 15px;
+      width: 5px;
+    }
+    & > span {
+      display: block;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
   }
 .stagecraft-editor .slide-frame, .stagecraft-presentation .slide-frame {
     position: relative;
