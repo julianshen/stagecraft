@@ -3,6 +3,8 @@
 import { Component, useEffect, useRef, useState } from 'react';
 import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
 import { useNearScreen } from '@stagecraft/react/lib/useNearScreen.js';
+import { isDataImage } from '@stagecraft/core/lib/deckUtils.js';
+import { COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
 import { getDeckCover } from '../lib/decksApi.js';
 
 function Tile({ deck }) {
@@ -24,6 +26,15 @@ class Guard extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
+// A slide as Home may show it: without the pictures it would fetch from elsewhere, since looking through the library
+// must not tell another site about it. A layout the canvas does not draw shows as HTML, whose fills can name a picture
+// too, so there is none to show (null).
+function safeSlide(slide) {
+  if (slide?.layout !== 'blank' && !COMPILED_LAYOUTS.has(slide?.layout)) return null;
+  if (!Array.isArray(slide.elements)) return slide;
+  return { ...slide, elements: slide.elements.filter((el) => el?.type !== 'image' || isDataImage(el.src)) };
+}
+
 // The deck's cover once its card is `near` the screen, and again after each edit; null until then.
 function useCover({ id, updatedAt }, near) {
   const [cover, setCover] = useState(null);
@@ -32,7 +43,7 @@ function useCover({ id, updatedAt }, near) {
   useEffect(() => {
     if (!wanted) return undefined;
     let live = true;
-    getDeckCover(id).then((got) => { if (live) setCover({ ...got, stamp }); }, () => {}); // a failure leaves what is shown
+    getDeckCover(id).then((got) => { if (live) setCover({ ...got, slide: safeSlide(got.slide), stamp }); }, () => {}); // a failure leaves what is shown
     return () => { live = false; };
   }, [wanted, id, stamp]);
   return cover;

@@ -36,6 +36,25 @@ describe('<DeckCover>', () => {
     expect(container.textContent).not.toContain('3 slides');
   });
 
+  it('leaves out a picture from outside the deck: browsing Home must not fetch it', async () => {
+    const image = (id, src) => ({ id, type: 'image', x: 0, y: 0, w: 100, h: 100, src });
+    const own = 'data:image/png;base64,iVBORw0KGgo=';
+    const elements = [image('a', 'https://example.com/a.png'), null, image('b', '//example.com/b.png'), image('c', own), image('d', '/d.png'), { id: 't', type: 'text', x: 0, y: 0, w: 500, h: 100, content: 'Words', color: '#000000' }];
+    vi.stubGlobal('fetch', answer({ ...coverOf('x'), slide: { id: 's', layout: 'blank', elements } }));
+    const { container } = await show();
+    expect(container.textContent).toContain('Words');
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([own]);
+    expect(container.innerHTML).not.toContain('example.com');
+  });
+
+  it('keeps the tile for a layout nobody knows, which would show as HTML whose fills could name a picture elsewhere', async () => {
+    const elements = [{ id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: 'url(https://example.com/a.png)' }];
+    vi.stubGlobal('fetch', answer({ ...coverOf('x'), slide: { id: 's', layout: 'mystery', title: 'Strange', elements } }));
+    const { container } = await show();
+    expect(container.textContent).toContain('3 slides');
+    expect(container.textContent).not.toContain('Strange');
+  });
+
   it('asks again when the deck was edited, and not for another render', async () => {
     vi.stubGlobal('fetch', answer(coverOf('First')));
     const { container, update } = await show();
