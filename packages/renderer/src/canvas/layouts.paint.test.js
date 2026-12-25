@@ -92,7 +92,7 @@ describe('painting a compiled layout', () => {
     expect(spaced.right - spaced.left - (plain.right - plain.left)).toBeCloseTo(7 * 20, -1);
   });
 
-  it.each(SAMPLE_DECK.slides.filter((s) => ['cover', 'text', 'thanks', 'agenda'].includes(s.layout)).map((s) => [s.layout, s]))(
+  it.each(SAMPLE_DECK.slides.filter((s) => ['cover', 'text', 'thanks', 'agenda', 'kpi', 'split', 'risks', 'table'].includes(s.layout)).map((s) => [s.layout, s]))(
     'paints each text block of %s inside its box, on the layout background',
     (_, slide) => {
       const context = { deck: SAMPLE_DECK, sectionName: 'Market', num: 3, total: 14 };

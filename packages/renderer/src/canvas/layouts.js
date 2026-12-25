@@ -16,12 +16,17 @@ import { headingPx } from '@stagecraft/core/lib/headingScale.js';
 import { fmtKey } from '@stagecraft/core/lib/slideFmt.js';
 import { isHexColor, hexToRgb } from '@stagecraft/core/lib/color.js';
 import { SLIDE_H } from '@stagecraft/core/lib/elements.js';
+import { SEVERITY_HEX } from '@stagecraft/core/lib/riskSpec.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
 const ACCENT = `#${SLIDE_ACCENT.toLowerCase()}`;
 // SlideRenderer's inline colours on the white layouts (oklch(0.72 0.14 75) as hex for the amber dot).
 const AMBER = '#d79628', BODY = '#333333', MUTED = '#666666', RULE = '#eeeeee';
+// …and on the boxed layouts: labels, the cream fill, a stat or table number that goes up or down (oklch(0.45 0.14 155)
+// and oklch(0.55 0.18 25)), and a kpi delta's pill and ink by whether it is good.
+const LABEL = '#888888', SECONDARY = '#555555', WHITE = '#ffffff', CREAM = '#f8f5ee', UP = '#006a2f', DOWN = '#c53637';
+const PILL = { true: ['#daf7e3', UP], false: ['#ffe5e1', '#b32228'], other: ['#f0ede8', MUTED] };
 
 const schemeOf = (slide) => {
   const { bg, ink } = schemeColors(slide);
@@ -43,7 +48,9 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total ?? num)}`);
 // HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
 // drops them at the ends; a no-break or typographic space is a character like any other.
-const collapse = (v) => (v == null ? '' : String(v)).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
+// What React shows for a value written into the markup: nothing for null, undefined or a boolean.
+const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
+const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
@@ -84,7 +91,7 @@ function compiler(slide, metrics, height) {
     const h = line * metrics.lines(el);
     const overhang = Math.max(0, (ascent + descent - line) / 2);
     Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
-    return { h, el, ascent, descent, overhang };
+    return { h, el, ascent, descent, overhang, line };
   }
   // A block placed with its lines' top at y; returns the height they take.
   const place = (b, y) => {
@@ -92,9 +99,9 @@ function compiler(slide, metrics, height) {
     return b.h;
   };
   const text = (content, spec) => place(block(content, spec), spec.y);
-  // A one-line block's baseline below its line's top (CSS centres the glyphs in the line: half-leading), and the
+  // A block's first baseline below its top (CSS centres the glyphs in each line: half-leading), and a one-line
   // block placed with its baseline at y.
-  const lineBaseline = (b) => (b.h - b.ascent - b.descent) / 2 + b.ascent;
+  const lineBaseline = (b) => (b.line - b.ascent - b.descent) / 2 + b.ascent;
   const sit = (b, y) => place(b, y - lineBaseline(b));
   // Blocks flowed down from `y`, as CSS stacks block boxes: each block's margins collapse with its neighbours' (the
   // larger wins), through any block with nothing to show. `y` is where the next block would start.
@@ -115,23 +122,72 @@ function compiler(slide, metrics, height) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
   }
   const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
-  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  // A painted box with CSS corners of `radius` px, as the element Unlock makes of it: square corners a `rect`, round
+  // ones a `shape`, and a box whose corners meet across it a `circle`.
+  function box(radius, x, y, w, h, style) {
+    const type = radius && radius >= Math.min(w, h) / 2 - 1 ? 'circle' : radius > 3 ? 'shape' : 'rect';
+    push({ type, x: round(x), y: round(y), w: round(w), h: round(h), ...style });
+  }
+  // Text in an inline run (a table cell's span) inside blocks set otherwise (`struts`, the cell and any badge round
+  // it): each line is as tall as the tallest of them over and under their shared baseline. Returns the run's block,
+  // to be placed `shift` below the line's top, and `above`, the baseline's depth in the line, and `line`, its height
+  // (both as for the struts alone when the run is empty).
+  // The `line-height: normal` line of a block's font (unformatted), and its ascent and descent: what an empty line in
+  // it measures, read off the font without laying anything out.
+  function strutOf({ size, weight = 400, mono }) {
+    const { ascent, descent, normal = ascent + descent } = metrics.font({ fontSize: size, weight, bold: weight >= 600, ...(mono && { fontFamily: MONO }) });
+    return { ascent, descent, line: normal };
+  }
+  function inline(content, spec, struts) {
+    let b = block(content, spec);
+    const parts = [...struts.map(strutOf), ...(b.el ? [b] : [])];
+    const above = Math.max(...parts.map(lineBaseline));
+    const line = above + Math.max(...parts.map((p) => p.line - lineBaseline(p)));
+    if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
+    return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
+  }
+  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
-// one line, and two that cannot both fit shrink in proportion to it. (A label is not kept from shrinking below its
-// longest word, as a flex item is.) Returns the two blocks, the left one at x and the right one ending at x + w;
-// both set their lines left in their boxes, as the spans do.
+// one line (and its `padX` either side), and two that cannot both fit shrink in proportion to it, but not below their
+// longest word (a flex item's min-content width): one held there leaves the rest to the other. Returns the two blocks,
+// the left one at x and the right one ending at x + w (or after the left one, if they cannot both fit), each with its
+// box's `x` and `w`; both set their lines left in their boxes, as the spans do.
 function flexRow(c, x, w, left, right) {
-  const natural = (spec) => {
-    const { el } = c.block(spec.text, { ...spec, x, w: 1e6 });
-    return el ? c.lastLineWidth(el) : 0;
+  const natural = (spec, text = spec.text) => {
+    const { el } = c.block(text, { ...spec, x, w: 1e6 });
+    return (el ? c.lastLineWidth(el) : 0) + 2 * (spec.padX ?? 0);
   };
+  // CSS may break at a space, after a hyphen, and on either side of an ideograph (text with no spaces, as Chinese or
+  // Japanese is set). The canvas wraps only at spaces, and splits a word wider than its line, so the box matches.
+  const longest = (spec) => Math.max(...collapse(spec.text).split(/ |(?<=-)|(?<=\p{Ideographic})|(?=\p{Ideographic})/u).map((word) => natural(spec, word)));
   const [nl, nr] = [natural(left), natural(right)];
-  const fit = w / Math.max(nl + nr, w);
+  let [wl, wr] = [nl, nr];
+  if (nl + nr > w) { // shrink, each in proportion to its width, but not below its longest word
+    const [ml, mr] = [longest(left), longest(right)];
+    [wl, wr] = [nl * w / (nl + nr), nr * w / (nl + nr)];
+    if (wl < ml) [wl, wr] = [ml, Math.max(mr, w - ml)];
+    else if (wr < mr) [wl, wr] = [Math.max(ml, w - mr), mr];
+  }
   const ceil = (v) => Math.ceil(v * 100) / 100; // never narrower than the line, or it would wrap
-  const [wl, wr] = [ceil(nl * fit), ceil(nr * fit)];
-  return [c.block(left.text, { ...left, x, w: wl }), c.block(right.text, { ...right, x: x + w - wr, w: wr })];
+  [wl, wr] = [ceil(wl), ceil(wr)];
+  const item = (spec, bx, bw) => {
+    const pad = spec.padX ?? 0;
+    return { ...c.block(spec.text, { ...spec, x: bx + pad, w: bw - 2 * pad }), x: bx, w: bw };
+  };
+  return [item(left, x, wl), item(right, Math.max(x + w - wr, x + wl), wr)];
+}
+
+// The blocks of a row aligned on their first baselines (align-items: baseline): its height, and `place(y)` to set
+// them in it with the row's top at y. A block with nothing to show sits on its foot, as an empty flex item does.
+function baselineRow(c, blocks) {
+  const above = (b) => (b.el ? c.lineBaseline(b) : 0);
+  const top = Math.max(...blocks.map(above));
+  return {
+    h: top + Math.max(...blocks.map((b) => b.h - above(b))),
+    place: (y) => { for (const b of blocks) c.place(b, y + top - above(b)); },
+  };
 }
 
 // Two blocks of a row whose top is at y, each centred on the row's height (align-items: center).
@@ -160,6 +216,58 @@ function chrome(c, ink, { deck, sectionName, num, total }) {
 // `.slide-eyebrow`: the accent label over a white layout's title.
 const EYEBROW = { size: 18, mono: true, ls: 0.15, upper: true, color: ACCENT, weight: 500 };
 
+// Eyebrow over title, flowed down from `top` across `w`: the title's own margin under it. Returns where the next
+// block starts.
+function heading(c, slide, context, ink, { top, w, eyebrow, title = slide.title, after, lh }) {
+  const flow = c.stack(top);
+  flow.put(c.block(slide.eyebrow || eyebrow, { ...EYEBROW, x: 80, w, path: ['eyebrow'] }), { after: 24 });
+  flow.put(c.block(title, { x: 80, w, size: headingPx(slide.layout, context.deck), weight: 600, ls: -0.03, lh, color: ink, path: ['title'] }), { after });
+  return flow;
+}
+
+// A number's colour by its sign, as the split stats and table cells colour theirs.
+const signed = (v, otherwise) => (shown(v).startsWith('-') ? DOWN : shown(v).startsWith('+') ? UP : otherwise);
+
+// A kpi card `w` wide at x: a label and a delta pill on a row (centred on it), the value, then the target, inside a
+// 1 px border and 28 / 32 px of padding. Returns its height and `draw(y, h)`, which draws it at y stretched to h
+// (its grid row's height).
+function kpiCard(c, k, i, x, w, ink) {
+  const B = CANVAS_BASELINE_PX.kpi;
+  const inner = { x: x + 33, w: w - 66 };
+  const [pillFill, pillInk] = PILL[typeof k.good === 'boolean' ? k.good : 'other'];
+  const [label, delta] = flexRow(c, inner.x, inner.w,
+    { text: k.label, size: B['kpis.label'], mono: true, ls: 0.08, upper: true, color: LABEL, path: ['kpis', i, 'label'] },
+    { text: k.delta, size: B['kpis.delta'], mono: true, color: pillInk, padX: 8, path: ['kpis', i, 'delta'] });
+  const pillH = delta.h + 4; // 2 px of padding over and under: an empty delta is still a pill of its padding
+  const row = Math.max(label.h, pillH);
+  const val = c.block(k.val, { ...inner, size: B['kpis.val'], weight: 600, ls: -0.03, lh: 1, color: ink, path: ['kpis', i, 'val'] });
+  const target = c.block(k.target, { ...inner, size: 16, mono: true, color: LABEL, path: ['kpis', i, 'target'] });
+  // The row's 20 px margin under it, the value's 14 under that (which an empty value lets collapse into the 20).
+  const valTop = row + 20;
+  const targetTop = val.el ? valTop + val.h + 14 : valTop;
+  return {
+    h: 1 + 28 + targetTop + target.h + 28 + 1,
+    draw(y, h) {
+      c.box(10, x, y, w, h, { fill: WHITE, stroke: '#e8e5df', strokeWidth: 1 });
+      const top = y + 29;
+      c.place(label, top + (row - label.h) / 2);
+      const pillY = top + (row - pillH) / 2;
+      c.box(4, delta.x, pillY, delta.w, pillH, { fill: pillFill });
+      c.place(delta, pillY + 2);
+      c.place(val, top + valTop);
+      c.place(target, top + targetTop);
+    },
+  };
+}
+
+// The table's grid, 1698 px wide inside its border and 30 px of padding: equal columns, or the six-column template's.
+const SIX_COLUMNS = [1.4, 1, 0.7, 0.6, 0.7, 0.8];
+function columnsOf(ncol) {
+  const fr = ncol === 6 ? SIX_COLUMNS : Array(ncol).fill(1);
+  const unit = 1698 / fr.reduce((a, b) => a + b, 0);
+  return fr.reduce((xs, f) => [...xs, xs.at(-1) + f * unit], [111]);
+}
+
 const COMPILERS = {
   cover(c, slide, { deck }, { ink, bg }) {
     // The ring is a see-through border in the layout: under the text here, so a title that runs beneath it shows.
@@ -184,10 +292,7 @@ const COMPILERS = {
 
   agenda(c, slide, context, { ink }) {
     chrome(c, ink, context);
-    const flow = c.stack(200);
-    flow.put(c.block(slide.eyebrow || 'Agenda · 4 parts', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
-    flow.put(c.block(slide.title || "What we'll cover", { x: 80, w: 1760, size: headingPx('agenda', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 80 });
-    let { y } = flow;
+    let { y } = heading(c, slide, context, ink, { top: 200, w: 1760, eyebrow: 'Agenda · 4 parts', title: slide.title || "What we'll cover", after: 80, lh: 1 });
     // Two 810 px columns, 80 apart, rows 40 apart; each row as tall as its taller item, whose rule sits at its foot.
     const items = itemsOf(slide).map((it, i) => [it, i]).filter(([it]) => it);
     const B = CANVAS_BASELINE_PX.agenda;
@@ -229,10 +334,7 @@ const COMPILERS = {
 
   list(c, slide, context, { ink }) {
     chrome(c, ink, context);
-    const flow = c.stack(160);
-    flow.put(c.block(slide.eyebrow || 'Outlook', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
-    flow.put(c.block(slide.title, { x: 80, w: 1760, size: headingPx('list', context.deck), weight: 600, ls: -0.03, color: ink, path: ['title'] }), { after: 70 });
-    let { y } = flow;
+    let { y } = heading(c, slide, context, ink, { top: 160, w: 1760, eyebrow: 'Outlook', after: 70 });
     // Rows 28 apart: a number and the item on one baseline, a rule under each.
     const num = { x: 80, w: 100, size: 28, mono: true, color: ACCENT, weight: 500 };
     const item = { x: 208, w: 1372, size: CANVAS_BASELINE_PX.list.items, weight: 500, ls: -0.01, color: ink };
@@ -245,6 +347,145 @@ const COMPILERS = {
       const [dn, dt] = t.el ? [Math.max(0, t.ascent - n.ascent), Math.max(0, n.ascent - t.ascent)] : [0, 0];
       const h = Math.max(c.place(n, y + dn) + dn, c.place(t, y + dt) + dt) + 28 + 1;
       c.rule(80, y + h - 1, 1500);
+      y += h + 28;
+    });
+  },
+
+  kpi(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    const flow = c.stack(140);
+    flow.put(c.block(slide.eyebrow || 'Scorecard', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
+    let { y } = flow;
+    // The title and the note at the row's two ends, on one baseline.
+    const titleRow = baselineRow(c, flexRow(c, 80, 1760,
+      { text: slide.title, size: headingPx('kpi', context.deck), weight: 600, ls: -0.03, color: ink, path: ['title'] },
+      { text: slide.note, size: 20, mono: true, color: LABEL, path: ['note'] }));
+    titleRow.place(y);
+    y += titleRow.h + 60;
+    // Three cards to a row, 24 apart; each row as tall as its tallest card, which every card in it stretches to.
+    const w = (1760 - 2 * 24) / 3;
+    const cards = (Array.isArray(slide.kpis) ? slide.kpis : []).map((k, i) => [k, i]).filter(([k]) => k);
+    for (let r = 0; r < cards.length; r += 3) {
+      const row = cards.slice(r, r + 3).map(([k, i], col) => kpiCard(c, k, i, 80 + col * (w + 24), w, ink));
+      const h = Math.max(...row.map((card) => card.h));
+      for (const card of row) card.draw(y, h);
+      y += h + 24;
+    }
+  },
+
+  split(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    // Two 840 px columns, 80 apart: the words on the left, the stats on the right.
+    const B = CANVAS_BASELINE_PX.split;
+    const flow = heading(c, slide, context, ink, { top: 160, w: 840, eyebrow: 'Scorecard', after: 40, lh: 1 });
+    // The paragraph's own 1em margins, at the size it is set in; it stops at 760 px.
+    const body = c.block(slide.body, { x: 80, w: 760, size: B.body, lh: 1.5, color: BODY, path: ['body'] });
+    flow.put(body, { before: body.el?.fontSize });
+    // Cards 24 apart, each a label and a value at its two ends on one baseline, inside 36 / 40 px of padding.
+    let y = 160;
+    (Array.isArray(slide.stats) ? slide.stats : []).forEach((st, i) => {
+      if (!st) return;
+      const row = baselineRow(c, flexRow(c, 1040, 760,
+        { text: st.lbl, size: B['stats.lbl'], mono: true, ls: 0.05, upper: true, color: SECONDARY, path: ['stats', i, 'lbl'] },
+        { text: st.val, size: B['stats.val'], weight: 600, ls: -0.03, color: signed(st.val, UP), path: ['stats', i, 'val'] }));
+      const h = 36 + row.h + 36;
+      c.box(10, 1000, y, 840, h, { fill: CREAM });
+      row.place(y + 36);
+      y += h + 24;
+    });
+  },
+
+  table(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    let { y } = heading(c, slide, context, ink, { top: 140, w: 1760, eyebrow: 'Segments', after: 50 });
+    const T = CANVAS_BASELINE_PX.table;
+    const columns = Array.isArray(slide.columns) ? slide.columns : [];
+    const ncol = columns.length || 1;
+    const xs = columnsOf(ncol);
+    const badged = ncol === 6; // the six-column template's last column is a status, set as a badge
+    // Each cell is a block in its column with the text in a span inside it (formatted on its own), so the cell's
+    // font sets the line the text sits on.
+    const header = { size: T.columns, mono: true, lsPx: 0.05 * T.columns, upper: true, color: MUTED };
+    const BADGE = { size: 18, mono: true, color: SECONDARY };
+    const cell = (value, ci, ri) => {
+      const x = xs[ci % ncol], w = xs[ci % ncol + 1] - x;
+      if (ri == null) return { ...c.inline(value, { ...header, x, w, path: ['columns', ci] }, [header]), x };
+      const font = { size: T.rows, ...(ci === 0 ? { weight: 600 } : { mono: true }), color: ci > 0 ? signed(value, ink) : ink };
+      if (!(badged && ci === ncol - 1)) return { ...c.inline(value, { ...font, x, w, path: ['rows', ri, ci] }, [font]), x };
+      const text = c.inline(value, { ...BADGE, x: x + 12, w: w - 24, path: ['rows', ri, ci] }, [font, BADGE]);
+      return { ...text, x, badge: c.strutOf(BADGE) }; // its background is the badge font's height, and 4 / 12 px of padding
+    };
+    // A row of cells as the grid lays them out, `ncol` to a line; each line as tall as its tallest cell.
+    // A cell is as tall as its lines; an empty one takes none, but an empty badge keeps its line open.
+    const height = (cell) => (cell.b.el ? cell.b.h : cell.badge ? cell.line : 0);
+    const lines = (cells) => {
+      const out = [];
+      for (let i = 0; i < cells.length; i += ncol) {
+        const line = cells.slice(i, i + ncol);
+        out.push({ cells: line, h: Math.max(0, ...line.map(height)) });
+      }
+      return out;
+    };
+    const head = lines(columns.map((col, ci) => cell(col, ci)));
+    const rows = (Array.isArray(slide.rows) ? slide.rows : []).map((r, ri) => lines((Array.isArray(r) ? r : []).map((v, ci) => cell(v, ci, ri))));
+    const sum = (ls) => ls.reduce((a, l) => a + l.h, 0);
+    const headH = 22 + sum(head) + 22 + 1;
+    const rowHs = rows.map((r) => 28 + sum(r) + 28);
+    const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
+    // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
+    // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
+    // two past the corner arcs, as on a slide Unlock makes. Exact once elements can clip or round single corners.)
+    c.box(12, 80, y, 1760, 1 + headH + rowsH + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 });
+    c.box(0, 81, y + 1, 1758, headH, { fill: CREAM });
+    c.rule(81, y + headH, 1758);
+    // The header's cells sit at the top of their line; a row's are centred on theirs.
+    const draw = (ls, top, centre) => {
+      for (const { cells, h } of ls) {
+        for (const it of cells) {
+          const cellTop = top + (centre ? (h - height(it)) / 2 : 0);
+          if (it.badge) {
+            const baseline = cellTop + it.above;
+            const w = (it.b.el ? c.lastLineWidth(it.b.el) : 0) + 24;
+            c.box(4, it.x, baseline - it.badge.ascent - 4, w, it.badge.ascent + it.badge.descent + 8, { fill: '#f5eee0' });
+          }
+          c.place(it.b, cellTop + it.shift);
+        }
+        top += h;
+      }
+    };
+    draw(head, y + 1 + 22, false);
+    y += 1 + headH;
+    rows.forEach((r, i) => {
+      const h = rowHs[i];
+      if (i < rows.length - 1) c.rule(81, y + h, 1758);
+      draw(r, y + 28, true);
+      y += h + 1;
+    });
+  },
+
+  risks(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    let { y } = heading(c, slide, context, ink, { top: 160, w: 1760, eyebrow: 'Outlook', after: 60 });
+    const B = CANVAS_BASELINE_PX.risks;
+    // Items 28 apart, each a white box with a 1 px rule round it, the left one 6 px in the severity's colour, holding
+    // the severity in a 160 px column and the title over the description in the rest.
+    itemsOf(slide).forEach((it, i) => {
+      if (!it) return;
+      const sev = `#${(Object.hasOwn(SEVERITY_HEX, it.sev) ? SEVERITY_HEX[it.sev] : SEVERITY_HEX.fallback).toLowerCase()}`;
+      const label = c.block(`${shown(it.sev)} risk`, { x: 122, w: 160, size: 18, mono: true, ls: 0.08, upper: true, weight: 600, color: sev });
+      const t = c.block(it.t, { x: 322, w: 1481, size: B['items.t'], weight: 600, color: ink, path: ['items', i, 't'] });
+      const d = c.block(it.d, { x: 322, w: 1481, size: B['items.d'], color: SECONDARY, path: ['items', i, 'd'] });
+      const h = 1 + 32 + Math.max(6 + label.h, t.h + 10 + d.h) + 32 + 1;
+      // Unlock's model of a box whose sides differ: the fill, then each side as a bar. (Square bars: the layout's 6 px
+      // corners need a border that differs by side, which no element draws yet.)
+      c.box(6, 80, y, 1760, h, { fill: WHITE });
+      c.rule(80, y, 1760);
+      c.box(0, 1839, y, 1, h, { fill: RULE });
+      c.rule(80, y + h - 1, 1760);
+      c.box(0, 80, y, 6, h, { fill: sev });
+      c.place(label, y + 33 + 6);
+      c.place(t, y + 33);
+      c.place(d, y + 33 + t.h + 10);
       y += h + 28;
     });
   },

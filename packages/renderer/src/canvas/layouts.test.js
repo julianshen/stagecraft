@@ -14,7 +14,7 @@ const byContent = (els, content) => els.find((el) => el.content === content);
 
 describe('layoutElements', () => {
   it('compiles nothing for a layout it does not cover, or for no slide', () => {
-    for (const layout of ['kpi', 'chart', 'blank', 'nope']) expect(compile({ layout })).toEqual([]);
+    for (const layout of ['chart', 'roadmap', 'blank', 'nope']) expect(compile({ layout })).toEqual([]);
     expect(layoutElements(undefined, context, metrics)).toEqual([]);
   });
 
@@ -140,6 +140,29 @@ describe('layoutElements', () => {
     }
   });
 
+  it('shows nothing for a boolean field, as React renders none', () => {
+    const table = compile({ layout: 'table', columns: ['Flag', 'B'], rows: [[false, true]] });
+    expect(texts(table).map((el) => el.content)).not.toEqual(expect.arrayContaining(['false']));
+    expect(texts(table).map((el) => el.content)).not.toEqual(expect.arrayContaining(['true']));
+    const kpi = compile({ layout: 'kpi', title: true, kpis: [{ label: false, val: 1 }] });
+    expect(texts(kpi).map((el) => el.content)).toEqual(expect.arrayContaining(['1']));
+    expect(texts(kpi).some((el) => el.content === 'true' || el.content === 'FALSE')).toBe(false);
+  });
+
+  it('lets a hyphenated label shrink to the piece after a hyphen, where CSS may break, keeping its sibling on the slide', () => {
+    const title = 'Quarter-over-quarter-'.repeat(4);
+    const els = compile({ layout: 'kpi', title, note: 'FY26' });
+    expect(byContent(els, 'FY26').x + byContent(els, 'FY26').w).toBeLessThanOrEqual(1840);
+    expect(byContent(els, title).x + byContent(els, title).w).toBeLessThanOrEqual(1840);
+  });
+
+  it('lets text with no spaces shrink to an ideograph in a flex row, where CSS may break between them', () => {
+    const cjk = '\u6f22'.repeat(120); // one ideograph of 9 px, 120 times: 1080 px
+    const both = compile({ layout: 'cover', title: 'T', kicker: cjk }, { deck: { title: Array(40).fill('LL').join(' ') } });
+    expect(byContent(both, cjk).w).toBeLessThan(1080);
+    expect(byContent(both, cjk).x + byContent(both, cjk).w).toBeCloseTo(1840, 0);
+  });
+
   it('collapses only the white space HTML collapses: a no-break or em space stays', () => {
     const els = compile({ layout: 'text', title: ' A\u00a0B \t\n C\u2003D\f', body: 'x' });
     expect(byContent(els, 'A\u00a0B C\u2003D')).toBeTruthy();
@@ -206,9 +229,16 @@ describe('layoutElements', () => {
     expect(byContent(els, 'D').w).toBeGreaterThanOrEqual(9);
     expect(metrics.lines(right)).toBe(1);
     // Two that cannot both fit share the row in proportion to what each needs, and wrap.
-    const both = compile({ layout: 'cover', title: 'T', kicker: long }, { deck: { title: 'L'.repeat(120) } });
-    expect(byContent(both, 'L'.repeat(120)).w + byContent(both, long).w).toBeLessThanOrEqual(1760 + 0.01);
-    expect(byContent(both, 'L'.repeat(120)).w).toBeCloseTo(880, 0);
+    const words = (ch) => Array(40).fill(ch.repeat(2)).join(' '); // 1071 px
+    const both = compile({ layout: 'cover', title: 'T', kicker: words('k') }, { deck: { title: words('l') } });
+    const [l, k] = [byContent(both, words('L')), byContent(both, words('k'))];
+    expect(l.w + k.w).toBeLessThanOrEqual(1760 + 0.01);
+    expect(l.w).toBeCloseTo(880, 0);
+    expect(metrics.lines(l)).toBe(2);
+    // …but neither shrinks below its longest word: two that cannot shrink run past the row's end, one after the other.
+    const solid = compile({ layout: 'cover', title: 'T', kicker: long }, { deck: { title: 'L'.repeat(120) } });
+    expect(byContent(solid, 'L'.repeat(120))).toMatchObject({ x: 80, w: 1080 });
+    expect(byContent(solid, long)).toMatchObject({ x: 1160, w: 1080 });
     // A divider of a deck with no title has no right label; its chapter keeps the width of its line.
     const divider = compile({ layout: 'divider', chapter: '02', title: 'T' }, { deck: {} });
     expect(byContent(divider, 'CHAPTER 02').w).toBeCloseTo(10 * 9, 1);
@@ -220,6 +250,228 @@ describe('layoutElements', () => {
     expect(cover.map((el) => [el.x, el.y, el.w])).toEqual([[1480, 370, 340], [1560, 450, 180], [1600, 524, 80]]);
     expect(cover[0]).toMatchObject({ fill: '#0c0e12', strokeWidth: 2 });
     expect(compile({ layout: 'thanks' }).filter((el) => el.type === 'circle')).toHaveLength(2);
+  });
+});
+
+// The boxed layouts (K3.2). With the fake metrics a line of `normal` height is one em, its baseline 0.8 em down.
+const shapes = (els) => els.filter((el) => el.type !== 'text');
+const at = (el) => [el.x, el.y, el.w, el.h];
+
+describe('the kpi layout', () => {
+  const kpis = [
+    { label: 'L', val: '1', delta: 'up', target: 't', good: true },
+    { label: 'M', val: '2', delta: '', good: false },
+    null,
+    { label: 'N', val: '3', delta: 'x' },
+    { label: 'O', val: '4', delta: 'y', good: false },
+  ];
+  const els = compile({ layout: 'kpi', title: 'T', note: 'n', kpis });
+
+  it('sets the title and the note on one baseline, the note at the row\'s right end', () => {
+    expect(byContent(els, 'SCORECARD')).toMatchObject({ x: 80, y: 140 });
+    const [title, note] = [byContent(els, 'T'), byContent(els, 'n')];
+    expect(title).toMatchObject({ x: 80, y: 182, fontSize: 72, weight: 600, letterSpacing: -2.16 });
+    expect(note.y + 16).toBe(title.y + 58);
+    expect(note.x + note.w).toBeCloseTo(1840, 1);
+    expect(note).toMatchObject({ fontFamily: 'JetBrains Mono', fontSize: 20, color: '#888888' });
+  });
+
+  it('lays the cards out three to a row, 24 apart, each stretched to its row\'s tallest, skipping missing ones', () => {
+    const cards = shapes(els).filter((el) => el.stroke);
+    expect(cards.map(at)).toEqual([
+      [80, 314, 570.67, 194], [674.67, 314, 570.67, 194], [1269.33, 314, 570.67, 194], [80, 532, 570.67, 178], // alone on its row, with no target
+    ]);
+    expect(cards[0]).toMatchObject({ type: 'shape', fill: '#ffffff', stroke: '#e8e5df', strokeWidth: 1 });
+  });
+
+  it('fills a card: label and delta on one row, then the value and the target', () => {
+    expect(byContent(els, 'L')).toMatchObject({ x: 113, y: 344, fontSize: 16, letterSpacing: 1.28, color: '#888888' });
+    expect(byContent(els, '1')).toMatchObject({ x: 113, y: 381, w: 504.67, fontSize: 68, lineSpacing: 1, letterSpacing: -2.04 });
+    expect(byContent(els, 't')).toMatchObject({ x: 113, y: 463, fontSize: 16, color: '#888888' });
+  });
+
+  it('draws the delta as a pill at the row\'s right end, coloured by whether it is good', () => {
+    const up = byContent(els, 'up');
+    const pill = els[els.indexOf(up) - 1];
+    expect(at(pill)).toEqual([587.67, 343, 30, 18]);
+    expect(pill).toMatchObject({ type: 'shape', fill: '#daf7e3' });
+    expect(up).toMatchObject({ x: 595.67, y: 345, fontSize: 14, color: '#006a2f' });
+    const colours = (content) => { const t = byContent(els, content); return [els[els.indexOf(t) - 1].fill, t.color]; };
+    expect(colours('x')).toEqual(['#f0ede8', '#666666']);
+    expect(colours('y')).toEqual(['#ffe5e1', '#b32228']);
+  });
+
+  it('draws an empty delta as the bare pill its padding makes, centred on the row', () => {
+    const second = shapes(els).filter((el) => !el.stroke)[1];
+    expect(at(second)).toEqual([1196.33, 349, 16, 4]);
+    // Its 4 px corners are as round as it is tall: an ellipse, as Unlock models it.
+    expect(second).toMatchObject({ type: 'circle', fill: '#ffe5e1' });
+  });
+
+  it('draws the elements in the layout\'s order, each card before what is in it', () => {
+    const first = els.indexOf(shapes(els).find((el) => el.stroke));
+    expect(els.slice(first, first + 6).map((el) => el.content ?? el.type)).toEqual(['shape', 'L', 'shape', 'up', '1', 't']);
+  });
+
+  it('keeps the note from shrinking below its longest word, as a flex item is kept, the title taking the rest', () => {
+    const long = compile({ layout: 'kpi', title: Array(40).fill('Word').join(' '), note: 'a note' });
+    const note = byContent(long, 'a note');
+    expect(note.w).toBe(40); // 'note': four 10 px glyphs
+    expect(note.x).toBe(1800);
+    expect(byContent(long, Array(40).fill('Word').join(' ')).w).toBe(1720);
+  });
+
+  it('moves the target up into an empty value\'s place, the value\'s margin collapsing into the row\'s', () => {
+    const els = compile({ layout: 'kpi', kpis: [{ label: 'L', target: 't' }] });
+    const card = shapes(els).find((el) => el.stroke);
+    expect([card.y, card.h]).toEqual([242, 110]);
+    expect(byContent(els, 't').y).toBe(242 + 29 + 16 + 20);
+  });
+
+  it('draws no cards for kpis that are not a list', () => {
+    expect(shapes(compile({ layout: 'kpi', kpis: 'nope' }))).toEqual([]);
+  });
+});
+
+describe('the split layout', () => {
+  const els = compile({ layout: 'split', title: 'T', body: 'B', stats: [{ lbl: 'a', val: '+1' }, null, { lbl: 'b', val: '-2' }] });
+
+  it('stacks eyebrow, title and body in the left column, the body 760 px wide', () => {
+    expect(byContent(els, 'SCORECARD')).toMatchObject({ x: 80, y: 160, w: 840 });
+    expect(byContent(els, 'T')).toMatchObject({ x: 80, y: 202, w: 840, lineSpacing: 1 });
+    expect(byContent(els, 'B')).toMatchObject({ x: 80, y: 314, w: 760, fontSize: 28, lineSpacing: 1.5, color: '#333333' });
+  });
+
+  it('stacks the stats in the right column, 24 apart, label and value on one baseline at the card\'s two ends', () => {
+    expect(shapes(els).map(at)).toEqual([[1000, 160, 840, 144], [1000, 328, 840, 144]]);
+    expect(shapes(els)[0]).toMatchObject({ type: 'shape', fill: '#f8f5ee' });
+    const [lbl, val] = [byContent(els, 'A'), byContent(els, '+1')];
+    expect(lbl).toMatchObject({ x: 1040, y: 238, fontSize: 20, letterSpacing: 1, color: '#555555', fontFamily: 'JetBrains Mono' });
+    expect(val).toMatchObject({ y: 196, fontSize: 72, weight: 600, color: '#006a2f' });
+    expect(val.x + val.w).toBeCloseTo(1800, 1);
+  });
+
+  it('colours a value that starts with a minus red', () => {
+    expect(byContent(els, '-2').color).toBe('#c53637');
+  });
+
+  it('keeps the body\'s own margin when it is set larger than the title\'s', () => {
+    const big = compile({ layout: 'split', title: 'T', body: 'B', fmt: { body: { fontSize: 60 } } });
+    expect(byContent(big, 'B').y).toBe(202 + 72 + 60);
+  });
+});
+
+describe('the risks layout', () => {
+  const els = compile({ layout: 'risks', title: 'T', items: [{ sev: 'high', t: 'A', d: 'a' }, null, { sev: 'odd', t: 'B' }, { t: 'C' }] });
+
+  it('draws each item as a white box with a rule round it, the left one thick in its severity\'s colour', () => {
+    const [box, top, right, bottom, left] = shapes(els);
+    expect(box).toMatchObject({ type: 'shape', fill: '#ffffff' });
+    expect(box.stroke).toBeUndefined();
+    expect(at(box)).toEqual([80, 334, 1760, 136]);
+    expect([top, right, bottom, left].map(at)).toEqual([[80, 334, 1760, 1], [1839, 334, 1, 136], [80, 469, 1760, 1], [80, 334, 6, 136]]);
+    expect([top, right, bottom, left].map((el) => el.fill)).toEqual(['#eeeeee', '#eeeeee', '#eeeeee', '#cc272e']);
+    expect([top, right, bottom, left].map((el) => el.type)).toEqual(['rect', 'rect', 'rect', 'rect']);
+  });
+
+  it('sets the severity, the title and the description in the item\'s two columns', () => {
+    expect(byContent(els, 'HIGH RISK')).toMatchObject({ x: 122, y: 373, w: 160, fontSize: 18, weight: 600, letterSpacing: 1.44, color: '#cc272e' });
+    expect(byContent(els, 'A')).toMatchObject({ x: 322, y: 367, w: 1481, fontSize: 36, weight: 600 });
+    expect(byContent(els, 'a')).toMatchObject({ x: 322, y: 413, fontSize: 24, color: '#555555' });
+  });
+
+  it('stacks the items 28 apart, skipping missing ones; an unknown severity takes the fallback colour', () => {
+    const boxes = shapes(els).filter((el) => el.type === 'shape');
+    expect(boxes.map((el) => [el.y, el.h])).toEqual([[334, 136], [498, 112], [638, 112]]);
+    expect(byContent(els, 'ODD RISK').color).toBe('#aaaaaa');
+    expect(byContent(els, 'RISK').color).toBe('#aaaaaa'); // no severity: just the word
+  });
+});
+
+// Where column `i` of an `n`-column table starts: the six-column template's widths, or equal ones.
+const columnX = (n, i) => (n === 6 ? [1.4, 1, 0.7, 0.6, 0.7, 0.8] : Array(n).fill(1)).slice(0, i).reduce((x, f, _, all) => x + f * (1698 / (n === 6 ? 5.2 : n)), 111);
+
+describe('the table layout', () => {
+  const els = compile({ layout: 'table', title: 'T', columns: ['A', 'B'], rows: [['x', '-1'], ['y', '+2']] });
+
+  it('draws the table as a white box with a rule round it, the header a cream band over a rule', () => {
+    const [box, band, rule] = shapes(els);
+    expect(box).toMatchObject({ type: 'shape', fill: '#ffffff', stroke: '#eeeeee', strokeWidth: 1 });
+    expect(at(box)).toEqual([80, 304, 1760, 230]);
+    expect(band).toMatchObject({ type: 'rect', fill: '#f8f5ee' });
+    expect(at(band)).toEqual([81, 305, 1758, 63]);
+    expect(rule).toMatchObject({ type: 'rect', fill: '#eeeeee' });
+    expect(at(rule)).toEqual([81, 367, 1758, 1]);
+  });
+
+  it('sets the headers in equal columns, mono and upper case', () => {
+    expect(byContent(els, 'A')).toMatchObject({ x: 111, y: 327, w: 849, fontSize: 18, letterSpacing: 0.9, color: '#666666', fontFamily: 'JetBrains Mono' });
+    expect(byContent(els, 'B')).toMatchObject({ x: 960, y: 327 });
+  });
+
+  it('sets the first column in the sans at 600 and the rest in mono, a signed number red or green', () => {
+    expect(byContent(els, 'x')).toMatchObject({ x: 111, y: 396, fontSize: 26, weight: 600 });
+    expect(byContent(els, 'x').fontFamily).toBeUndefined();
+    expect(byContent(els, '-1')).toMatchObject({ x: 960, y: 396, weight: 400, fontFamily: 'JetBrains Mono', color: '#c53637' });
+    expect(byContent(els, '+2')).toMatchObject({ y: 479, color: '#006a2f' });
+  });
+
+  it('rules every row off but the last', () => {
+    expect(shapes(els).slice(3).map(at)).toEqual([[81, 450, 1758, 1]]);
+  });
+
+  it('gives a six-column table its own column widths, and the last column\'s cells a badge', () => {
+    const columns = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const six = compile({ layout: 'table', columns, rows: [['1', '2', '3', '4', '5', 'Ready']] });
+    const unit = 1698 / 5.2;
+    const xs = [1.4, 1, 0.7, 0.6, 0.7].reduce((acc, f) => [...acc, acc.at(-1) + f * unit], [111]);
+    columns.forEach((c, i) => expect(byContent(six, c.toUpperCase()).x).toBeCloseTo(xs[i], 1));
+    const ready = byContent(six, 'Ready');
+    const badge = six[six.indexOf(ready) - 1];
+    expect(badge).toMatchObject({ type: 'shape', fill: '#f5eee0' });
+    expect(at(badge)).toEqual([Math.round(xs[5] * 100) / 100, 303, 69, 26]);
+    // On the cell's 26 px line, its baseline 21 down: the badge's text box takes the line, 3 px over its own.
+    expect(ready).toMatchObject({ x: Math.round((xs[5] + 12) * 100) / 100, y: 303, h: 26, fontSize: 18, color: '#555555' });
+  });
+
+  it('sets a cell formatted larger on a taller row, and one formatted smaller on the row\'s own baseline', () => {
+    const big = compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', 'y']], fmt: { 'rows.0.1': { fontSize: 52 } } });
+    expect(byContent(big, 'y')).toMatchObject({ y: 300, h: 52, fontSize: 52 });
+    expect(byContent(big, 'x').y).toBe(300 + 13); // centred on the taller row
+    const small = compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', 'y']], fmt: { 'rows.0.1': { fontSize: 13 } } });
+    expect(byContent(small, 'y')).toMatchObject({ y: 300 + 4.5, h: 26, lineSpacing: 2 });
+  });
+
+  it('makes a row as tall as its cell that wraps, moving the rows after it down', () => {
+    const long = Array(30).fill('word').join(' '); // 149 glyphs of 13 px: three lines in an 849 px column
+    const els = compile({ layout: 'table', columns: ['A', 'B'], rows: [[long, 'x'], ['y', 'z']] });
+    expect(byContent(els, long)).toMatchObject({ y: 300, h: 78 });
+    expect(byContent(els, 'x').y).toBe(300 + 26); // centred on the three lines
+    expect(byContent(els, 'y').y).toBe(272 + 28 + 78 + 28 + 1 + 28);
+    expect(at(shapes(els)[0])).toEqual([80, 208, 1760, 1 + 63 + 134 + 1 + 82 + 1]);
+  });
+
+  it('leaves an empty cell out, but still draws an empty badge, as its padding', () => {
+    const six = compile({ layout: 'table', columns: ['a', 'b', 'c', 'd', 'e', 'f'], rows: [['', '', '', '', '', '']] });
+    const badge = shapes(six).find((el) => el.fill === '#f5eee0');
+    expect(at(badge)).toEqual([Math.round(columnX(6, 5) * 100) / 100, 303, 24, 26]);
+    expect(texts(six).filter((el) => el.y > 290 && el.y < 400)).toEqual([]); // the row's line
+    expect(at(shapes(six)[0])).toEqual([80, 208, 1760, 1 + 63 + 56 + 26 + 1]); // the badge's line keeps the row open
+  });
+
+  it('lays a table with no columns out as one, and draws no rows for rows that are not a list', () => {
+    const one = compile({ layout: 'table', rows: [['a', 'b']] });
+    expect(byContent(one, 'b')).toMatchObject({ x: 111, w: 1698 });
+    expect(byContent(one, 'b').y - byContent(one, 'a').y).toBe(26);
+    const none = compile({ layout: 'table', columns: 'nope', rows: 'nope' });
+    expect(shapes(none).map(at)).toEqual([[80, 208, 1760, 47], [81, 209, 1758, 45], [81, 253, 1758, 1]]);
+  });
+
+  it('wraps a row\'s extra cells onto a line of their own, and draws a row that is not a list as an empty one', () => {
+    const ragged = compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', 'y', 'z'], 'nope'] });
+    expect(byContent(ragged, 'z')).toMatchObject({ x: 111, y: 300 + 26 }); // an untitled table starts at 208
+    expect(shapes(ragged).slice(3).map(at)).toEqual([[81, 380, 1758, 1]]);
+    expect(at(shapes(ragged)[0])).toEqual([80, 208, 1760, 1 + 63 + 108 + 1 + 56 + 1]);
   });
 });
 

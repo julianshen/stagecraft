@@ -3,8 +3,10 @@
 const size = (el) => el.fontSize;
 const advance = (el, text) => text.length * size(el) * 0.5 + text.length * (el.letterSpacing ?? 0);
 
-// The lines a text element wraps to at its width, word by word, each paragraph ('\n') starting a line.
+// The lines a text element wraps to at its width, word by word, each paragraph ('\n') starting a line. Like the
+// painter's metrics, it measures only an element it could draw: one with a box.
 function wrap(el) {
+  if (![el.x, el.y, el.w, el.h].every(Number.isFinite)) throw new Error(`no box to measure in: ${JSON.stringify(el)}`);
   return el.content.split('\n').flatMap((paragraph) => {
     const lines = [''];
     for (const word of paragraph.split(' ')) {
