@@ -46,9 +46,13 @@ export function sceneAssets(scene) {
   return { images: [...images], fonts: [...text.keys()], text };
 }
 
-/** An image source decoded for drawing (an <img>, which applies EXIF orientation as the DOM does). */
-export async function decodeImage(src) {
+/**
+ * An image source decoded for drawing (an <img>, which applies EXIF orientation as the DOM does). `crossOrigin` as the
+ * element's: a canvas drawn with another site's picture that was loaded without it can't be read back.
+ */
+export async function decodeImage(src, { crossOrigin = null } = {}) {
   const img = new Image();
+  img.crossOrigin = crossOrigin;
   img.src = src;
   await img.decode();
   return img;

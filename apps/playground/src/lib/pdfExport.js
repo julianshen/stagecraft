@@ -2,26 +2,22 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
+import { readGeneralSettings } from '@stagecraft/react/lib/generalSettings.js';
+import { drawsOnCanvas, slideRasterizer } from '@stagecraft/react/lib/slideRaster.js';
 import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
 
-// Slides are authored in a fixed 1920×1080 coordinate space; a PDF page is that,
-// full-bleed and 16:9. We capture the RAW slide node at this size — never the
-// ScaledSlide (which applies transform: scale()) — so the raster is full-res.
-const PAGE_W = 1920;
-const PAGE_H = 1080;
-
 /**
- * Export a deck to a multi-page PDF, one 16:9 page per slide, entirely
- * client-side (mirrors `exportToPPTX`'s contract, minus notes — a PDF is a
- * visual artifact).
+ * Export a deck to a multi-page PDF, one page the size of the slide per slide,
+ * entirely client-side (mirrors `exportToPPTX`'s contract, minus notes — a PDF
+ * is a visual artifact).
  *
- * Rendering fidelity: each slide is rendered off-screen at true 1920×1080 and
- * rasterized via `modern-screenshot` (SVG `<foreignObject>` → the browser's own
- * paint engine), so gradients / clip-path shapes / drop-shadows / inline SVG
- * reproduce natively — the reason this beats html2canvas for this content.
+ * With the `canvasRenderer` setting on, a page is the slide as the canvas draws
+ * it (`slideRasterizer`). Otherwise, and for a layout the canvas does not draw,
+ * it is a screenshot of the slide's HTML (`htmlPng`).
  *
  * The heavy deps (`jspdf`, `modern-screenshot`) are **dynamically imported** so
- * they stay out of the eager bundle and only load when a PDF export runs
+ * they stay out of the eager bundle and only load when an export needs them
  * (`pptxgenjs` is eagerly imported and is the >500KB chunk the build warns about
  * — we deliberately do not repeat that here).
  *
@@ -39,46 +35,48 @@ export async function exportToPDF(deck, { range = null } = {}) {
   if (range) slides = slides.slice(Math.max(0, range.from - 1), Math.max(0, range.to));
   if (!slides.length) return;
 
-  // Fonts must be loaded before capture or the raster falls back to system
-  // fonts — the #1 fidelity gotcha of DOM rasterization.
-  await document.fonts?.ready;
-
-  const [{ jsPDF }, { domToPng }] = await Promise.all([
-    import('jspdf'),
-    import('modern-screenshot'),
-  ]);
-
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'px', format: [PAGE_W, PAGE_H] });
+  const { jsPDF } = await import('jspdf');
+  const settings = readGeneralSettings();
+  const canvasJpeg = slideRasterizer();
+  const { w, h } = slideDims(deck);
+  const orientation = w >= h ? 'landscape' : 'portrait'; // jsPDF swaps the sides of a page that is not as it says
+  const doc = new jsPDF({ orientation, unit: 'px', format: [w, h] });
 
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i];
-    // Off-screen but in-document (fonts/layout/SVG only resolve for an attached
-    // node), sized to the true slide dimensions.
-    const host = document.createElement('div');
-    host.className = 'stagecraft-editor';
-    host.style.cssText = `position:fixed;left:-99999px;top:0;width:${PAGE_W}px;height:${PAGE_H}px;`;
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    try {
-      flushSync(() => {
-        root.render(createElement(Slide, {
-          slide,
-          deck,
-          sectionName: slide.sectionName,
-          num: i + 1,
-          total: slides.length,
-        }));
-      });
-      const dataUrl = await domToPng(host, { width: PAGE_W, height: PAGE_H });
-      if (i > 0) doc.addPage([PAGE_W, PAGE_H], 'landscape');
-      doc.addImage(dataUrl, 'PNG', 0, 0, PAGE_W, PAGE_H);
-    } finally {
-      root.unmount();
-      host.remove();
-    }
+    const props = { slide, deck, sectionName: slide.sectionName, num: i + 1, total: slides.length };
+    const [image, format] = drawsOnCanvas(slide, settings) ? [await canvasJpeg(props), 'JPEG'] : [await htmlPng(props, w, h), 'PNG'];
+    if (i > 0) doc.addPage([w, h], orientation);
+    doc.addImage(image, format, 0, 0, w, h);
   }
 
   doc.save(`${safeFilename(deck?.title)}.pdf`);
+}
+
+// A slide's HTML as a PNG data URL: rendered off-screen at its true size — the
+// RAW slide node, never the ScaledSlide (which applies transform: scale()) — and
+// rasterized via `modern-screenshot` (SVG `<foreignObject>` → the browser's own
+// paint engine), so gradients / clip-path shapes / drop-shadows / inline SVG
+// reproduce natively — the reason this beats html2canvas for this content.
+async function htmlPng(props, width, height) {
+  const { domToPng } = await import('modern-screenshot');
+  // Fonts must be loaded before capture or the raster falls back to system
+  // fonts — the #1 fidelity gotcha of DOM rasterization.
+  await document.fonts?.ready;
+  // Off-screen but in-document (fonts/layout/SVG only resolve for an attached
+  // node), sized to the true slide dimensions.
+  const host = document.createElement('div');
+  host.className = 'stagecraft-editor';
+  host.style.cssText = `position:fixed;left:-99999px;top:0;width:${width}px;height:${height}px;`;
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() => { root.render(createElement(Slide, props)); });
+    return await domToPng(host, { width, height });
+  } finally {
+    root.unmount();
+    host.remove();
+  }
 }
 
 // Strip path separators and control characters from a deck title before it

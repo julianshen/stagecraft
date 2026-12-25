@@ -1,0 +1,57 @@
+// A slide as the JPEG a PDF page holds, decoded again and read back.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { near, pixelAt, solidPng } from '../../../../tests/helpers/pixels.js';
+import { slideRasterizer } from './slideRaster.js';
+
+const picture = (src) => ({ id: 'p', layout: 'blank', elements: [{ id: 'i', type: 'image', x: 200, y: 100, w: 400, h: 300, src }] });
+
+// The picture's 2D context and its pixels per slide pixel.
+async function decoded(jpeg) {
+  const bitmap = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
+  const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0);
+  return { ctx, k: bitmap.width / 1920, size: [bitmap.width, bitmap.height] };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('slideRasterizer', () => {
+  it('draws a slide at twice its size, on its background, with a picture nobody has decoded yet', async () => {
+    const { ctx, k, size } = await decoded(await slideRasterizer()({ slide: picture(solidPng('rgb(10 120 200)')), deck: {} }));
+    expect(size).toEqual([3840, 2160]);
+    expect(near(pixelAt(ctx, k, 400, 250), [10, 120, 200])).toBe(true);
+    expect(near(pixelAt(ctx, k, 100, 250), [255, 255, 255])).toBe(true); // not the black of an unpainted JPEG
+  });
+
+  it('is the height of the deck, and keeps nothing of the slide before', async () => {
+    const raster = slideRasterizer();
+    await raster({ slide: picture(solidPng('red')), deck: {} });
+    const { ctx, k, size } = await decoded(await raster({ slide: { id: 'e', layout: 'blank', elements: [] }, deck: { size: { h: 1440 } } }));
+    expect(size).toEqual([3840, 2880]);
+    expect(near(pixelAt(ctx, k, 400, 250), [255, 255, 255])).toBe(true);
+  });
+
+  it('draws a template slide with its place in the deck', async () => {
+    const raster = slideRasterizer();
+    const slide = { id: 't', layout: 'text', title: 'Hello', body: 'B' };
+    const at = (num) => raster({ slide, deck: { title: 'Plan' }, sectionName: 'Market', num, total: 9 });
+    const [third, again, eighth] = [await at(3), await at(3), await at(8)];
+    expect(again).toEqual(third);
+    expect(eighth).not.toEqual(third);
+  });
+
+  it('draws a picture from another site that allows it, and the placeholder for one it cannot have', async () => {
+    const elsewhere = new URL('/apps/playground/public/icon-512.png', window.location.href);
+    elsewhere.hostname = elsewhere.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const jpegOf = (src) => slideRasterizer()({ slide: picture(src), deck: {} });
+    const here = await jpegOf(elsewhere.pathname);
+    expect(await jpegOf(elsewhere.href)).toEqual(here); // loaded as a page's own is, it would make reading the canvas throw
+    expect(await jpegOf('data:image/png;base64,AAAA')).not.toEqual(here);
+  });
+
+  it('rejects when the browser cannot make the picture', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(null));
+    await expect(slideRasterizer()({ slide: picture(solidPng('red')), deck: {} })).rejects.toThrow('picture of the slide');
+  });
+});

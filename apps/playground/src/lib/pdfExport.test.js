@@ -34,7 +34,12 @@ const domToPng = vi.fn(async (node) => {
 domToPng.captures = [];
 vi.mock('modern-screenshot', () => ({ domToPng }));
 
-import { exportToPDF } from './pdfExport.js';
+// The canvas raster has its own tests; here it only stands for "this slide came from the canvas".
+const raster = vi.fn(async ({ slide }) => new TextEncoder().encode(`jpeg of ${slide.id}`));
+const drawsOnCanvas = vi.fn(() => false);
+vi.mock('@stagecraft/react/lib/slideRaster.js', () => ({ drawsOnCanvas, slideRasterizer: () => raster }));
+
+const { exportToPDF } = await import('./pdfExport.js');
 
 const deck = (n, title = 'My Deck') => {
   const ids = Array.from({ length: n }, (_, i) => `s${i}`);
@@ -162,5 +167,47 @@ describe('exportToPDF', () => {
     save.mockClear();
     await exportToPDF(deck(1, ''));                   // no title → fallback
     expect(save.mock.calls[0][0]).toBe('deck.pdf');
+  });
+
+  describe('with slides drawn on canvas', () => {
+    beforeEach(() => { raster.mockClear(); drawsOnCanvas.mockImplementation(() => true); });
+    afterEach(() => { drawsOnCanvas.mockImplementation(() => false); });
+
+    it('puts the canvas picture of each slide on its page, in place of a screenshot', async () => {
+      await exportToPDF(deck(2));
+      expect(domToPng).not.toHaveBeenCalled();
+      expect(raster.mock.calls.map(([props]) => [props.slide.id, props.sectionName, props.num, props.total]))
+        .toEqual([['s0', 'Sec', 1, 2], ['s1', 'Sec', 2, 2]]);
+      expect(addImage.mock.calls.map(([bytes, ...rest]) => [new TextDecoder().decode(bytes), ...rest]))
+        .toEqual([['jpeg of s0', 'JPEG', 0, 0, 1920, 1080], ['jpeg of s1', 'JPEG', 0, 0, 1920, 1080]]);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes a screenshot of a slide the canvas does not draw', async () => {
+      drawsOnCanvas.mockImplementation((slide) => slide.id !== 's1');
+      await exportToPDF(deck(3));
+      expect(addImage.mock.calls.map((call) => call[1])).toEqual(['JPEG', 'PNG', 'JPEG']);
+      expect(domToPng.captures).toHaveLength(1);
+      expect(domToPng.captures[0].text).toContain('s1');
+    });
+
+    it('sizes every page to the deck', async () => {
+      await exportToPDF({ ...deck(2), size: { h: 1440 } });
+      expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ orientation: 'landscape', format: [1920, 1440] }));
+      expect(addPage).toHaveBeenCalledWith([1920, 1440], 'landscape');
+      expect(addImage.mock.calls[1].slice(1)).toEqual(['JPEG', 0, 0, 1920, 1440]);
+    });
+
+    it('stands a page up for a deck taller than it is wide', async () => { // jsPDF would swap the sides of a "landscape" one
+      await exportToPDF({ ...deck(2), size: { h: 2560 } });
+      expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ orientation: 'portrait', format: [1920, 2560] }));
+      expect(addPage).toHaveBeenCalledWith([1920, 2560], 'portrait');
+    });
+
+    it('rejects and saves nothing when a slide cannot be drawn', async () => {
+      raster.mockRejectedValueOnce(new Error('canvas boom'));
+      await expect(exportToPDF(deck(2))).rejects.toThrow('canvas boom');
+      expect(save).not.toHaveBeenCalled();
+    });
   });
 });
