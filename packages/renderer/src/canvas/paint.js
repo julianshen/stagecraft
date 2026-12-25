@@ -33,7 +33,8 @@ export const createPaintEnv = ({ imageLimit = 256 } = {}) => ({
   images: new Map(), imageLimit, pending: new Map(), fonts: new Map(), fontEpoch: 0,
   prepared: new WeakMap(),
   // Text metrics, shared by every box this env lays out (the K2 measure cache), and the font epoch they were taken at.
-  measures: createMeasureCache(), measuredEpoch: 0,
+  measures: createMeasureCache(), fontBoxes: new Map(), measuredEpoch: 0,
+  metrics: null, // textMetrics on this env, made when first asked for (envMetrics)
 });
 
 const rgba = (hex, a = 1) => ({ ...hexToRgb(hex), a });
@@ -228,9 +229,9 @@ function paintImage(ctx, node, env) {
 
 // K1's text: the plain content as one run per line, laid out by officeview,
 // with its letter spacing (px → pt). The rich-text model (runs, bullets,
-// insets, autofit, underline) comes later — until then a weight paints as
+// insets, autofit) comes later — until then a weight paints as
 // regular or bold (officeview's font shorthand has no numeric weight; 600 and
-// up is bold) and there is no underline.
+// up is bold). officeview draws no underline, so paintText does.
 // Each paragraph's end properties carry the box's style too: officeview sizes
 // an empty paragraph (a blank line) from them, not from its empty run.
 const textBody = (node) => {
@@ -248,10 +249,41 @@ const textBody = (node) => {
   };
 };
 
-// The env's cached measurer on `ctx`, after dropping metrics taken at an older font epoch (with a fallback face).
+// Drops metrics taken at an older font epoch (with a fallback face), and gives an env a host built by hand (from the
+// public fields alone) the caches it lacks.
+function freshMetrics(env) {
+  env.measures ??= createMeasureCache();
+  env.fontBoxes ??= new Map();
+  if (env.measuredEpoch === env.fontEpoch) return;
+  env.measures.clear();
+  env.fontBoxes.clear();
+  env.measuredEpoch = env.fontEpoch;
+}
+
+// A run style's font ascent and descent in whole px, as the browser rounds them.
+function fontBox(env, ctx, style) {
+  const font = fontShorthand(style, canvasFont);
+  let m = env.fontBoxes.get(font);
+  if (!m) {
+    ctx.font = font;
+    const box = ctx.measureText('Hg'), size = style.fontSizePt / 0.75;
+    // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
+    m = {
+      ascent: Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : size * 0.8),
+      descent: Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : size * 0.2),
+    };
+    env.fontBoxes.set(font, m);
+  }
+  return m;
+}
+
+// The env's cached measurer on `ctx`. officeview centres a line on the ascent and descent it is given; its own
+// measurer gives the ink of the letters, which sets a line about a tenth of an em too high. A page centres it on the
+// font's box, which is also what the layout compilers place boxes by (`textMetrics().font`).
 function measurerFor(env, ctx) {
-  if (env.measuredEpoch !== env.fontEpoch) { env.measures.clear(); env.measuredEpoch = env.fontEpoch; }
-  return env.measures.measurer(ctx, canvasFont);
+  freshMetrics(env);
+  const measure = env.measures.measurer(ctx, canvasFont);
+  return (text, style) => ({ ...measure(text, style), ...fontBox(env, ctx, style) });
 }
 
 // A context to measure on when the caller has none (a 1×1 canvas: measuring needs no pixels).
@@ -294,11 +326,7 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
       const key = `${weight} ${el.italic ? 'i' : ''} ${el.fontSize} ${el.fontFamily ?? ''}`;
       let m = fonts.get(key);
       if (!m) {
-        ctx.font = fontShorthand(bodyOf({ ...el, content: '' }).paragraphs[0].endProperties, canvasFont);
-        const box = ctx.measureText('Hg');
-        // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
-        const ascent = Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : el.fontSize * 0.8);
-        const descent = Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : el.fontSize * 0.2);
+        const { ascent, descent } = fontBox(env, ctx, bodyOf({ ...el, content: '' }).paragraphs[0].endProperties);
         fonts.set(key, (m = { ascent, descent, normal: normalLine({ ...el, weight }) ?? ascent + descent }));
       }
       return m;
@@ -308,6 +336,24 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
       return last ? Math.max(0, ...last.segments.map((seg) => seg.x + seg.width)) - last.x : 0;
     },
   };
+}
+
+// A rule under each line's words, a tenth of an em below the baseline (a canvas cannot read the font's own place for it).
+function underline(ctx, node, lines) {
+  ctx.fillStyle = css(node.color);
+  for (const line of lines) {
+    const words = line.segments.filter((seg) => seg.text.trim());
+    if (!words.length) continue;
+    const last = words.at(-1);
+    ctx.fillRect(words[0].x, line.baseline + node.fontSize * 0.1, last.x + last.width - words[0].x, Math.max(1, node.fontSize * 0.06));
+  }
+}
+
+/** The env's own text metrics, shared by every scene built for it; null where the browser has no canvas to measure on. */
+export function envMetrics(env) {
+  const ctx = env.metrics ? null : measuringContext();
+  if (ctx) env.metrics = textMetrics(env, ctx);
+  return env.metrics;
 }
 
 function paintText(ctx, node, env) {
@@ -329,6 +375,7 @@ function paintText(ctx, node, env) {
   // the export (the DOM's overflow: hidden only approximated it). K2's autofit
   // is what keeps text inside its box.
   paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
+  if (node.underline) underline(ctx, node, p.layout.lines);
 }
 
 // ---- A chart or roadmap (core lib/chartGraphic.js), painted as its SVG draws it ----

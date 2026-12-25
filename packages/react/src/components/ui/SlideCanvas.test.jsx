@@ -2,6 +2,7 @@
 // devicePixelRatio, e.g. a window dragged to a retina display.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
+import { createPaintEnv } from '@stagecraft/renderer/canvas/paint.js';
 import SlideCanvas from './SlideCanvas.jsx';
 
 const listeners = new Set();
@@ -48,5 +49,14 @@ describe('<SlideCanvas> and devicePixelRatio', () => {
     expect(canvas.width).toBe(600); // capped at 3
     setDpr(2);
     expect(canvas.width).toBe(400);
+  });
+});
+
+describe('<SlideCanvas> where there is no canvas to draw on', () => {
+  it('renders a template slide empty, under its title, instead of failing', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    window.matchMedia = vi.fn(() => ({ addEventListener() {}, removeEventListener() {} }));
+    const { getByRole } = render(<SlideCanvas slide={{ id: 'c', layout: 'cover', title: 'Q3' }} deck={{}} width={200} env={createPaintEnv()} />);
+    expect(getByRole('img', { name: 'Q3' })).toBeInTheDocument();
   });
 });

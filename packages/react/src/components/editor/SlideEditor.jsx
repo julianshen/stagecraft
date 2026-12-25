@@ -84,6 +84,7 @@ export default function SlideEditor(props) {
   const {
     deck,
     renderSlide,
+    renderThumb, // a slide as a thumbnail; falls back to renderSlide, scaled
     renderCanvasSlide, // canvas-only variant with inline text editing; falls back to renderSlide
     comments = [],
     layoutVariant = 'default',
@@ -410,6 +411,7 @@ export default function SlideEditor(props) {
     curId,
     onPick: setCurId,
     renderSlide,
+    renderThumb,
     deckCtx,
     comments,
     onNewSlide: callbacks.onNewSlide,

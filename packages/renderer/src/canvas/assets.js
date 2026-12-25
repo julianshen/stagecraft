@@ -22,16 +22,28 @@ export const sharedPaintEnv = createPaintEnv();
 // A CSS font shorthand for a text node — size is irrelevant to which face loads.
 const fontSpec = (n) => `${n.italic ? 'italic' : 'normal'} ${n.bold ? 'bold' : 'normal'} 16px ${canvasFont(n.fontFamily)}`;
 
-/** The distinct image sources and font specs a scene needs. */
+// Characters outside the Latin block a web font's first piece holds: a font cut by script (as Google serves them)
+// loads each piece only for a text that needs it.
+const beyondLatin = (text) => Array.from(text).filter((c) => c.codePointAt(0) > 0xff);
+
+/** The distinct image sources and font specs a scene needs, and `text`: each spec's characters beyond Latin. */
 export function sceneAssets(scene) {
-  const images = new Set(), fonts = new Set();
+  const images = new Set(), text = new Map();
+  const use = (font, ...texts) => {
+    if (!text.has(font)) text.set(font, new Set());
+    for (const words of texts) for (const c of beyondLatin(words)) text.get(font).add(c);
+  };
   for (const n of scene.nodes) {
     if (n.kind === 'image' && n.src) images.add(n.src);
-    if (n.kind === 'text') fonts.add(fontSpec(n));
-    if (n.kind === 'table' && n.lines) for (const font of tableFonts(16)) fonts.add(font);
-    if (n.kind === 'graphic') for (const it of n.graphic.items) if (it.kind === 'text') fonts.add(graphicFont({ ...it.font, fontSize: 16 }));
+    if (n.kind === 'text') use(fontSpec(n), n.content);
+    if (n.kind === 'table' && n.lines) {
+      const [header, body] = tableFonts(16);
+      use(header, ...n.lines[0]);
+      use(body, ...n.lines.slice(1).flat());
+    }
+    if (n.kind === 'graphic') for (const it of n.graphic.items) if (it.kind === 'text') use(graphicFont({ ...it.font, fontSize: 16 }), it.text);
   }
-  return { images: [...images], fonts: [...fonts] };
+  return { images: [...images], fonts: [...text.keys()], text };
 }
 
 /** An image source decoded for drawing (an <img>, which applies EXIF orientation as the DOM does). */
@@ -62,29 +74,41 @@ function loadInto(env, src, loadImage) {
   return env.pending.get(src);
 }
 
-// Load one font spec into env.fonts, sharing the load with every caller that
-// asks while it is in flight; once settled it is 'done'. A face that arrives
-// bumps the font epoch once. A face the browser already has (fonts.check) is
-// done at once, with nothing to repaint.
-function loadFont(env, spec, fonts, fontAvailability) {
-  const known = env.fonts.get(spec);
-  if (known === 'done') return false;
-  if (known) return known;
-  const alreadyAvailable = fontAvailability ? fontAvailability.isAvailable(spec) : fonts.check?.(spec);
-  if (alreadyAvailable) {
-    env.fonts.set(spec, 'done');
+// Load what `keys` stand for in env.fonts (a font spec, or some of its characters), sharing the load with every
+// caller that asks while it is in flight; once settled each is 'done'. A face that arrives bumps the font epoch once.
+// One the browser already has is done at once, with nothing to repaint.
+function loadFace(env, keys, isAvailable, load) {
+  const settle = (value) => { for (const key of keys) env.fonts.set(key, value); };
+  if (isAvailable()) {
+    settle('done');
     return false;
   }
   const loading = Promise.resolve()
-    .then(() => fonts.load(spec))
+    .then(load)
     .then((faces) => faces.length > 0, () => false) // a failure leaves the fallback, which is what then measures
     .then((arrived) => {
       if (arrived) env.fontEpoch += 1;
-      env.fonts.set(spec, 'done');
+      settle('done');
       return arrived;
     });
-  env.fonts.set(spec, loading);
+  settle(loading);
   return loading;
+}
+
+// The loads (a promise each) a font spec and its `chars` beyond Latin still wait for, started if nobody has.
+function loadFont(env, spec, chars, fonts, fontAvailability) {
+  const keyOf = (c) => `${spec}\n${c}`;
+  const waits = [spec, ...[...chars].map(keyOf)].map((key) => env.fonts.get(key)).filter((known) => known && known !== 'done');
+  if (!env.fonts.has(spec)) {
+    waits.push(loadFace(env, [spec], () => (fontAvailability ? fontAvailability.isAvailable(spec) : fonts.check?.(spec)), () => fonts.load(spec)));
+  }
+  // The availability signal answers for a family, not for its characters: only the browser knows those.
+  const fresh = [...chars].filter((c) => !env.fonts.has(keyOf(c)));
+  if (fresh.length) {
+    const text = fresh.join('');
+    waits.push(loadFace(env, fresh.map(keyOf), () => fonts.check?.(spec, text), () => fonts.load(spec, text)));
+  }
+  return waits;
 }
 
 /**
@@ -94,10 +118,10 @@ function loadFont(env, spec, fonts, fontAvailability) {
  * a surface that already painted should paint again.
  */
 export async function ensureAssets(scene, env = sharedPaintEnv, { loadImage = decodeImage, fonts = globalThis.document?.fonts, fontAvailability = getSharedFontAvailability() } = {}) {
-  const { images, fonts: specs } = sceneAssets(scene);
+  const { images, text } = sceneAssets(scene);
   const changes = [
     ...images.filter((src) => !env.images.has(src)).map((src) => loadInto(env, src, loadImage)),
-    ...(fonts?.load ? specs.map((spec) => loadFont(env, spec, fonts, fontAvailability)) : []),
+    ...(fonts?.load ? [...text].flatMap(([spec, chars]) => loadFont(env, spec, chars, fonts, fontAvailability)) : []),
   ];
   return (await Promise.all(changes)).some(Boolean);
 }

@@ -62,6 +62,8 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
   currentSlideId?: string;
   onCurrentSlideChange?: (id: string) => void;
   renderSlide: (slide: unknown, ctx: unknown) => ReactNode;
+  /** A slide as a thumbnail, at its frame's width; without it, `renderSlide`'s slide is scaled to fit. */
+  renderThumb?: (slide: unknown, ctx: unknown) => ReactNode;
   renderCanvasSlide?: (slide: unknown, ctx: unknown) => ReactNode;
   comments?: readonly unknown[];
   layoutVariant?: string;
@@ -109,6 +111,10 @@ export interface SlideCanvasPaintEnvironment {
 export function SlideCanvas(props: {
   slide: unknown;
   deck: unknown;
+  /** The slide's place in the deck, which the template layouts print. */
+  sectionName?: string;
+  num?: number;
+  total?: number;
   /** Height follows the deck's aspect ratio; omitted width follows the container. */
   width?: number;
   label?: string;

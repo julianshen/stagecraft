@@ -71,6 +71,7 @@ const textNode = (el) => ({
   fontSize: Number.isFinite(el.fontSize) && el.fontSize > 0 ? el.fontSize : 48,
   bold: !!el.bold,
   italic: !!el.italic,
+  underline: !!el.underline,
   align: ALIGNS.includes(el.align) ? el.align : 'left',
   valign: valignOf(el),
   fontFamily: typeof el.fontFamily === 'string' && el.fontFamily.trim() ? el.fontFamily.trim() : null,
@@ -116,6 +117,9 @@ export function elementNode(el) {
 const layoutNode = (el) => (el.type === 'graphic'
   ? { id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, ...UPRIGHT, kind: 'graphic', graphic: el.graphic }
   : elementNode(el));
+
+/** Whether a scene draws all of a slide: its layout is Blank or compiled. A layout it does not know is left to HTML. */
+export const canvasDraws = (slide) => slide?.layout === 'blank' || COMPILED_LAYOUTS.has(slide?.layout);
 
 /**
  * A slide's scene at `dims` (the deck's slideDims): its size, background, and

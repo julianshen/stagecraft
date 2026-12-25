@@ -292,9 +292,20 @@ describe('General section honesty (Task 4)', () => {
     fireEvent.click(screen.getByText('Snap to grid').closest('.toggle-row'));
 
     const persisted = JSON.parse(store.get('stagecraft.general'));
-    expect(Object.keys(persisted).sort()).toEqual(['presentTarget', 'showRulers', 'snapToGrid']);
+    expect(Object.keys(persisted).sort()).toEqual(['canvasRenderer', 'presentTarget', 'showRulers', 'snapToGrid']);
     expect(persisted.snapToGrid).toBe(false);
     expect(persisted.showRulers).toBe(true);
+  });
+
+  it('turns the canvas renderer on and off; it is off until asked for', () => {
+    renderSettings();
+    openGeneral();
+    const row = screen.getByRole('switch', { name: 'Canvas renderer' });
+    expect(row).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(row);
+    expect(JSON.parse(store.get('stagecraft.general')).canvasRenderer).toBe(true);
+    fireEvent.click(row);
+    expect(JSON.parse(store.get('stagecraft.general')).canvasRenderer).toBe(false);
   });
 
   it('persists showRulers back to true when toggled twice', () => {

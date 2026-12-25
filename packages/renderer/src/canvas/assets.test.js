@@ -127,6 +127,32 @@ describe('ensureAssets', () => {
     expect(env.fontEpoch).toBe(0);
   });
 
+  it('loads the part of a web font that holds a text\'s characters: a font cut by script comes in pieces', async () => {
+    const env = createPaintEnv(), loaded = new Set([' ']);
+    const have = (text) => [...text].every((c) => c.codePointAt(0) < 0x100 || loaded.has(c));
+    const fonts = {
+      check: (_, text = ' ') => have(text),
+      load: vi.fn(async (_, text) => { for (const c of text) loaded.add(c); return [{ family: 'Inter' }]; }),
+    };
+    const say = (content) => ensureAssets(scene([{ id: 't', type: 'text', ...box, content, color: '#000000' }]), env, { fonts, fontAvailability: { isAvailable: () => true } });
+    expect(await say('Hello')).toBe(false);
+    expect(await Promise.all([say('Привет'), say('Привет')])).toEqual([true, true]);
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+    expect(fonts.load.mock.calls[0][1]).toBe('Привет');
+    expect(env.fontEpoch).toBe(1);
+    expect(await say('вет')).toBe(false); // already here
+    expect(await say('Привет, Ωmega')).toBe(true); // only the letter not seen yet
+    expect(fonts.load.mock.calls[1][1]).toBe('Ω');
+  });
+
+  it('asks for the characters of a table and of a chart\'s labels too', () => {
+    const { text } = sceneAssets({ nodes: [
+      { kind: 'table', lines: [['Год'], ['Ω']] },
+      { kind: 'graphic', graphic: { items: [{ kind: 'text', text: 'Ж', font: { fontFamily: 'Inter', weight: 400 } }] } },
+    ] });
+    expect([...text.values()].map((chars) => [...chars].join(''))).toEqual(['Год', 'Ω', 'Ж']);
+  });
+
   it('tells every caller waiting on a font when it arrives, and bumps the epoch once', async () => {
     const env = createPaintEnv();
     const d = deferred();
