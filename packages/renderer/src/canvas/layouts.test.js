@@ -14,7 +14,7 @@ const byContent = (els, content) => els.find((el) => el.content === content);
 
 describe('layoutElements', () => {
   it('compiles nothing for a layout it does not cover, or for no slide', () => {
-    for (const layout of ['chart', 'roadmap', 'blank', 'nope']) expect(compile({ layout })).toEqual([]);
+    for (const layout of ['blank', 'nope']) expect(compile({ layout })).toEqual([]);
     expect(layoutElements(undefined, context, metrics)).toEqual([]);
   });
 
@@ -24,7 +24,8 @@ describe('layoutElements', () => {
     for (const slide of slides) {
       const els = layoutElements(slide, { deck: SAMPLE_DECK, num: 1, total: 2 }, metrics);
       expect(els.length).toBeGreaterThan(0);
-      for (const el of els) expect(isValidElement(el), JSON.stringify(el)).toBe(true);
+      // A chart or roadmap is drawn as a graphic, which no deck element is (the layout keeps it locked).
+      for (const el of els) expect(el.type === 'graphic' || isValidElement(el), JSON.stringify(el)).toBe(true);
       expect(new Set(els.map((el) => el.id)).size).toBe(els.length);
       expect(els.every((el) => el.id.startsWith(`${slide.id}-layout-`))).toBe(true);
     }
@@ -472,6 +473,56 @@ describe('the table layout', () => {
     expect(byContent(ragged, 'z')).toMatchObject({ x: 111, y: 300 + 26 }); // an untitled table starts at 208
     expect(shapes(ragged).slice(3).map(at)).toEqual([[81, 380, 1758, 1]]);
     expect(at(shapes(ragged)[0])).toEqual([80, 208, 1760, 1 + 63 + 108 + 1 + 56 + 1]);
+  });
+});
+
+describe('the chart layout', () => {
+  const els = compile({ layout: 'chart', title: 'T', chart: { categories: ['a', 'b'], series: [{ values: [1, 2] }] } });
+
+  it('sets the eyebrow, the title and the chart type under it, mono and grey', () => {
+    expect(byContent(els, 'SCORECARD')).toMatchObject({ x: 80, y: 140 });
+    expect(byContent(els, 'T')).toMatchObject({ y: 182, fontSize: 72 });
+    expect(byContent(els, 'Line chart')).toMatchObject({ x: 80, y: 262, fontSize: 22, color: '#888888', fontFamily: 'JetBrains Mono' });
+    expect(byContent(compile({ layout: 'chart', title: 'T', sub: 'Mine', chartType: 'bar' }), 'Mine')).toBeTruthy();
+    expect(byContent(compile({ layout: 'chart', title: 'T', chartType: 'bar' }), 'Bar chart')).toBeTruthy();
+  });
+
+  it('frames the chart in a white box with a rule round it, the graphic inside its 30 px of padding at its own aspect', () => {
+    const [frame, graphic] = shapes(els);
+    expect(frame).toMatchObject({ type: 'shape', fill: '#ffffff', stroke: '#eeeeee', strokeWidth: 1 });
+    expect(at(frame)).toEqual([80, 324, 1760, 656.3]);
+    expect(graphic).toMatchObject({ type: 'graphic', graphic: { w: 1600, h: 560 } });
+    expect(at(graphic)).toEqual([111, 355, 1698, 594.3]);
+    expect(graphic.graphic.items.some((it) => it.text === 'a')).toBe(true);
+  });
+
+  it('gives a donut its own, squarer box', () => {
+    const [frame, graphic] = shapes(compile({ layout: 'chart', title: 'T', chartType: 'donut' }));
+    expect(at(graphic)).toEqual([111, 355, 1698, 792.4]);
+    expect(frame.h).toBe(854.4);
+  });
+});
+
+describe('the roadmap layout', () => {
+  const els = compile({ layout: 'roadmap', title: 'T' });
+
+  it('sets the roadmap the full width under the title', () => {
+    expect(byContent(els, 'PRODUCT')).toMatchObject({ y: 140 });
+    const graphic = els.find((el) => el.type === 'graphic');
+    expect(at(graphic)).toEqual([80, 304, 1760, 594]);
+    expect(graphic.graphic).toMatchObject({ w: 1600, h: 540 });
+  });
+
+  it('lists the states under it: a swatch and a name each, 28 apart', () => {
+    const names = ['Shipped', 'In-flight', 'At risk', 'Planned'].map((n) => byContent(els, n));
+    expect(names.map((t) => [t.x, t.y, t.fontSize, t.fontFamily, t.color])).toEqual([
+      [104, 922, 18, 'JetBrains Mono', '#0a0a0b'], [219, 922, 18, 'JetBrains Mono', '#0a0a0b'],
+      [352, 922, 18, 'JetBrains Mono', '#0a0a0b'], [467, 922, 18, 'JetBrains Mono', '#0a0a0b'],
+    ]);
+    const swatches = els.filter((el) => el.type === 'rect' && el.w === 14);
+    expect(swatches.map((r) => [r.x, r.y, r.h, r.fill])).toEqual([
+      [80, 924, 14, '#349d62'], [195, 924, 14, '#537feb'], [328, 924, 14, '#e85854'], [443, 924, 14, '#dddddd'],
+    ]);
   });
 });
 

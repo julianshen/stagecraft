@@ -57,12 +57,31 @@ const SLIDES = [
   { ...sample('risks'), id: 'risks-odd', items: [{ sev: 'high', t: LONG, d: `${LONG}. ${LONG}.` }, null, { sev: 'med', t: 'No description' }, { t: 'No severity', d: 'd' }, { sev: 'odd', t: 'Unknown severity', d: 'd' }] },
   { ...sample('table'), id: 'table-six', columns: ['Segment', 'Revenue', 'Growth', 'Share', 'Margin', 'Status'], rows: [['Enterprise', '$4.2M', '+18%', '42%', '31%', 'On track'], ['SMB', '$1.1M', '-4%', '11%', '12%', 'At risk']] },
   { ...sample('table'), id: 'table-fmt', fmt: { 'rows.0.1': { fontSize: 40 }, 'rows.1.2': { fontSize: 14, bold: true }, 'columns.0': { color: '#ff0000' } } },
+  // The chart and roadmap (K3.3): their graphic is held to its SVG by tests/graphic-paint; here, what is round it.
+  { ...sample('chart'), id: 'chart-donut', chartType: 'donut', title: LONG, sub: 'A subtitle of its own' },
+  { ...sample('chart'), id: 'chart-bar-fmt', chartType: 'bar', eyebrow: 'Mine', fmt: { sub: { fontSize: 40, color: '#ff0000' }, title: { bold: true } } },
+  { ...sample('chart'), id: 'chart-untitled', title: '', chartType: 'area' },
+  { ...sample('roadmap'), id: 'roadmap-long', title: LONG, months: ['W1', 'W2'], lanes: [{ name: 'Lane', items: [{ t: 0, d: 1, lbl: 'x', state: 'done' }] }] },
   { ...sample('table'), id: 'table-odd', title: '', columns: ['One', 'Two'], rows: [['a', 'b', 'an extra cell'], [], ['A cell long enough that it has to wrap onto a second line, and then onto a third, in a column half the table wide', '+1']] },
 ];
 
+// The roadmap legend's swatches as drawn. Unlock (which leaves a roadmap locked) does not look inside a box with text
+// of its own, as each legend entry is, so it reads no swatch; the DOM draws one, and so does the compiled slide.
+function swatches(root) {
+  const base = root.getBoundingClientRect();
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  return [...root.querySelectorAll('.slide span > span')].filter((el) => !el.textContent).map((el) => {
+    const r = el.getBoundingClientRect();
+    ctx.fillStyle = getComputedStyle(el).backgroundColor;
+    ctx.fillRect(0, 0, 1, 1);
+    const fill = `#${[...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    return { type: 'rect', x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, fill };
+  });
+}
+
 describe('a template layout compiled to elements', () => {
-  it('covers the text-and-shape and boxed layouts', () => {
-    expect([...COMPILED_LAYOUTS].sort()).toEqual(['agenda', 'cover', 'divider', 'kpi', 'list', 'risks', 'split', 'table', 'text', 'thanks']);
+  it('covers every template layout', () => {
+    expect([...COMPILED_LAYOUTS].sort()).toEqual(['agenda', 'chart', 'cover', 'divider', 'kpi', 'list', 'risks', 'roadmap', 'split', 'table', 'text', 'thanks']);
   });
 
   it.each(SLIDES.map((s) => [s.layout, s.id, s]))('draws %s (%s) as the layout does: every word in its place, the same shapes', (_, __, slide) => {
@@ -70,11 +89,27 @@ describe('a template layout compiled to elements', () => {
     // Unlock keeps the Table layout's grid a table element (whose cells textRuns leaves to it); compiled, it is the
     // boxes and text Unlock reads off a grid it cannot hold.
     root.querySelector('[data-unlock="table"]')?.removeAttribute('data-unlock');
+    // A chart or roadmap is compiled to a graphic, held to its SVG pixel for pixel by tests/graphic-paint; here only
+    // its box counts, and an empty box of its size leaves the words and shapes to what is round it.
+    const base = root.getBoundingClientRect();
+    const svgs = [...root.querySelectorAll('.slide svg')].map((svg) => {
+      const r = svg.getBoundingClientRect();
+      const hole = document.createElement('div'); // its space kept, its contents gone
+      Object.assign(hole.style, { display: 'block', width: `${r.width}px`, height: `${r.height}px` });
+      svg.replaceWith(hole);
+      return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+    });
     const before = textRuns(root);
-    const shapes = unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text');
+    const shapes = [...unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text'), ...swatches(root)];
     cleanup();
 
-    const elements = layoutElements(slide, CONTEXT, textMetrics());
+    const compiled = layoutElements(slide, CONTEXT, textMetrics());
+    const graphics = compiled.filter((el) => el.type === 'graphic');
+    expect(graphics.length).toBe(svgs.length);
+    graphics.forEach((g, i) => {
+      for (const k of ['x', 'y', 'w', 'h']) expect(Math.abs(g[k] - svgs[i][k]), `graphic ${k}`).toBeLessThanOrEqual(1);
+    });
+    const elements = compiled.filter((el) => el.type !== 'graphic');
     for (const el of elements) expect(isValidElement(el), JSON.stringify(el)).toBe(true);
     expect(new Set(elements.map((el) => el.id)).size).toBe(elements.length);
     const after = textRuns(draw({ id: slide.id, layout: 'blank', bgColor: layoutBackground(slide), elements }, CONTEXT));

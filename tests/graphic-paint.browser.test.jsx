@@ -1,0 +1,82 @@
+// K3.3: a chart or roadmap is one geometry (core lib/chartGraphic.js) that the DOM draws as SVG and the canvas paints
+// (renderer canvas/paint.js). Here both draw the same graphic, the SVG rasterised by the browser and the canvas by the
+// painter, and the two pictures must agree: every primitive, colour, gradient and label where the SVG puts it.
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { ChartByType, RoadmapGraphic } from '../packages/react/src/components/slides/SlideRenderer.jsx';
+import { chartGraphic, roadmapGraphic } from '../packages/core/src/lib/chartGraphic.js';
+import { createPaintEnv, paintNode } from '../packages/renderer/src/canvas/paint.js';
+
+const canvasOf = (w, h) => {
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { width: w, height: h });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  return ctx;
+};
+
+// The SVG as the browser draws it: the markup, sized to its own box, as an image.
+async function svgPixels(markup, { w, h }) {
+  const svg = markup.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" `).replace(' width="100%"', '');
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const ctx = canvasOf(w, h);
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
+function canvasPixels(graphic) {
+  const ctx = canvasOf(graphic.w, graphic.h);
+  paintNode(ctx, { id: 'g', kind: 'graphic', x: 0, y: 0, w: graphic.w, h: graphic.h, rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null, graphic }, createPaintEnv());
+  return ctx.getImageData(0, 0, graphic.w, graphic.h).data;
+}
+
+// The share of pixels where the two pictures differ (a channel off by more than 16 of 255). They are the same picture
+// to the pixel, but for the anti-aliasing along a donut's curved edges (the SVG's arcs are flattened otherwise); a
+// corner the wrong shape, a gradient half as strong or a label set the wrong side of its anchor is well over either.
+function mismatch(a, b) {
+  let off = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 16) off += 1;
+  }
+  return off / (a.length / 4);
+}
+
+const EXACT = 0.00001, ARC_EDGES = 0.001;
+const two = { categories: ['Q1', 'Q2', 'Q3', 'Q4'], series: [{ name: 'North', values: [12, 30, 22, 41] }, { name: 'South', values: [8, 14, 35, 20] }] };
+const one = { categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May'], series: [{ name: 'Revenue', values: [112, 131, 149, 120, 184] }] };
+const CHARTS = [
+  ['line', one], ['line', two], ['bar', one], ['bar', two],
+  ['bar', { categories: ['None', 'Some'], series: [{ values: [0, 3] }] }], // a bar of 0 has no area, and is not drawn
+  ['area', one], ['area', two],
+  ['donut', { categories: ['Alpha', 'Beta', 'Gamma'], series: [{ values: [5, 3, 2] }] }],
+  ['donut', { categories: ['Only'], series: [{ values: [7] }] }],
+];
+const ROADMAPS = [
+  ['demo', undefined],
+  ['dense', { todayIndex: 2.5, months: ['A', 'B', 'C', 'D'], lanes: Array.from({ length: 9 }, (_, i) => ({ name: `Lane ${i}`, items: [{ t: i % 3, d: 1 + (i % 2), lbl: `Item ${i}`, state: ['done', 'inflight', 'atrisk', 'planned'][i % 4] }] })) }],
+];
+
+describe('the canvas paints a chart as its SVG draws it', () => {
+  for (const [type, chart] of CHARTS) {
+    it(`${type}, ${chart.series.length} series, ${chart.categories.length} categories`, async () => {
+      const slide = { chartType: type, chart };
+      const graphic = chartGraphic(slide);
+      const svg = await svgPixels(renderToStaticMarkup(<ChartByType type={type} slide={slide} />), graphic);
+      expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(type === 'donut' ? ARC_EDGES : EXACT);
+    });
+  }
+});
+
+describe('the canvas paints a roadmap as its SVG draws it', () => {
+  for (const [name, slide] of ROADMAPS) {
+    it(name, async () => {
+      const graphic = roadmapGraphic(slide);
+      const svg = await svgPixels(renderToStaticMarkup(<RoadmapGraphic slide={slide} />), graphic);
+      expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(EXACT);
+    });
+  }
+});

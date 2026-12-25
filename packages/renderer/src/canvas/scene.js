@@ -112,6 +112,12 @@ export function elementNode(el) {
   };
 }
 
+// A compiled layout's own content: its elements, and the chart or roadmap it draws as a graphic (core
+// lib/chartGraphic.js), which no deck element can be, so it is never read off the slide's own elements.
+const layoutNode = (el) => (el.type === 'graphic'
+  ? { id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, ...UPRIGHT, kind: 'graphic', graphic: el.graphic }
+  : elementNode(el));
+
 /**
  * A slide's scene at `dims` (the deck's slideDims): its size, background, and
  * draw nodes in z-order. A layout canvas/layouts.js compiles draws its own
@@ -129,6 +135,6 @@ export function buildScene(slide, { w, h } = slideDims(), { metrics, ...context 
     w, h,
     background: blank && isHexColor(slide.bgColor) ? slide.bgColor : compiled ? layoutBackground(slide) : '#ffffff',
     template: !blank && !compiled,
-    nodes: [...content, ...elements].map(elementNode).filter(Boolean),
+    nodes: [...content.map(layoutNode), ...elements.map(elementNode)].filter(Boolean),
   };
 }

@@ -92,7 +92,7 @@ describe('painting a compiled layout', () => {
     expect(spaced.right - spaced.left - (plain.right - plain.left)).toBeCloseTo(7 * 20, -1);
   });
 
-  it.each(SAMPLE_DECK.slides.filter((s) => ['cover', 'text', 'thanks', 'agenda', 'kpi', 'split', 'risks', 'table'].includes(s.layout)).map((s) => [s.layout, s]))(
+  it.each(SAMPLE_DECK.slides.filter((s) => ['cover', 'text', 'thanks', 'agenda', 'kpi', 'split', 'risks', 'table', 'chart', 'roadmap'].includes(s.layout)).map((s) => [s.layout, s]))(
     'paints each text block of %s inside its box, on the layout background',
     (_, slide) => {
       const context = { deck: SAMPLE_DECK, sectionName: 'Market', num: 3, total: 14 };
@@ -109,6 +109,21 @@ describe('painting a compiled layout', () => {
         if (el.align === 'right') expect(ink.right, `${el.content} right`).toBeLessThanOrEqual(el.x + el.w + 2);
         else expect(Math.abs(ink.left - el.x), `${el.content} left`).toBeLessThanOrEqual(el.fontSize * 0.15);
       }
+    },
+  );
+
+  it.each(SAMPLE_DECK.slides.filter((s) => ['chart', 'roadmap'].includes(s.layout)).map((s) => [s.layout, s]))(
+    'paints the %s graphic inside its box, scaled to it',
+    (_, slide) => {
+      const env = createPaintEnv();
+      const scene = buildScene(slide, undefined, { deck: SAMPLE_DECK, metrics: textMetrics(env) });
+      const node = scene.nodes.find((n) => n.kind === 'graphic');
+      const ink = inkBox({ ...scene, nodes: [node] }, { x: node.x - 40, y: node.y - 40, w: node.w + 80, h: node.h + 80 }, env);
+      expect(ink.left).toBeGreaterThanOrEqual(node.x);
+      expect(ink.top).toBeGreaterThanOrEqual(node.y);
+      expect(ink.right).toBeLessThanOrEqual(node.x + node.w);
+      expect(ink.bottom).toBeLessThanOrEqual(node.y + node.h);
+      expect(ink.right - ink.left).toBeGreaterThan(node.w * 0.8); // it fills the width, as the SVG does
     },
   );
 });

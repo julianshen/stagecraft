@@ -330,7 +330,97 @@ function paintText(ctx, node, env) {
   paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
 }
 
-const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable };
+// ---- A chart or roadmap (core lib/chartGraphic.js), painted as its SVG draws it ----
+// Its primitives are in its own box, scaled to the node's; colours are CSS colours, which the canvas takes as the SVG
+// does. Strokes are SVG's: butt caps, mitred joins (limit 4), no dash unless one is given.
+
+/** A graphic label's canvas font: its weight, size and family, as the SVG text sets them (no fallback stack). */
+export const graphicFont = ({ fontSize, fontFamily, fontWeight = 400 }) => `${fontWeight} ${fontSize}px "${fontFamily}"`;
+
+// A CSS colour at `alpha` (a gradient stop's opacity): the graphics' gradients are oklch, which takes an alpha.
+const withAlpha = (color, alpha) => color.replace(/\)$/, ` / ${alpha})`);
+
+function strokeWith(ctx, { stroke, width = 1, dash }) {
+  if (!stroke) return;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash ?? []);
+  ctx.stroke();
+}
+
+function faded(ctx, alpha, draw) {
+  const before = ctx.globalAlpha;
+  ctx.globalAlpha = before * alpha;
+  draw();
+  ctx.globalAlpha = before;
+}
+
+const GRAPHIC_PAINTERS = {
+  rect(ctx, it) {
+    if (!(it.w > 0 && it.h > 0)) return; // as SVG draws no rect without area
+    ctx.beginPath();
+    // SVG clamps a corner's radius to half the side it runs along, each way.
+    ctx.roundRect(it.x, it.y, it.w, it.h, [{ x: Math.min(it.rx, it.w / 2), y: Math.min(it.rx, it.h / 2) }]);
+    ctx.fillStyle = it.fill;
+    faded(ctx, it.opacity ?? 1, () => ctx.fill());
+  },
+  line(ctx, it) {
+    ctx.beginPath();
+    ctx.moveTo(it.x1, it.y1);
+    ctx.lineTo(it.x2, it.y2);
+    strokeWith(ctx, it);
+  },
+  path(ctx, it) {
+    ctx.beginPath();
+    it.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    if (it.closed) ctx.closePath();
+    if (it.gradient || it.fill) {
+      if (it.gradient) {
+        // Top to bottom of the path's own bounds (SVG's objectBoundingBox).
+        const ys = it.points.map(([, y]) => y);
+        const fill = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
+        for (const [offset, alpha] of it.gradient.stops) fill.addColorStop(offset, withAlpha(it.gradient.color, alpha));
+        ctx.fillStyle = fill;
+      } else ctx.fillStyle = it.fill;
+      faded(ctx, it.fillOpacity ?? 1, () => ctx.fill());
+    }
+    strokeWith(ctx, it);
+  },
+  circle(ctx, it) {
+    ctx.beginPath();
+    ctx.arc(it.cx, it.cy, it.r, 0, 2 * Math.PI);
+    ctx.fillStyle = it.fill;
+    ctx.fill();
+    strokeWith(ctx, it);
+  },
+  sector(ctx, { cx, cy, r, rin, start, end, fill }) {
+    const [s, e] = [(start * Math.PI) / 180, (end * Math.PI) / 180];
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, s, e);
+    ctx.lineTo(cx + rin * Math.cos(e), cy + rin * Math.sin(e));
+    ctx.arc(cx, cy, rin, e, s, true);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  },
+  text(ctx, it) {
+    ctx.font = graphicFont(it.font);
+    ctx.textAlign = it.anchor === 'middle' ? 'center' : it.anchor === 'end' ? 'right' : 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = it.fill;
+    ctx.fillText(it.text, it.x, it.y);
+  },
+};
+
+function paintGraphic(ctx, { w, h, graphic }) {
+  ctx.scale(w / graphic.w, h / graphic.h);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 4;
+  for (const it of graphic.items) GRAPHIC_PAINTERS[it.kind](ctx, it);
+}
+
+const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable, graphic: paintGraphic };
 
 /** Paint one node in its frame: translated, turned about its centre, mirrored, faded and shadowed. */
 export function paintNode(ctx, node, env) {
