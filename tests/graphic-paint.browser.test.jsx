@@ -8,7 +8,10 @@ import { ChartByType, RoadmapGraphic } from '../packages/react/src/components/sl
 import { chartGraphic, roadmapGraphic } from '../packages/core/src/lib/chartGraphic.js';
 import { createPaintEnv, paintNode } from '../packages/renderer/src/canvas/paint.js';
 
-const canvasOf = (w, h) => {
+// Room left round the graphic in both pictures, so one that draws outside its box (the SVG clips to its own) shows it.
+const MARGIN = 400;
+const canvasOf = (graphicW, graphicH) => {
+  const w = graphicW + 2 * MARGIN, h = graphicH + 2 * MARGIN;
   const canvas = document.createElement('canvas');
   Object.assign(canvas, { width: w, height: h });
   const ctx = canvas.getContext('2d');
@@ -24,14 +27,14 @@ async function svgPixels(markup, { w, h }) {
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   const ctx = canvasOf(w, h);
-  ctx.drawImage(img, 0, 0);
-  return ctx.getImageData(0, 0, w, h).data;
+  ctx.drawImage(img, MARGIN, MARGIN);
+  return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
 }
 
 function canvasPixels(graphic) {
   const ctx = canvasOf(graphic.w, graphic.h);
-  paintNode(ctx, { id: 'g', kind: 'graphic', x: 0, y: 0, w: graphic.w, h: graphic.h, rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null, graphic }, createPaintEnv());
-  return ctx.getImageData(0, 0, graphic.w, graphic.h).data;
+  paintNode(ctx, { id: 'g', kind: 'graphic', x: MARGIN, y: MARGIN, w: graphic.w, h: graphic.h, rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null, graphic }, createPaintEnv());
+  return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
 }
 
 // The share of pixels where the two pictures differ (a channel off by more than 16 of 255). They are the same picture
@@ -53,6 +56,9 @@ const CHARTS = [
   ['bar', { categories: ['None', 'Some'], series: [{ values: [0, 3] }] }], // a bar of 0 has no area, and is not drawn
   ['area', one], ['area', two],
   ['line', { categories: ['  Q1   2025 ', 'Q2'], series: [{ name: ' North  ', values: [3, 5] }, { name: 'South', values: [4, 2] }] }], // spaces as SVG sets them
+  // A value below the zero-based axis, and a label too long for its place, run off the graphic's box.
+  ['line', { categories: ['A category name far too long to fit beside the edge of the chart it is in', 'B', 'C'], series: [{ values: [-10, 10, 5] }] }],
+  ['area', { categories: ['A', 'B', 'C'], series: [{ values: [-10, 10, 5] }] }],
   ['donut', { categories: ['Alpha', 'Beta', 'Gamma'], series: [{ values: [5, 3, 2] }] }],
   ['donut', { categories: ['Only'], series: [{ values: [7] }] }],
 ];

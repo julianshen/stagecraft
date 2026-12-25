@@ -428,9 +428,14 @@ function paintGraphic(ctx, node, env) {
   const { w, h, graphic } = node;
   const prep = prepared(env, node, prepareGraphic);
   ctx.scale(w / graphic.w, h / graphic.h);
+  // An SVG clips to its own box: a value below the axis, or a label too long, stops at the edge.
+  ctx.beginPath();
+  ctx.rect(0, 0, graphic.w, graphic.h);
+  ctx.clip();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
   ctx.miterLimit = 4;
+  ctx.textRendering = 'geometricPrecision'; // SVG text's advances: the default skips kerning across a space
   graphic.items.forEach((it, i) => GRAPHIC_PAINTERS[it.kind](ctx, it, prep[i]));
 }
 
