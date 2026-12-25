@@ -5,8 +5,7 @@
 // The backing store is the CSS size × devicePixelRatio, so text and edges are
 // crisp at any size; the painter works in slide px under one transform. The
 // slide paints at once, then again when ensureAssets has decoded its pictures
-// and loaded its fonts (a template layout is laid out again with those). The width follows the container (or `width`), and the
-// height the deck's slide size.
+// and loaded its fonts (a template layout is laid out again with those).
 import { useEffect, useLayoutEffect, useMemo, useRef, useReducer, useState } from 'react';
 import { useDevicePixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { buildScene } from '@stagecraft/renderer/canvas/scene.js';

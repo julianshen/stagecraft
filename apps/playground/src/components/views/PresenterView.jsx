@@ -85,18 +85,19 @@ export default function PresenterView({ deck, onExit, fullscreen = true }) {
 
   const cur = flat[idx];
   const next = flat[idx + 1];
-  usePreloadedSlide(next, deck);
+  // The entering slide plays its own transition (Animate panel → slide.transition).
+  // Key the stage on idx ONLY when it animates, so the CSS animation replays on
+  // advance to an animated slide while no-transition slides reconcile in place
+  // (no needless remount of the slide's charts/SVG/elements).
+  const anim = transitionAnim(cur?.transition);
+  const entrance = useMemo(() => (anim ? { animation: anim } : undefined), [anim]);
+  usePreloadedSlide(simple ? next : undefined, deck); // the side panel's picture of it does so already
 
   if (!cur) return null;
 
   // Authored slide notes → bundled sample notes → a default nudge (the shared
   // resolver honours an intentionally-cleared empty string as "no notes").
   const note = resolveNotes(cur, "Drive the narrative: what does the audience need to walk away believing? If you don't know, the slide isn't ready.");
-  // The entering slide plays its own transition (Animate panel → slide.transition).
-  // Key the stage on idx ONLY when it animates, so the CSS animation replays on
-  // advance to an animated slide while no-transition slides reconcile in place
-  // (no needless remount of the slide's charts/SVG/elements).
-  const anim = transitionAnim(cur.transition);
 
   return (
     <div className={simple ? 'presenter presenter-simple' : 'presenter'}>
@@ -109,7 +110,7 @@ export default function PresenterView({ deck, onExit, fullscreen = true }) {
         )}
         {!simple && <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>}
         <div className="presenter-current">
-          <SlidePicture key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={anim ? { animation: anim } : undefined}
+          <SlidePicture key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={entrance}
             slide={cur} deck={deck} sectionName={cur.sectionName} num={idx + 1} total={flat.length}/>
           {!simple && laser && !blackout && <LaserLayer/>}
           {!simple && blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}

@@ -174,7 +174,7 @@ describe('decks library REST', () => {
     const store = createDeckStore({ ...deck(), author: 'Ada', sections: [{ id: 's0', name: 'Empty', slides: [] }, { id: 's1', name: 'Intro', slides: ['b', 'a'] }] });
     const r = await handleApiRequest(store, req('GET', `/api/decks/${store.activeId}/cover`));
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ slide: { id: 'b' }, sectionName: 'Intro', num: 1, total: 2, deck: { title: 'Demo', author: 'Ada' } });
+    expect(r.body).toMatchObject({ slide: { id: 'b', sectionName: 'Intro' }, total: 2, deck: { title: 'Demo', author: 'Ada' } });
     expect(r.body.deck).not.toHaveProperty('slides');
     expect((await handleApiRequest(store, req('GET', '/api/decks/nope/cover'))).status).toBe(404);
   });

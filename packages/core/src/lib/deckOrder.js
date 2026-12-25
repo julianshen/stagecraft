@@ -149,13 +149,13 @@ export function flattenDeck(deck) {
 }
 
 /**
- * A deck's first shown slide, its place, and the deck without its slides: all a picture of the deck needs.
+ * A deck's first shown slide, how many it shows, and the deck without its slides: all a picture of the deck needs.
  * `slide` is null for a deck that shows none.
  */
 export function deckCover(deck) {
   const { slides, sections, ...details } = deck ?? {};
   const flat = flattenDeck(deck);
-  return { slide: flat[0] ?? null, sectionName: flat[0]?.sectionName, num: 1, total: flat.length, deck: details };
+  return { slide: flat[0] ?? null, total: flat.length, deck: details };
 }
 
 /**

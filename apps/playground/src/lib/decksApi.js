@@ -51,7 +51,7 @@ export async function listDecks(fetchFn = globalThis.fetch) {
   return jsonOrThrow(await fetchFn('/api/decks'), 'listDecks');
 }
 
-// A deck's first slide (null if it has none) with what drawing it takes: { slide, sectionName, num, total, deck }.
+// A deck's first slide (null if it has none) with what drawing it takes: { slide, total, deck }.
 export async function getDeckCover(id, fetchFn = globalThis.fetch) {
   return jsonOrThrow(await fetchFn(`/api/decks/${encodeURIComponent(id)}/cover`), 'getDeckCover');
 }

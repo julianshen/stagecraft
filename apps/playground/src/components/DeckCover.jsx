@@ -24,29 +24,33 @@ class Guard extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-// The deck's cover once it is wanted, and again after each edit; null until then.
-function useCover({ id, updatedAt }, wanted) {
+// The deck's cover once its card is `near` the screen, and again after each edit; null until then.
+function useCover({ id, updatedAt }, near) {
   const [cover, setCover] = useState(null);
   const stamp = `${id} ${updatedAt}`;
-  const missing = wanted && cover?.stamp !== stamp;
+  const wanted = near && cover?.stamp !== stamp;
   useEffect(() => {
-    if (!missing) return undefined;
+    if (!wanted) return undefined;
     let live = true;
     getDeckCover(id).then((got) => { if (live) setCover({ ...got, stamp }); }, () => {}); // a failure leaves what is shown
     return () => { live = false; };
-  }, [missing, id, stamp]);
+  }, [wanted, id, stamp]);
   return cover;
 }
 
-export default function DeckCover({ deck, picture = false }) {
+function FirstSlide({ deck, tile }) {
   const ref = useRef(null);
-  const cover = useCover(deck, useNearScreen(ref) && picture);
-  const tile = <Tile deck={deck}/>;
+  const cover = useCover(deck, useNearScreen(ref));
   return (
     <div ref={ref} style={{ width: '100%', height: '100%' }}>
       {cover?.slide
-        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.sectionName} num={cover.num} total={cover.total}/></Guard>
+        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.slide.sectionName} num={1} total={cover.total}/></Guard>
         : tile}
     </div>
   );
+}
+
+export default function DeckCover({ deck, picture = false }) {
+  const tile = <Tile deck={deck}/>;
+  return picture ? <FirstSlide deck={deck} tile={tile}/> : tile;
 }

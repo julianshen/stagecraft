@@ -6,7 +6,7 @@ import DeckCover from './DeckCover.jsx';
 
 stubLocalStorage();
 const card = { id: 'd 1', name: 'Plan', slides: 3, tint: 'red', cover: 'P', updatedAt: 1 };
-const coverOf = (title) => ({ slide: { id: 'a', layout: 'text', title, body: 'B' }, sectionName: 'Intro', num: 1, total: 3, deck: { title: 'Plan', author: 'Ada' } });
+const coverOf = (title) => ({ slide: { id: 'a', layout: 'text', title, body: 'B', sectionName: 'Intro' }, total: 3, deck: { title: 'Plan', author: 'Ada' } });
 const answer = (body, ok = true) => vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => body }));
 const show = async (deck = card, picture = true) => {
   const view = render(<DeckCover deck={deck} picture={picture} />);

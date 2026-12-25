@@ -5,21 +5,11 @@ import { render, waitFor } from '@testing-library/react';
 import SlideCanvas from './SlideCanvas.jsx';
 import { createPaintEnv } from '@stagecraft/renderer/canvas/paint.js';
 import { getSharedFontAvailability, setSharedFontAvailability } from '@stagecraft/renderer';
-import { pixelAt } from '../../../../../tests/helpers/pixels.js';
+import { pixelAt, solidPng } from '../../../../../tests/helpers/pixels.js';
 
 const blank = (elements, extra = {}) => ({ id: 's', layout: 'blank', elements, ...extra });
 // The RGBA at slide point (x, y) on a rendered SlideCanvas.
 const canvasPixel = (canvas, x, y) => pixelAt(canvas.getContext('2d'), canvas.width / 1920, x, y);
-
-// A 1×1 red PNG, made by the browser itself.
-const redPng = () => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ff0000';
-  g.fillRect(0, 0, 1, 1);
-  return c.toDataURL('image/png');
-};
 
 describe('<SlideCanvas>', () => {
   it('sizes its backing store to its CSS size × devicePixelRatio, at the slide\'s aspect ratio', () => {
@@ -82,7 +72,7 @@ describe('<SlideCanvas>', () => {
   });
 
   it('repaints once a picture has decoded (the placeholder shows meanwhile)', async () => {
-    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: redPng(), fit: 'stretch' }]);
+    const slide = blank([{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: solidPng('#ff0000'), fit: 'stretch' }]);
     const { container } = render(<div style={{ width: 480 }}><SlideCanvas slide={slide} deck={{}} env={createPaintEnv()} /></div>);
     const canvas = container.querySelector('canvas');
     await waitFor(() => expect(canvasPixel(canvas, 960, 540).slice(0, 3)).toEqual([255, 0, 0]));

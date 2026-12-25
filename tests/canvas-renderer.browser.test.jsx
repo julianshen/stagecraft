@@ -14,7 +14,7 @@ import { LayoutSizeProvider, layoutSizeFor } from '@stagecraft/react/ui/layoutSi
 import { tabServerFetch } from '../apps/playground/src/lib/tabServer.js';
 import { createDeckStore } from '../apps/playground/src/server/api.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
-import { pixelAt } from './helpers/pixels.js';
+import { pixelAt, solidPng } from './helpers/pixels.js';
 
 useDesktopPage();
 const count = flattenDeck(SAMPLE_DECK).length;
@@ -80,13 +80,6 @@ describe('the canvas renderer setting', () => {
   const present = (deck = SAMPLE_DECK, layout = layoutSizeFor(1440, 900), style = { width: 1200, height: 700 }) => render(
     <LayoutSizeProvider layout={layout}><div className="stagecraft-editor" style={style}><PresenterView deck={deck} onExit={() => {}} /></div></LayoutSizeProvider>,
   ).container;
-  const picture = (color) => {
-    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
-    const g = c.getContext('2d');
-    g.fillStyle = color;
-    g.fillRect(0, 0, 1, 1);
-    return c.toDataURL('image/png');
-  };
   const blankDeck = (slides) => ({ title: 'D', sections: [{ id: 's', name: 'S', slides: slides.map((s) => s.id) }], slides: slides.map((s) => ({ layout: 'blank', elements: [], ...s })) });
 
   it('presents on canvas: the slide, and the next one', () => {
@@ -123,7 +116,7 @@ describe('the canvas renderer setting', () => {
     turnOn();
     const decoded = vi.spyOn(HTMLImageElement.prototype, 'decode');
     const root = present(
-      blankDeck([{ id: 'a' }, { id: 'b', elements: [{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: picture('#12ab34') }] }]),
+      blankDeck([{ id: 'a' }, { id: 'b', elements: [{ id: 'i', type: 'image', x: 0, y: 0, w: 1920, h: 1080, src: solidPng('#12ab34') }] }]),
       layoutSizeFor(390, 844), { width: 390, height: 800 },
     );
     await waitFor(() => expect(decoded).toHaveBeenCalled());
