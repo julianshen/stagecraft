@@ -22,6 +22,12 @@ describe('chartGraphic — the frame every chart shares', () => {
     expect(ticks[0]).toMatchObject({ x: 50, y: 505, anchor: 'end', fill: '#888', font: CHART_FONTS.tick });
   });
 
+  it('sets a label as the SVG shows it: white space collapsed and trimmed, the value it edits kept as written', () => {
+    const cat = chartGraphic({ chart: { categories: ['  Q1 \n\t 2025 ', 'Q2'], series: [{ values: [1, 2] }] } }).items.find((it) => it.edit?.field[0] === 'category');
+    expect(cat.text).toBe('Q1 2025');
+    expect(cat.edit.value).toBe('  Q1 \n\t 2025 ');
+  });
+
   it('rounds the axis up to 1, 2 or 5 times a power of ten, and to 10 when every value is 0', () => {
     const top = (values) => chartGraphic({ chart: { categories: values.map(String), series: [{ values }] } }).items.filter((it) => it.kind === 'text')[4].text;
     expect([[100], [4], [7], [0, 0], [-3]].map(top)).toEqual(['100', '5', '10', '10', '10']);

@@ -52,6 +52,7 @@ const CHARTS = [
   ['line', one], ['line', two], ['bar', one], ['bar', two],
   ['bar', { categories: ['None', 'Some'], series: [{ values: [0, 3] }] }], // a bar of 0 has no area, and is not drawn
   ['area', one], ['area', two],
+  ['line', { categories: ['  Q1   2025 ', 'Q2'], series: [{ name: ' North  ', values: [3, 5] }, { name: 'South', values: [4, 2] }] }], // spaces as SVG sets them
   ['donut', { categories: ['Alpha', 'Beta', 'Gamma'], series: [{ values: [5, 3, 2] }] }],
   ['donut', { categories: ['Only'], series: [{ values: [7] }] }],
 ];

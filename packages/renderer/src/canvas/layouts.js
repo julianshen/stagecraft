@@ -19,7 +19,7 @@ import { SLIDE_H } from '@stagecraft/core/lib/elements.js';
 import { SEVERITY_HEX } from '@stagecraft/core/lib/riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
 import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_SCREEN_HEX } from '@stagecraft/core/lib/roadmapSpec.js';
-import { chartGraphic, roadmapGraphic, shown } from '@stagecraft/core/lib/chartGraphic.js';
+import { chartGraphic, roadmapGraphic, shown, collapse } from '@stagecraft/core/lib/chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -52,7 +52,6 @@ const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total 
 // HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
 // drops them at the ends; a no-break or typographic space is a character like any other.
 // What React shows for a value written into the markup: nothing for null, undefined or a boolean.
-const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
 // A graphic's height at width w: its own aspect, as an SVG 100 % wide is drawn.
 const heightOf = (g, w) => round((w * g.h) / g.w);

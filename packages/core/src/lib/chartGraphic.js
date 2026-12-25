@@ -28,7 +28,10 @@ export const CHART_FONTS = Object.freeze({
 
 // What React shows for a label written into the markup: nothing for null, undefined or a boolean.
 export const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
-const text = (value, x, y, font, fill, anchor) => ({ kind: 'text', x, y, text: shown(value), font, fill, ...(anchor && { anchor }) });
+// …and as the browser sets it in a line of text (an SVG label, a white-space: normal block): runs of white space one
+// space, none at either end.
+export const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
+const text = (value, x, y, font, fill, anchor) => ({ kind: 'text', x, y, text: collapse(value), font, fill, ...(anchor && { anchor }) });
 const label = (value, x, y, font, fill, field, box, anchor) => ({ ...text(value, x, y, font, fill, anchor), edit: { field, value, box } });
 
 // ---- Charts ----
