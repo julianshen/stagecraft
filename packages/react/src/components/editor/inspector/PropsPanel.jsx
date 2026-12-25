@@ -13,9 +13,11 @@ import TableElementEditor from './TableElementEditor.jsx';
 // multiplier — the gate accepts any positive, a non-preset value is shown too).
 const LINE_SPACINGS = Object.freeze([1, 1.15, 1.2, 1.5, 2, 2.5, 3]);
 const NATIVE_FIELD = 'control-reset focus-ring';
+// A number field's text size is a class: set inline it would beat the 16 px rule for fields on a touch screen.
+const NUMBER_FIELD = `${NATIVE_FIELD} text-[12.5px]`;
 const numberField = (width, padX) => ({
   width, height: 28, padding: `0 ${padX}px`, border: '1px solid var(--sc-input)', borderRadius: 4,
-  background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)', fontSize: 12.5,
+  background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--f-mono)',
 });
 const FONT_FAMILIES = Object.freeze(['Inter', 'Georgia', 'JetBrains Mono', 'Courier New', 'Arial', 'Calibri']);
 // PowerPoint's picture fit names for the model's IMAGE_FITS (elements.js).
@@ -138,7 +140,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
               style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-2)' }}>
               °
-              <input className={NATIVE_FIELD} type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
+              <input className={NUMBER_FIELD} type="number" aria-label="Gradient angle" value={selected.gradient.angle ?? ''}
                 onChange={e => setSelected({ ...selected, gradient: { ...selected.gradient, angle: +e.target.value || 0 } })}
                 style={numberField(44, 4)} />
             </label>
@@ -162,7 +164,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             onChange={e => setSelected({ ...selected, stroke: e.target.value, strokeWidth: selected.strokeWidth || 1 })}
             style={{ width: 28, height: 28, padding: 0, border: '1px solid var(--line)', borderRadius: 4, background: 'none' }}
           />
-          <input className={NATIVE_FIELD}
+          <input className={NUMBER_FIELD}
             type="number"
             aria-label="Stroke width"
             min={0}
@@ -201,7 +203,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
             {[['blur', 'Shadow blur', 'B'], ['x', 'Shadow X', 'X'], ['y', 'Shadow Y', 'Y']].map(([k, label, ico]) => (
               <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--f-mono)', fontSize: 11, color: 'var(--ink-2)' }}>
                 {ico}
-                <input className={NATIVE_FIELD} type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
+                <input className={NUMBER_FIELD} type="number" aria-label={label} min={k === 'blur' ? 0 : undefined} value={selected.shadow[k]}
                   onChange={e => { const n = k === 'blur' ? Math.max(0, +e.target.value || 0) : (+e.target.value || 0); setSelected({ ...selected, shadow: { ...selected.shadow, [k]: n } }); }}
                   style={numberField(44, 4)} />
               </label>
