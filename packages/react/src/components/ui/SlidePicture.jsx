@@ -21,13 +21,14 @@ function useOnCanvas(slide) {
 
 /**
  * `align` places a slide its container has room around, and `style` styles its box, both as ScaledSlide's.
+ * `fallback` is shown in place of HTML: for a caller that must not show it (its fills can name a picture to fetch).
  * Memoised: the presenter renders every second, for its clock.
  */
-export default memo(function SlidePicture({ align, style, ...props }) {
+export default memo(function SlidePicture({ align, style, fallback, ...props }) {
   if (useOnCanvas(props.slide)) {
     return <SlideCanvas {...props} fit="contain" style={align === 'start' ? { objectPosition: 'left top', ...style } : style} />;
   }
-  return <ScaledSlide align={align} style={style}><Slide {...props} /></ScaledSlide>;
+  return fallback ?? <ScaledSlide align={align} style={style}><Slide {...props} /></ScaledSlide>;
 });
 
 /** Decodes the pictures of a slide that is about to be shown (none if there is none), so that it comes on complete. */

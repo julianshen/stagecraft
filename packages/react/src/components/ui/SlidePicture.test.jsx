@@ -27,4 +27,11 @@ describe('<SlidePicture> without a canvas', () => {
     expect(container.querySelector('canvas')).toBeNull();
     expect(container.textContent).toContain('Hello');
   });
+
+  it('draws the `fallback` in place of HTML, where one is given', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
+    const { container } = render(<SlidePicture slide={slide} deck={{}} fallback={<b>Tile</b>} />);
+    expect(container.innerHTML).toBe('<b>Tile</b>');
+  });
 });

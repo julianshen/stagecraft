@@ -2,7 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { stubLocalStorage } from '../../../../tests/helpers/localStorage.js';
+import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 import DeckCover from './DeckCover.jsx';
+
+// jsdom has no canvas to look at (tests/canvas-renderer.browser.test.jsx has): this stands for the one the slide is drawn on.
+vi.mock('@stagecraft/react/components/ui/SlideCanvas.jsx', () => ({
+  default: ({ slide, num, total }) => {
+    if (slide.title?.not) throw new Error('cannot be drawn');
+    return <p data-elements={JSON.stringify(slide.elements)}>{slide.title} {num}/{total}</p>;
+  },
+}));
 
 stubLocalStorage();
 const card = { id: 'd 1', name: 'Plan', slides: 3, tint: 'red', cover: 'P', updatedAt: 1 };
@@ -15,7 +24,8 @@ const show = async (deck = card, picture = true) => {
 };
 
 beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); // no canvas here: the slide shows as HTML
+  generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -32,7 +42,7 @@ describe('<DeckCover>', () => {
     const { container } = await show();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/decks/d%201/cover']);
     expect(container.textContent).toContain('First');
-    expect(container.textContent).toContain('01 / 03');
+    expect(container.textContent).toContain('1/3');
     expect(container.textContent).not.toContain('3 slides');
   });
 
@@ -42,12 +52,11 @@ describe('<DeckCover>', () => {
     const elements = [image('a', 'https://example.com/a.png'), null, image('b', '//example.com/b.png'), image('c', own), image('d', '/d.png'), { id: 't', type: 'text', x: 0, y: 0, w: 500, h: 100, content: 'Words', color: '#000000' }];
     vi.stubGlobal('fetch', answer({ ...coverOf('x'), slide: { id: 's', layout: 'blank', elements } }));
     const { container } = await show();
-    expect(container.textContent).toContain('Words');
-    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([own]);
-    expect(container.innerHTML).not.toContain('example.com');
+    const shown = JSON.parse(container.querySelector('[data-elements]').dataset.elements);
+    expect(shown.map((el) => el?.id)).toEqual([undefined, 'c', 't']);
   });
 
-  it('keeps the tile for a layout nobody knows, which would show as HTML whose fills could name a picture elsewhere', async () => {
+  it('keeps the tile where the slide would show as HTML, whose fills can name a picture elsewhere', async () => {
     const elements = [{ id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: 'url(https://example.com/a.png)' }];
     vi.stubGlobal('fetch', answer({ ...coverOf('x'), slide: { id: 's', layout: 'mystery', title: 'Strange', elements } }));
     const { container } = await show();

@@ -4,7 +4,6 @@ import { Component, useEffect, useRef, useState } from 'react';
 import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
 import { useNearScreen } from '@stagecraft/react/lib/useNearScreen.js';
 import { isDataImage } from '@stagecraft/core/lib/deckUtils.js';
-import { COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
 import { getDeckCover } from '../lib/decksApi.js';
 
 function Tile({ deck }) {
@@ -27,13 +26,10 @@ class Guard extends Component {
 }
 
 // A slide as Home may show it: without the pictures it would fetch from elsewhere, since looking through the library
-// must not tell another site about it. A layout the canvas does not draw shows as HTML, whose fills can name a picture
-// too, so there is none to show (null).
-function safeSlide(slide) {
-  if (slide?.layout !== 'blank' && !COMPILED_LAYOUTS.has(slide?.layout)) return null;
-  if (!Array.isArray(slide.elements)) return slide;
-  return { ...slide, elements: slide.elements.filter((el) => el?.type !== 'image' || isDataImage(el.src)) };
-}
+// must not tell another site about it. (Nor is it shown as HTML, below: a fill there can name a picture too.)
+const safeSlide = (slide) => (Array.isArray(slide?.elements)
+  ? { ...slide, elements: slide.elements.filter((el) => el?.type !== 'image' || isDataImage(el.src)) }
+  : slide);
 
 // The deck's cover once its card is `near` the screen, and again after each edit; null until then.
 function useCover({ id, updatedAt }, near) {
@@ -55,7 +51,7 @@ function FirstSlide({ deck, tile }) {
   return (
     <div ref={ref} style={{ width: '100%', height: '100%' }}>
       {cover?.slide
-        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.slide.sectionName} num={1} total={cover.total}/></Guard>
+        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.slide.sectionName} num={1} total={cover.total} fallback={tile}/></Guard>
         : tile}
     </div>
   );
