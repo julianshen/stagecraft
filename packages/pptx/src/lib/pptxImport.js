@@ -17,7 +17,7 @@
 
 import { inspectZip } from '@stagecraft/io/zip';
 import { throwIfAborted } from '@stagecraft/io';
-import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, orientation } from '@stagecraft/core/lib/elements.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { SHAPES, shapeDef, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { MAX_IMAGE_BYTES } from '@stagecraft/core/lib/imageFile.js';
@@ -248,6 +248,39 @@ const toPx = (box, fit) => ({
 // A box's mirroring as element flips (only the true ones, so unflipped
 // elements carry no flip keys).
 const flipsOf = (box) => ({ ...(box.flipH ? { flipH: true } : {}), ...(box.flipV ? { flipV: true } : {}) });
+
+// The rounded box whose corners are nearer a roundRect's own: 'shape' (8 px, as the export writes it) or 'rounded'
+// (28 px). The corner is a share (1/100,000) of the shorter side; without one it is PowerPoint's default, a sixth.
+function roundedType(spPr, { w, h }) {
+  const adj = /^val (\d+)$/.exec(attr(path(spPr, 'prstGeom', 'avLst', 'gd'), 'fmla') ?? '')?.[1] ?? 16667;
+  const side = Math.min(w, h), at = (px) => Math.min(px, side / 2);
+  const corner = at((adj / 100000) * side);
+  // A box too small to tell the two apart keeps the preset's name.
+  return Math.abs(corner - at(SHAPES.shape.radius)) < Math.abs(corner - at(SHAPES.rounded.radius)) ? 'shape' : 'rounded';
+}
+
+// The part of a shape's box its text is set in: inside the body's insets (EMU; PowerPoint's defaults where it names
+// none), since a text element sets its text to its own edges. A box that does not wrap is only moved to where its text
+// starts, keeping the rest as slack for another font's wider words. An axis its insets would use up stays whole.
+function insideInsets(geo, sp, inh, align, k) {
+  const bodyPrs = [kid(kid(sp, 'txBody'), 'bodyPr'), ...inh.txBodies.map((tb) => kid(tb, 'bodyPr'))];
+  const inset = (name, d) => (firstOf(bodyPrs, (bp) => numAttr(bp, name)) ?? d) * k;
+  let l = inset('lIns', 91440), r = inset('rIns', 91440), t = inset('tIns', 45720), b = inset('bIns', 45720);
+  if (firstOf(bodyPrs, (bp) => attr(bp, 'wrap')) === 'none') {
+    if (align !== 'left') l = 0;
+    if (align !== 'right') r = 0;
+  }
+  if (l + r >= geo.w) l = r = 0;
+  if (t + b >= geo.h) t = b = 0;
+  // Uneven insets move the text's centre, along the axes its text is turned to (a vertical flip turns it 180°).
+  const dx = (l - r) / 2, dy = (t - b) / 2, a = (orientation({ ...geo, type: 'text' }).rot * Math.PI) / 180;
+  const w = geo.w - l - r, h = geo.h - t - b;
+  return {
+    ...geo, w: round2(w), h: round2(h),
+    x: round2(geo.x + geo.w / 2 + dx * Math.cos(a) - dy * Math.sin(a) - w / 2),
+    y: round2(geo.y + geo.h / 2 + dx * Math.sin(a) + dy * Math.cos(a) - h / 2),
+  };
+}
 
 // Move a box's centre by a clockwise (y-down) turn of `deg` about (gx, gy) — the
 // box itself keeps its size; callers add `deg` to its own rotation.
@@ -614,7 +647,9 @@ class SlideReader {
     const geo = { ...toPx(box, this.ctx.fit), ...flipsOf(box) };
     const spPr = kid(sp, 'spPr');
     // Geometry may be inherited from the layout/master placeholder.
-    const prst = firstOf([spPr, ...inh.spPrs], (p) => attr(kid(p, 'prstGeom'), 'prst') ?? (kid(p, 'custGeom') ? 'custGeom' : null));
+    const presetOf = (p) => attr(kid(p, 'prstGeom'), 'prst') ?? (kid(p, 'custGeom') ? 'custGeom' : null);
+    const shaped = firstOf([spPr, ...inh.spPrs], (p) => (presetOf(p) != null ? p : null)); // whose geometry it takes
+    const prst = presetOf(shaped);
     if (prst === 'custGeom') this.warn('Freeform (custom-geometry) shapes were imported as rectangles.');
     const { style } = inh;
     // A shape style's fill/line refs (idx 0 = "no style fill/line").
@@ -626,7 +661,7 @@ class SlideReader {
     const ln = lineOf(firstOf([spPr, ...inh.spPrs], (p) => kid(p, 'ln')), this.ctx, styleLn);
     const known = PRST_TYPE[prst];
     if (prst && !known) this.warn(`Shape "${prst}" was imported as a rectangle.`);
-    const type = known || (prst ? 'rect' : null);
+    const type = prst === 'roundRect' ? roundedType(shaped, geo) : known || (prst ? 'rect' : null);
     if (ln?.arrow) this.warn('Arrowheads on lines and connectors were not imported.');
     if (['blipFill', 'pattFill', 'grpFill'].some((f) => kid(spPr, f))) {
       this.warn("Picture or pattern fills on shapes aren't supported — those shapes import without them.");
@@ -663,7 +698,7 @@ class SlideReader {
         this.push({ type: 'path', ...geo, points: outlinePoints(type, geo.w, geo.h), ...stroke, ...opacityOf(ln.color.alpha) }, pairUp());
       }
     }
-    if (text) this.push({ type: 'text', ...geo, ...text }, gid);
+    if (text) this.push({ type: 'text', ...insideInsets(geo, sp, inh, text.align, this.ctx.fit.k), ...text }, gid);
   }
 
   // A straight line/connector: endpoints from the box + flips → a rotated bar

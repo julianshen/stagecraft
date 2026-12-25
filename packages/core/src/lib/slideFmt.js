@@ -151,7 +151,7 @@ export function remapTableFmt(fmt, rowOrder, colOrder) {
 // un-bolding a field returns it to the template's baseline weight rather than
 // forcing 400 — formatting is relative to the field, not absolute.
 export function fmtStyle(fmt) {
-  if (!fmt) return {};
+  if (!fmt || typeof fmt !== 'object') return {}; // a string has a `bold` of its own: String.prototype.bold
   const style = {};
   if (fmt.bold) style.fontWeight = 700;
   if (fmt.italic) style.fontStyle = 'italic';

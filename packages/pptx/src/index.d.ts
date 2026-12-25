@@ -10,6 +10,12 @@ export interface PptxImportOptions extends ZipOptions {
   fileName?: string;
   xml?: XmlRuntime;
 }
+/** Text measurement for the template layouts: a text element's lines, its last line's advance, and its font's line. */
+export interface LayoutTextMetrics {
+  lines(element: Record<string, any>): number;
+  lastLineWidth(element: Record<string, any>): number;
+  font(element: Record<string, any>): { ascent: number; descent: number; normal?: number };
+}
 export interface PptxWriteOptions {
   xml?: XmlRuntime;
   includeNotes?: boolean;
@@ -17,6 +23,8 @@ export interface PptxWriteOptions {
   /** Optional host raster preprocessing. The browser download wrapper supplies EXIF normalization. */
   prepareImages?: (slides: Array<Record<string, any>>) => Array<Record<string, any>> | Promise<Array<Record<string, any>>>;
   signal?: AbortSignal;
+  /** Places layout text as the host measures it (a browser: the renderer's textMetrics()); by default from built-in font widths. */
+  textMetrics?: LayoutTextMetrics;
 }
 /** @deprecated Use PptxImportOptions or PptxWriteOptions according to the operation. */
 export type PptxOptions = PptxImportOptions;

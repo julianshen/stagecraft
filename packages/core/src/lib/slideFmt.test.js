@@ -216,3 +216,7 @@ describe('remapTableFmt', () => {
     expect(remapTableFmt(fmt, [0, 1], [0, 1])).toEqual({ 'columns.0': { bold: true } });
   });
 });
+
+it('fmtStyle ignores a format that is not an object (a string has a `bold` method)', () => {
+  expect(fmtStyle('bold')).toEqual({});
+});

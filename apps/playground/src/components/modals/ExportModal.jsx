@@ -5,6 +5,7 @@ import { cn } from '@stagecraft/react/ui/utils.js';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { exportToPPTX } from '@stagecraft/pptx/lib/pptxExport.js';
+import { layoutTextMetrics } from '@stagecraft/react/lib/layoutTextMetrics.js';
 import { exportToPDF } from '../../lib/pdfExport.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { readExportSettings } from '../../lib/exportSettings.js';
@@ -81,7 +82,7 @@ export default function ExportModal({ onClose, deck }) {
       if (fmt === 'pdf') {
         await exportToPDF(deck, range ? { range } : {});
       } else {
-        const exportOpts = { includeNotes };
+        const exportOpts = { includeNotes, textMetrics: await layoutTextMetrics() };
         if (range) exportOpts.range = range;
         await exportToPPTX(deck, exportOpts);
       }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SEVERITY_OKLCH, SEVERITY_HEX, SEVERITIES } from './riskSpec.js';
-import { oklchToHex } from '../../../../tests/helpers/oklchToHex.js';
+import { oklchToHex } from './color.js';
 
 describe('risk severity palette', () => {
   it('is one keyed palette in two render targets (oklch canvas + hex export), aligned by key', () => {

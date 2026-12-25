@@ -78,291 +78,33 @@ beforeEach(() => {
   HTMLAnchorElement.prototype.click = function click() { dl.clicks.push({ href: this.getAttribute('href'), download: this.download }); };
 });
 
-describe('exportToPPTX — font-size parity (text layout)', () => {
-  // Canvas defaults (SlideRenderer text layout): title 84px, body 32px.
-  // Export pt baselines (addTextSlide): title 26pt, body 15pt.
-  const textDeck = (fmt) => ({
-    title: 'D', theme: 'indigo',
-    sections: [{ id: 's', name: 'S', slides: ['t'] }],
-    slides: [{ id: 't', layout: 'text', title: 'Heading', body: 'Body copy', ...(fmt ? { fmt } : {}) }],
+// Where each layout's text and shapes go is held to the compiled scene by pptxExport.layouts.test.js.
+describe('exportToPPTX — text size', () => {
+  it('exports a field at the size the canvas sets it, formatted or not (0.375 pt to the slide px)', async () => {
+    await exportToPPTX(deckWith({ id: 't', layout: 'text', title: 'Heading', body: 'Body copy', fmt: { body: { fontSize: 64 } } }));
+    expect(optsOf(last(), 'Heading').fontSize).toBe(31.5); // 84 px
+    expect(optsOf(last(), 'Body copy').fontSize).toBe(24);
   });
 
-  it('exports the title/body at their pt baselines when unformatted', async () => {
-    await exportToPPTX(textDeck());
-    expect(optsOf(last(), 'Heading').fontSize).toBe(26);
-    expect(optsOf(last(), 'Body copy').fontSize).toBe(15);
+  it('floors a malformed (gate-bypassing) fmt.fontSize back to the field\'s own size', async () => {
+    for (const fontSize of ['64', NaN, -4, 0, Infinity]) {
+      await exportToPPTX(deckWith({ id: 't', layout: 'text', title: 'T', body: 'Body copy', fmt: { body: { fontSize } } }));
+      expect(optsOf(last(), 'Body copy').fontSize).toBe(12);
+    }
   });
 
-  it('scales the exported title pt by the canvas font-size ratio (fmt.fontSize ÷ baseline px)', async () => {
-    await exportToPPTX(textDeck({ title: { fontSize: CANVAS_BASELINE_PX.text.title * 2 } })); // 2× the canvas baseline
-    expect(optsOf(last(), 'Heading').fontSize).toBe(52);        // export baseline 26pt × 2
-  });
-
-  it('scales the exported body pt by its own canvas ratio', async () => {
-    await exportToPPTX(textDeck({ body: { fontSize: CANVAS_BASELINE_PX.text.body / 2 } })); // 0.5× the canvas baseline
-    expect(optsOf(last(), 'Body copy').fontSize).toBe(7.5);     // export baseline 15pt × 0.5
-  });
-
-  it('floors a malformed (gate-bypassing) fmt.fontSize back to the pt baseline', async () => {
-    // ≤0 / non-finite is now gate-rejected (isFmtRecord), but a server/MCP write can
-    // bypass the deck gate — the export defends by keeping the baseline rather than
-    // emitting a 0 / NaN / Infinity pt size.
-    await exportToPPTX(textDeck({ title: { fontSize: 0 } }));
-    expect(optsOf(last(), 'Heading').fontSize).toBe(26);
-    await exportToPPTX(textDeck({ title: { fontSize: Infinity } }));
-    expect(optsOf(last(), 'Heading').fontSize).toBe(26);
-  });
-});
-
-describe('exportToPPTX — font-size parity (cover + divider headings)', () => {
-  // Canvas title baselines: cover 140px, divider 140px. Export pt: cover 44, divider 36.
-  const coverDeck = (fmt) => ({
-    title: 'D', theme: 'indigo',
-    sections: [{ id: 's', name: 'S', slides: ['c'] }],
-    slides: [{ id: 'c', layout: 'cover', title: 'Hero', subtitle: 'Sub', ...(fmt ? { fmt } : {}) }],
-  });
-  const dividerDeck = (fmt) => ({
-    title: 'D', theme: 'indigo',
-    sections: [{ id: 's', name: 'S', slides: ['d'] }],
-    slides: [{ id: 'd', layout: 'divider', title: 'Part One', chapter: '1', ...(fmt ? { fmt } : {}) }],
-  });
-
-  it('exports the cover title at its pt baseline, scaling it by the canvas ratio', async () => {
-    await exportToPPTX(coverDeck());
-    expect(optsOf(last(), 'Hero').fontSize).toBe(44);
-    await exportToPPTX(coverDeck({ title: { fontSize: CANVAS_BASELINE_PX.cover.title * 2 } }));
-    expect(optsOf(last(), 'Hero').fontSize).toBe(88); // 44 × 2
-  });
-
-  it('exports the cover subtitle at its pt baseline, scaling it by the canvas ratio', async () => {
-    // The subtitle inherits 18px on the canvas (cover.subtitle baseline); export pt is 16.
-    await exportToPPTX(coverDeck());
-    expect(optsOf(last(), 'Sub').fontSize).toBe(16);   // cover subtitle pt baseline
-    await exportToPPTX(coverDeck({ subtitle: { fontSize: CANVAS_BASELINE_PX.cover.subtitle * 2 } }));
-    expect(optsOf(last(), 'Sub').fontSize).toBe(32);   // 16 × 2
-  });
-
-  it('exports the divider title at its pt baseline, scaling it by the canvas ratio', async () => {
-    await exportToPPTX(dividerDeck());
-    expect(optsOf(last(), 'Part One').fontSize).toBe(36);
-    await exportToPPTX(dividerDeck({ title: { fontSize: CANVAS_BASELINE_PX.divider.title / 2 } }));
-    expect(optsOf(last(), 'Part One').fontSize).toBe(18); // 36 × 0.5
-  });
-});
-
-describe('exportToPPTX — font-size parity (agenda / list items, index-keyed)', () => {
-  // Canvas px: agenda items.n 36 / items.t 38 / items.d 22; list items 38.
-  // Export pt: agenda items.n 12 / items.t 15 / items.d 11; list items 14.
-  const agendaItem = (fmt) => deckWith({ id: 'a', layout: 'agenda', title: 'Plan', items: [{ n: '01', t: 'First', d: 'Details' }], ...(fmt ? { fmt } : {}) });
-  const listDeck = (fmt) => deckWith({ id: 'l', layout: 'list', title: 'Items', items: ['Alpha', 'Beta'], ...(fmt ? { fmt } : {}) });
-
-  it('exports the agenda item fields at their pt baselines when unformatted', async () => {
-    await exportToPPTX(agendaItem());
-    expect(optsOf(last(), 'First').fontSize).toBe(15);   // items.t
-    expect(optsOf(last(), '01').fontSize).toBe(12);      // items.n
-    expect(optsOf(last(), 'Details').fontSize).toBe(11); // items.d
-  });
-
-  it('scales each agenda item field by its own per-field-type canvas ratio (per-index fmt key)', async () => {
-    await exportToPPTX(agendaItem({ 'items.0.t': { fontSize: CANVAS_BASELINE_PX.agenda['items.t'] * 2 } }));
-    expect(optsOf(last(), 'First').fontSize).toBe(30);   // 15 × 2
-    await exportToPPTX(agendaItem({ 'items.0.n': { fontSize: CANVAS_BASELINE_PX.agenda['items.n'] / 2 } }));
-    expect(optsOf(last(), '01').fontSize).toBe(6);       // 12 × 0.5
-    await exportToPPTX(agendaItem({ 'items.0.d': { fontSize: CANVAS_BASELINE_PX.agenda['items.d'] * 2 } }));
-    expect(optsOf(last(), 'Details').fontSize).toBe(22); // 11 × 2
-  });
-
-  it('scales a non-first item independently via its own per-index fmt key', async () => {
-    await exportToPPTX(deckWith({
-      id: 'a', layout: 'agenda', title: 'Plan',
-      items: [{ n: '01', t: 'First', d: 'd1' }, { n: '02', t: 'Second', d: 'd2' }],
-      fmt: { 'items.1.t': { fontSize: CANVAS_BASELINE_PX.agenda['items.t'] * 2 } }, // resize ONLY the 2nd row's title
-    }));
-    expect(optsOf(last(), 'Second').fontSize).toBe(30); // items.1.t → 15 × 2
-    expect(optsOf(last(), 'First').fontSize).toBe(15);  // items.0.t untouched (baseline)
-  });
-
-  it('exports list items at the pt baseline, scaling by the canvas ratio', async () => {
-    await exportToPPTX(listDeck());
-    expect(optsOf(last(), '• Alpha').fontSize).toBe(14);
-    await exportToPPTX(listDeck({ 'items.0': { fontSize: CANVAS_BASELINE_PX.list.items * 2 } }));
-    expect(optsOf(last(), '• Alpha').fontSize).toBe(28); // 14 × 2
-  });
-
-  it('scales the agenda + list titles by their canvas ratios (closing the items-only gap)', async () => {
-    await exportToPPTX(agendaItem());
-    expect(optsOf(last(), 'Plan').fontSize).toBe(22);  // agenda title baseline
-    await exportToPPTX(agendaItem({ title: { fontSize: CANVAS_BASELINE_PX.agenda.title * 2 } }));
-    expect(optsOf(last(), 'Plan').fontSize).toBe(44);  // 22 × 2
-    await exportToPPTX(listDeck());
-    expect(optsOf(last(), 'Items').fontSize).toBe(24); // list title baseline
-    await exportToPPTX(listDeck({ title: { fontSize: CANVAS_BASELINE_PX.list.title / 2 } }));
-    expect(optsOf(last(), 'Items').fontSize).toBe(12); // 24 × 0.5
-  });
-});
-
-describe('exportToPPTX — font-size parity (remaining layout titles)', () => {
-  // The final tranche of title parity: every remaining layout's title scales by
-  // its own canvas↔export ratio (basePx 72 for the body layouts, 220 for thanks).
-  // The title is emitted before any data loop, so a title-only slide suffices.
-  const CASES = [
-    { layout: 'kpi', basePt: 20 },
-    { layout: 'chart', basePt: 20 },
-    { layout: 'split', basePt: 26 },
-    { layout: 'table', basePt: 20 },
-    { layout: 'risks', basePt: 22 },
-    { layout: 'roadmap', basePt: 22 },
-    { layout: 'thanks', basePt: 52 },
-  ];
-  CASES.forEach(({ layout, basePt }) => {
-    it(`scales the ${layout} title by its canvas ratio`, async () => {
-      const base = { id: 'x', layout, title: 'TT' };
-      await exportToPPTX(deckWith(base));
-      expect(optsOf(last(), 'TT').fontSize).toBe(basePt);            // unformatted → pt baseline
-      const px = CANVAS_BASELINE_PX[layout].title;
-      await exportToPPTX(deckWith({ ...base, fmt: { title: { fontSize: px * 2 } } }));
-      expect(optsOf(last(), 'TT').fontSize).toBe(basePt * 2);        // canvas 2× → export 2×
-    });
-  });
-});
-
-describe('exportToPPTX — font-size parity (per-item data fields, index-keyed)', () => {
-  // The per-item card/row data fields (mirrors the agenda/list item parity): basePx
-  // is keyed by field-type, and the export reads each row's per-index fmt against it.
-  it('scales the kpi val/label/delta fields by their canvas ratios', async () => {
-    const kpi = { id: 'k', layout: 'kpi', title: 'T', kpis: [{ val: '42', label: 'Users', delta: '+5' }] };
-    await exportToPPTX(deckWith(kpi));
-    expect(optsOf(last(), '42').fontSize).toBe(28);     // kpis.val baseline
-    expect(optsOf(last(), 'Users').fontSize).toBe(11);  // kpis.label
-    expect(optsOf(last(), '+5').fontSize).toBe(10);     // kpis.delta
-    await exportToPPTX(deckWith({ ...kpi, fmt: {
-      'kpis.0.val': { fontSize: CANVAS_BASELINE_PX.kpi['kpis.val'] * 2 },
-      'kpis.0.label': { fontSize: CANVAS_BASELINE_PX.kpi['kpis.label'] * 2 },
-      'kpis.0.delta': { fontSize: CANVAS_BASELINE_PX.kpi['kpis.delta'] * 2 },
-    } }));
-    expect(optsOf(last(), '42').fontSize).toBe(56);     // 28 × 2
-    expect(optsOf(last(), 'Users').fontSize).toBe(22);  // 11 × 2
-    expect(optsOf(last(), '+5').fontSize).toBe(20);     // 10 × 2
-  });
-
-  it('scales the split stat val/lbl fields by their canvas ratios', async () => {
-    const split = { id: 's', layout: 'split', title: 'T', stats: [{ val: '99', lbl: 'Score' }] };
-    await exportToPPTX(deckWith(split));
-    expect(optsOf(last(), '99').fontSize).toBe(32);     // stats.val baseline
-    expect(optsOf(last(), 'Score').fontSize).toBe(12);  // stats.lbl
-    await exportToPPTX(deckWith({ ...split, fmt: {
-      'stats.0.val': { fontSize: CANVAS_BASELINE_PX.split['stats.val'] * 2 },
-      'stats.0.lbl': { fontSize: CANVAS_BASELINE_PX.split['stats.lbl'] * 2 },
-    } }));
-    expect(optsOf(last(), '99').fontSize).toBe(64);     // 32 × 2
-    expect(optsOf(last(), 'Score').fontSize).toBe(24);  // 12 × 2
-  });
-
-  it('scales the risks item title/desc fields by their canvas ratios', async () => {
-    const risks = { id: 'r', layout: 'risks', title: 'T', items: [{ sev: 'high', t: 'RiskTitle', d: 'RiskDesc' }] };
-    await exportToPPTX(deckWith(risks));
-    expect(optsOf(last(), 'RiskTitle').fontSize).toBe(15);  // items.t baseline
-    expect(optsOf(last(), 'RiskDesc').fontSize).toBe(12);   // items.d
-    await exportToPPTX(deckWith({ ...risks, fmt: {
-      'items.0.t': { fontSize: CANVAS_BASELINE_PX.risks['items.t'] * 2 },
-      'items.0.d': { fontSize: CANVAS_BASELINE_PX.risks['items.d'] * 2 },
-    } }));
-    expect(optsOf(last(), 'RiskTitle').fontSize).toBe(30);  // 15 × 2
-    expect(optsOf(last(), 'RiskDesc').fontSize).toBe(24);   // 12 × 2
-  });
-
-  it('exports missing kpi/split data fields as empty text, not "undefined" (canvas parity)', async () => {
-    // The canvas renders nothing for a missing value; the export must too — not the
-    // literal "undefined" (matching the sibling delta / risk-item `|| ''` guards).
-    await exportToPPTX(deckWith({ id: 'k', layout: 'kpi', title: 'T', kpis: [{ delta: '+1' }] })); // no val/label
-    expect(textsOf(last())).not.toContain('undefined');
-    await exportToPPTX(deckWith({ id: 's', layout: 'split', title: 'T', stats: [{}] })); // no val/lbl
-    expect(textsOf(last())).not.toContain('undefined');
-  });
-});
-
-describe('exportToPPTX — font-size parity (table cells)', () => {
-  // Canvas px (SlideRenderer table): header cells 18, body cells 26.
-  // Export pt baseline (addTableSlide): 11pt for both header + body cells.
-  const tableDeck = (fmt) => deckWith({
-    id: 't', layout: 'table', title: 'T',
-    columns: ['Name', 'Q1'], rows: [['Alpha', '10']],
-    ...(fmt ? { fmt } : {}),
-  });
-
-  it('exports header + body cells at their pt baseline when unformatted', async () => {
-    await exportToPPTX(tableDeck());
-    expect(cellOptsOf(last(), 'Name').fontSize).toBe(11);   // header (columns)
-    expect(cellOptsOf(last(), 'Alpha').fontSize).toBe(11);  // body (rows)
-  });
-
-  it('scales a header cell pt by its canvas ratio (columns.C fmt ÷ header baseline px)', async () => {
-    await exportToPPTX(tableDeck({ 'columns.1': { fontSize: CANVAS_BASELINE_PX.table.columns * 2 } }));
-    expect(cellOptsOf(last(), 'Q1').fontSize).toBe(22);     // 11 × 2
-    expect(cellOptsOf(last(), 'Name').fontSize).toBe(11);   // sibling header untouched
-  });
-
-  it('scales a body cell pt by its canvas ratio (rows.R.C fmt ÷ body baseline px)', async () => {
-    await exportToPPTX(tableDeck({ 'rows.0.0': { fontSize: CANVAS_BASELINE_PX.table.rows / 2 } }));
-    expect(cellOptsOf(last(), 'Alpha').fontSize).toBe(5.5); // 11 × 0.5
-    expect(cellOptsOf(last(), '10').fontSize).toBe(11);     // sibling body cell untouched
-  });
-
-  it('floors a malformed (gate-bypassing) cell fmt.fontSize back to the pt baseline', async () => {
-    await exportToPPTX(tableDeck({ 'rows.0.0': { fontSize: 0 } }));
-    expect(cellOptsOf(last(), 'Alpha').fontSize).toBe(11);
-    await exportToPPTX(tableDeck({ 'columns.0': { fontSize: Infinity } }));
-    expect(cellOptsOf(last(), 'Name').fontSize).toBe(11);
-  });
-
-  it('still applies a cell fmt bold/colour alongside the scaled size', async () => {
-    await exportToPPTX(tableDeck({ 'rows.0.0': { fontSize: CANVAS_BASELINE_PX.table.rows * 2, bold: true, color: '#FF0000' } }));
-    const o = cellOptsOf(last(), 'Alpha');
-    expect(o.fontSize).toBe(22);     // 11 × 2
-    expect(o.bold).toBe(true);
-    expect(o.color).toBe('FF0000');
-  });
-});
-
-describe('exportToPPTX — font-size parity (top-level secondary text)', () => {
-  // The remaining top-level fields (like text body): split body + thanks subtitle.
-  it('scales the split body + thanks subtitle by their canvas ratios', async () => {
-    const split = { id: 'sp', layout: 'split', title: 'T', body: 'SplitBody' };
-    await exportToPPTX(deckWith(split));
-    expect(optsOf(last(), 'SplitBody').fontSize).toBe(14);  // split body baseline
-    await exportToPPTX(deckWith({ ...split, fmt: { body: { fontSize: CANVAS_BASELINE_PX.split.body * 2 } } }));
-    expect(optsOf(last(), 'SplitBody').fontSize).toBe(28);  // 14 × 2
-    const thanks = { id: 'th', layout: 'thanks', title: 'T', subtitle: 'ThxSub' };
-    await exportToPPTX(deckWith(thanks));
-    expect(optsOf(last(), 'ThxSub').fontSize).toBe(15);     // thanks subtitle baseline
-    await exportToPPTX(deckWith({ ...thanks, fmt: { subtitle: { fontSize: CANVAS_BASELINE_PX.thanks.subtitle * 2 } } }));
-    expect(optsOf(last(), 'ThxSub').fontSize).toBe(30);     // 15 × 2
-  });
-});
-
-describe('exportToPPTX — thanks / generic / split / cover-subtitle builders', () => {
-  it('exports a thanks slide (title + subtitle), and its default title when none is given', async () => {
-    await exportToPPTX(deckWith({ id: 't', layout: 'thanks', title: 'Thanks!', subtitle: 'Questions?' }));
-    expect(textsOf(last())).toEqual(expect.arrayContaining(['Thanks!', 'Questions?']));
-    await exportToPPTX(deckWith({ id: 't2', layout: 'thanks' }));
-    expect(textsOf(last())).toContain('Thank you'); // `slide.title || 'Thank you'`
+  it('exports missing kpi/split data fields as nothing, not "undefined" (canvas parity)', async () => {
+    await exportToPPTX(deckWith({ id: 'k', layout: 'kpi', title: 'T', kpis: [{}] }));
+    expect(textsOf(last()).join()).not.toContain('undefined');
+    await exportToPPTX(deckWith({ id: 's', layout: 'split', title: 'T', stats: [{}] }));
+    expect(textsOf(last()).join()).not.toContain('undefined');
   });
 
   it('exports an unknown layout via the generic builder (title + body, and the subtitle fallback)', async () => {
-    await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'Custom', body: 'Freeform body' }));
-    expect(textsOf(last())).toEqual(expect.arrayContaining(['Custom', 'Freeform body']));
-    await exportToPPTX(deckWith({ id: 'g2', layout: 'mystery', subtitle: 'Sub only' })); // no body → subtitle path; no title → layout name
-    expect(textsOf(last())).toEqual(expect.arrayContaining(['mystery', 'Sub only']));
-  });
-
-  it('exports the cover subtitle when present', async () => {
-    await exportToPPTX(deckWith({ id: 'c', layout: 'cover', title: 'Hero', subtitle: 'A subtitle' }));
-    expect(textsOf(last())).toContain('A subtitle');
-  });
-
-  it('exports the split body when present', async () => {
-    await exportToPPTX(deckWith({ id: 'sp', layout: 'split', title: 'Split', body: 'Left body' }));
-    expect(textsOf(last())).toContain('Left body');
+    await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'Gen', body: 'GenBody' }));
+    expect(textsOf(last())).toEqual(['Gen', 'GenBody']);
+    await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'Gen', subtitle: 'GenSub' }));
+    expect(textsOf(last())).toEqual(['Gen', 'GenSub']);
   });
 });
 
@@ -443,18 +185,6 @@ describe('addRoadmapSlide (PPTX timeline)', () => {
     expect(textsOf(last())).toContain('My Plan');
   });
 
-  it('keeps a bar label box within its bar even when the bar hits its minimum width', async () => {
-    // 100 months drives the 1-month bar to its 0.12" floor — the case where a
-    // 0.3" label-width floor would overflow the bar.
-    await exportToPPTX(deckOf({
-      months: Array.from({ length: 100 }, (_, i) => `M${i + 1}`),
-      lanes: [{ name: 'L', items: [{ t: 0, d: 1, lbl: 'LongLabel', state: 'planned' }] }],
-    }));
-    const s = last();
-    const bar = s.shapes.find((sh) => sh.type === 'roundRect');
-    const label = s.texts.find((x) => x.t === 'LongLabel');
-    expect(label.o.w).toBeLessThanOrEqual(bar.o.w); // label stays inside the bar at minimum width
-  });
 });
 
 describe('addChartSlide (PPTX chart)', () => {
@@ -474,27 +204,47 @@ describe('addChartSlide (PPTX chart)', () => {
   });
 });
 
-describe('addRisksSlide (PPTX risks)', () => {
-  it('labels each risk with its severity WORD and colour from the shared palette (a text channel, not colour alone)', async () => {
-    await exportToPPTX({
-      title: 'D', theme: 'indigo',
-      sections: [{ id: 's1', name: 'X', slides: ['r'] }],
-      slides: [{ id: 'r', layout: 'risks', title: 'Risks', items: [
-        { sev: 'high', t: 'H', d: 'hd' },
-        null,                            // malformed item → dropped, no crash (like the canvas)
-        { sev: 'low', t: 'L', d: 'ld' },
-        { t: 'no sev' },                 // missing severity → fallback grey, bare bullet
-        { sev: 5, t: 'N', d: 'nd' },     // non-string severity → coerced, doesn't crash the export
-      ] }],
-    });
-    const labels = last().texts.filter((x) => typeof x.t === 'string' && x.t.startsWith('●'));
-    // colour matches the canvas palette (incl. fallback for unknown/missing) …
+describe('the Chart layout\'s look (PPTX)', () => {
+  const chartOf = async (chartType, series) => {
+    await exportToPPTX(deckWith({ id: 'c', layout: 'chart', chartType, chart: { categories: ['A', 'B', 'C'], series } }));
+    return last().charts[0].o;
+  };
+  const one = [{ name: 'S', values: [1, 2, 3] }];
+
+  it('colours one series of bars as the canvas does: the last bar stands out, with its values over the bars', async () => {
+    const o = await chartOf('bar', one);
+    expect(o.chartColors).toEqual(['A2B7E5', 'A2B7E5', '537FEB']);
+    expect(o).toMatchObject({ showValue: true, dataLabelFormatCode: 'General', dataLabelPosition: 'outEnd', dataLabelColor: '222222' });
+    const two = await chartOf('bar', [...one, { name: 'T', values: [3, 2, 1] }]);
+    expect(two.chartColors).toEqual(CHART_SERIES_HEX);
+    expect(two.showValue).toBeUndefined();
+  });
+
+  it('keeps the canvas\'s faint gridlines and draws no axis lines', async () => {
+    for (const type of ['line', 'bar', 'area']) {
+      expect(await chartOf(type, one)).toMatchObject({ valGridLine: { color: 'E9E7E2' }, valAxisLineShow: false, catAxisLineShow: false });
+    }
+    expect((await chartOf('donut', one)).valGridLine).toBeUndefined();
+  });
+
+  it('puts a donut\'s legend at its right, as the canvas does, and any other under the plot', async () => {
+    expect((await chartOf('donut', one)).legendPos).toBe('r');
+    expect((await chartOf('line', one)).legendPos).toBe('b');
+  });
+});
+
+describe('the Risks layout (PPTX)', () => {
+  it('spells each severity out beside its colour, for a reader who cannot tell the colours apart', async () => {
+    await exportToPPTX(deckWith({ id: 'r', layout: 'risks', title: 'Risks', items: [
+      { sev: 'high', t: 'H', d: 'hd' },
+      null,                            // malformed item → dropped, no crash (like the canvas)
+      { sev: 'low', t: 'L', d: 'ld' },
+      { t: 'no sev' },                 // missing severity → fallback grey
+      { sev: 5, t: 'N', d: 'nd' },     // non-string severity → coerced, doesn't crash the export
+    ] }));
+    const labels = last().texts.filter((x) => /RISK$/.test(x.t));
+    expect(labels.map((x) => x.t)).toEqual(['HIGH RISK', 'LOW RISK', 'RISK', '5 RISK']);
     expect(labels.map((x) => x.o.color)).toEqual([SEVERITY_HEX.high, SEVERITY_HEX.low, SEVERITY_HEX.fallback, SEVERITY_HEX.fallback]);
-    // … and the severity is spelled out so the export reads without colour
-    // (no trailing space when there's no word).
-    expect(labels.map((x) => x.t)).toEqual(['● HIGH', '● LOW', '●', '● 5']);
-    // The narrow gutter box must not wrap the label onto a second line.
-    labels.forEach((x) => expect(x.o.wrap).toBe(false));
   });
 });
 
@@ -589,7 +339,7 @@ describe('exportToPPTX — free-form elements overlay', () => {
   const elemDeck = (elements) => ({
     title: 'E', theme: 'indigo',
     sections: [{ id: 's', name: 'X', slides: ['e'] }],
-    slides: [{ id: 'e', layout: 'text', title: 'T', elements }],
+    slides: [{ id: 'e', layout: 'blank', elements }],
   });
 
   it('exports a text element as addText with px→pt size, style, and px→inch geometry', async () => {
@@ -610,13 +360,13 @@ describe('exportToPPTX — free-form elements overlay', () => {
     expect(last().texts.find((t) => t.t === 'Plain').o).not.toHaveProperty('charSpacing');
   });
 
-  it('exports a text element line spacing as a pptxgen lineSpacingMultiple (default 1.2, matching the canvas)', async () => {
+  it('exports a text element line spacing against PowerPoint\'s single line, the canvas\'s default 1.2 em', async () => {
     await exportToPPTX(elemDeck([
       { id: 't', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'Spaced', color: '#111', lineSpacing: 1.8 },
       { id: 'd', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'Default', color: '#111' },
     ]));
-    expect(last().texts.find((t) => t.t === 'Spaced').o.lineSpacingMultiple).toBe(1.8);
-    expect(last().texts.find((t) => t.t === 'Default').o.lineSpacingMultiple).toBe(1.2); // absent → 1.2, matching the canvas line-height
+    expect(last().texts.find((t) => t.t === 'Spaced').o.lineSpacingMultiple).toBeCloseTo(1.5); // 1.8 em
+    expect(last().texts.find((t) => t.t === 'Default').o.lineSpacingMultiple).toBe(1);
   });
 
   it('defaults a fill-less text element to the canvas ink colour, not the theme white', async () => {
@@ -763,7 +513,8 @@ describe('exportToPPTX — free-form elements overlay', () => {
       { id: 's', type: 'star', x: 0, y: 0, w: 192, h: 192, fill: '#abcdef' },
     ]));
     const byType = Object.fromEntries(last().shapes.map((s) => [s.type, s.o]));
-    expect(byType.rect.fill).toEqual({ color: 'FF0000' }); // 'shape' → rect
+    expect(byType.roundRect.fill).toEqual({ color: 'FF0000' }); // 'shape' has the canvas's 8 px corners
+    expect(byType.roundRect.rectRadius).toBeCloseTo(8 / 192);
     expect(byType.ellipse).toBeTruthy();      // circle → ellipse
     expect(byType.triangle).toBeTruthy();
     expect(byType.star5).toBeTruthy();        // star → star5
@@ -900,7 +651,7 @@ describe('exportToPPTX — free-form elements overlay', () => {
       null,
       { id: 'r', type: 'shape', x: NaN, y: undefined, w: '100', h: 50, fill: '#fff' },
     ]));
-    const r = last().shapes.find((s) => s.type === 'rect');
+    const r = last().shapes.find((s) => s.type === 'roundRect');
     expect(r.o.x).toBe(0);                       // NaN x → 0, not NaN
     expect(r.o.y).toBe(0);                       // undefined y → 0
     expect(Number.isFinite(r.o.w)).toBe(true);   // '100' (typed) → finite
@@ -925,7 +676,7 @@ describe('per-field / per-item formatting (slide.fmt)', () => {
     await exportToPPTX(deckWith({ id: 't', layout: 'text', title: 'Keep', fmt: { title: { italic: true, underline: true } } }));
     const o = optsOf(last(), 'Keep');
     expect(o.italic).toBe(true);
-    expect(o.underline).toEqual({ style: 'sng' }); // object form underlines on both addText + addTable paths
+    expect(o.underline).toBe(true);
     expect(o.bold).toBe(true); // base bold preserved — fmt set no bold, so no override
   });
 
@@ -936,7 +687,7 @@ describe('per-field / per-item formatting (slide.fmt)', () => {
 
   it('formats a per-item list bullet (items.1)', async () => {
     await exportToPPTX(deckWith({ id: 'l', layout: 'list', title: 'T', items: ['A', 'B'], fmt: { 'items.1': { bold: true } } }));
-    expect(optsOf(last(), '• B').bold).toBe(true);
+    expect(optsOf(last(), 'B').bold).toBe(true);
   });
 
   it('formats kpi and stat item fields', async () => {
@@ -961,16 +712,18 @@ describe('per-field / per-item formatting (slide.fmt)', () => {
     await exportToPPTX(deckWith({ id: 'a', layout: 'agenda', title: 'T', items: [null, { n: '02', t: 'Second', d: 'd' }], fmt: { 'items.1.t': { bold: true } } }));
     const ag = optsOf(last(), 'Second');
     expect(ag.bold).toBe(true); // survivor keeps its TRUE-index fmt (items.1.t)
-    expect(ag.y).toBe(1.3);     // laid out at the first row (gap-free), not row 1
+    const ofSecond = ag.y; // laid out in the first row (gap-free), not the second
+    await exportToPPTX(deckWith({ id: 'a', layout: 'agenda', title: 'T', items: [{ n: '02', t: 'Second', d: 'd' }] }));
+    expect(optsOf(last(), 'Second').y).toBe(ofSecond);
     // kpi + split (object items) must not crash on a null entry either
     await exportToPPTX(deckWith({ id: 'k', layout: 'kpi', title: 'T', kpis: [null, { val: '42', label: 'L' }] }));
     expect(optsOf(last(), '42')).toBeTruthy();
     await exportToPPTX(deckWith({ id: 'sp', layout: 'split', title: 'T', stats: [null, { val: '9', lbl: 'L' }] }));
     expect(optsOf(last(), '9')).toBeTruthy();
-    // list (primitive items) drops a nullish entry rather than emitting "• null"
+    // list (primitive items) drops a nullish entry rather than emitting "null"
     await exportToPPTX(deckWith({ id: 'l', layout: 'list', title: 'T', items: [null, 'B'] }));
-    expect(optsOf(last(), '• null')).toBeUndefined();
-    expect(optsOf(last(), '• B')).toBeTruthy();
+    expect(optsOf(last(), 'null')).toBeUndefined();
+    expect(optsOf(last(), 'B')).toBeTruthy();
   });
 
   it('keeps the field’s own colour when fmt.color is not a #hex (avoids exporting a wrong indigo)', async () => {
@@ -986,62 +739,57 @@ describe('per-field / per-item formatting (slide.fmt)', () => {
     // decks can bypass the patch gate), so a non-object fmt entry must be a no-op.
     await exportToPPTX(deckWith({ id: 't', layout: 'text', title: 'T', body: 'Body', fmt: { body: 'bold' } }));
     const o = optsOf(last(), 'Body');
-    expect(o.bold).toBeUndefined();   // string entry → no override
-    expect(o.fontSize).toBe(15);      // base unchanged, no crash
+    expect(o.bold).toBe(false);       // string entry → no override
+    expect(o.fontSize).toBe(12);      // the body's own 32 px, no crash
   });
 
-  it('scales fmt.fontSize into the export for an opted-in field (text body), other axes still applying', async () => {
-    await exportToPPTX(deckWith({ id: 't', layout: 'text', title: 'T', body: 'Big', fmt: { body: { fontSize: CANVAS_BASELINE_PX.text.body * 2, bold: true } } }));
-    const o = optsOf(last(), 'Big');
-    expect(o.fontSize).toBe(30); // 15pt baseline × 2 (canvas 2× → export 2×)
-    expect(o.bold).toBe(true);   // other fmt axes still apply
-  });
-
-  it('does NOT scale fmt.fontSize for a field that has not opted in (generic-layout body), other axes still applying', async () => {
-    // Every named-layout field is now wired; the generic builder (unknown layout) has
-    // no canvas baseline to scale against, so it passes no basePx — a stable witness
-    // that a no-basePx field keeps its pt baseline while other fmt axes still apply.
+  it('does NOT scale fmt.fontSize for the generic layout, other axes still applying', async () => {
+    // The generic builder (unknown layout) has sizes of its own, with no canvas size to take the px against.
     await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'C', body: 'Body', fmt: { body: { fontSize: 300, italic: true } } }));
     const o = optsOf(last(), 'Body');
-    expect(o.fontSize).toBe(14);   // generic body baseline unchanged (no basePx)
+    expect(o.fontSize).toBe(14);   // the generic body's own size
     expect(o.italic).toBe(true);   // other fmt axes still apply
   });
 });
 
 describe('exportToPPTX — deck heading scale (titles)', () => {
-  // deck.headingScale multiplies every layout title; cover title pt baseline is 44,
-  // canvas baseline px 140. Non-title fields (the subtitle) are unaffected.
+  // deck.headingScale multiplies every layout title (the cover's is 140 px, 52.5 pt). Other fields are unaffected.
   const coverSlide = (fmt) => ({ id: 'c', layout: 'cover', title: 'Hero', subtitle: 'Sub', ...(fmt ? { fmt } : {}) });
   const scaledDeck = (slide, headingScale) => ({ ...deckWith(slide), ...(headingScale != null ? { headingScale } : {}) });
 
   it('scales the title pt by the deck heading scale, leaving other fields unscaled', async () => {
     await exportToPPTX(scaledDeck(coverSlide(), 1.5));
-    expect(optsOf(last(), 'Hero').fontSize).toBe(66); // cover title 44pt × 1.5
-    expect(optsOf(last(), 'Sub').fontSize).toBe(16);  // subtitle baseline, unscaled
+    expect(optsOf(last(), 'Hero').fontSize).toBe(78.75); // 52.5 × 1.5
+    expect(optsOf(last(), 'Sub').fontSize).toBe(6.75); // 18 px, unscaled
   });
 
   it('leaves the title at its baseline when no heading scale is set', async () => {
     await exportToPPTX(scaledDeck(coverSlide()));
-    expect(optsOf(last(), 'Hero').fontSize).toBe(44);
+    expect(optsOf(last(), 'Hero').fontSize).toBe(52.5);
   });
 
   it('keeps an absolute per-title fmt.fontSize in canvas↔export parity regardless of the heading scale', async () => {
     // A per-title override is absolute px on the canvas (ignores the deck scale); the
-    // export must match, so the heading scale cancels out of the fmt ratio.
+    // export must match.
     await exportToPPTX(scaledDeck(coverSlide({ title: { fontSize: CANVAS_BASELINE_PX.cover.title * 2 } }), 1.5));
-    expect(optsOf(last(), 'Hero').fontSize).toBe(88); // 44 × 2 — same as with no heading scale
+    expect(optsOf(last(), 'Hero').fontSize).toBe(105); // 280 px, as with no heading scale
   });
 
   it('also scales a non-cover layout title (agenda) by the deck heading scale', async () => {
     await exportToPPTX(scaledDeck({ id: 'a', layout: 'agenda', title: 'Plan' }, 1.5));
-    expect(optsOf(last(), 'Plan').fontSize).toBe(33); // agenda title 22pt × 1.5
+    expect(optsOf(last(), 'Plan').fontSize).toBe(54); // 96 px × 1.5
   });
 
   it('clamps a malformed (gate-bypassing) heading scale before applying it', async () => {
     await exportToPPTX(scaledDeck(coverSlide(), 99));   // out of range → clamps to max 1.6
-    expect(optsOf(last(), 'Hero').fontSize).toBe(70.4); // 44 × 1.6
+    expect(optsOf(last(), 'Hero').fontSize).toBe(84); // 52.5 × 1.6
     await exportToPPTX(scaledDeck(coverSlide(), NaN));  // non-finite → default 1
-    expect(optsOf(last(), 'Hero').fontSize).toBe(44);
+    expect(optsOf(last(), 'Hero').fontSize).toBe(52.5);
+  });
+
+  it('scales the generic layout\'s title too', async () => {
+    await exportToPPTX(scaledDeck({ id: 'g', layout: 'mystery', title: 'Gen' }, 1.5));
+    expect(optsOf(last(), 'Gen').fontSize).toBe(36);
   });
 });
 
@@ -1152,8 +900,8 @@ describe('exportToPPTX — canvas colour-scheme parity', () => {
 
   it('draws table/KPI panels in light tones on a light slide', async () => {
     const t = await exp({ layout: 'table', title: 'T', columns: ['Col'], rows: [['Cell']] });
-    expect(t.tables[0].rows[0][0].options.fill.color).not.toBe('1A1A2E');
-    expect(t.tables[0].rows[1][0].options.color).toBe('333333');
+    expect(t.tables[0].rows[0][0].options.fill.color).toBe('F8F5EE');
+    expect(t.tables[0].rows[1][0].options.color).toBe('0A0A0B');
   });
 });
 
@@ -1165,35 +913,29 @@ describe('exportToPPTX — malformed decks', () => {
 
 describe('export fallback contracts', () => {
   it.each([
-    ['cover', 'Untitled'], ['agenda', 'Agenda'], ['divider', ''], ['kpi', ''],
-    ['split', ''], ['chart', 'Chart'], ['table', ''], ['text', null], ['risks', ''],
-    ['roadmap', 'Roadmap'], ['future', 'future'], [undefined, ''],
-  ])('exports an untitled %s slide with its specified title fallback', async (layout, title) => {
-    await exportToPPTX(deckWith({ id:'fallback', layout }));
+    ['cover', 'D'], ['agenda', "What we'll cover"], ['thanks', 'Thanks.'], // the canvas's own fallbacks
+    ['divider', null], ['kpi', null], ['split', null], ['chart', null], ['table', null], ['text', null], ['list', null], ['risks', null], ['roadmap', null],
+    ['future', 'future'], [undefined, ''],
+  ])('exports an untitled %s slide with the title the canvas shows', async (layout, title) => {
+    await exportToPPTX(deckWith({ id: 'fallback', layout }));
     expect(rec.slides).toHaveLength(1);
-    if (title === null) expect(rec.slides[0].texts).toEqual([]);
-    else {
-      expect(rec.slides[0].texts[0].t).toBe(title);
-      expect(rec.slides[0].texts[0].o.fontSize).toBeGreaterThan(0);
-    }
+    if (title === null) expect(textsOf(last())).not.toContain('Untitled');
+    else expect(optsOf(last(), title).fontSize).toBeGreaterThan(0);
   });
 
-  it('uses neutral KPI color unless good is explicitly true or false', async () => {
-    await exportToPPTX(deckWith({id:'k',layout:'kpi',kpis:[
-      {label:'Up',val:'1',delta:'+1',good:true},
-      {label:'Down',val:'2',delta:'-2',good:false},
-      {label:'Unknown',val:'3',delta:'0'},
-    ]}));
-    const texts=rec.slides[0].texts;
-    expect(texts.find(t=>t.t==='+1').o.color).toBe('2ECC71');
-    expect(texts.find(t=>t.t==='-2').o.color).toBe('E74C3C');
-    expect(texts.find(t=>t.t==='0').o.color).not.toMatch(/2ECC71|E74C3C/);
+  it('exports a kpi delta in the canvas\'s ink: up, down, or neutral unless good is exactly true or false', async () => {
+    await exportToPPTX(deckWith({ id: 'k', layout: 'kpi', kpis: [
+      { label: 'Up', val: '1', delta: '+1', good: true },
+      { label: 'Down', val: '2', delta: '-2', good: false },
+      { label: 'Unknown', val: '3', delta: '0' },
+    ] }));
+    expect(['+1', '-2', '0'].map((t) => optsOf(last(), t).color)).toEqual(['006A2F', 'B32228', '666666']);
   });
 
   it('uses the full range for non-finite bounds and a stable fallback download name', async () => {
     const deck={title:'',sections:[{id:'s',slides:['a','b']}],slides:[{id:'a',layout:'text',title:'A'},{id:'b',layout:'text',title:'B'}]};
     expect(await exportToPPTX(deck,{range:{from:NaN,to:Infinity}})).toBe('presentation.pptx');
-    expect(rec.slides.map(s=>s.texts[0].t)).toEqual(['A','B']);
+    expect(rec.slides.map(s=>textsOf(s).find(t=>/^[AB]$/.test(t)))).toEqual(['A','B']);
     expect(dl.clicks[0].download).toBe('presentation.pptx');
   });
 });

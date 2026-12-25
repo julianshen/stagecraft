@@ -17,6 +17,8 @@ const els = (slide, type) => slide.elements.filter((e) => e.type === type);
 // 1×1 transparent PNG.
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
 
+const NO_INSETS = '<a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/>'; // its text is set to the box's edges
+
 describe('importPptx — package handling', () => {
   it('rejects a non-zip input with a readable error', async () => {
     await expect(importPptx(new Uint8Array([1, 2, 3]))).rejects.toThrow(/not a valid \.pptx/i);
@@ -55,9 +57,62 @@ describe('importPptx — package handling', () => {
   });
 });
 
+describe('importPptx — text insets', () => {
+  const box = async (bodyPr, { pPr, x = 100, y = 200, w = 300, h = 80 } = {}) => {
+    const { x: ex, y: ey, w: ew, h: eh } = (await one(textBox(2, x, y, w, h, para('Box', { pPr }), { bodyPr }))).slide.elements[0];
+    return [ex, ey, ew, eh].map((v) => Math.round(v * 100) / 100);
+  };
+  const none = NO_INSETS;
+
+  it('sets the text element where the text is: inside PowerPoint\'s default insets (0.1 in and 0.05 in)', async () => {
+    const [x, y, w, h] = await box(none);
+    const [dx, dy, dw, dh] = await box('<a:bodyPr/>');
+    expect(dx - x).toBeCloseTo(14.4, 1); // 91,440 EMU, at 6,350 to the slide px
+    expect(dy - y).toBeCloseTo((dx - x) / 2, 1);
+    expect(w - dw).toBeCloseTo(2 * (dx - x), 1);
+    expect(h - dh).toBeCloseTo(dx - x, 1);
+  });
+
+  it('reads the box\'s own insets, and leaves a side they would use up as it is', async () => {
+    const [x, , w] = await box(none);
+    const [ox, , ow] = await box('<a:bodyPr lIns="190500" rIns="0"/>');
+    expect(ox - x).toBeCloseTo(30, 1);
+    expect(w - ow).toBeCloseTo(ox - x, 1);
+    expect((await box('<a:bodyPr/>', { h: 5 }))[3]).toBe((await box(none, { h: 5 }))[3]);
+  });
+
+  it('keeps the slack of a box that does not wrap, on the side its text does not start from', async () => {
+    const wrapped = await box('<a:bodyPr/>'), full = await box(none);
+    const left = await box('<a:bodyPr wrap="none"/>'), centred = await box('<a:bodyPr wrap="none"/>', { pPr: '<a:pPr algn="ctr"/>' });
+    const right = await box('<a:bodyPr wrap="none"/>', { pPr: '<a:pPr algn="r"/>' });
+    expect([left[0], left[0] + left[2]]).toEqual([wrapped[0], full[0] + full[2]]);
+    expect([right[0], right[0] + right[2]].map(Math.round)).toEqual([full[0], wrapped[0] + wrapped[2]].map(Math.round));
+    expect([centred[0], centred[2]]).toEqual([full[0], full[2]]);
+  });
+
+  it('turns uneven insets with text flipped upside down, and leaves them where they are when it is mirrored sideways', async () => {
+    const flipped = async (flip) => {
+      const xml = textBox(2, 100, 100, 200, 200, para('Box'), { bodyPr: '<a:bodyPr lIns="635000" tIns="317500" rIns="0" bIns="0"/>' });
+      const { x, y, w, h } = (await one(xml.replace('<a:xfrm>', `<a:xfrm ${flip}="1">`))).slide.elements[0];
+      return [x, y, w, h];
+    };
+    expect(await flipped('flipH')).toEqual([200, 150, 100, 150]); // PowerPoint keeps its text readable, from the left
+    expect(await flipped('flipV')).toEqual([100, 100, 100, 150]); // turned 180°: from the right, and from the foot
+  });
+
+  it('turns uneven insets with a turned box', async () => {
+    const turned = textBox(2, 100, 100, 200, 200, para('Box'), { bodyPr: '<a:bodyPr lIns="952500" tIns="0" rIns="0" bIns="0"/>' }).replace('<a:xfrm>', '<a:xfrm rot="5400000">');
+    const el = (await one(turned)).slide.elements[0];
+    // Its left side is up: the text's box is centred lower, not further right.
+    const whole = (await one(textBox(2, 100, 100, 200, 200, para('Box'), { bodyPr: none }))).slide.elements[0];
+    expect(el.x + el.w / 2).toBeCloseTo(whole.x + whole.w / 2, 1);
+    expect(el.y + el.h / 2).toBeGreaterThan(whole.y + whole.h / 2 + 40);
+  });
+});
+
 describe('importPptx — geometry', () => {
   it('maps EMU positions onto the 1920×1080 canvas (16:9)', async () => {
-    const { slide } = await one(textBox(2, 100, 200, 300, 40, para('Box')));
+    const { slide } = await one(textBox(2, 100, 200, 300, 40, para('Box'), { bodyPr: NO_INSETS }));
     expect(slide.elements[0]).toMatchObject({ x: 100, y: 200, w: 300, h: 40 });
   });
 
@@ -87,7 +142,7 @@ describe('importPptx — geometry', () => {
 
   it('inherits a placeholder\'s position from the master when the slide omits xfrm', async () => {
     const title = `<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/>
-      <p:txBody><a:bodyPr/>${para('Inherited')}</p:txBody></p:sp>`;
+      <p:txBody>${NO_INSETS}${para('Inherited')}</p:txBody></p:sp>`;
     const { slide } = await one(title);
     expect(slide.elements[0]).toMatchObject({ x: 100, y: 50, w: 1720, h: 150, content: 'Inherited' });
     expect(slide.title).toBe('Inherited');
@@ -96,7 +151,7 @@ describe('importPptx — geometry', () => {
   it('prefers the layout placeholder (matched by idx) over the master', async () => {
     const layout = `<p:sldLayout ${NS}>${tree(`<p:sp><p:nvSpPr><p:cNvPr id="2" name="B"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:spPr>${xfrm(300, 300, 500, 200)}</p:spPr></p:sp>`)}</p:sldLayout>`;
     const body = `<p:sp><p:nvSpPr><p:cNvPr id="3" name="B"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:spPr/>
-      <p:txBody><a:bodyPr/>${para('Point')}</p:txBody></p:sp>`;
+      <p:txBody>${NO_INSETS}${para('Point')}</p:txBody></p:sp>`;
     const { slide } = await one(body, {}, { layout });
     expect(slide.elements[0]).toMatchObject({ x: 300, y: 300, w: 500, h: 200 });
   });
@@ -165,9 +220,23 @@ describe('importPptx — text', () => {
 
 describe('importPptx — shapes, lines, pictures, tables', () => {
   it('maps preset geometry to element types with fill + outline', async () => {
-    const { slide } = await one(shape(2, 'roundRect', 0, 0, 100, 100,
+    const { slide } = await one(shape(2, 'roundRect', 0, 0, 200, 200,
       '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln w="25400"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:prstDash val="dash"/></a:ln>'));
     expect(slide.elements[0]).toMatchObject({ type: 'rounded', fill: '#4472C4', stroke: '#000000', strokeWidth: 4, strokeDash: 'dashed' });
+  });
+
+  it('imports a rounded rectangle as the box whose corners are nearer its own', async () => {
+    const box = (adj) => shape(2, 'roundRect', 0, 0, 400, 200, '<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill>').replace(/(prst="roundRect">)<a:avLst\/>/, `$1<a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst>`);
+    const typeAt = async (adj) => { const xml = box(adj); expect(xml).toContain(`val ${adj}`); return (await one(xml)).slide.elements[0].type; };
+    // The fixture's slide is imported at 1:1 or scaled; `adj` is of the shorter side either way.
+    expect(await typeAt(50000)).toBe('rounded');
+    expect(await typeAt(500)).toBe('shape');
+  });
+
+  it('takes a rounded rectangle with no corner of its own at PowerPoint\'s default, a sixth of its shorter side', async () => {
+    const typeOf = async (w, h) => (await one(shape(2, 'roundRect', 0, 0, w, h, '<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill>'))).slide.elements[0].type;
+    expect(await typeOf(300, 60)).toBe('shape'); // 10 px corners
+    expect(await typeOf(600, 300)).toBe('rounded'); // 50 px
   });
 
   it('imports an unknown preset as a (sharp) rectangle and says so', async () => {
@@ -574,6 +643,15 @@ describe('importPptx — review fixes', () => {
     expect('flipH' in slide.elements[0]).toBe(false);
     expect('flipV' in slide.elements[1]).toBe(false);
     expect(warnings.join(' ')).not.toMatch(/mirrored/i);
+  });
+
+  it('reads the corner of a rounded placeholder from the layout its geometry comes from', async () => {
+    const box = (spPr) => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="B"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr>${spPr}<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill></p:spPr></p:sp>`;
+    const round = (adj) => `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
+    const layout = `<p:sldLayout ${NS}>${tree(box(xfrm(0, 0, 400, 60) + round(50000)))}</p:sldLayout>`;
+    const typeOf = async (spPr) => (await one(box(spPr), {}, { layout })).slide.elements[0].type;
+    expect(await typeOf('')).toBe('rounded'); // 30 px; PowerPoint's default would be 10
+    expect(await typeOf(xfrm(0, 0, 400, 60) + round(10000))).toBe('shape'); // its own corner, 6 px, wins
   });
 
   it('keeps an explicit fill on a placeholder whose geometry is inherited', async () => {

@@ -1,6 +1,6 @@
 // K3 layout compilers (docs/CANVAS-EDITOR.md §9): a template layout's own content — chrome, titles, items,
 // decorative circles — as ordinary elements (text boxes and shapes), so the canvas draws a layout slide with the
-// element painter and no DOM. The DOM renderer (SlideRenderer + slides.css) is the reference: each compiler places
+// element painter and no DOM, and the PPTX export writes the same ones. The DOM renderer (SlideRenderer + slides.css) is the reference: each compiler places
 // its blocks where that CSS flows them, and tests/layout-scene.browser.test.jsx holds every word to within 3 px of
 // it. The elements are the model "Unlock layout" produces from the drawn slide, here computed rather than measured.
 //
@@ -10,16 +10,16 @@
 //   metrics.font(el)   — { ascent, descent, normal } of its font, px: `normal` is the height of a CSS
 //                        `line-height: normal` line (ascent + descent + line gap; their sum when absent)
 //   metrics.lastLineWidth(el) — the advance of the last line its content wraps to at its width, px
-import { schemeColors, SLIDE_ACCENT } from '@stagecraft/core/lib/slideScheme.js';
-import { CANVAS_BASELINE_PX } from '@stagecraft/core/lib/fontBaselines.js';
-import { headingPx } from '@stagecraft/core/lib/headingScale.js';
-import { fmtKey } from '@stagecraft/core/lib/slideFmt.js';
-import { isHexColor, hexToRgb } from '@stagecraft/core/lib/color.js';
-import { SLIDE_H } from '@stagecraft/core/lib/elements.js';
-import { SEVERITY_HEX } from '@stagecraft/core/lib/riskSpec.js';
-import { chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
-import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_SCREEN_HEX } from '@stagecraft/core/lib/roadmapSpec.js';
-import { chartGraphic, roadmapGraphic, shown, collapse } from '@stagecraft/core/lib/chartGraphic.js';
+import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
+import { CANVAS_BASELINE_PX } from './fontBaselines.js';
+import { headingPx } from './headingScale.js';
+import { fmtKey } from './slideFmt.js';
+import { isHexColor, cssHex, hexToRgb } from './color.js';
+import { SLIDE_H } from './elements.js';
+import { SEVERITY_HEX } from './riskSpec.js';
+import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
+import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
+import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -31,13 +31,13 @@ const AMBER = '#d79628', BODY = '#333333', MUTED = '#666666', RULE = '#eeeeee';
 const LABEL = '#888888', SECONDARY = '#555555', WHITE = '#ffffff', CREAM = '#f8f5ee', UP = '#006a2f', DOWN = '#c53637';
 const PILL = { true: ['#daf7e3', UP], false: ['#ffe5e1', '#b32228'], other: ['#f0ede8', MUTED] };
 
-const schemeOf = (slide) => {
+const schemeOf = (slide, accent = ACCENT) => {
   const { bg, ink } = schemeColors(slide);
-  return { bg: `#${bg.toLowerCase()}`, ink: `#${ink.toLowerCase()}` };
+  return { bg: bg === SLIDE_ACCENT ? accent : `#${bg.toLowerCase()}`, ink: `#${ink.toLowerCase()}` };
 };
 
-/** The background a compiled layout slide paints (its `.slide*` class's colour). */
-export const layoutBackground = (slide) => schemeOf(slide).bg;
+/** The background a compiled layout slide paints (its `.slide*` class's colour), `accent` standing in for the slide accent. */
+export const layoutBackground = (slide, accent) => schemeOf(slide, accent).bg;
 
 // A colour seen through `alpha` over the background, as the opaque colour it shows (as Unlock flattens one).
 function over(fg, alpha, bg) {
@@ -57,9 +57,12 @@ const round = (v) => Math.round(v * 100) / 100;
 const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
-function compiler(slide, metrics, height) {
+function compiler(slide, metrics, height, accent, native) {
   const elements = [];
-  const fmtOf = (path) => (path ? slide.fmt?.[fmtKey(path)] : undefined);
+  const fmtOf = (path) => {
+    const f = path && slide.fmt?.[fmtKey(path)];
+    return f && typeof f === 'object' ? f : undefined;
+  };
 
   // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang }, where h
   // is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height: 'normal'
@@ -120,6 +123,9 @@ function compiler(slide, metrics, height) {
       get y() { return y + gap; },
     };
   }
+  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only for the export:
+  // an element a deck can hold has no such field.
+  const hug = (el) => { if (native && el) el.nowrap = true; };
   const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });
   function circle(x, y, d, { fill, stroke, strokeWidth }) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
@@ -157,7 +163,7 @@ function compiler(slide, metrics, height) {
     if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, accent, elements, fmtOf, hug, push, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -185,7 +191,9 @@ function flexRow(c, x, w, left, right) {
   [wl, wr] = [ceil(wl), ceil(wr)];
   const item = (spec, bx, bw) => {
     const pad = spec.padX ?? 0;
-    return { ...c.block(spec.text, { ...spec, x: bx + pad, w: bw - 2 * pad }), x: bx, w: bw };
+    const b = c.block(spec.text, { ...spec, x: bx + pad, w: bw - 2 * pad });
+    if (bw >= natural(spec)) c.hug(b.el);
+    return { ...b, x: bx, w: bw };
   };
   return [item(left, x, wl), item(right, Math.max(x + w - wr, x + wl), wr)];
 }
@@ -224,14 +232,14 @@ function chrome(c, ink, { deck, sectionName, num, total }) {
   placeCentred(c, row, c.h - 40 - Math.max(...row.map((b) => b.h)));
 }
 
-// `.slide-eyebrow`: the accent label over a white layout's title.
-const EYEBROW = { size: 18, mono: true, ls: 0.15, upper: true, color: ACCENT, weight: 500 };
+// `.slide-eyebrow`: the label over a white layout's title, in the accent.
+const eyebrowOf = (c, content, spec) => c.block(content, { size: 18, mono: true, ls: 0.15, upper: true, weight: 500, color: c.accent, x: 80, ...spec });
 
 // Eyebrow over title, flowed down from `top` across `w`: the title's own margin under it. Returns where the next
 // block starts.
 function heading(c, slide, context, ink, { top, w, eyebrow, title = slide.title, after, lh }) {
   const flow = c.stack(top);
-  flow.put(c.block(slide.eyebrow || eyebrow, { ...EYEBROW, x: 80, w, path: ['eyebrow'] }), { after: 24 });
+  flow.put(eyebrowOf(c, slide.eyebrow || eyebrow, { w, path: ['eyebrow'] }), { after: 24 });
   flow.put(c.block(title, { x: 80, w, size: headingPx(slide.layout, context.deck), weight: 600, ls: -0.03, lh, color: ink, path: ['title'] }), { after });
   return flow;
 }
@@ -279,12 +287,33 @@ function columnsOf(ncol) {
   return fr.reduce((xs, f) => [...xs, xs.at(-1) + f * unit], [111]);
 }
 
+// The Table layout as one grid, for a surface with tables of its own, from its column edges and measured lines: a cell
+// past the last column on a row of its own, the box's border and padding in the outer columns, each row's padding and
+// rule in its height. `padTop` and `padBottom` are that padding, none where a line meets another of its own row (and so
+// no rule); a `head` line's cells sit at its top, the others' in its middle.
+function tableGrid({ xs, head, rows, y }) {
+  const last = xs.length - 2, edge = xs[0] - 80; // the box starts at 80, its first column inside its border and padding
+  const gridRows = (ls, pad, rule, fill, isHead) => (ls.length ? ls : [{ cells: [], h: 0 }]).map((l, i, { length }) => {
+    const padTop = i === 0 ? pad : 0, padBottom = i === length - 1 ? pad : 0;
+    return {
+      fill, head: isHead, padTop, padBottom, h: round(l.h + padTop + padBottom + (padBottom ? rule : 0)),
+      cells: xs.slice(1).map((_, k) => l.cells[k]?.b.el ?? null),
+    };
+  });
+  // The header row takes the box's top border and its own rule, and the bottom border too when no row follows.
+  const all = [...gridRows(head, 22, rows.length ? 2 : 3, CREAM, true), ...rows.flatMap((r) => gridRows(r, 28, 1, WHITE, false))];
+  return {
+    type: 'grid', x: 80, y: round(y), w: 1760, h: round(all.reduce((sum, r) => sum + r.h, 0)), pad: edge, rule: RULE, rows: all,
+    colW: xs.slice(1).map((x, i) => round(x - xs[i] + (i === 0 ? edge : 0) + (i === last ? edge : 0))),
+  };
+}
+
 const COMPILERS = {
   cover(c, slide, { deck }, { ink, bg }) {
     // The ring is a see-through border in the layout: under the text here, so a title that runs beneath it shows.
     const middle = c.h / 2;
     c.circle(1480, middle - 170, 340, { fill: bg, stroke: over('#ffffff', 0.15, bg), strokeWidth: 2 });
-    topRow(c, ink, { text: (deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
+    topRow(c, ink, { text: String(deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
     // Eyebrow over title, sitting on a line 160 px above the bottom; the blocks have no right edge, so the eyebrow and
     // subtitle may run to the slide's (1840 px from their left at 80).
     const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
@@ -296,7 +325,7 @@ const COMPILERS = {
     const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
     c.place(subtitle, c.h - 80 - subtitle.h);
     // The dots paint over the title, as the layout's do.
-    c.circle(1560, middle - 90, 180, { fill: over(ACCENT, 0.9, bg) });
+    c.circle(1560, middle - 90, 180, { fill: over(c.accent, 0.9, bg) });
     c.circle(1600, middle - 16, 80, { fill: AMBER }); // centred, then lifted by a fifth of its size
 
   },
@@ -310,7 +339,7 @@ const COMPILERS = {
     for (let r = 0; r < items.length; r += 2) {
       const row = items.slice(r, r + 2).map(([it, i], col) => {
         const x = 80 + col * 890;
-        const n = c.text(it.n, { x, y, w: 80, size: B['items.n'], mono: true, color: ACCENT, weight: 500, path: ['items', i, 'n'] });
+        const n = c.text(it.n, { x, y, w: 80, size: B['items.n'], mono: true, color: c.accent, weight: 500, path: ['items', i, 'n'] });
         const t = c.text(it.t, { x: x + 100, y, w: 710, size: B['items.t'], weight: 600, ls: -0.01, color: ink, path: ['items', i, 't'] });
         const d = c.text(it.d, { x: x + 100, y: y + t + 8, w: 710, size: B['items.d'], color: MUTED, lh: 1.3, path: ['items', i, 'd'] });
         return { x, h: Math.max(n, t + 8 + d) + 24 + 1 };
@@ -336,7 +365,7 @@ const COMPILERS = {
   text(c, slide, context, { ink }) {
     chrome(c, ink, context);
     const flow = c.stack(200);
-    flow.put(c.block(context.sectionName, { ...EYEBROW, x: 80, w: 1500 }), { after: 24 });
+    flow.put(eyebrowOf(c, context.sectionName, { w: 1500 }), { after: 24 });
     flow.put(c.block(slide.title, { x: 80, w: 1500, size: headingPx('text', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 50 });
     // The paragraph's own 1em margins, at the size it is set in.
     const body = c.block(slide.body, { x: 80, w: 1500, size: CANVAS_BASELINE_PX.text.body, lh: 1.5, color: BODY, path: ['body'] });
@@ -347,7 +376,7 @@ const COMPILERS = {
     chrome(c, ink, context);
     let { y } = heading(c, slide, context, ink, { top: 160, w: 1760, eyebrow: 'Outlook', after: 70 });
     // Rows 28 apart: a number and the item on one baseline, a rule under each.
-    const num = { x: 80, w: 100, size: 28, mono: true, color: ACCENT, weight: 500 };
+    const num = { x: 80, w: 100, size: 28, mono: true, color: c.accent, weight: 500 };
     const item = { x: 208, w: 1372, size: CANVAS_BASELINE_PX.list.items, weight: 500, ls: -0.01, color: ink };
     itemsOf(slide).forEach((it, i) => {
       if (it == null) return;
@@ -365,7 +394,7 @@ const COMPILERS = {
   kpi(c, slide, context, { ink }) {
     chrome(c, ink, context);
     const flow = c.stack(140);
-    flow.put(c.block(slide.eyebrow || 'Scorecard', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
+    flow.put(eyebrowOf(c, slide.eyebrow || 'Scorecard', { w: 1760, path: ['eyebrow'] }), { after: 24 });
     let { y } = flow;
     // The title and the note at the row's two ends, on one baseline.
     const titleRow = baselineRow(c, flexRow(c, 80, 1760,
@@ -427,7 +456,8 @@ const COMPILERS = {
       const name = c.block(ROADMAP_LABELS[state], { x: x + 24, w: 1e6, size: 18, mono: true, color: ink });
       const w = Math.ceil(c.lastLineWidth(name.el) * 100) / 100;
       name.el.w = w;
-      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: `#${ROADMAP_SCREEN_HEX[state].toLowerCase()}` });
+      c.hug(name.el);
+      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: cssHex(ROADMAP_OKLCH[state]) });
       c.place(name, top);
       x += 24 + w + 28;
     }
@@ -470,6 +500,7 @@ const COMPILERS = {
     const headH = 22 + sum(head) + 22 + 1;
     const rowHs = rows.map((r) => 28 + sum(r) + 28);
     const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
+    if (context.native) { c.push(tableGrid({ xs, head, rows, y })); return; }
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
     // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
     // two past the corner arcs, as on a slide Unlock makes. Exact once elements can clip or round single corners.)
@@ -542,7 +573,7 @@ const COMPILERS = {
     // elements carry runs, the two are separate boxes, the stop on the run's last baseline. (A run wrapped at a smaller
     // size than the heading keeps its own line height here, where the heading's line sets it in the layout.)
     const runSpec = { ...heading, lsPx: -0.05 * size, path: ['title'] };
-    let run = slide.fmt?.title ? c.block(title, runSpec) : { h: 0 };
+    let run = c.fmtOf(['title']) ? c.block(title, runSpec) : { h: 0 };
     let breakLast = false;
     const stop = c.block(run.el ? '.' : `${title}.`, heading);
     // The stop cannot be parted from the run's last word: one that would pass the edge takes the word to a new line
@@ -569,20 +600,24 @@ const COMPILERS = {
       c.sit(stop, baseline);
     } else c.place(stop, titleTop);
     c.place(subtitle, titleTop + titleH + 40);
-    c.circle(1600, 200, 120, { fill: ACCENT });
+    c.circle(1600, 200, 120, { fill: c.accent });
   },
 };
 
 /**
  * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a layout not
  * compiled here. `context` is what the DOM renderer is given besides the slide, { deck, sectionName, num, total },
- * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow.
+ * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow. The PPTX
+ * export also gives an `accent` (hex, the deck theme's) in place of the slide accent, and `native` for text boxes
+ * sized to their one line marked `nowrap` and the Table
+ * layout as one { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
  */
 export function layoutElements(slide, context = {}, metrics) {
   const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
   if (!compile) return [];
-  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H);
-  compile(c, slide, context ?? {}, schemeOf(slide));
+  const accent = context?.accent ?? ACCENT;
+  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.native);
+  compile(c, slide, context ?? {}, schemeOf(slide, accent));
   return c.elements;
 }
 

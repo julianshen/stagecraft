@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildScene, elementNode } from './scene.js';
-import { layoutElements, layoutBackground } from './layouts.js';
+import { layoutElements, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
 import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
 import { SHAPES } from '@stagecraft/core/lib/shapes.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';

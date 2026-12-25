@@ -1,13 +1,8 @@
 // A table element through the real pptxgenjs writer: what the file says, read back from its XML.
 import { describe, expect, it } from 'vitest';
-import JSZip from 'jszip';
-import { writePptx } from './pptxExport.js';
 import { createElement } from '@stagecraft/core/lib/elements.js';
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
-
-const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
-const EMU_PER_PX = 4762.5; // 914,400 EMU per inch at 192 slide px per inch
+import { A, P, EMU_PER_PX, all, exportedSlides } from '../../../../tests/helpers/pptxXml.js';
 
 const table = (over = {}) => ({
   ...createElement('table', { id: 'sales', rowCount: 3, columnCount: 4 }),
@@ -17,17 +12,7 @@ const table = (over = {}) => ({
 });
 const blank = (elements) => ({ id: 's1', layout: 'blank', elements });
 
-async function exported(slides) {
-  const deck = { title: 'Tables', sections: [{ id: 'sec', name: 'Main', slides: slides.map((s) => s.id) }], slides };
-  const zip = await JSZip.loadAsync(await writePptx(deck));
-  const slideFiles = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).sort();
-  const docs = [];
-  for (const name of slideFiles) {
-    docs.push(new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml'));
-  }
-  return docs;
-}
-const all = (node, ns, tag) => [...node.getElementsByTagNameNS(ns, tag)];
+const exported = (slides) => exportedSlides({ title: 'Tables', sections: [{ id: 'sec', name: 'Main', slides: slides.map((s) => s.id) }], slides });
 const attr = (node, name) => Number(node.getAttribute(name));
 function readFrame(frame) {
   const xfrm = all(frame, P, 'xfrm')[0];

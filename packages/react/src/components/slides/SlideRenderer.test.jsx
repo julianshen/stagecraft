@@ -289,7 +289,7 @@ describe('Slide with elements', () => {
   });
 });
 
-describe('Slide — font-size baselines (single-sourced with the export basePx)', () => {
+describe('Slide — font-size baselines (single-sourced with the layout compilers)', () => {
   // Find the LEAF <div> with exactly this text (shared by the per-item baseline
   // tests) — exclude ancestors whose concatenated textContent could coincide.
   const find = (c, t) => [...c.querySelectorAll('div')].find((el) => el.textContent === t && !el.querySelector('div'));
@@ -336,7 +336,7 @@ describe('Slide — font-size baselines (single-sourced with the export basePx)'
   });
 
   it('resizes the thanks title <span> when fmt.fontSize is set, overriding the inherited <h1> baseline', () => {
-    // The export scales thanks by basePx 220; canvas↔export parity needs the span
+    // The export sets the formatted size; canvas↔export parity needs the span
     // to actually resize on the canvas (unformatted it merely inherits the h1's 220).
     render(<Slide slide={{ id: 't', layout: 'thanks', title: 'Goodbye', fmt: { title: { fontSize: CANVAS_BASELINE_PX.thanks.title * 2 } } }} deck={{ title: 'Demo' }} num={1} total={1} />);
     expect(screen.getByText('Goodbye').style.fontSize).toBe(`${CANVAS_BASELINE_PX.thanks.title * 2}px`); // 440px — 2× the inherited 220, matching the export's 2×

@@ -37,7 +37,7 @@ missing · **P2** less common or polish. ✅ = fixed in this change.
 | # | Sev | Finding | Where | Recommendation |
 |---|---|---|---|---|
 | 1 | P0 | No `.pptx` import; the Import card made a blank deck | `HomeView.jsx`, `App.jsx` | ✅ `lib/pptxImport.js` + Home "Import PowerPoint" |
-| 2 | P0 | Export colour scheme ≠ canvas (dark export of light slides) | `pptxExport.js` `THEME_COLORS` | ✅ per-slide `SCHEMES` (light / ink / accent) mirroring `.slide` CSS |
+| 2 | P0 | Export colour scheme ≠ canvas (dark export of light slides) | `pptxExport.js` `THEME_COLORS` | ✅ each layout exports the compiled canvas layout, background included (`core/lib/slideLayouts.js`) |
 | 3 | P1 | Sections not exported | `pptxExport.js` | ✅ one PowerPoint section per deck section |
 | 4 | P1 | No freeform slide: every slide carries template chrome | `SlideRenderer.jsx` | ✅ `blank` layout (PowerPoint "Blank") + `bgColor` |
 | 5 | P1 | Text boxes always vertically centred | `ElementView`, export `valign:'middle'` | ✅ `valign` (top/middle/bottom) on canvas, gate, export, Properties |
@@ -48,7 +48,7 @@ missing · **P2** less common or polish. ✅ = fixed in this change.
 | 10 | P1 | Imported charts are placeholders | `pptxImport.js` | Parse `c:chartSpace` (categories + series) into the existing `chart` model — the export already writes native charts |
 | 11 | P1 | Imported tables become cell grids, not an editable table | `pptxImport.js` | The `table` element type now exists for inserted tables (TABLE-EL); the importer does not emit it yet. Next: import unmerged, equal-track tables as that element; apply table styles |
 | 12 | P2 | Transitions/animations don't export (pptxgenjs has no API). ✅ Shape gradients and groups now do, via the post-processor (A4) | `pptxExport.js`, `pptxPost.js` | `lib/pptxPost.js` (A4) patches the generated zip with JSZip; next it injects `<p:transition>` (E1) and `<p:timing>` (E3) |
-| 13 | P2 | Text insets / autofit not modelled (imported text sits flush to its box edge) | `ElementView`, import | `inset` on text elements (PowerPoint default 0.1″ / 0.05″), honoured on both surfaces |
+| 13 | P2 | Text insets / autofit not modelled (a text element sets its text to its edges: import shrinks its box by the source's insets, and export writes none) | `ElementView`, import | `inset` on text elements (PowerPoint default 0.1″ / 0.05″), honoured on both surfaces |
 | 14 | P2 | Hidden slides, slide numbers/footers/date, hyperlinks, comments, media, SmartArt, equations not modelled | — | See matrix §3; import warns rather than drops silently |
 | 16 | P1 | **No shared asset store.** Every image element carries its own data URL, so a master logo/background imported onto 40 slides is stored 40× in the deck JSON (re-PUT on every sync, kept in undo history). Import decodes once and warns | `elements` model, `pptxImport.js` | A deck-level `assets` map (id → data URL) referenced by image elements / slide backgrounds; export embeds each once |
 | 15 | P2 | Home "Start with AI" card also creates a plain blank deck (same honesty issue as #1) | `HomeView.jsx` | ✅ A2: a "make a deck about…" dialog drafts a reviewable outline, then generates the slides into a new deck (`lib/aiDeck.js`, `AiDeckModal`) |
@@ -72,7 +72,7 @@ took space. Detection isn't complete yet. Shape **effects** (`a:effectLst`: shad
 edges, reflection) and **3-D** (`a:scene3d`/`a:sp3d`) are still ignored without a warning. Closing
 that is the "Unsupported-feature sweep" quick win in `POWERPOINT-SPEC.md` §4. The largest
 remaining gaps cluster in four places, which phase 2–3 target:
-1. **Text model:** a single style per text box (#8), no insets or autofit (#13), no hyperlinks.
+1. **Text model:** a single style per text box (#8), no insets of its own or autofit (#13), no hyperlinks.
 2. **Template model:** no data-driven masters, themes or slide sizes (#7, #9).
 3. **Object types:** charts and tables don't import as editable objects (#10, #11).
 4. **Export post-processing:** ✅ gradients, groups and flips (A4, `lib/pptxPost.js`); transitions and animations next (#12).

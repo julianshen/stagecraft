@@ -282,9 +282,8 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
   };
   // Each field carries any per-field formatting (fmt) merged over its template
   // style — applied on BOTH the read-only and editable renders so the canvas,
-  // thumbnails, sorter, and presenter stay pixel-identical. (PPTX export also
-  // reads fmt for bold/italic/underline/colour — fmtOpts in lib/pptxExport.js;
-  // font size is export-deferred.) The editable render also tags the field with
+  // thumbnails, sorter, and presenter stay pixel-identical. (The PPTX export
+  // reads fmt through the layout compilers, core lib/slideLayouts.js.) The editable render also tags the field with
   // its fmtKey so the formatting toolbar can find the focused field.
   //
   // Formatting covers the fixed top-level fields AND per-item index paths
@@ -307,8 +306,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
     );
   };
   // This slide's title px under the deck heading scale (default 1) — single-sourced
-  // with the Design panel readout via headingPx, and matching the export (scaledPt via
-  // fmtText's `scale`). A per-title fmt.fontSize still overrides it (absolute), as on export.
+  // with the Design panel readout via headingPx, and matching the export. A per-title fmt.fontSize still overrides it (absolute), as on export.
   const h1 = headingPx(slide.layout, deck);
   switch (slide.layout) {
     case 'cover':

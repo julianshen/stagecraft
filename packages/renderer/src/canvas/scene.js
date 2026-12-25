@@ -11,10 +11,10 @@
 // outlines centred on the edge.
 //
 // K1 covers the `elements` overlay, which is the whole of a `blank` slide.
-// K3 compiles template layouts' own content to elements (canvas/layouts.js);
+// K3 compiles template layouts' own content to elements (core lib/slideLayouts.js);
 // a layout not compiled yet is flagged `template: true`.
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { COMPILED_LAYOUTS, layoutElements, layoutBackground } from './layouts.js';
+import { COMPILED_LAYOUTS, layoutElements, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
@@ -44,8 +44,7 @@ function fillOf(el) {
 function shapeNode(el, def) {
   if (def.line) return { kind: 'shape', preset: 'rect', adjust: {}, fill: fillOf(el), line: null };
   // A box with a corner radius (the registry's `radius`, px) is drawn as roundRect at that radius.
-  const { radius } = def;
-  const preset = radius ? 'roundRect' : def.pptx;
+  const { radius, pptx: preset } = def;
   // roundRect's `adj` is the corner radius as a fraction (×100000) of the shorter side, at most half.
   const adjust = radius ? { adj: Math.min(50000, (radius / Math.min(el.w, el.h)) * 100000) } : {};
   const line = hasVisibleStroke(el) ? { color: toHex(el.stroke), width: el.strokeWidth, dash: dashOf(el.strokeDash) } : null;
@@ -120,7 +119,7 @@ const layoutNode = (el) => (el.type === 'graphic'
 
 /**
  * A slide's scene at `dims` (the deck's slideDims): its size, background, and
- * draw nodes in z-order. A layout canvas/layouts.js compiles draws its own
+ * draw nodes in z-order. A layout core lib/slideLayouts.js compiles draws its own
  * content (as elements, under the slide's own) on its layout background, given
  * `layout`: the slide's context ({ deck, sectionName, num, total }) and the
  * text `metrics` its blocks are stacked with. `template` marks a layout whose

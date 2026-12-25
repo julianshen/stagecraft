@@ -10,7 +10,7 @@
 // Frozen (incl. each nested def) — a shared global registry, matching the
 // codebase's exported-constant convention (riskSpec/chartSpec/DECK_CHROME_FIELDS).
 export const SHAPES = Object.freeze({
-  shape: { pptx: 'rect', radius: 8 },
+  shape: { pptx: 'roundRect', radius: 8 },
   // A sharp-cornered rectangle — PowerPoint's plain `rect` (imported shapes, table cells).
   rect: { pptx: 'rect', radius: 0 },
   rounded: { pptx: 'roundRect', radius: 28 },

@@ -11,7 +11,7 @@ import { hexToRgb } from '../packages/core/src/lib/color.js';
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
 import { isValidElement } from '../packages/core/src/lib/deckUtils.js';
 import { unlockSlide } from '../packages/react/src/lib/unlockLayout.js';
-import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from '../packages/renderer/src/canvas/layouts.js';
+import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from '../packages/core/src/lib/slideLayouts.js';
 import { textMetrics } from '../packages/renderer/src/canvas/paint.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
