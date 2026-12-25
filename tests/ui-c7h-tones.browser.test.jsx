@@ -1,3 +1,4 @@
+import React from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AiDeckModal } from '../apps/playground/src/components/modals/AiDeckModal.jsx';
@@ -65,12 +66,24 @@ describe.each(THEMES)('product inputs outside the shared utilities (%s)', theme 
   });
 });
 
+// The rulers number the slide they are given: a half-size slide frame is numbered every 100 px.
+function RuledSlide() {
+  const area = React.useRef(null);
+  return (
+    <div className="canvas-area" style={{ width: 1000, height: 600 }}>
+      <Ruler area={area} slide={{ w: 1920, h: 1080 }} />
+      <div ref={area} className="canvas-inner"><div className="slide-frame" style={{ width: 960, height: 540 }} /></div>
+    </div>
+  );
+}
+
 describe.each(THEMES)('readable tertiary text reads --ink-2 (%s)', theme => {
   const colorOf = element => getComputedStyle(element).color;
 
-  it('draws both rulers and their numerals in --ink-2', () => {
+  it('draws both rulers and their numerals in --ink-2', async () => {
     localStorage.removeItem(GENERAL_STORAGE_KEY);
-    const { container } = renderChrome(<Ruler />, { theme });
+    const { container } = renderChrome(<RuledSlide />, { theme });
+    await screen.findAllByText('100');
     const ink2 = tokenColor(container.querySelector('.stagecraft-editor'), '--ink-2');
     const rulers = container.querySelectorAll('.canvas-ruler');
     expect(rulers).toHaveLength(2);

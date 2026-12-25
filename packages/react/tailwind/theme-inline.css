@@ -325,6 +325,71 @@
   bottom: var(--statusbar-h);
 }
 
+/* A ruler's ticks sit in a strip that the ruler moves with the slide; the track cuts them off at the ruler's
+   own start, so none is drawn into the corner between the two rulers. */
+@utility ruler-track {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  .canvas-ruler-h > & {
+    left: 20px;
+  }
+}
+
+@utility ruler-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* A numbered tick is a line across the ruler with its number beside it; the ticks between are short. */
+@utility ruler-tick-x {
+  position: absolute;
+  top: 0;
+  height: 20px;
+  border-left-width: 1px;
+  border-left-style: solid;
+  border-left-color: var(--line);
+  padding-left: 3px;
+  padding-top: 4px;
+  line-height: 1;
+  white-space: nowrap;
+  &.minor {
+    top: 15px;
+    height: 5px;
+  }
+  & > span {
+    display: block;
+  }
+}
+
+/* Down the left ruler a number is turned to read upwards, so four digits fit the ruler's width. */
+@utility ruler-tick-y {
+  position: absolute;
+  left: 0;
+  width: 20px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--line);
+  padding-top: 3px;
+  padding-left: 4px;
+  line-height: 1;
+  white-space: nowrap;
+  &.minor {
+    left: 15px;
+    width: 5px;
+  }
+  & > span {
+    display: block;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+}
+
 /* The slide is centred by its own auto margins, not by the grid's alignment: zoomed past the area, a centred
    item would overflow on both sides and its start could not be scrolled to. */
 @utility canvas-inner {

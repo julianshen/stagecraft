@@ -209,6 +209,7 @@ export default function SlideEditor(props) {
   const [magnify, setMagnify] = useState(1);
   useEffect(() => { if (!phone) setMagnify(1); }, [phone]);
   const canvasInnerRef = useRef(null);
+  const slideSize = useMemo(() => slideDims(deck), [deck?.size?.h]);
   const canvasGestureRef = useRef(null);
   const slideFrame = useMemo(() => ({ get current() { return canvasInnerRef.current?.querySelector('.slide-frame') ?? null; } }), []);
   usePinchZoom({
@@ -470,7 +471,7 @@ export default function SlideEditor(props) {
           setSubMenu(null);
           setCtxMenu({ x: e.clientX - r.left, y: e.clientY - r.top, kind: elId ? 'element' : 'canvas' });
         }}>
-          <Ruler/>
+          {!phone && <Ruler area={canvasInnerRef} slide={slideSize}/>}
           <div className="canvas-inner" ref={canvasInnerRef} style={{ touchAction: 'none' }}>
             <div className="canvas-backdrop"/>
             {cur && (
