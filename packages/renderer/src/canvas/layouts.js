@@ -430,6 +430,8 @@ const COMPILERS = {
     const rowHs = rows.map((r) => 28 + sum(r) + 28);
     const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
+    // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
+    // two past the corner arcs, as on a slide Unlock makes. Exact once elements can clip or round single corners.)
     c.box(12, 80, y, 1760, 1 + headH + rowsH + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 });
     c.box(0, 81, y + 1, 1758, headH, { fill: CREAM });
     c.rule(81, y + headH, 1758);
@@ -471,7 +473,8 @@ const COMPILERS = {
       const t = c.block(it.t, { x: 322, w: 1481, size: B['items.t'], weight: 600, color: ink, path: ['items', i, 't'] });
       const d = c.block(it.d, { x: 322, w: 1481, size: B['items.d'], color: SECONDARY, path: ['items', i, 'd'] });
       const h = 1 + 32 + Math.max(6 + label.h, t.h + 10 + d.h) + 32 + 1;
-      // Unlock's model of a box whose sides differ: the fill, then each side as a bar.
+      // Unlock's model of a box whose sides differ: the fill, then each side as a bar. (Square bars: the layout's 6 px
+      // corners need a border that differs by side, which no element draws yet.)
       c.box(6, 80, y, 1760, h, { fill: WHITE });
       c.rule(80, y, 1760);
       c.box(0, 1839, y, 1, h, { fill: RULE });
