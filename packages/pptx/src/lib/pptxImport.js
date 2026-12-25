@@ -17,7 +17,7 @@
 
 import { inspectZip } from '@stagecraft/io/zip';
 import { throwIfAborted } from '@stagecraft/io';
-import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, orientation } from '@stagecraft/core/lib/elements.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { SHAPES, shapeDef, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { MAX_IMAGE_BYTES } from '@stagecraft/core/lib/imageFile.js';
@@ -272,8 +272,8 @@ function insideInsets(geo, sp, inh, align, k) {
   }
   if (l + r >= geo.w) l = r = 0;
   if (t + b >= geo.h) t = b = 0;
-  // Uneven insets move the text's centre, along the box's own axes when it is turned.
-  const dx = (l - r) / 2, dy = (t - b) / 2, a = ((geo.rot || 0) * Math.PI) / 180;
+  // Uneven insets move the text's centre, along the axes its text is turned to (a vertical flip turns it 180°).
+  const dx = (l - r) / 2, dy = (t - b) / 2, a = (orientation({ ...geo, type: 'text' }).rot * Math.PI) / 180;
   const w = geo.w - l - r, h = geo.h - t - b;
   return {
     ...geo, w: round2(w), h: round2(h),

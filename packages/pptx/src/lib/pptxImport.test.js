@@ -90,6 +90,16 @@ describe('importPptx — text insets', () => {
     expect([centred[0], centred[2]]).toEqual([full[0], full[2]]);
   });
 
+  it('turns uneven insets with text flipped upside down, and leaves them where they are when it is mirrored sideways', async () => {
+    const flipped = async (flip) => {
+      const xml = textBox(2, 100, 100, 200, 200, para('Box'), { bodyPr: '<a:bodyPr lIns="635000" tIns="317500" rIns="0" bIns="0"/>' });
+      const { x, y, w, h } = (await one(xml.replace('<a:xfrm>', `<a:xfrm ${flip}="1">`))).slide.elements[0];
+      return [x, y, w, h];
+    };
+    expect(await flipped('flipH')).toEqual([200, 150, 100, 150]); // PowerPoint keeps its text readable, from the left
+    expect(await flipped('flipV')).toEqual([100, 100, 100, 150]); // turned 180°: from the right, and from the foot
+  });
+
   it('turns uneven insets with a turned box', async () => {
     const turned = textBox(2, 100, 100, 200, 200, para('Box'), { bodyPr: '<a:bodyPr lIns="952500" tIns="0" rIns="0" bIns="0"/>' }).replace('<a:xfrm>', '<a:xfrm rot="5400000">');
     const el = (await one(turned)).slide.elements[0];
