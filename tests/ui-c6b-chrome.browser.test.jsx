@@ -50,7 +50,7 @@ describe('C6b chrome', () => {
     expect(getComputedStyle(area).display).toBe('flex');
     expect(getComputedStyle(area).backgroundColor).toBe(tokenColor(area, '--bg-3'));
     expect(getComputedStyle(inner).display).toBe('grid');
-    expect(getComputedStyle(inner).paddingLeft).toBe('20px');
+    expect(getComputedStyle(inner).marginLeft).toBe('20px');
     expect(geometry(h)[1]).toBe(20);
     expect(geometry(v)[0]).toBe(20);
     expect(v.getBoundingClientRect().top - area.getBoundingClientRect().top).toBe(20);
