@@ -8,5 +8,5 @@ export const ControlNames = createContext(false);
 
 /** The name of an icon-only control, drawn only where names are shown. It takes the room left in the control. */
 export function ControlName({ children }) {
-  return useContext(ControlNames) ? <span className="control-name min-w-0 flex-1 truncate text-left">{children}</span> : null;
+  return useContext(ControlNames) ? <span className="min-w-0 flex-1 truncate text-left">{children}</span> : null;
 }

@@ -89,7 +89,8 @@ describe.each([
     const inTray = namesIn(tray);
     const hidden = everything.filter((name) => !onRow.includes(name) && name !== 'Properties');
     expect(hidden.length).toBeGreaterThan(0);
-    expect(inTray).toEqual(expect.arrayContaining(hidden));
+    // Layout and Theme show their value on the row, and their name before it in the tray.
+    for (const name of hidden) expect(inTray.some((shownName) => shownName === name || shownName.endsWith(` ${name}`)), name).toBe(true);
     for (const button of tray.querySelectorAll('button')) expect(pressable(button), nameOf(button)).toBe(true);
   });
 });
@@ -272,6 +273,23 @@ describe('the names in the tray', () => {
     const soon = within(tray).getByRole('button', { name: /^Version history/ });
     expect(shown(soon)).toBe('Version history');
     expect(soon.querySelector('.soon-tag')).not.toBeNull();
+  });
+
+  // The narrowest tablet at touch sizes, with a host's own control taking room on the row: the drawing tools, Layout
+  // and Theme are in the tray as well.
+  it('names the tools, Layout and Theme when they are in the tray too', async () => {
+    const tray = await openTray(660, 900, { style: { height: '100%', ...TOUCH }, slots: { toolbarExtras: <div style={{ width: 260, flex: 'none' }} /> } });
+    const parts = [...tray.querySelectorAll(':scope > [data-tray-part]')].map((part) => part.dataset.trayPart);
+    expect(parts).toEqual(expect.arrayContaining(['tools', 'design']));
+    const names = [...tray.querySelectorAll(':scope > [data-tray-part] > button')].map(shown);
+    expect(names).toEqual(expect.arrayContaining(['Select', 'Shapes', 'Text box', 'Image', 'Pen', 'Components', 'Layout', 'Theme']));
+    for (const button of tray.querySelectorAll(':scope > [data-tray-part] > button')) {
+      expect(boxOf(button).height, nameOf(button)).toBeGreaterThanOrEqual(44);
+      expect(whole(button), nameOf(button)).toBe(true);
+      expect(pressable(button), nameOf(button)).toBe(true);
+    }
+    // The value of each is still there, after its name.
+    expect(within(tray).getByRole('button', { name: /^Theme/ }).textContent).toContain('Indigo');
   });
 
   it('leaves the same controls as icons on the row', () => {

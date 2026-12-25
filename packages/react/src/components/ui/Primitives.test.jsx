@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { Button, BUTTON_VARIANTS, IconButton, Seg, Select } from './Primitives.jsx';
+import { ControlNames } from '../../ui/control-label.jsx';
 
 // Smoke tests proving the jsdom + Testing Library harness works end-to-end.
 describe('Button', () => {
@@ -92,6 +93,25 @@ describe('Select', () => {
 
 // Codex review (PR-2): `aria-pressed={active || undefined}` collapsed the false state into "absent", so
 // every unpressed toolbar tool and the Settings toggle read as a plain button to assistive tech.
+describe('IconButton where names are shown', () => {
+  it('shows its name without the shortcut, and keeps its accessible name', () => {
+    render(<ControlNames.Provider value><IconButton name="chevron-up" title="Bring to front · ⌘⇧↑" /></ControlNames.Provider>);
+    const button = screen.getByRole('button', { name: 'Bring to front · ⌘⇧↑' });
+    expect(button.textContent).toBe('Bring to front');
+  });
+
+  it('says a coming control is coming', () => {
+    render(<ControlNames.Provider value><IconButton name="history" title="Version history" soon /></ControlNames.Provider>);
+    const button = screen.getByRole('button', { name: 'Version history — coming soon' });
+    expect(button.querySelector('.soon-tag')).not.toBeNull();
+  });
+
+  it('is an icon alone elsewhere', () => {
+    render(<IconButton name="history" title="Version history" soon />);
+    expect(screen.getByRole('button').textContent).toBe('');
+  });
+});
+
 describe('IconButton pressed state', () => {
   it('reports pressed=true for an active tool and pressed=false for an inactive one', () => {
     render(

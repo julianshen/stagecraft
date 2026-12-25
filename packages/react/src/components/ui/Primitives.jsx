@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
 import SoonTag from './SoonTag.jsx';
+import { tooltipLabel } from '../../lib/commands.js';
 import { ControlName, ControlNames } from '../../ui/control-label.jsx';
 import { Kbd } from '../../ui/kbd.jsx';
 import { MenuSeparator, MenuSectionLabel } from '../../ui/menu-parts.jsx';
@@ -83,8 +84,7 @@ export const IconButton = forwardRef(function IconButton({ name, active, title, 
       {...rest}
     >
       <Icon name={name} size={size} />
-      {/* The tooltip without the shortcut it ends with. */}
-      <ControlName>{title?.split(' · ')[0]}</ControlName>
+      <ControlName>{tooltipLabel(title)}</ControlName>
       {soon && named && <SoonTag/>}
     </UiButton>
   );
