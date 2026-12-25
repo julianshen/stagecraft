@@ -46,6 +46,7 @@ export default defineConfig({
         'packages/core/src/lib/authoredText.js',
         'packages/core/src/lib/nativeAppearance.js',
         'packages/core/src/lib/resizeGeometry.js',
+        'packages/core/src/lib/chartGraphic.js',
         'packages/core/src/editor/**/*.js',
         'packages/core/src/document/**/*.js',
         'packages/io/src/**/*.js',

@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Slide, LineChart, AreaChart, DonutChart, ElementsLayer, sectionOf } from './SlideRenderer.jsx';
+import { Slide, LineChart, AreaChart, DonutChart, RoadmapGraphic, ElementsLayer, sectionOf } from './SlideRenderer.jsx';
 
 it('uses fallback chart categories and finite geometry for empty and zero data', () => {
   const { container, rerender }=render(<LineChart categories={[]} />);
@@ -14,6 +14,27 @@ it('uses fallback chart categories and finite geometry for empty and zero data',
   expect(container.textContent).toContain('Series 1');
   expect(container.textContent).toContain('0%');
   for(const path of container.querySelectorAll('path')) expect(path.getAttribute('d')).not.toMatch(/NaN|Infinity/);
+});
+
+it('draws the default donut for no values, and a slice for every value given, named or not',()=>{
+  const {container,rerender}=render(<DonutChart values={[]} />);
+  expect(container.textContent).toContain('576Total'); // the default 112 + 131 + 149 + 184
+  expect(container.textContent).toContain('Q1');
+  rerender(<DonutChart categories={['A','B']} />);
+  expect(container.querySelectorAll('path')).toHaveLength(4);
+  expect(container.textContent).toContain('576Total');
+  rerender(<DonutChart values={[1,2,3,4,5]} />);
+  expect(container.querySelectorAll('path')).toHaveLength(5);
+  expect(container.textContent).toContain('15Total');
+  expect(container.textContent).toContain('Q4');expect(container.textContent).toContain('Series 5');
+});
+
+it('keeps each roadmap label its own field when the TODAY marker goes from under it',()=>{
+  const lanes=[{name:'L',items:[{t:0,d:1,lbl:'Same'},{t:1,d:1,lbl:'Same'},{t:2,d:1,lbl:'Same'}]}];
+  const {rerender}=render(<RoadmapGraphic editable slide={{lanes,todayIndex:2}} />);
+  const before=screen.getAllByText('Same');
+  rerender(<RoadmapGraphic editable slide={{lanes,todayIndex:null}} />);
+  expect(screen.getAllByText('Same').map((n)=>before.indexOf(n))).toEqual([0,1,2]);
 });
 
 it('draws one-category multi-series area charts without off-canvas labels or single-series dots',()=>{

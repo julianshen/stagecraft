@@ -29,6 +29,17 @@ describe('sceneAssets', () => {
     expect(fonts).toHaveLength(2); // Calibri bold, and the default sans (size doesn't matter for loading)
     expect(fonts[0]).toMatch(/^normal bold 16px "Calibri", "Carlito"/);
   });
+
+  it('lists the fonts of a chart or roadmap\'s labels, each once', () => {
+    const graphic = { w: 10, h: 10, items: [
+      { kind: 'rect', x: 0, y: 0, w: 1, h: 1, rx: 0, fill: '#000' },
+      { kind: 'text', x: 0, y: 0, text: 'a', font: { fontSize: 18, fontFamily: 'JetBrains Mono' }, fill: '#000' },
+      { kind: 'text', x: 0, y: 0, text: 'b', font: { fontSize: 44, fontFamily: 'JetBrains Mono', fontWeight: 600 }, fill: '#000' },
+      { kind: 'text', x: 0, y: 0, text: 'c', font: { fontSize: 12, fontFamily: 'JetBrains Mono' }, fill: '#000' },
+    ] };
+    const { fonts } = sceneAssets({ nodes: [{ kind: 'graphic', graphic }] });
+    expect(fonts).toEqual(['400 16px "JetBrains Mono"', '600 16px "JetBrains Mono"']);
+  });
 });
 
 describe('ensureAssets', () => {

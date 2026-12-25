@@ -21,6 +21,9 @@ export const ROADMAP_LABELS = { done: 'Shipped', inflight: 'In-flight', atrisk: 
 // the canvas and the export can't drift.
 export const ROADMAP_OKLCH = { done: 'oklch(0.62 0.13 155)', inflight: 'oklch(0.62 0.17 265)', atrisk: 'oklch(0.65 0.18 25)', planned: '#ddd' };
 export const ROADMAP_HEX = { done: '27AE60', inflight: '6E5BE6', atrisk: 'E0533A', planned: 'CCCCCC' };
+// The screen palette (ROADMAP_OKLCH) in hex, for a surface that takes hex (the canvas legend). ROADMAP_HEX above is
+// the export's own, and not these colours.
+export const ROADMAP_SCREEN_HEX = { done: '349D62', inflight: '537FEB', atrisk: 'E85854', planned: 'DDDDDD' };
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 // Strict: only a real finite number passes (no +coercion), so null/''/true/[]

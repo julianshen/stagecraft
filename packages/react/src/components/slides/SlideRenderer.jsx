@@ -1,8 +1,9 @@
 // Renders one slide from the sample deck in 1920×1080 coordinates.
 // Caller should wrap in <ScaledSlide> if displaying inside a smaller container.
 import { useId } from 'react';
-import { chartData, renameCategory, renameSeries, chartTypeOf, CHART_TYPE_LABELS, CHART_SERIES_OKLCH } from '@stagecraft/core/lib/chartSpec.js';
-import { roadmapModel, renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from '@stagecraft/core/lib/roadmapSpec.js';
+import { chartData, renameCategory, renameSeries, chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
+import { chartGraphic, roadmapGraphic, sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
+import { renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from '@stagecraft/core/lib/roadmapSpec.js';
 import { SEVERITY_OKLCH } from '@stagecraft/core/lib/riskSpec.js';
 import EditableText from '../ui/EditableText.jsx';
 import { fmtKey, fmtStyle, isFormattablePath } from '@stagecraft/core/lib/slideFmt.js';
@@ -37,359 +38,98 @@ export function SlideChrome({ slide, deck }) {
   );
 }
 
-// ---- Chart SVG (data-driven; shared C_FALLBACK + chartCeil helpers below) ----
-// Series colours — shared with the PPTX export (CHART_SERIES_HEX) via chartSpec
-// so a series is the same colour on screen and in the export. C_ACCENT (series 0)
-// stays the single-series accent.
-const C_SLICES = CHART_SERIES_OKLCH;
-const C_ACCENT = CHART_SERIES_OKLCH[0];
-// Shared default (same as the PPTX export) for a chart called without data, so
-// the canvas and the export never disagree. ChartByType always passes real data.
-const C_FALLBACK = chartData();
-const FB_CATS = C_FALLBACK.categories;
-const FB_VALS = C_FALLBACK.series[0].values;
-// Round a max up to a "nice" axis ceiling (1/2/5 × 10^k); zero-based ticks.
-function chartCeil(v) {
-  if (!(v > 0)) return 10;
-  const mag = Math.pow(10, Math.floor(Math.log10(v)));
-  const n = v / mag;
-  let step = 10;
-  if (n <= 1) step = 1;
-  else if (n <= 2) step = 2;
-  else if (n <= 5) step = 5;
-  return step * mag;
-}
-const chartTicks = (top) => [0, 1, 2, 3, 4].map((i) => Math.round((top * i) / 4));
-const colorAt = (i) => C_SLICES[i % C_SLICES.length];
-// One chart coordinate system, shared by the grid, the legend, and the plotted
-// data, so they can't drift (a viewBox/margin change lands in exactly one place).
-const CW = 1600, CH = 560, CP = 60;
-// Coerce a non-finite value to 0 so a stray NaN/undefined never reaches an SVG
-// coordinate (every line/bar/dot/gridline y flows through yScale).
-const yScale = (top) => (v) => CH - CP - ((Number.isFinite(v) ? v : 0) / top) * (CH - CP * 2);
-const xScale = (n) => (i) => CP + (i * (CW - CP * 2)) / Math.max(1, n - 1);
-// Shared axis ceiling across every series, so multiple series share one scale.
-// Filter to finite values so a non-numeric entry can't turn the max (and the
-// whole scale) into NaN.
-const seriesTop = (ser) => chartCeil(Math.max(0, ...ser.flatMap((s) => s.values).filter(Number.isFinite)));
-// Coerce the incoming series prop to a non-empty array (falling back to the
-// shared default), so each renderer can treat one and many series uniformly.
-const toSeries = (series) => (series && series.length ? series : [{ name: 'Series 1', values: FB_VALS }]);
-
-// Horizontal swatch legend, drawn in the chart's top margin for >1 series.
-// Spacing shrinks as series grow so it doesn't run past the 1600-wide viewBox.
-function ChartLegend({ series, y = 26, editable = false, onRenameSeries }) {
-  const gap = Math.min(280, (CW - 120) / series.length);
+// ---- Charts and the roadmap ----
+// Their geometry is core's (lib/chartGraphic.js): drawing primitives the canvas painter draws too, so the two
+// surfaces can't drift. This draws a graphic as SVG, scaled to the width it is given; on the editing canvas each
+// label that offers an edit is an inline field, committing through `onEdit(field, value)`.
+function GraphicSvg({ graphic, editable = false, onEdit }) {
+  const gid = 'g' + useId().replace(/:/g, ''); // unique per instance: a slide is drawn several times in one DOM (thumbs + canvas)
+  const gradients = graphic.items.map((it, i) => it.gradient && (
+    <linearGradient key={i} id={`${gid}-${i}`} x1="0" y1="0" x2="0" y2="1">
+      {it.gradient.stops.map(([offset, opacity]) => <stop key={offset} offset={offset} stopColor={it.gradient.color} stopOpacity={opacity}/>)}
+    </linearGradient>
+  )).filter(Boolean);
   return (
-    <g>
-      {series.map((s, i) => (
-        <g key={i} transform={`translate(${CP + i * gap}, ${y})`}>
-          <rect data-legend="" x="0" y="-16" width="22" height="22" rx="4" fill={colorAt(i)} />
-          <EdLabel editable={editable} value={s.name} tx={30} ty={2}
-            box={{ x: 30, y: -16, w: Math.max(40, gap - 44), h: 24 }} font={LEGEND_FONT} fill="#222"
-            onCommit={(v) => onRenameSeries?.(i, v)} />
-        </g>
-      ))}
-    </g>
-  );
-}
-
-// Shared zero-based y-axis: gridlines + tick labels, identical for line/bar/area.
-function ChartGrid({ top }) {
-  const y = yScale(top);
-  return (
-    <>
-      {chartTicks(top).map(v => (
-        <g key={v}>
-          <line x1={CP} x2={CW - CP} y1={y(v)} y2={y(v)} stroke="#e9e7e2" strokeWidth="1" />
-          <text x={CP - 10} y={y(v) + 5} fontSize="18" fontFamily="JetBrains Mono" fill="#888" textAnchor="end">{v}</text>
-        </g>
-      ))}
-    </>
-  );
-}
-
-export function LineChart({ categories, series, editable = false, onRenameCat, onRenameSeries } = {}) {
-  const gid = 'lg' + useId().replace(/:/g, ''); // unique per instance — multiple charts share a DOM (thumbs + canvas)
-  const ser = toSeries(series);
-  const labels = categories && categories.length ? categories : FB_CATS;
-  const W = CW, H = CH, P = CP;
-  const multi = ser.length > 1;
-  const top = seriesTop(ser);
-  const x = xScale(labels.length);
-  const catW = labels.length > 1 ? x(1) - x(0) : 2 * P; // category slot; a single label gets a compact box so it can't centre off-screen
-  const y = yScale(top);
-  const toPath = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
-  // Area fill + value badge are single-series-only decorations; skip the work when multi.
-  const first = ser[0].values;
-  const area = multi || !first.length ? null : 'M' + first.map((v, i) => `${x(i)},${y(v)}`).join('L') + `L${x(first.length - 1)},${H - P}L${x(0)},${H - P}Z`;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={C_ACCENT} stopOpacity="0.22"/>
-          <stop offset="1" stopColor={C_ACCENT} stopOpacity="0"/>
-        </linearGradient>
-      </defs>
-      <ChartGrid top={top} />
-      {labels.map((l, i) => (
-        <CategoryLabel key={i} cx={x(i)} w={catW} value={l} i={i} editable={editable} onRenameCat={onRenameCat} />
-      ))}
-      {!multi && <path d={area} fill={`url(#${gid})`} />}
-      {ser.map((s, si) => (
-        <g key={si}>
-          <path d={toPath(s.values)} fill="none" stroke={colorAt(si)} strokeWidth="3" />
-          {s.values.map((v, i) => (
-            <circle key={i} cx={x(i)} cy={y(v)} r="5" fill="white" stroke={colorAt(si)} strokeWidth="2.5" />
-          ))}
-        </g>
-      ))}
-      {!multi && first.length > 0 && (
-        <g transform={`translate(${Math.max(P, x(first.length - 1) - 96)},${Math.max(P + 22, y(first[first.length - 1]) - 30)})`}>
-          <rect x="0" y="-20" width="92" height="32" rx="4" fill={C_ACCENT} />
-          <text x="46" y="1" fill="white" fontSize="18" fontFamily="JetBrains Mono" fontWeight="600" textAnchor="middle">{first[first.length - 1]}</text>
-        </g>
-      )}
-      {multi && <ChartLegend series={ser} editable={editable} onRenameSeries={onRenameSeries} />}
+    <svg viewBox={`0 0 ${graphic.w} ${graphic.h}`} width="100%" style={{ display: 'block' }}>
+      {gradients.length > 0 && <defs>{gradients}</defs>}
+      {/* A label is keyed by the field it edits: a draft stays with its field when what is drawn before it changes. */}
+      {graphic.items.map((it, i) => <GraphicItem key={it.edit ? it.edit.field.join('-') : i} it={it} gradient={`url(#${gid}-${i})`} editable={editable} onEdit={onEdit}/>)}
     </svg>
   );
 }
 
-export function BarChart({ categories, series, editable = false, onRenameCat, onRenameSeries } = {}) {
-  const ser = toSeries(series);
-  const labels = categories && categories.length ? categories : FB_CATS;
-  const W = CW, H = CH, P = CP;
-  const multi = ser.length > 1;
-  const top = seriesTop(ser);
-  const slot = (W - P * 2) / labels.length;
-  const y = yScale(top);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
-      <ChartGrid top={top} />
-      {!multi
-        ? ser[0].values.map((v, i) => (
-            <g key={i}>
-              <rect data-bar="" x={P + i * slot + slot * 0.18} y={y(v)} width={slot * 0.64} height={Math.max(0, H - P - y(v))} rx="6"
-                fill={i === ser[0].values.length - 1 ? C_ACCENT : 'oklch(0.78 0.07 265)'}/>
-              <text x={P + i * slot + slot * 0.5} y={y(v) - 16} fontSize="20" fontFamily="JetBrains Mono" fontWeight="600" fill="#222" textAnchor="middle">{v}</text>
-              <CategoryLabel cx={P + i * slot + slot * 0.5} w={slot} value={labels[i] ?? ''} i={i} editable={editable} onRenameCat={onRenameCat} />
-            </g>
-          ))
-        : labels.map((l, i) => {
-            const gx = P + i * slot, bw = (slot * 0.7) / ser.length;
-            return (
-              <g key={i}>
-                {ser.map((s, si) => (
-                  <rect data-bar="" key={si} x={gx + slot * 0.15 + si * bw} y={y(s.values[i])} width={bw * 0.9} height={Math.max(0, H - P - y(s.values[i]))} rx="4" fill={colorAt(si)}/>
-                ))}
-                <CategoryLabel cx={gx + slot * 0.5} w={slot} value={l} i={i} editable={editable} onRenameCat={onRenameCat} />
-              </g>
-            );
-          })}
-      {multi && <ChartLegend series={ser} editable={editable} onRenameSeries={onRenameSeries} />}
-    </svg>
-  );
-}
+const pointsPath = (points, closed) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ') + (closed ? ' Z' : '');
 
-export function AreaChart({ categories, series, editable = false, onRenameCat, onRenameSeries } = {}) {
-  const gid = 'ag' + useId().replace(/:/g, ''); // unique per instance (see LineChart)
-  const ser = toSeries(series);
-  const labels = categories && categories.length ? categories : FB_CATS;
-  const W = CW, H = CH, P = CP;
-  const multi = ser.length > 1;
-  const top = seriesTop(ser);
-  const x = xScale(labels.length);
-  const catW = labels.length > 1 ? x(1) - x(0) : 2 * P; // category slot; a single label gets a compact box so it can't centre off-screen
-  const y = yScale(top);
-  const line = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
-  const area = arr => 'M' + arr.map((v, i) => `${x(i)},${y(v)}`).join('L') + `L${x(arr.length - 1)},${H - P}L${x(0)},${H - P}Z`;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={C_ACCENT} stopOpacity="0.35"/>
-          <stop offset="1" stopColor={C_ACCENT} stopOpacity="0.02"/>
-        </linearGradient>
-      </defs>
-      <ChartGrid top={top} />
-      {labels.map((l, i) => (
-        <CategoryLabel key={i} cx={x(i)} w={catW} value={l} i={i} editable={editable} onRenameCat={onRenameCat} />
-      ))}
-      {ser.map((s, si) => (
-        // Single series keeps the accent gradient fill + dots; multiple series
-        // overlay translucent fills per colour (no dots, to stay readable).
-        <g key={si}>
-          <path d={area(s.values)} fill={multi ? colorAt(si) : `url(#${gid})`} fillOpacity={multi ? 0.18 : 1}/>
-          <path d={line(s.values)} fill="none" stroke={multi ? colorAt(si) : C_ACCENT} strokeWidth={multi ? 3 : 3.5}/>
-          {!multi && s.values.map((v, i) => (<circle key={i} cx={x(i)} cy={y(v)} r="5" fill="white" stroke={C_ACCENT} strokeWidth="2.5"/>))}
-        </g>
-      ))}
-      {multi && <ChartLegend series={ser} editable={editable} onRenameSeries={onRenameSeries} />}
-    </svg>
-  );
-}
-
-export function DonutChart({ categories, values, editable = false, onRenameCat } = {}) {
-  const vals = values && values.length ? values : FB_VALS;
-  const labels = categories && categories.length ? categories : FB_CATS;
-  const sum = vals.reduce((a, b) => a + b, 0);
-  const total = sum || 1; // avoid /0 in arc/percentage math; the label shows the real sum
-  const cx = 280, cy = 280, r = 200, rin = 120;
-  let acc = -90;
-  function arc(start, end) {
-    const s = (start * Math.PI) / 180, e = (end * Math.PI) / 180;
-    const x1 = cx + r * Math.cos(s), y1 = cy + r * Math.sin(s);
-    const x2 = cx + r * Math.cos(e), y2 = cy + r * Math.sin(e);
-    const xi2 = cx + rin * Math.cos(e), yi2 = cy + rin * Math.sin(e);
-    const xi1 = cx + rin * Math.cos(s), yi1 = cy + rin * Math.sin(s);
-    const big = end - start > 180 ? 1 : 0;
-    return `M${x1},${y1} A${r},${r} 0 ${big} 1 ${x2},${y2} L${xi2},${yi2} A${rin},${rin} 0 ${big} 0 ${xi1},${yi1} Z`;
+function GraphicItem({ it, gradient, editable, onEdit }) {
+  switch (it.kind) {
+    case 'rect':
+      return <rect data-bar={it.tag === 'bar' ? '' : undefined} data-legend={it.tag === 'legend' ? '' : undefined}
+        x={it.x} y={it.y} width={it.w} height={it.h} rx={it.rx} fill={it.fill} opacity={it.opacity}/>;
+    case 'line':
+      return <line x1={it.x1} x2={it.x2} y1={it.y1} y2={it.y2} stroke={it.stroke} strokeWidth={it.width} strokeDasharray={it.dash?.join(' ')}/>;
+    case 'path':
+      return <path d={pointsPath(it.points, it.closed)} fill={it.gradient ? gradient : it.fill ?? 'none'} fillOpacity={it.fillOpacity} stroke={it.stroke} strokeWidth={it.width}/>;
+    case 'circle':
+      return <circle cx={it.cx} cy={it.cy} r={it.r} fill={it.fill} stroke={it.stroke} strokeWidth={it.width}/>;
+    case 'sector':
+      return <path d={sectorPath(it)} fill={it.fill}/>;
+    default: // text
+      return <EdLabel editable={editable && !!it.edit} value={it.edit ? it.edit.value : it.text} text={it.text} tx={it.x} ty={it.y} box={it.edit?.box}
+        font={it.font} fill={it.fill} anchor={it.anchor} onCommit={(v) => onEdit?.(it.edit.field, v)}/>;
   }
-  return (
-    <svg viewBox="0 0 1200 560" width="100%" style={{ display: 'block' }}>
-      <g>
-        {vals.map((v, i) => {
-          const ang = (v / total) * 360;
-          // A full 360° arc has identical start/end and renders nothing — clamp it.
-          const d = arc(acc, acc + Math.min(ang, 359.99));
-          acc += ang;
-          return <path key={i} d={d} fill={C_SLICES[i % C_SLICES.length]}/>;
-        })}
-        <text x={cx} y={cy - 6} fontSize="44" fontFamily="JetBrains Mono" fontWeight="600" fill="#222" textAnchor="middle">{sum}</text>
-        <text x={cx} y={cy + 34} fontSize="20" fontFamily="JetBrains Mono" fill="#888" textAnchor="middle">Total</text>
-      </g>
-      <g transform="translate(640, 130)">
-        {vals.map((v, i) => (
-          // Spacing shrinks as slices grow so the legend doesn't overflow the SVG.
-          <g key={i} transform={`translate(0, ${i * Math.min(72, 420 / vals.length)})`}>
-            <rect x="0" y="0" width="26" height="26" rx="5" fill={C_SLICES[i % C_SLICES.length]}/>
-            <EdLabel editable={editable} value={labels[i] || `Series ${i + 1}`} tx={40} ty={20}
-              box={{ x: 40, y: 0, w: 380, h: 30 }} font={DONUT_FONT} fill="#222" onCommit={(v) => onRenameCat?.(i, v)} />
-            <text x="440" y="20" fontSize="26" fontFamily="JetBrains Mono" fill="#888" textAnchor="end">{Math.round((v / total) * 100)}%</text>
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
 }
 
-// Dispatch by chart type, always feeding each chart the slide's data through the
-// shared chartData helper — the same source the PPTX export uses — so a data-less
-// chart shows the identical default on canvas and in the export.
-export function ChartByType({ type, slide, editable = false, onCommitPatch }) {
-  const d = chartData(slide);
-  // On the canvas, an x-axis category label commits the full materialized {chart}
-  // model (renameCategory) so a data-less chart keeps its default series.
-  const onRenameCat = editable ? (i, v) => onCommitPatch?.(renameCategory(slide, i, v)) : undefined;
-  const onRenameSeries = editable ? (i, v) => onCommitPatch?.(renameSeries(slide, i, v)) : undefined;
-  const cat = { categories: d.categories, editable, onRenameCat, onRenameSeries };
-  // line/bar/area render every series; a donut composes a single series over its categories.
-  if (type === 'bar') return <BarChart {...cat} series={d.series}/>;
-  if (type === 'area') return <AreaChart {...cat} series={d.series}/>;
-  // donut's legend labels ARE the categories → renameCategory (no multi-series legend).
-  if (type === 'donut' || type === 'pie') return <DonutChart categories={d.categories} values={d.series[0]?.values} editable={editable} onRenameCat={onRenameCat}/>;
-  return <LineChart {...cat} series={d.series}/>;
-}
-
-// Roadmap label typography — each shared by the read-only SVG <text> and the
-// editable <foreignObject> HTML so labels can't shift when entering/leaving edit
-// mode. `fill` is passed separately (SVG uses the `fill` attr, CSS uses `color`).
-const boldInter = (fontSize) => Object.freeze({ fontSize, fontFamily: 'Inter', fontWeight: 600 });
-const LANE_NAME_FONT = boldInter(20);
-const LEGEND_FONT = boldInter(20);  // multi-series legend names (line/bar/area)
-const DONUT_FONT = boldInter(26);   // donut slice legend labels
-const MONTH_FONT = Object.freeze({ fontSize: 16, fontFamily: 'JetBrains Mono' });
-const MILESTONE_FONT = Object.freeze({ fontSize: 16, fontFamily: 'Inter', fontWeight: 500 });
-
-// An SVG roadmap label: plain <text> read-only, an inline-editable HTML field
-// (foreignObject + EditableText) on the canvas. `box` is the edit-mode rectangle
-// (kept non-negative + capped by the caller); read-only/edit share font + fill.
-function EdLabel({ editable, value, tx, ty, box, font, fill, align, onCommit }) {
-  const mid = align === 'middle';
+// An SVG label: plain <text> read-only, an inline-editable HTML field (foreignObject + EditableText) on the canvas.
+// `box` is the edit-mode rectangle; read-only and edit share the font and fill, so a label can't shift on entering
+// or leaving edit mode (`fill` is the SVG attribute, `color` in the field's CSS).
+function EdLabel({ editable, value, text, tx, ty, box, font, fill, anchor, onCommit }) {
   if (!editable) {
-    return <text x={tx} y={ty} textAnchor={mid ? 'middle' : undefined} fontSize={font.fontSize} fontFamily={font.fontFamily} fontWeight={font.fontWeight} fill={fill}>{value}</text>;
+    return <text x={tx} y={ty} textAnchor={anchor} fontSize={font.fontSize} fontFamily={font.fontFamily} fontWeight={font.fontWeight} fill={fill}>{text}</text>;
   }
   return (
     <foreignObject x={box.x} y={box.y} width={box.w} height={box.h}>
       <EditableText
         editable as="div" value={value}
-        style={{ ...font, color: fill, margin: 0, padding: 0, lineHeight: `${box.h}px`, whiteSpace: 'nowrap', textAlign: mid ? 'center' : undefined, outline: 'none', cursor: 'text' }}
+        style={{ ...font, color: fill, margin: 0, padding: 0, lineHeight: `${box.h}px`, whiteSpace: 'nowrap', textAlign: anchor === 'middle' ? 'center' : undefined, outline: 'none', cursor: 'text' }}
         onCommit={onCommit}
       />
     </foreignObject>
   );
 }
 
-// Category-axis label typography (line/bar/area), and the centred edit box for one.
-const CAT_FONT = Object.freeze({ fontSize: 18, fontFamily: 'JetBrains Mono' });
-const catBox = (cx, w) => ({ x: cx - w / 2, y: CH - CP + 12, w, h: 24 });
+// A label edit on a slide's graphic, as the patch its field's model edit makes.
+const commitVia = (edits, slide, commit) => ([field, ...at], v) => commit?.(edits[field](slide, ...at, v));
+const CHART_EDITS = { category: renameCategory, series: renameSeries };
+const ROADMAP_EDITS = { month: renameMonth, lane: renameLane, milestone: relabelMilestone };
 
-// A chart x-axis category label — an EdLabel fixed to the category typography,
-// bottom-axis baseline, and centred edit box; varies only by centre-x + slot width.
-function CategoryLabel({ cx, w, value, i, editable, onRenameCat }) {
-  return (
-    <EdLabel editable={editable} value={value} tx={cx} ty={CH - CP + 28} align="middle"
-      box={catBox(cx, w)} font={CAT_FONT} fill="#888" onCommit={(v) => onRenameCat?.(i, v)} />
-  );
+// A chart of `type`, drawn from the slide's data through chartData (the export's source too), so a data-less chart
+// shows the same default on canvas and in the export. A label edit commits the whole {chart} model (renameCategory,
+// renameSeries), so a data-less chart keeps its default series; a donut's legend names are its categories.
+export function ChartByType({ type, slide, editable, onCommitPatch }) {
+  return <GraphicSvg graphic={chartGraphic({ ...slide, chartType: type })} editable={editable}
+    onEdit={commitVia(CHART_EDITS, slide, onCommitPatch)}/>;
 }
 
-export function RoadmapGraphic({ slide, editable = false, onCommitPatch } = {}) {
-  const { months, lanes, todayIndex } = roadmapModel(slide);
-  // laneH shrinks below its 110 default once there are enough lanes to overflow
-  // the fixed 540 viewBox, so a custom roadmap with many lanes isn't clipped
-  // (≤4 lanes keep the original 110 → the demo is unchanged).
-  const W = 1600, H = 540, left = 180;
-  const laneH = lanes.length ? Math.min(110, (H - 80) / lanes.length) : 0;
-  // Bar height scales with laneH (like the PPTX path) so dense roadmaps don't
-  // overlap rows; ≤4 lanes keep the original 36 → the demo is unchanged.
-  const barHt = Math.min(36, laneH * 0.5);
-  // The editable lane-name box is capped to the lane height (so a dense roadmap's
-  // short lanes don't get an oversized field at a negative y) and centred in it.
-  const nameBoxH = Math.min(30, laneH);
-  const mileBoxH = Math.min(24, laneH); // milestone edit box, capped + centred like the lane name
-  const monthW = (W - left - 40) / months.length;
-  const stateColor = s => ROADMAP_OKLCH[s] || ROADMAP_OKLCH.planned;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display:'block' }}>
-      {months.map((m,i)=>(
-        <g key={`${m}-${i}`}>
-          <line x1={left+i*monthW} x2={left+i*monthW} y1="40" y2={40+lanes.length*laneH} stroke="#eee" strokeWidth="1"/>
-          <EdLabel editable={editable} value={m} tx={left+i*monthW+8} ty={32}
-            box={{ x: left+i*monthW, y: 14, w: monthW, h: 20 }} font={MONTH_FONT} fill="#888"
-            onCommit={(v) => onCommitPatch?.(renameMonth(slide, i, v))} />
-        </g>
-      ))}
-      {todayIndex != null && (
-        <g>
-          <line x1={left+todayIndex*monthW} x2={left+todayIndex*monthW} y1="40" y2={40+lanes.length*laneH} stroke="oklch(0.6 0.2 25)" strokeWidth="2" strokeDasharray="4 4"/>
-          <text x={left+todayIndex*monthW+8} y="58" fontSize="16" fontFamily="JetBrains Mono" fill="oklch(0.6 0.2 25)" fontWeight="600">TODAY</text>
-        </g>
-      )}
-      {lanes.map((lane, li) => (
-        <g key={li} transform={`translate(0, ${40 + li*laneH})`}>
-          <EdLabel editable={editable} value={lane.name} tx={30} ty={laneH/2+6}
-            box={{ x: 30, y: (laneH - nameBoxH) / 2, w: left - 50, h: nameBoxH }} font={LANE_NAME_FONT} fill="#222"
-            onCommit={(v) => onCommitPatch?.(renameLane(slide, li, v))} />
-          <line x1={left} x2={W-40} y1={laneH-1} y2={laneH-1} stroke="#eee"/>
-          {lane.items.map((it, i) => (
-            <g key={i}>
-              <rect
-                x={left + it.t*monthW} y={laneH/2 - barHt/2}
-                width={Math.max(2, it.d*monthW - 8)} height={barHt}
-                rx="6"
-                fill={stateColor(it.state)}
-                opacity={it.state === 'planned' ? 0.5 : 1}
-              />
-              <EdLabel editable={editable} value={it.lbl} tx={left + it.t*monthW + 12} ty={laneH/2 + 6}
-                box={{ x: left + it.t*monthW + 4, y: (laneH - mileBoxH) / 2, w: Math.max(40, it.d*monthW - 8), h: mileBoxH }}
-                font={MILESTONE_FONT} fill={it.state === 'planned' ? '#555' : 'white'}
-                onCommit={(v) => onCommitPatch?.(relabelMilestone(slide, li, i, v))} />
-            </g>
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
+// One chart from bare data (the default data when there is none), its label edits reported by index.
+function chartFrom(chartType, { categories, series, editable, onRenameCat, onRenameSeries }) {
+  const edits = { category: onRenameCat, series: onRenameSeries };
+  return <GraphicSvg graphic={chartGraphic({ chartType, chart: { categories, series } })} editable={editable}
+    onEdit={([field, i], v) => edits[field]?.(i, v)}/>;
+}
+export const LineChart = (props = {}) => chartFrom('line', props);
+export const BarChart = (props = {}) => chartFrom('bar', props);
+export const AreaChart = (props = {}) => chartFrom('area', props);
+// A slice for every value given: chartData aligns a slide's values to its categories, so here the categories are
+// aligned to the values (one without a name is drawn as "Series n").
+export function DonutChart({ categories, values, ...props } = {}) {
+  const fallback = chartData();
+  const slices = values?.length ? values : fallback.series[0].values;
+  const names = categories?.length ? categories : fallback.categories;
+  return chartFrom('donut', { ...props, categories: slices.map((_, i) => names[i]), series: [{ values: slices }] });
+}
+
+export function RoadmapGraphic({ slide, editable, onCommitPatch } = {}) {
+  return <GraphicSvg graphic={roadmapGraphic(slide)} editable={editable} onEdit={commitVia(ROADMAP_EDITS, slide, onCommitPatch)}/>;
 }
 
 // Free-form element overlay (the canvas-editing layer), rendered on top of the
@@ -755,7 +495,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
             <div style={{ display:'flex', gap:28, marginTop:24, fontFamily:'var(--f-mono)', fontSize:18 }}>
               {ROADMAP_STATES.map(st => (
                 <span key={st} style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ width:14, height:14, background:ROADMAP_OKLCH[st], borderRadius:2 }}/>{ROADMAP_LABELS[st]}
+                  <span style={{ width:14, height:14, background:ROADMAP_OKLCH[st], borderRadius:2 }}/><span>{ROADMAP_LABELS[st]}</span>
                 </span>
               ))}
             </div>

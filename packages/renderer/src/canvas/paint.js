@@ -13,6 +13,7 @@ import { paintTextBody, fontShorthand } from '../vendor/officeview/drawing/text-
 import { createMeasureCache } from '../text/measureCache.js';
 import { elementNode } from './scene.js';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
+import { sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
 
@@ -330,7 +331,114 @@ function paintText(ctx, node, env) {
   paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
 }
 
-const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable };
+// ---- A chart or roadmap (core lib/chartGraphic.js), painted as its SVG draws it ----
+// Its primitives are in its own box, scaled to the node's; colours are CSS colours, which the canvas takes as the SVG
+// does. Strokes are SVG's: butt caps, mitred joins (limit 4), no dash unless one is given.
+
+/** A graphic label's canvas font: its weight, size and family, as the SVG text sets them (no fallback stack). */
+export const graphicFont = ({ fontSize, fontFamily, fontWeight = 400 }) => `${fontWeight} ${fontSize}px "${fontFamily}"`;
+
+// A CSS colour at `alpha` (a gradient stop's opacity): the graphics' gradients are oklch, which takes an alpha.
+const withAlpha = (color, alpha) => color.replace(/\)$/, ` / ${alpha})`);
+
+function strokeWith(ctx, { stroke, width = 1, dash }) {
+  if (!stroke) return;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash ?? []);
+  ctx.stroke();
+}
+
+function faded(ctx, alpha, draw) {
+  const before = ctx.globalAlpha;
+  ctx.globalAlpha = before * alpha;
+  draw();
+  ctx.globalAlpha = before;
+}
+
+const GRAPHIC_PAINTERS = {
+  rect(ctx, it) {
+    if (!(it.w > 0 && it.h > 0)) return; // as SVG draws no rect without area
+    ctx.beginPath();
+    // SVG clamps a corner's radius to half the side it runs along, each way.
+    ctx.roundRect(it.x, it.y, it.w, it.h, [{ x: Math.min(it.rx, it.w / 2), y: Math.min(it.rx, it.h / 2) }]);
+    ctx.fillStyle = it.fill;
+    faded(ctx, it.opacity ?? 1, () => ctx.fill());
+  },
+  line(ctx, it) {
+    ctx.beginPath();
+    ctx.moveTo(it.x1, it.y1);
+    ctx.lineTo(it.x2, it.y2);
+    strokeWith(ctx, it);
+  },
+  path(ctx, it, gradient) {
+    ctx.beginPath();
+    it.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    if (it.closed) ctx.closePath();
+    const fill = gradient ? gradientOn(ctx, gradient) : it.fill;
+    if (fill) {
+      ctx.fillStyle = fill;
+      faded(ctx, it.fillOpacity ?? 1, () => ctx.fill());
+    }
+    strokeWith(ctx, it);
+  },
+  circle(ctx, it) {
+    ctx.beginPath();
+    ctx.arc(it.cx, it.cy, it.r, 0, 2 * Math.PI);
+    ctx.fillStyle = it.fill;
+    ctx.fill();
+    strokeWith(ctx, it);
+  },
+  sector(ctx, { fill }, path) {
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+  },
+  text(ctx, it, font) {
+    ctx.font = font;
+    ctx.textAlign = it.anchor === 'middle' ? 'center' : it.anchor === 'end' ? 'right' : 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = it.fill;
+    ctx.fillText(it.text, it.x, it.y);
+  },
+};
+
+// What each item needs that does not change between paints, worked out once per node: a label's font, a
+// sector's path (the SVG's own, so every slice is the same shape, a negative one too), a gradient's span (top to bottom
+// of the path's own bounds, SVG's objectBoundingBox) and its stops' colours. Values so large their points overflow have
+// no span to fill, and a canvas throws on one: no gradient, so the rest of the slide still paints.
+function prepareGraphic({ graphic }) {
+  return graphic.items.map((it) => {
+    if (it.kind === 'text') return graphicFont(it.font);
+    if (it.kind === 'sector') return new Path2D(sectorPath(it));
+    if (it.kind !== 'path' || !it.gradient) return null;
+    const ys = it.points.map(([, y]) => y);
+    if (!ys.every(Number.isFinite)) return null;
+    return { y0: Math.min(...ys), y1: Math.max(...ys), stops: it.gradient.stops.map(([offset, alpha]) => [offset, withAlpha(it.gradient.color, alpha)]) };
+  });
+}
+
+function gradientOn(ctx, { y0, y1, stops }) {
+  const fill = ctx.createLinearGradient(0, y0, 0, y1);
+  for (const [offset, color] of stops) fill.addColorStop(offset, color);
+  return fill;
+}
+
+function paintGraphic(ctx, node, env) {
+  const { w, h, graphic } = node;
+  const prep = prepared(env, node, prepareGraphic);
+  ctx.scale(w / graphic.w, h / graphic.h);
+  // An SVG clips to its own box: a value below the axis, or a label too long, stops at the edge.
+  ctx.beginPath();
+  ctx.rect(0, 0, graphic.w, graphic.h);
+  ctx.clip();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 4;
+  ctx.textRendering = 'optimizeLegibility'; // kerning across a space, as SVG text has it (geometricPrecision would also drop hinting)
+  graphic.items.forEach((it, i) => GRAPHIC_PAINTERS[it.kind](ctx, it, prep[i]));
+}
+
+const PAINTERS = { shape: paintShape, path: paintPath, image: paintImage, text: paintText, table: paintTable, graphic: paintGraphic };
 
 /** Paint one node in its frame: translated, turned about its centre, mirrored, faded and shadowed. */
 export function paintNode(ctx, node, env) {

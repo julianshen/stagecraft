@@ -33,8 +33,8 @@ describe('buildScene', () => {
     expect(buildScene({ layout: 'blank', bgColor: 'red' }).background).toBe('#ffffff');
   });
 
-  it('marks template layouts that are not compiled (yet, or without text metrics), and still draws their elements', () => {
-    const scene = buildScene({ layout: 'chart', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
+  it('marks a layout it cannot compile (unknown, or without text metrics) a template, and still draws its elements', () => {
+    const scene = buildScene({ layout: 'nope', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
     expect(scene).toMatchObject({ template: true, background: '#ffffff' });
     expect(scene.nodes).toHaveLength(1);
     expect(buildScene({ layout: 'text' }).template).toBe(true);
@@ -49,6 +49,18 @@ describe('buildScene', () => {
     expect(scene.background).toBe('#15171c');
     expect(scene.nodes.map((n) => n.id)).toEqual([...content.map((el) => el.id), 'mine']);
     expect(scene.nodes.find((n) => n.kind === 'text')).toMatchObject({ content: 'END OF REVIEW', letterSpacing: 4 });
+  });
+
+  it('draws a chart or roadmap as a graphic node, upright and opaque, the graphic as compiled', () => {
+    const slide = { id: 's', layout: 'chart', title: 'T' };
+    const node = buildScene(slide, undefined, { metrics }).nodes.find((n) => n.kind === 'graphic');
+    const el = layoutElements(slide, {}, metrics).find((e) => e.type === 'graphic');
+    expect(node).toEqual({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null, kind: 'graphic', graphic: el.graphic });
+  });
+
+  it('never makes a graphic of a slide\'s own element, whatever it claims to be', () => {
+    const scene = buildScene({ layout: 'blank', elements: [{ id: 'g', type: 'graphic', ...box, graphic: { w: 1, h: 1, items: [] } }] });
+    expect(scene.nodes).toMatchObject([{ id: 'g', kind: 'shape', preset: 'rect' }]);
   });
 
   it('survives a missing slide or a non-array elements field', () => {

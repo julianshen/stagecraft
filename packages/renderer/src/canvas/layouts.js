@@ -17,6 +17,9 @@ import { fmtKey } from '@stagecraft/core/lib/slideFmt.js';
 import { isHexColor, hexToRgb } from '@stagecraft/core/lib/color.js';
 import { SLIDE_H } from '@stagecraft/core/lib/elements.js';
 import { SEVERITY_HEX } from '@stagecraft/core/lib/riskSpec.js';
+import { chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
+import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_SCREEN_HEX } from '@stagecraft/core/lib/roadmapSpec.js';
+import { chartGraphic, roadmapGraphic, shown, collapse } from '@stagecraft/core/lib/chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -49,9 +52,9 @@ const pageOf = (num, total) => (num == null ? '' : `${pad2(num)} / ${pad2(total 
 // HTML collapses runs of its white space (space, tab, newline, CR, form feed) in these blocks to single spaces and
 // drops them at the ends; a no-break or typographic space is a character like any other.
 // What React shows for a value written into the markup: nothing for null, undefined or a boolean.
-const shown = (v) => (v == null || typeof v === 'boolean' ? '' : String(v));
-const collapse = (v) => shown(v).replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
 const round = (v) => Math.round(v * 100) / 100;
+// A graphic's height at width w: its own aspect, as an SVG 100 % wide is drawn.
+const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
 function compiler(slide, metrics, height) {
@@ -121,6 +124,14 @@ function compiler(slide, metrics, height) {
   function circle(x, y, d, { fill, stroke, strokeWidth }) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
   }
+  // A chart or roadmap (core lib/chartGraphic.js) drawn `w` wide at x, y, at its own aspect: as the SVG is, at 100 %
+  // of its box's width. Not an element a deck can hold (the layout keeps it locked), so the painter draws it.
+  // Returns its height.
+  function graphic(g, x, y, w) {
+    const h = heightOf(g, w);
+    push({ type: 'graphic', x, y: round(y), w, h, graphic: g });
+    return h;
+  }
   const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
   // A painted box with CSS corners of `radius` px, as the element Unlock makes of it: square corners a `rect`, round
   // ones a `shape`, and a box whose corners meet across it a `circle`.
@@ -146,7 +157,7 @@ function compiler(slide, metrics, height) {
     if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -393,6 +404,33 @@ const COMPILERS = {
       row.place(y + 36);
       y += h + 24;
     });
+  },
+
+  chart(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    const flow = heading(c, slide, context, ink, { top: 140, w: 1760, eyebrow: 'Scorecard', after: 8 });
+    flow.put(c.block(slide.sub || `${CHART_TYPE_LABELS[chartTypeOf(slide)]} chart`, { x: 80, w: 1760, size: 22, mono: true, color: LABEL, path: ['sub'] }), { after: 40 });
+    // The chart in a white box with a rule round it and 30 px of padding.
+    const { y } = flow;
+    const g = chartGraphic(slide);
+    c.box(10, 80, y, 1760, 1 + 30 + heightOf(g, 1698) + 30 + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 }); // pushed first, so under it
+    c.graphic(g, 111, y + 31, 1698);
+  },
+
+  roadmap(c, slide, context, { ink }) {
+    chrome(c, ink, context);
+    const { y } = heading(c, slide, context, ink, { top: 140, w: 1760, eyebrow: 'Product', after: 50 });
+    const top = y + c.graphic(roadmapGraphic(slide), 80, y, 1760) + 24;
+    // The states under it, 28 apart: a 14 px swatch and the name each, centred on the row.
+    let x = 80;
+    for (const state of ROADMAP_STATES) {
+      const name = c.block(ROADMAP_LABELS[state], { x: x + 24, w: 1e6, size: 18, mono: true, color: ink });
+      const w = Math.ceil(c.lastLineWidth(name.el) * 100) / 100;
+      name.el.w = w;
+      c.box(2, x, top + (name.h - 14) / 2, 14, 14, { fill: `#${ROADMAP_SCREEN_HEX[state].toLowerCase()}` });
+      c.place(name, top);
+      x += 24 + w + 28;
+    }
   },
 
   table(c, slide, context, { ink }) {

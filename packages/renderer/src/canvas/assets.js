@@ -13,7 +13,7 @@
 // cap, never closes); it retires with the old K scene. The canonical picture
 // path is `canvas/imageCache.js` (session/asset/region keys, stored-raster
 // decode, byte cap, closes bitmaps) — do not merge the two.
-import { createPaintEnv, canvasFont, tableFonts } from './paint.js';
+import { createPaintEnv, canvasFont, tableFonts, graphicFont } from './paint.js';
 import { getSharedFontAvailability } from '../text/fontReadiness.js';
 
 /** The env every surface shares unless it brings its own (tests, workers). */
@@ -29,6 +29,7 @@ export function sceneAssets(scene) {
     if (n.kind === 'image' && n.src) images.add(n.src);
     if (n.kind === 'text') fonts.add(fontSpec(n));
     if (n.kind === 'table' && n.lines) for (const font of tableFonts(16)) fonts.add(font);
+    if (n.kind === 'graphic') for (const it of n.graphic.items) if (it.kind === 'text') fonts.add(graphicFont({ ...it.font, fontSize: 16 }));
   }
   return { images: [...images], fonts: [...fonts] };
 }
