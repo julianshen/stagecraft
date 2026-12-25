@@ -168,6 +168,20 @@ describe('the tray', () => {
     expect(screen.queryByRole('group', MORE)).toBeNull();
   });
 
+  it('stays open when a tool that is not built yet is pressed, by pointer or from the keyboard', async () => {
+    const user = userEvent.setup();
+    const toolbar = open(660);
+    await user.click(within(toolbar).getByRole('button', MORE));
+    const tray = await screen.findByRole('group', MORE);
+    const soon = within(tray).getByRole('button', { name: /Animation timeline/ });
+    expect(soon).toHaveAttribute('aria-disabled', 'true');
+    await user.click(soon);
+    expect(screen.getByRole('group', MORE)).toBe(tray);
+    soon.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('group', MORE)).toBe(tray);
+  });
+
   // The table size grid commits from its own key and touch handlers, with no click for the tray to see.
   it('closes when a table size is picked from the keyboard', async () => {
     const user = userEvent.setup();

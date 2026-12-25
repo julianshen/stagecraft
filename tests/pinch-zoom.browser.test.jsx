@@ -22,19 +22,19 @@ afterEach(cleanup);
 const box = { id: 'b1', type: 'rect', x: 760, y: 440, w: 400, h: 200, fill: '#4f46e5' };
 const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'blank', elements: [box] }] };
 
-const Live = React.forwardRef(function Live({ width, height }, ref) {
+const Live = React.forwardRef(function Live({ width, height, tokens }, ref) {
   const history = useDeckHistory(deck);
   useImperativeHandle(ref, () => history, [history]);
   return (
     <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
       <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
-        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
+        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%', ...tokens }} />
     </div>
   );
 });
-async function open(width, height) {
+async function open(width, height, tokens) {
   const live = React.createRef();
-  const view = render(<Live ref={live} width={width} height={height} />);
+  const view = render(<Live ref={live} width={width} height={height} tokens={tokens} />);
   const inner = () => view.container.querySelector('.canvas-inner');
   const frame = () => view.container.querySelector('.slide-frame');
   await settledRect(() => frame().getBoundingClientRect());
@@ -118,6 +118,24 @@ describe('zooming on a phone (390 × 844)', () => {
     await userEvent.setup().click(button);
     await waitFor(() => expect(rectOf(view.frame()).width).toBeCloseTo(fit, 0));
     expect(screen.queryByRole('button', { name: /Fit slide/ })).toBeNull();
+  });
+
+  // The button is as tall as a control of the density in use, and never under 36 px.
+  it.each([
+    ['the default sizes', undefined, 36],
+    ['touch sizes', { '--ctrl-h': '44px' }, 44],
+  ])('draws Fit tall enough to press at %s, on the slide area and pressable', async (_, tokens, height) => {
+    const view = await open(390, 844, tokens);
+    const r = rectOf(view.frame());
+    await commands.touchGesture(pinch(r.left + r.width / 2, r.top + r.height / 2, 60, 180));
+    const button = await screen.findByRole('button', { name: /Fit slide/ });
+    const b = rectOf(button);
+    const area = rectOf(view.container.querySelector('.canvas-area'));
+    expect(b.height).toBe(height);
+    expect(b.width).toBeGreaterThanOrEqual(height);
+    expect(b.top).toBeGreaterThanOrEqual(area.top);
+    expect(b.right).toBeLessThanOrEqual(area.right);
+    expect(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest('button')).toBe(button);
   });
 
   it('ends a one-finger drag when a second finger lands, and commits nothing', async () => {
