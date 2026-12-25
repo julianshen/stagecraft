@@ -34,7 +34,7 @@ describe('buildScene', () => {
   });
 
   it('marks template layouts that are not compiled (yet, or without text metrics), and still draws their elements', () => {
-    const scene = buildScene({ layout: 'kpi', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
+    const scene = buildScene({ layout: 'chart', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
     expect(scene).toMatchObject({ template: true, background: '#ffffff' });
     expect(scene.nodes).toHaveLength(1);
     expect(buildScene({ layout: 'text' }).template).toBe(true);

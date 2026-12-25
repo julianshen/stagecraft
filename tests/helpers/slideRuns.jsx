@@ -42,11 +42,26 @@ export function textRuns(root) {
     const r = range.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const cs = getComputedStyle(node.parentElement);
+    // Each line's glyphs, white space left out: a box that keeps the space before its line break (pre-wrap) and a
+    // block that hangs it measure the same line.
     const lines = [];
-    for (const l of range.getClientRects()) {
-      const at = lines.find((line) => Math.abs(line.y - (l.top - base.top)) < 2);
-      if (at) at.w = Math.max(at.x + at.w, l.right - base.left) - at.x;
-      else lines.push({ x: l.left - base.left, y: l.top - base.top, w: l.width });
+    const glyph = document.createRange();
+    let i = 0;
+    for (const ch of node.data) {
+      if (ch.trim()) {
+        glyph.setStart(node, i);
+        glyph.setEnd(node, i + ch.length);
+        for (const l of glyph.getClientRects()) {
+          if (!l.width) continue;
+          const at = lines.find((line) => Math.abs(line.y - (l.top - base.top)) < 2);
+          if (at) {
+            const right = Math.max(at.x + at.w, l.right - base.left);
+            at.x = Math.min(at.x, l.left - base.left);
+            at.w = right - at.x;
+          } else lines.push({ x: l.left - base.left, y: l.top - base.top, w: l.width });
+        }
+      }
+      i += ch.length;
     }
     const [red, green, blue, a] = cssRgba(cs.color);
     const run = {

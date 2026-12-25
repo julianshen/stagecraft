@@ -49,15 +49,27 @@ const SLIDES = [
   // An empty title is an empty heading, whose margins collapse with the eyebrow's.
   { ...sample('list'), id: 'list-no-title', title: '' },
   { ...sample('text'), id: 'text-no-title', title: '' },
+  // The boxed layouts (K3.2).
+  { ...sample('kpi'), id: 'kpi-odd', title: LONG, note: 'a note', kpis: [{ label: 'Bad', val: '-3', delta: 'down', good: false }, null, { label: 'Plain', val: '7', delta: '', target: 'no colour' }, { label: 'A label long enough to share the row', val: '12', delta: 'a long delta too' }] },
+  { ...sample('kpi'), id: 'kpi-fmt', note: '', fmt: { 'kpis.0.val': { fontSize: 90, color: '#ff0000' }, 'kpis.1.label': { bold: true } } },
+  { ...sample('split'), id: 'split-odd', title: LONG, body: `${LONG}. ${LONG}.`, stats: [{ lbl: 'Down', val: '-12%' }, null, { lbl: 'A label long enough to wrap beside its value', val: '1.2k' }] },
+  { ...sample('split'), id: 'split-fmt', fmt: { body: { fontSize: 40 }, 'stats.0.val': { fontSize: 40 } } },
+  { ...sample('risks'), id: 'risks-odd', items: [{ sev: 'high', t: LONG, d: `${LONG}. ${LONG}.` }, null, { sev: 'med', t: 'No description' }, { t: 'No severity', d: 'd' }, { sev: 'odd', t: 'Unknown severity', d: 'd' }] },
+  { ...sample('table'), id: 'table-six', columns: ['Segment', 'Revenue', 'Growth', 'Share', 'Margin', 'Status'], rows: [['Enterprise', '$4.2M', '+18%', '42%', '31%', 'On track'], ['SMB', '$1.1M', '-4%', '11%', '12%', 'At risk']] },
+  { ...sample('table'), id: 'table-fmt', fmt: { 'rows.0.1': { fontSize: 40 }, 'rows.1.2': { fontSize: 14, bold: true }, 'columns.0': { color: '#ff0000' } } },
+  { ...sample('table'), id: 'table-odd', title: '', columns: ['One', 'Two'], rows: [['a', 'b', 'an extra cell'], [], ['A cell long enough that it has to wrap onto a second line', '+1']] },
 ];
 
 describe('a template layout compiled to elements', () => {
-  it('covers the six text-and-shape layouts', () => {
-    expect([...COMPILED_LAYOUTS].sort()).toEqual(['agenda', 'cover', 'divider', 'list', 'text', 'thanks']);
+  it('covers the text-and-shape and boxed layouts', () => {
+    expect([...COMPILED_LAYOUTS].sort()).toEqual(['agenda', 'cover', 'divider', 'kpi', 'list', 'risks', 'split', 'table', 'text', 'thanks']);
   });
 
   it.each(SLIDES.map((s) => [s.layout, s.id, s]))('draws %s (%s) as the layout does: every word in its place, the same shapes', (_, __, slide) => {
     const root = draw(slide, CONTEXT);
+    // Unlock keeps the Table layout's grid a table element (whose cells textRuns leaves to it); compiled, it is the
+    // boxes and text Unlock reads off a grid it cannot hold.
+    root.querySelector('[data-unlock="table"]')?.removeAttribute('data-unlock');
     const before = textRuns(root);
     const shapes = unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text');
     cleanup();
