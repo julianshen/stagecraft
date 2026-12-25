@@ -334,7 +334,8 @@
   position: relative;
   overflow-x: auto;
   overflow-y: auto;
-  padding-left: 20px;
+  /* The vertical ruler's strip is outside the scroller, so a zoomed slide scrolls under the ruler's edge. */
+  margin-left: 20px;
   display: grid;
   align-items: start;
   justify-items: start;
@@ -709,7 +710,7 @@
       order: 3;
     }
     & .canvas-inner {
-      padding-left: 0;
+      margin-left: 0;
     }
     & .slide-frame {
       max-width: 100%;

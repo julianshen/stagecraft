@@ -330,6 +330,18 @@
       }
     }
   }
+.stagecraft-editor .canvas-inner, .stagecraft-presentation .canvas-inner {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0%;
+    position: relative;
+    overflow-x: auto;
+    overflow-y: auto;
+    margin-left: 20px;
+    display: grid;
+    align-items: start;
+    justify-items: start;
+  }
 .stagecraft-editor .canvas-area, .stagecraft-presentation .canvas-area {
     position: relative;
     background-color: var(--bg-3);
@@ -338,18 +350,6 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-  }
-.stagecraft-editor .canvas-inner, .stagecraft-presentation .canvas-inner {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0%;
-    position: relative;
-    overflow-x: auto;
-    overflow-y: auto;
-    padding-left: 20px;
-    display: grid;
-    align-items: start;
-    justify-items: start;
   }
 .stagecraft-editor .lib-chip, .stagecraft-presentation .lib-chip {
     aspect-ratio: 4/3;
@@ -526,7 +526,7 @@
         order: 3;
       }
       & .canvas-inner {
-        padding-left: 0;
+        margin-left: 0;
       }
       & .slide-frame {
         max-width: 100%;

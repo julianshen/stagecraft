@@ -244,6 +244,27 @@ describe('zooming on a desktop (1280 × 800)', () => {
     expect(view.inner().scrollWidth).toBeGreaterThan(view.inner().clientWidth);
   });
 
+  // The rulers frame the slide area: a zoomed slide scrolled to its far side goes under them, not over.
+  it('keeps the rulers above a zoomed slide scrolled past them', async () => {
+    const view = await open(1280, 800);
+    const user = userEvent.setup();
+    for (let i = 0; i < 8; i += 1) await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    await waitFor(() => expect(view.inner().scrollWidth).toBeGreaterThan(view.inner().clientWidth));
+    view.inner().scrollLeft = view.inner().scrollWidth;
+    const rulers = [...view.container.querySelectorAll('.canvas-ruler')];
+    expect(rulers).toHaveLength(2);
+    const slide = rectOf(view.frame());
+    for (const ruler of rulers) {
+      const r = rectOf(ruler);
+      // The slide reaches across this ruler's strip, so the ruler is what would be covered.
+      expect(slide.left).toBeLessThan(r.left);
+      for (const f of [0.25, 0.5, 0.75]) {
+        const top = document.elementFromPoint(r.left + (r.width > r.height ? r.width * f : r.width / 2), r.top + (r.height > r.width ? r.height * f : r.height / 2));
+        expect(ruler.contains(top), `${ruler.className} at ${f}`).toBe(true);
+      }
+    }
+  });
+
   it('zooms with a trackpad pinch over the slide', async () => {
     const view = await open(1280, 800);
     const r = rectOf(view.frame());
