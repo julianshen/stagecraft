@@ -13,6 +13,7 @@ import { paintTextBody, fontShorthand } from '../vendor/officeview/drawing/text-
 import { createMeasureCache } from '../text/measureCache.js';
 import { elementNode } from './scene.js';
 import { hexToRgb } from '@stagecraft/core/lib/color.js';
+import { sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
 
@@ -388,15 +389,9 @@ const GRAPHIC_PAINTERS = {
     ctx.fill();
     strokeWith(ctx, it);
   },
-  sector(ctx, { cx, cy, r, rin, start, end, fill }) {
-    const [s, e] = [(start * Math.PI) / 180, (end * Math.PI) / 180];
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, s, e);
-    ctx.lineTo(cx + rin * Math.cos(e), cy + rin * Math.sin(e));
-    ctx.arc(cx, cy, rin, e, s, true);
-    ctx.closePath();
+  sector(ctx, { fill }, path) {
     ctx.fillStyle = fill;
-    ctx.fill();
+    ctx.fill(path);
   },
   text(ctx, it, font) {
     ctx.font = font;
@@ -407,13 +402,17 @@ const GRAPHIC_PAINTERS = {
   },
 };
 
-// What each item needs that does not change between paints, worked out once per node: a label's font, a gradient's
-// span (top to bottom of the path's own bounds, SVG's objectBoundingBox) and its stops' colours.
+// What each item needs that does not change between paints, worked out once per node: a label's font, a
+// sector's path (the SVG's own, so every slice is the same shape, a negative one too), a gradient's span (top to bottom
+// of the path's own bounds, SVG's objectBoundingBox) and its stops' colours. Values so large their points overflow have
+// no span to fill, and a canvas throws on one: no gradient, so the rest of the slide still paints.
 function prepareGraphic({ graphic }) {
   return graphic.items.map((it) => {
     if (it.kind === 'text') return graphicFont(it.font);
+    if (it.kind === 'sector') return new Path2D(sectorPath(it));
     if (it.kind !== 'path' || !it.gradient) return null;
     const ys = it.points.map(([, y]) => y);
+    if (!ys.every(Number.isFinite)) return null;
     return { y0: Math.min(...ys), y1: Math.max(...ys), stops: it.gradient.stops.map(([offset, alpha]) => [offset, withAlpha(it.gradient.color, alpha)]) };
   });
 }

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { ChartByType, RoadmapGraphic } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { chartGraphic, roadmapGraphic } from '../packages/core/src/lib/chartGraphic.js';
-import { createPaintEnv, paintNode } from '../packages/renderer/src/canvas/paint.js';
+import { createPaintEnv, paintNode, paintSlide } from '../packages/renderer/src/canvas/paint.js';
 
 // Room left round the graphic in both pictures, so one that draws outside its box (the SVG clips to its own) shows it.
 const MARGIN = 400;
@@ -38,8 +38,7 @@ function canvasPixels(graphic) {
 }
 
 // The share of pixels where the two pictures differ (a channel off by more than 16 of 255). They are the same picture
-// to the pixel, but for the anti-aliasing along a donut's curved edges (the SVG's arcs are flattened otherwise); a
-// corner the wrong shape, a gradient half as strong or a label set the wrong side of its anchor is well over either.
+// to the pixel; a corner the wrong shape, a gradient half as strong or a label set the wrong side of its anchor is not.
 function mismatch(a, b) {
   let off = 0;
   for (let i = 0; i < a.length; i += 4) {
@@ -48,7 +47,7 @@ function mismatch(a, b) {
   return off / (a.length / 4);
 }
 
-const EXACT = 0.00001, ARC_EDGES = 0.001;
+const EXACT = 0.00001;
 const two = { categories: ['Q1', 'Q2', 'Q3', 'Q4'], series: [{ name: 'North', values: [12, 30, 22, 41] }, { name: 'South', values: [8, 14, 35, 20] }] };
 const one = { categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May'], series: [{ name: 'Revenue', values: [112, 131, 149, 120, 184] }] };
 const CHARTS = [
@@ -61,6 +60,7 @@ const CHARTS = [
   ['area', { categories: ['A', 'B', 'C'], series: [{ values: [-10, 10, 5] }] }],
   ['donut', { categories: ['Alpha', 'Beta', 'Gamma'], series: [{ values: [5, 3, 2] }] }],
   ['donut', { categories: ['Only'], series: [{ values: [7] }] }],
+  ['donut', { categories: ['Up', 'Down'], series: [{ values: [2, -0.5] }] }], // a negative slice, as SVG's arc flags draw it
 ];
 const ROADMAPS = [
   ['demo', undefined],
@@ -73,7 +73,7 @@ describe('the canvas paints a chart as its SVG draws it', () => {
       const slide = { chartType: type, chart };
       const graphic = chartGraphic(slide);
       const svg = await svgPixels(renderToStaticMarkup(<ChartByType type={type} slide={slide} />), graphic);
-      expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(type === 'donut' ? ARC_EDGES : EXACT);
+      expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(EXACT);
     });
   }
 });
@@ -84,6 +84,21 @@ describe('the canvas paints a roadmap as its SVG draws it', () => {
       const graphic = roadmapGraphic(slide);
       const svg = await svgPixels(renderToStaticMarkup(<RoadmapGraphic slide={slide} />), graphic);
       expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(EXACT);
+    });
+  }
+});
+
+describe('a chart whose values overflow', () => {
+  for (const type of ['line', 'area']) {
+    it(`leaves the rest of the slide painted (${type})`, () => {
+      const graphic = chartGraphic({ chartType: type, chart: { categories: ['A', 'B'], series: [{ values: [-1e308, 1] }] } });
+      const frame = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
+      const ctx = canvasOf(graphic.w, graphic.h);
+      paintSlide(ctx, { w: 1920, h: 1080, background: '#ffffff', nodes: [
+        { id: 'g', kind: 'graphic', x: 0, y: 0, w: graphic.w, h: graphic.h, ...frame, graphic },
+        { id: 'after', kind: 'graphic', x: 0, y: 700, w: 100, h: 100, ...frame, graphic: { w: 10, h: 10, items: [{ kind: 'rect', x: 0, y: 0, w: 10, h: 10, rx: 0, fill: '#ff0000' }] } },
+      ] }, createPaintEnv());
+      expect([...ctx.getImageData(50, 750, 1, 1).data]).toEqual([255, 0, 0, 255]);
     });
   }
 });

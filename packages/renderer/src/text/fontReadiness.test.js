@@ -100,6 +100,18 @@ describe('font face availability probe', () => {
     expect(calls.some(call => call.font.startsWith('bold 16px "Calibri",'))).toBe(true);
   });
 
+  it('tells a family\'s weights apart: one face loaded does not make the others available', () => {
+    const calls = [];
+    const availability = createFontAvailability({
+      fonts: fakeFonts(),
+      canvas: fakeCanvas(font => (/^(bold|700) .*"Inter"/.test(font) ? 140 : 100), calls), // only Inter bold is in
+    });
+    expect(availability.isAvailable('700 16px "Inter"')).toBe(true);
+    expect(availability.isAvailable('normal bold 16px "Inter"')).toBe(true);
+    for (const weight of [400, 500, 600]) expect(availability.isAvailable(`${weight} 16px "Inter"`), `${weight}`).toBe(false);
+    expect(calls.some(call => call.font.startsWith('600 16px "Inter",'))).toBe(true);
+  });
+
   it('detects a present family that matches one generic but not another', () => {
     const calls = [];
     const availability = createFontAvailability({

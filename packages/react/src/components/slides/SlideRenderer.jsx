@@ -1,7 +1,7 @@
 // Renders one slide from the sample deck in 1920×1080 coordinates.
 // Caller should wrap in <ScaledSlide> if displaying inside a smaller container.
 import { useId } from 'react';
-import { renameCategory, renameSeries, chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
+import { chartData, renameCategory, renameSeries, chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
 import { chartGraphic, roadmapGraphic, sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
 import { renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from '@stagecraft/core/lib/roadmapSpec.js';
 import { SEVERITY_OKLCH } from '@stagecraft/core/lib/riskSpec.js';
@@ -52,7 +52,8 @@ function GraphicSvg({ graphic, editable = false, onEdit }) {
   return (
     <svg viewBox={`0 0 ${graphic.w} ${graphic.h}`} width="100%" style={{ display: 'block' }}>
       {gradients.length > 0 && <defs>{gradients}</defs>}
-      {graphic.items.map((it, i) => <GraphicItem key={i} it={it} gradient={`url(#${gid}-${i})`} editable={editable} onEdit={onEdit}/>)}
+      {/* A label is keyed by the field it edits: a draft stays with its field when what is drawn before it changes. */}
+      {graphic.items.map((it, i) => <GraphicItem key={it.edit ? it.edit.field.join('-') : i} it={it} gradient={`url(#${gid}-${i})`} editable={editable} onEdit={onEdit}/>)}
     </svg>
   );
 }
@@ -96,14 +97,14 @@ function EdLabel({ editable, value, text, tx, ty, box, font, fill, anchor, onCom
   );
 }
 
-// A chart of `type`, drawn from the slide's data through chartData (the export's source too), so a data-less chart
-// shows the same default on canvas and in the export. A label edit commits the whole {chart} model (renameCategory,
-// renameSeries), so a data-less chart keeps its default series; a donut's legend names are its categories.
 // A label edit on a slide's graphic, as the patch its field's model edit makes.
 const commitVia = (edits, slide, commit) => ([field, ...at], v) => commit?.(edits[field](slide, ...at, v));
 const CHART_EDITS = { category: renameCategory, series: renameSeries };
 const ROADMAP_EDITS = { month: renameMonth, lane: renameLane, milestone: relabelMilestone };
 
+// A chart of `type`, drawn from the slide's data through chartData (the export's source too), so a data-less chart
+// shows the same default on canvas and in the export. A label edit commits the whole {chart} model (renameCategory,
+// renameSeries), so a data-less chart keeps its default series; a donut's legend names are its categories.
 export function ChartByType({ type, slide, editable, onCommitPatch }) {
   return <GraphicSvg graphic={chartGraphic({ ...slide, chartType: type })} editable={editable}
     onEdit={commitVia(CHART_EDITS, slide, onCommitPatch)}/>;
@@ -118,7 +119,14 @@ function chartFrom(chartType, { categories, series, editable, onRenameCat, onRen
 export const LineChart = (props = {}) => chartFrom('line', props);
 export const BarChart = (props = {}) => chartFrom('bar', props);
 export const AreaChart = (props = {}) => chartFrom('area', props);
-export const DonutChart = ({ values, ...props } = {}) => chartFrom('donut', { ...props, series: values && [{ values }] });
+// A slice for every value given: chartData aligns a slide's values to its categories, so here the categories are
+// aligned to the values (one without a name is drawn as "Series n").
+export function DonutChart({ categories, values, ...props } = {}) {
+  const fallback = chartData();
+  const slices = values?.length ? values : fallback.series[0].values;
+  const names = categories?.length ? categories : fallback.categories;
+  return chartFrom('donut', { ...props, categories: slices.map((_, i) => names[i]), series: [{ values: slices }] });
+}
 
 export function RoadmapGraphic({ slide, editable, onCommitPatch } = {}) {
   return <GraphicSvg graphic={roadmapGraphic(slide)} editable={editable} onEdit={commitVia(ROADMAP_EDITS, slide, onCommitPatch)}/>;

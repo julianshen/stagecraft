@@ -21,10 +21,11 @@ const shorthandParts = shorthand => {
   const lastSize = sizes.at(-1);
   const stylePart = lastSize ? value.slice(0, lastSize.index) : value;
   const familyPart = lastSize ? value.slice(lastSize.index + lastSize[0].length).trim() : value;
+  const weight = /(?:^|\s)(bold|[1-9]00)(?=\s|$)/i.exec(stylePart)?.[1].toLowerCase() ?? 'normal';
   return {
     family: firstFontFamily(familyPart),
     italic: /(?:^|\s)(?:italic|oblique)(?:\s|$)/i.test(stylePart),
-    bold: /(?:^|\s)(?:bold|[1-9]00)(?:\s|$)/i.test(stylePart),
+    weight: { 400: 'normal', 700: 'bold' }[weight] ?? weight, // each weight is a face of its own
   };
 };
 const quoteFamily = family => `"${family.replace(/["\\]/g, '\\$&')}"`;
@@ -63,12 +64,12 @@ export function createFontAvailability({ fonts, canvas, watch = true } = {}) {
     isAvailable(shorthand, text = '') {
       const target = context();
       if (!target || typeof target.measureText !== 'function') return false;
-      const { family, italic, bold } = shorthandParts(shorthand);
+      const { family, italic, weight } = shorthandParts(shorthand);
       if (!family) return false;
-      const key = JSON.stringify([family.toLowerCase(), bold, italic]);
+      const key = JSON.stringify([family.toLowerCase(), weight, italic]);
       if (cache.has(key)) return cache.get(key);
       const probe = `${String(text).replace(/[\r\n\t]+/g, ' ')} ${FONT_AVAILABILITY_PROBE}`.trim();
-      const prefix = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}16px `;
+      const prefix = `${italic ? 'italic ' : ''}${weight === 'normal' ? '' : `${weight} `}16px `;
       const available = AVAILABILITY_FALLBACKS.some(fallback => {
         const stacked = measure(`${prefix}${quoteFamily(family)}, ${fallback}`, probe);
         const generic = measure(`${prefix}${fallback}`, probe);
