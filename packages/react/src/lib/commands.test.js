@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   COMMANDS, commandById, parseCombo, matchesCombo, formatCombo, formatKeys,
-  findKeyCommand, dispatchKey, runCommand, tooltip, menuItems, paletteCommands, shortcutGroups, isMacPlatform,
+  findKeyCommand, dispatchKey, runCommand, tooltip, tooltipLabel, menuItems, paletteCommands, shortcutGroups, isMacPlatform,
 } from './commands.js';
 
 const key = (k, mods = {}) => ({ key: k, code: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...mods });
@@ -161,6 +161,8 @@ describe('findKeyCommand', () => {
   it('tooltip names the bound shortcut, or just the label when unbound', () => {
     expect(tooltip('Pen', 'tool.pen', { mac: true })).toBe('Pen · P');
     expect(tooltip('Dup', 'slide.duplicate', { mac: true })).toBe('Dup');
+    expect(tooltipLabel(tooltip('Pen', 'tool.pen', { mac: true }))).toBe('Pen');
+    expect(tooltipLabel('Dup')).toBe('Dup');
   });
 });
 

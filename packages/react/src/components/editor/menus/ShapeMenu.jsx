@@ -3,6 +3,7 @@ import Icon from '../../ui/Icon.jsx';
 import { ICON_BUTTON_ACTIVE_CLASS } from '../../ui/Primitives.jsx';
 import { Button } from '../../../ui/button.jsx';
 import { cn } from '../../../ui/utils.js';
+import { ControlName } from '../../../ui/control-label.jsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
 import { MenuSectionLabel, menuRowClass } from '../../../ui/menu-parts.jsx';
 
@@ -40,6 +41,7 @@ export default function ShapeMenu({ tool, setTool, onPick }) {
           onClick={() => { setTool(current.id); }}
         >
           <Icon name={current.icon} size={14} />
+          <ControlName>Shapes</ControlName>
           <span className="shape-caret"><Icon name="chevron-down" size={8} /></span>
         </Button>
       </PopoverTrigger>

@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { Button } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
+import { ControlName } from '../../../ui/control-label.jsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
 import { useRowPointer } from '../../../ui/menu-parts.jsx';
 
@@ -76,7 +77,7 @@ export default function TableSizePicker({ onPick, disabled = false }) {
     }}>
       <PopoverTrigger>
         <Button variant="ghost" className={cn('icon-caret px-1.5', open && 'bg-accent')} title="Add table" disabled={disabled}>
-          <Icon name="table" size={14} /> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
+          <Icon name="table" size={14} /> <ControlName>Add table</ControlName> <Icon name="chevron-down" size={11} style={{ color: 'var(--ink-4)' }} />
         </Button>
       </PopoverTrigger>
       <PopoverContent

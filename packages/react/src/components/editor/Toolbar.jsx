@@ -4,6 +4,7 @@ import { Button, IconButton } from '../ui/Primitives.jsx';
 import { Separator } from '../../ui/separator.jsx';
 import { cn } from '../../ui/utils.js';
 import { observeResize } from '../../ui/observeResize.js';
+import { ControlNames } from '../../ui/control-label.jsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover.jsx';
 import ShapeMenu from './menus/ShapeMenu.jsx';
 import ComponentMenu from './menus/ComponentMenu.jsx';
@@ -244,17 +245,20 @@ function ToolbarRow({ layout, history, parts, imageInput, extras, trayOpen, setT
             {/* The tray closes once one of its controls has acted; a press that opens a picker keeps it, since the
                 picker lives inside it. */}
             <PopoverContent id={trayId} align="end" role="group" aria-label="More tools"
-              className="flex max-w-[min(calc(100vw-16px),360px)] flex-col gap-1"
+              className="flex max-h-[calc(100dvh-16px)] w-[min(calc(100vw-16px),432px)] flex-col gap-1 overflow-y-auto"
               onClick={(event) => {
                 const control = event.target.closest('button');
                 if (control && !control.hasAttribute('aria-haspopup')) setTrayOpen(false);
               }}>
-              {ROW_ORDER.filter((id) => collapsed.includes(id)).map((id, i) => (
-                <React.Fragment key={id}>
-                  {i > 0 && <Separator />}
-                  <div className="group flex flex-wrap items-center gap-0.5" data-tray-part={id}>{parts[id]}</div>
-                </React.Fragment>
-              ))}
+              {/* Two columns of controls, each as wide as its column, with its name beside its icon. */}
+              <ControlNames.Provider value>
+                {ROW_ORDER.filter((id) => collapsed.includes(id)).map((id, i) => (
+                  <React.Fragment key={id}>
+                    {i > 0 && <Separator />}
+                    <div className="group grid grid-cols-2 gap-0.5 [&>button]:w-full [&>button]:min-w-0 [&>button]:justify-start [&>button]:gap-2 [&>button]:px-2" data-tray-part={id}>{parts[id]}</div>
+                  </React.Fragment>
+                ))}
+              </ControlNames.Provider>
             </PopoverContent>
           </Popover>
         )}

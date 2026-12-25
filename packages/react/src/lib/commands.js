@@ -150,10 +150,13 @@ export function dispatchKey(e, ctx) {
 }
 
 // A tooltip naming the command's real, bound shortcut.
+const TOOLTIP_KEYS = ' · ';
 export function tooltip(label, id, opts) {
   const keys = formatKeys(commandById(id), opts);
-  return keys ? `${label} · ${keys}` : label;
+  return keys ? `${label}${TOOLTIP_KEYS}${keys}` : label;
 }
+// A tooltip's label, without the shortcut `tooltip` put after it.
+export const tooltipLabel = (text) => text?.split(TOOLTIP_KEYS)[0];
 
 // Menu items (for the shared <Menu>) from a list of command ids, '-' separators,
 // and raw items/headers passed through. Unavailable commands drop out, and

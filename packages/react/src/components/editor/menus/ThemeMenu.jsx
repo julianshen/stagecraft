@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Icon from '../../ui/Icon.jsx';
+import { ControlName } from '../../../ui/control-label.jsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover.jsx';
 import { MenuSectionLabel, menuRowClass } from '../../../ui/menu-parts.jsx';
 
@@ -31,7 +32,7 @@ export default function ThemeMenu({ current, onPick }) {
     <Popover open={open} onOpenChange={setOpen} mode="menu" label="Deck theme">
       <PopoverTrigger asChild>
         <button className={`control-reset select inline-flex items-center gap-1 h-[var(--sc-control-h)] rounded-md border border-transparent px-1.5 text-[12.5px] font-medium text-secondary-foreground outline-none transition-colors hover:bg-accent focus-ring-inset${open ? ' open bg-accent' : ''}`} aria-haspopup="menu" aria-expanded={open}>
-          <Icon name="palette" size={13} /> <span className="tb-select-value">{cap(current) || 'Default'}</span> <Icon name="chevron-down" size={11} className="chev" />
+          <Icon name="palette" size={13} /> <ControlName>Theme</ControlName> <span className="tb-select-value">{cap(current) || 'Default'}</span> <Icon name="chevron-down" size={11} className="chev" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="menu-pop w-[188px]">
