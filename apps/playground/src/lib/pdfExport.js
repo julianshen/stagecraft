@@ -4,7 +4,8 @@ import { flushSync } from 'react-dom';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { readGeneralSettings } from '@stagecraft/react/lib/generalSettings.js';
-import { drawsOnCanvas, slideRasterizer } from '@stagecraft/react/lib/slideRaster.js';
+import { drawsOnCanvas } from '@stagecraft/react/lib/drawsOnCanvas.js';
+import { slideRasterizer } from '@stagecraft/react/lib/slideRaster.js';
 import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
 
 /**
@@ -45,9 +46,11 @@ export async function exportToPDF(deck, { range = null } = {}) {
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i];
     const props = { slide, deck, sectionName: slide.sectionName, num: i + 1, total: slides.length };
-    const [image, format] = drawsOnCanvas(slide, settings) ? [await canvasJpeg(props), 'JPEG'] : [await htmlPng(props, w, h), 'PNG'];
+    const onCanvas = drawsOnCanvas(slide, settings);
+    const image = await (onCanvas ? canvasJpeg(props) : htmlPng(props, w, h));
     if (i > 0) doc.addPage([w, h], orientation);
-    doc.addImage(image, format, 0, 0, w, h);
+    // Named, or jsPDF goes by the first half of a picture's bytes, and slides alike in their upper part share one.
+    doc.addImage(image, onCanvas ? 'JPEG' : 'PNG', 0, 0, w, h, `slide ${i + 1}`);
   }
 
   doc.save(`${safeFilename(deck?.title)}.pdf`);
@@ -63,8 +66,7 @@ async function htmlPng(props, width, height) {
   // Fonts must be loaded before capture or the raster falls back to system
   // fonts — the #1 fidelity gotcha of DOM rasterization.
   await document.fonts?.ready;
-  // Off-screen but in-document (fonts/layout/SVG only resolve for an attached
-  // node), sized to the true slide dimensions.
+  // In-document, since fonts/layout/SVG only resolve for an attached node.
   const host = document.createElement('div');
   host.className = 'stagecraft-editor';
   host.style.cssText = `position:fixed;left:-99999px;top:0;width:${width}px;height:${height}px;`;

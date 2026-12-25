@@ -120,6 +120,8 @@ export default defineConfig({
         'packages/core/src/lib/slideLayouts.js',
         'packages/core/src/lib/estimatedMetrics.js',
         'packages/react/src/lib/layoutTextMetrics.js',
+        'packages/react/src/lib/drawsOnCanvas.js',
+        'packages/react/src/lib/slideRaster.js',
         'packages/renderer/src/canonical/*.js',
         'packages/renderer/src/canvas/imageCache.js',
         'packages/renderer/src/canvas/decodeCapability.js',

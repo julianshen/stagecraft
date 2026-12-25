@@ -6,7 +6,7 @@ import { buildScene } from '@stagecraft/renderer/canvas/scene.js';
 import { ensureAssets } from '@stagecraft/renderer/canvas/assets.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
-import { drawsOnCanvas } from '../../lib/slideRaster.js';
+import { drawsOnCanvas } from '../../lib/drawsOnCanvas.js';
 import { Slide } from '../slides/SlideRenderer.jsx';
 import { ScaledSlide } from './Primitives.jsx';
 import SlideCanvas from './SlideCanvas.jsx';

@@ -50,6 +50,24 @@ describe('slideRasterizer', () => {
     expect(await jpegOf('data:image/png;base64,AAAA')).not.toEqual(here);
   });
 
+  it('gives up on a picture that never comes', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const page = slideRasterizer()({ slide: picture(solidPng('red')), deck: {} });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect((await page).length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('holds no pixels between slides', async () => {
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
+    await slideRasterizer()({ slide: picture(solidPng('red')), deck: {} });
+    expect(toBlob.mock.contexts[0].width * toBlob.mock.contexts[0].height).toBe(0);
+  });
+
   it('rejects when the browser cannot make the picture', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(null));
     await expect(slideRasterizer()({ slide: picture(solidPng('red')), deck: {} })).rejects.toThrow('picture of the slide');

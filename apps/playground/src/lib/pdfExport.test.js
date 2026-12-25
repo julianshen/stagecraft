@@ -37,7 +37,8 @@ vi.mock('modern-screenshot', () => ({ domToPng }));
 // The canvas raster has its own tests; here it only stands for "this slide came from the canvas".
 const raster = vi.fn(async ({ slide }) => new TextEncoder().encode(`jpeg of ${slide.id}`));
 const drawsOnCanvas = vi.fn(() => false);
-vi.mock('@stagecraft/react/lib/slideRaster.js', () => ({ drawsOnCanvas, slideRasterizer: () => raster }));
+vi.mock('@stagecraft/react/lib/drawsOnCanvas.js', () => ({ drawsOnCanvas }));
+vi.mock('@stagecraft/react/lib/slideRaster.js', () => ({ slideRasterizer: () => raster }));
 
 const { exportToPDF } = await import('./pdfExport.js');
 
@@ -82,7 +83,7 @@ describe('exportToPDF', () => {
     expect(addPage).toHaveBeenCalledWith([1920, 1080], 'landscape'); // the 2nd slide's page
     // every image is placed full-bleed at the page origin
     for (const call of addImage.mock.calls) {
-      expect(call.slice(1)).toEqual(['PNG', 0, 0, 1920, 1080]);
+      expect(call.slice(1, 6)).toEqual(['PNG', 0, 0, 1920, 1080]);
     }
   });
 
@@ -170,17 +171,24 @@ describe('exportToPDF', () => {
   });
 
   describe('with slides drawn on canvas', () => {
-    beforeEach(() => { raster.mockClear(); drawsOnCanvas.mockImplementation(() => true); });
-    afterEach(() => { drawsOnCanvas.mockImplementation(() => false); });
+    beforeEach(() => { raster.mockClear(); drawsOnCanvas.mockReturnValue(true); });
+    afterEach(() => { drawsOnCanvas.mockReturnValue(false); });
 
     it('puts the canvas picture of each slide on its page, in place of a screenshot', async () => {
       await exportToPDF(deck(2));
       expect(domToPng).not.toHaveBeenCalled();
       expect(raster.mock.calls.map(([props]) => [props.slide.id, props.sectionName, props.num, props.total]))
         .toEqual([['s0', 'Sec', 1, 2], ['s1', 'Sec', 2, 2]]);
-      expect(addImage.mock.calls.map(([bytes, ...rest]) => [new TextDecoder().decode(bytes), ...rest]))
+      expect(addImage.mock.calls.map(([bytes, ...rest]) => [new TextDecoder().decode(bytes), ...rest.slice(0, 5)]))
         .toEqual([['jpeg of s0', 'JPEG', 0, 0, 1920, 1080], ['jpeg of s1', 'JPEG', 0, 0, 1920, 1080]]);
       expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('names each page\'s picture', async () => { // unnamed, two slides alike in their upper part would share one: jsPDF tells pictures apart by the first half of their bytes
+      await exportToPDF(deck(3));
+      const names = addImage.mock.calls.map((call) => call[6]);
+      expect(names.every(Boolean)).toBe(true);
+      expect(new Set(names).size).toBe(3);
     });
 
     it('takes a screenshot of a slide the canvas does not draw', async () => {
@@ -195,7 +203,7 @@ describe('exportToPDF', () => {
       await exportToPDF({ ...deck(2), size: { h: 1440 } });
       expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ orientation: 'landscape', format: [1920, 1440] }));
       expect(addPage).toHaveBeenCalledWith([1920, 1440], 'landscape');
-      expect(addImage.mock.calls[1].slice(1)).toEqual(['JPEG', 0, 0, 1920, 1440]);
+      expect(addImage.mock.calls[1].slice(1, 6)).toEqual(['JPEG', 0, 0, 1920, 1440]);
     });
 
     it('stands a page up for a deck taller than it is wide', async () => { // jsPDF would swap the sides of a "landscape" one
