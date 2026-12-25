@@ -129,10 +129,11 @@
     --ctrl-h-lg: 52px;
     --topbar-h: 48px;
     --toolbar-h: 48px;
-    --statusbar-h: 32px;
+    --statusbar-h: 48px;
     --left-w: 240px;
     --right-w: 312px;
     --pane-pad: 16px 16px;
+    --swatch-gap: 16px;
   }
   .stagecraft-editor {
     -webkit-user-select: none;
