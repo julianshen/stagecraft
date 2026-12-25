@@ -289,15 +289,19 @@ function columnsOf(ncol) {
 
 // The Table layout as one grid, for a surface with tables of its own, from its column edges and measured lines: a cell
 // past the last column on a row of its own, the box's border and padding in the outer columns, each row's padding and
-// rule in its height.
+// rule in its height. `padTop` and `padBottom` are that padding, none where a line meets another of its own row (and so
+// no rule); a `head` line's cells sit at its top, the others' in its middle.
 function tableGrid({ xs, head, rows, y }) {
   const last = xs.length - 2, edge = xs[0] - 80; // the box starts at 80, its first column inside its border and padding
-  const gridRows = (ls, pad, rule, fill) => (ls.length ? ls : [{ cells: [], h: 0 }]).map((l, i, { length }) => ({
-    fill, h: round(l.h + (i === 0 ? pad : 0) + (i === length - 1 ? pad + rule : 0)),
-    cells: xs.slice(1).map((_, k) => l.cells[k]?.b.el ?? null),
-  }));
+  const gridRows = (ls, pad, rule, fill, isHead) => (ls.length ? ls : [{ cells: [], h: 0 }]).map((l, i, { length }) => {
+    const padTop = i === 0 ? pad : 0, padBottom = i === length - 1 ? pad : 0;
+    return {
+      fill, head: isHead, padTop, padBottom, h: round(l.h + padTop + padBottom + (padBottom ? rule : 0)),
+      cells: xs.slice(1).map((_, k) => l.cells[k]?.b.el ?? null),
+    };
+  });
   // The header row takes the box's top border and its own rule, and the bottom border too when no row follows.
-  const all = [...gridRows(head, 22, rows.length ? 2 : 3, CREAM), ...rows.flatMap((r) => gridRows(r, 28, 1, WHITE))];
+  const all = [...gridRows(head, 22, rows.length ? 2 : 3, CREAM, true), ...rows.flatMap((r) => gridRows(r, 28, 1, WHITE, false))];
   return {
     type: 'grid', x: 80, y: round(y), w: 1760, h: round(all.reduce((sum, r) => sum + r.h, 0)), pad: edge, rule: RULE, rows: all,
     colW: xs.slice(1).map((x, i) => round(x - xs[i] + (i === 0 ? edge : 0) + (i === last ? edge : 0))),

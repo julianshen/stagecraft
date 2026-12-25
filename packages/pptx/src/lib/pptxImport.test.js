@@ -645,6 +645,15 @@ describe('importPptx — review fixes', () => {
     expect(warnings.join(' ')).not.toMatch(/mirrored/i);
   });
 
+  it('reads the corner of a rounded placeholder from the layout its geometry comes from', async () => {
+    const box = (spPr) => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="B"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr>${spPr}<a:solidFill><a:srgbClr val="AAAAAA"/></a:solidFill></p:spPr></p:sp>`;
+    const round = (adj) => `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
+    const layout = `<p:sldLayout ${NS}>${tree(box(xfrm(0, 0, 400, 60) + round(50000)))}</p:sldLayout>`;
+    const typeOf = async (spPr) => (await one(box(spPr), {}, { layout })).slide.elements[0].type;
+    expect(await typeOf('')).toBe('rounded'); // 30 px; PowerPoint's default would be 10
+    expect(await typeOf(xfrm(0, 0, 400, 60) + round(10000))).toBe('shape'); // its own corner, 6 px, wins
+  });
+
   it('keeps an explicit fill on a placeholder whose geometry is inherited', async () => {
     const layout = `<p:sldLayout ${NS}>${tree(`<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr>${xfrm(0, 0, 100, 50)}<a:prstGeom prst="rect"/></p:spPr></p:sp>`)}</p:sldLayout>`;
     const t = `<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:solidFill><a:srgbClr val="1F3864"/></a:solidFill></p:spPr><p:txBody><a:bodyPr/>${para('Banner')}</p:txBody></p:sp>`;

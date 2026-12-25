@@ -252,19 +252,23 @@ function addLayout(pptx, sld, slide, context, metrics) {
 // The Table layout's grid as one native table: rules between rows and round the outside, text inset at the two ends.
 function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
   const line = { type: 'solid', color: pptxHex(rule), pt: PT(1) }, none = { type: 'none' };
-  sld.addTable(rows.map(({ cells, fill }) => cells.map((el, i) => {
-    const [first, last] = [i === 0, i === cells.length - 1];
-    return {
-      text: el?.content ?? '',
-      options: {
-        // pptxgenjs writes a table cell's underline only when it is an object.
-        ...(el && { ...textStyle(faceOf(el)), ...(el.underline && { underline: { style: 'sng' } }) }),
-        fill: { color: pptxHex(fill) }, valign: 'middle', align: 'left',
-        margin: [0, last ? inches(pad) : 0, 0, first ? inches(pad) : 0],
-        border: [line, last ? line : none, line, first ? line : none],
-      },
-    };
-  })), { x: inches(x), y: inches(y), w: inches(w), h: inches(h), colW: colW.map(inches), rowH: rows.map((r) => inches(r.h)) });
+  sld.addTable(rows.map(({ cells, fill, head, padTop, padBottom }) => {
+    // Centred text needs only the uneven part of its padding, which leaves the row slack if PowerPoint sets it taller.
+    const [top, bottom] = head ? [padTop, 0] : [Math.max(0, padTop - padBottom), Math.max(0, padBottom - padTop)];
+    return cells.map((el, i) => {
+      const [first, last] = [i === 0, i === cells.length - 1];
+      return {
+        text: el?.content ?? '',
+        options: {
+          // pptxgenjs writes a table cell's underline only when it is an object.
+          ...(el && { ...textStyle(faceOf(el)), lineSpacingMultiple: lineSpacingOf(el) / 1.2, ...(el.underline && { underline: { style: 'sng' } }) }),
+          fill: { color: pptxHex(fill) }, valign: head ? 'top' : 'middle', align: 'left',
+          margin: [inches(top), last ? inches(pad) : 0, inches(bottom), first ? inches(pad) : 0],
+          border: [padTop ? line : none, last ? line : none, padBottom ? line : none, first ? line : none],
+        },
+      };
+    });
+  }), { x: inches(x), y: inches(y), w: inches(w), h: inches(h), colW: colW.map(inches), rowH: rows.map((r) => inches(r.h)) });
 }
 
 function chartBox({ y, h }) {
@@ -383,7 +387,7 @@ export async function writePptx(deck, { includeNotes = true, range = null, xml, 
   let slides = flat, start = 0;
   if (range) {
     const len = flat.length;
-    const clampIdx = (n, dflt) => Math.max(1, Math.min(len, Number.isFinite(n) ? n : dflt));
+    const clampIdx = (n, dflt) => Math.max(1, Math.min(len, Number.isFinite(n) ? Math.trunc(n) : dflt));
     const a = clampIdx(range.from, 1), b = clampIdx(range.to, len);
     start = Math.min(a, b) - 1;
     slides = flat.slice(start, Math.max(a, b));

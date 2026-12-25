@@ -22,17 +22,20 @@ function advance(el, text) {
 
 function wrap(el) {
   if (!el.content) return [];
-  const fits = (text) => advance(el, text) <= el.w + 0.01; // a box set to its line's width is rounded to a hundredth
+  const limit = el.w + 0.01; // a box set to its line's width is rounded to a hundredth
+  const space = advance(el, ' ');
   return el.content.split('\n').flatMap((paragraph) => {
     const lines = [];
-    let line = null;
+    let line = null, width = 0; // the open line, and its width as it grows
     for (const word of paragraph.split(' ')) {
-      if (line !== null && fits(`${line} ${word}`)) { line = `${line} ${word}`; continue; }
+      const joined = width + space + advance(el, word);
+      if (line !== null && joined <= limit) { line += ` ${word}`; width = joined; continue; }
       if (line !== null) lines.push(line);
-      line = '';
+      line = ''; width = 0;
       for (const ch of word) {
-        if (line && !fits(line + ch)) { lines.push(line); line = ''; }
-        line += ch;
+        const w = advance(el, ch);
+        if (line && width + w > limit) { lines.push(line); line = ''; width = 0; }
+        line += ch; width += w;
       }
     }
     return [...lines, line];

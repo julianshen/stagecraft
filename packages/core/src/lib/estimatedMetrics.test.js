@@ -21,6 +21,15 @@ describe('estimatedMetrics', () => {
     expect(m.lastLineWidth(el({ content: 'é' }))).toBeCloseTo(60, 0);
   });
 
+  it('measures a very long line in one pass, not once per character', () => {
+    const start = performance.now();
+    const long = el({ content: 'H'.repeat(40000), w: 1e9 });
+    expect(m.lines(long)).toBe(1);
+    expect(m.lastLineWidth(long)).toBeCloseTo(40000 * 74, 0);
+    expect(m.lines(el({ content: 'H '.repeat(20000), w: 1e9 }))).toBe(1);
+    expect(performance.now() - start).toBeLessThan(1000); // it takes a few ms; a pass per character takes many seconds
+  });
+
   it('wraps at spaces, splits a word wider than its line, and starts a line at each line break', () => {
     expect(m.lines(el({ content: '' }))).toBe(0);
     expect(m.lines(el({ content: 'one\ntwo' }))).toBe(2);

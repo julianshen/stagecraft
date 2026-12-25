@@ -647,7 +647,9 @@ class SlideReader {
     const geo = { ...toPx(box, this.ctx.fit), ...flipsOf(box) };
     const spPr = kid(sp, 'spPr');
     // Geometry may be inherited from the layout/master placeholder.
-    const prst = firstOf([spPr, ...inh.spPrs], (p) => attr(kid(p, 'prstGeom'), 'prst') ?? (kid(p, 'custGeom') ? 'custGeom' : null));
+    const presetOf = (p) => attr(kid(p, 'prstGeom'), 'prst') ?? (kid(p, 'custGeom') ? 'custGeom' : null);
+    const shaped = firstOf([spPr, ...inh.spPrs], (p) => (presetOf(p) != null ? p : null)); // whose geometry it takes
+    const prst = presetOf(shaped);
     if (prst === 'custGeom') this.warn('Freeform (custom-geometry) shapes were imported as rectangles.');
     const { style } = inh;
     // A shape style's fill/line refs (idx 0 = "no style fill/line").
@@ -659,7 +661,7 @@ class SlideReader {
     const ln = lineOf(firstOf([spPr, ...inh.spPrs], (p) => kid(p, 'ln')), this.ctx, styleLn);
     const known = PRST_TYPE[prst];
     if (prst && !known) this.warn(`Shape "${prst}" was imported as a rectangle.`);
-    const type = prst === 'roundRect' ? roundedType(spPr, geo) : known || (prst ? 'rect' : null);
+    const type = prst === 'roundRect' ? roundedType(shaped, geo) : known || (prst ? 'rect' : null);
     if (ln?.arrow) this.warn('Arrowheads on lines and connectors were not imported.');
     if (['blipFill', 'pattFill', 'grpFill'].some((f) => kid(spPr, f))) {
       this.warn("Picture or pattern fills on shapes aren't supported — those shapes import without them.");

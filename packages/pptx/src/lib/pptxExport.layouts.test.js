@@ -133,6 +133,14 @@ describe('a template layout exports its compiled scene', () => {
   });
 });
 
+it('numbers the slides of a fractional range by the slides it exports', async () => {
+  const slides = ['a', 'b', 'c'].map((id) => ({ ...sample('text'), id }));
+  const deck = { ...deckOf(slides[0]), sections: [{ id: 's', name: 'Market', slides: ['a', 'b', 'c'] }], slides };
+  const docs = await exportSlides(deck, { range: { from: 2.5, to: 2.5 } });
+  expect(docs).toHaveLength(1);
+  expect(objects(docs[0]).map((o) => o.text)).toContain('02 / 03');
+});
+
 describe('the Table layout', () => {
   const slide = {
     id: 't', layout: 'table', title: 'T', columns: ['Segment', 'Growth'], rows: [['A', '+4%'], ['B', '-2%'], ['C', '', 'extra'], []],
@@ -157,6 +165,32 @@ describe('the Table layout', () => {
     const textOf = (r) => r.cells.map((c) => all(c, A, 't').map((t) => t.textContent).join(''));
     // A cell past the last column wraps onto a line of its own, as the layout's grid sets it.
     expect(got.rows.map(textOf)).toEqual([['SEGMENT', 'GROWTH'], ['A', '+4%'], ['B', '-2%'], ['C', ''], ['extra', ''], ['', '']]);
+  });
+
+  it('rules between rows, not inside one whose cells run onto a second line', async () => {
+    const { rows } = await gridOf(slide);
+    const ruled = (r, side) => rows[r].cells.map((c) => !!first(first(first(c, A, 'tcPr'), A, side), A, 'solidFill'));
+    expect([ruled(3, 'lnT'), ruled(3, 'lnB')]).toEqual([[true, true], [false, false]]); // C, and under it "extra"
+    expect([ruled(4, 'lnT'), ruled(4, 'lnB')]).toEqual([[false, false], [true, true]]);
+    expect([ruled(1, 'lnT'), ruled(1, 'lnB')]).toEqual([[true, true], [true, true]]);
+    const pads = (r) => ['marT', 'marB'].map((k) => attr(first(rows[r].cells[0], A, 'tcPr'), k) / EMU_PER_PX);
+    expect([pads(1), pads(3), pads(4)]).toEqual([[0, 0], [28, 0], [0, 28]]); // each line stays against the other
+  });
+
+  it('sets the header\'s cells at its top and a row\'s in its middle, as the canvas does', async () => {
+    const { rows } = await gridOf(slide);
+    const cell = (r) => first(rows[r].cells[0], A, 'tcPr');
+    expect([cell(0).getAttribute('anchor'), attr(cell(0), 'marT') / EMU_PER_PX]).toEqual(['t', 22]);
+    expect(cell(1).getAttribute('anchor')).toBe('ctr');
+  });
+
+  it('spaces a cell\'s lines as the layout does', async () => {
+    const s = { ...slide, fmt: { 'rows.0.1': { fontSize: 12 } } };
+    const cells = layoutElements(s, { deck: deckOf(s), native: true, sectionName: 'Market', num: 1, total: 1 }, fakeMetrics).find((el) => el.type === 'grid').rows.map((r) => r.cells);
+    const { rows } = await gridOf(s);
+    for (const [r, c] of [[0, 0], [1, 0], [1, 1]]) {
+      near(attr(first(rows[r].cells[c], A, 'spcPct'), 'val'), (cells[r][c].lineSpacing / 1.2) * 100000, 1, `cell ${r},${c}`);
+    }
   });
 
   it('sets each cell as the layout does: faces, colours by sign, and its own formatting', async () => {

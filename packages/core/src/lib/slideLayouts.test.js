@@ -596,6 +596,8 @@ describe('for the PPTX export', () => {
     expect(grid.rows.reduce((a, r) => a + r.h, 0)).toBeCloseTo(box.h, 1);
     expect(grid.rows.map((r) => r.cells.map((c) => c?.content ?? null))).toEqual([['A', 'B'], ['1', '2'], ['3', null], [null, null]]);
     expect(grid.rows.map((r) => r.fill)).toEqual(['#f8f5ee', '#ffffff', '#ffffff', '#ffffff']);
+    // The padding over and under a row, which only its first and last lines have; none inside it.
+    expect(grid.rows.map((r) => [r.head, r.padTop, r.padBottom])).toEqual([[true, 22, 22], [false, 28, 0], [false, 0, 28], [false, 28, 28]]);
     // The heading over it is the same either way.
     expect(byContent(compile(slide, { ...context, native: true }), 'T')).toEqual(byContent(drawn, 'T'));
   });
