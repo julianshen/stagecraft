@@ -121,13 +121,19 @@ export default function App({ tabOnly = false }) {
   const [decks, setDecks] = useState([]);
   const [activeDeckId, setActiveDeckId] = useState(null); // which library deck the editor is on
   // Fetch the library; keep the active-deck id in step with the server's flag.
+  // Several fetches can be under way: one that answers after a later one has is out of date, and is not shown.
+  const lists = useRef({ asked: 0, shown: 0 });
   const refreshDecks = async () => {
+    const turn = ++lists.current.asked;
     try {
       const d = await listDecks();
       if (Array.isArray(d)) {
-        setDecks(d);
-        const live = d.find((x) => x.active);
-        if (live) setActiveDeckId(live.id);
+        if (turn > lists.current.shown) {
+          lists.current.shown = turn;
+          setDecks(d);
+          const live = d.find((x) => x.active);
+          if (live) setActiveDeckId(live.id);
+        }
         return d;
       }
     } catch { /* server absent */ }
@@ -154,10 +160,9 @@ export default function App({ tabOnly = false }) {
   // last edit's may still be on its way, and a library that starts empty (a static build's, lib/tabServer.js) has its
   // deck only after the editor's opening save.
   useEffect(() => {
-    if (view !== 'home') return;
-    let cancelled = false;
-    listDecks().then((d) => { if (!cancelled && Array.isArray(d)) { setDecks(d); const a = d.find((x) => x.active); if (a) setActiveDeckId(a.id); } }).catch(() => {});
-    return () => { cancelled = true; };
+    if (view !== 'home') return undefined;
+    refreshDecks();
+    return () => { lists.current.shown = lists.current.asked; }; // what was asked for until now is no longer wanted
   }, [view, savedAt]);
 
   // Open a saved deck: activate it server-side, adopt its content, go to the
