@@ -130,15 +130,21 @@ function compiler(slide, metrics, height) {
   // it): each line is as tall as the tallest of them over and under their shared baseline. Returns the run's block,
   // to be placed `shift` below the line's top, and `above`, the baseline's depth in the line, and `line`, its height
   // (both as for the struts alone when the run is empty).
+  // The `line-height: normal` line of a block's font (unformatted), and its ascent and descent: what an empty line in
+  // it measures, read off the font without laying anything out.
+  function strutOf({ size, weight = 400, mono }) {
+    const { ascent, descent, normal = ascent + descent } = metrics.font({ fontSize: size, weight, bold: weight >= 600, ...(mono && { fontFamily: MONO }) });
+    return { ascent, descent, line: normal };
+  }
   function inline(content, spec, struts) {
     let b = block(content, spec);
-    const parts = [...struts.map((strut) => block('x', { ...strut, x: 0, w: 1e6 })), ...(b.el ? [b] : [])];
+    const parts = [...struts.map(strutOf), ...(b.el ? [b] : [])];
     const above = Math.max(...parts.map(lineBaseline));
     const line = above + Math.max(...parts.map((p) => p.line - lineBaseline(p)));
     if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, box, inline, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, elements, block, place, text, stack, sit, lineBaseline, circle, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -153,11 +159,13 @@ function flexRow(c, x, w, left, right) {
   };
   const longest = (spec) => Math.max(...collapse(spec.text).split(' ').map((word) => natural(spec, word)));
   const [nl, nr] = [natural(left), natural(right)];
-  const [ml, mr] = [longest(left), longest(right)];
-  const fit = w / Math.max(nl + nr, w);
-  let [wl, wr] = [nl * fit, nr * fit];
-  if (wl < ml) [wl, wr] = [ml, Math.max(mr, w - ml)];
-  else if (wr < mr) [wl, wr] = [Math.max(ml, w - mr), mr];
+  let [wl, wr] = [nl, nr];
+  if (nl + nr > w) { // shrink, each in proportion to its width, but not below its longest word
+    const [ml, mr] = [longest(left), longest(right)];
+    [wl, wr] = [nl * w / (nl + nr), nr * w / (nl + nr)];
+    if (wl < ml) [wl, wr] = [ml, Math.max(mr, w - ml)];
+    else if (wr < mr) [wl, wr] = [Math.max(ml, w - mr), mr];
+  }
   const ceil = (v) => Math.ceil(v * 100) / 100; // never narrower than the line, or it would wrap
   [wl, wr] = [ceil(wl), ceil(wr)];
   const item = (spec, bx, bw) => {
@@ -206,10 +214,10 @@ const EYEBROW = { size: 18, mono: true, ls: 0.15, upper: true, color: ACCENT, we
 
 // Eyebrow over title, flowed down from `top` across `w`: the title's own margin under it. Returns where the next
 // block starts.
-function heading(c, slide, context, ink, { top, w, eyebrow, after, lh }) {
+function heading(c, slide, context, ink, { top, w, eyebrow, title = slide.title, after, lh }) {
   const flow = c.stack(top);
   flow.put(c.block(slide.eyebrow || eyebrow, { ...EYEBROW, x: 80, w, path: ['eyebrow'] }), { after: 24 });
-  flow.put(c.block(slide.title, { x: 80, w, size: headingPx(slide.layout, context.deck), weight: 600, ls: -0.03, lh, color: ink, path: ['title'] }), { after });
+  flow.put(c.block(title, { x: 80, w, size: headingPx(slide.layout, context.deck), weight: 600, ls: -0.03, lh, color: ink, path: ['title'] }), { after });
   return flow;
 }
 
@@ -224,7 +232,7 @@ const signed = (v, otherwise) => (shown(v).startsWith('-') ? DOWN : shown(v).sta
 function kpiCard(c, k, i, x, w, ink) {
   const B = CANVAS_BASELINE_PX.kpi;
   const inner = { x: x + 33, w: w - 66 };
-  const [pillFill, pillInk] = PILL[k.good === true || k.good === false ? k.good : 'other'];
+  const [pillFill, pillInk] = PILL[typeof k.good === 'boolean' ? k.good : 'other'];
   const [label, delta] = flexRow(c, inner.x, inner.w,
     { text: k.label, size: B['kpis.label'], mono: true, ls: 0.08, upper: true, color: LABEL, path: ['kpis', i, 'label'] },
     { text: k.delta, size: B['kpis.delta'], mono: true, color: pillInk, padX: 8, path: ['kpis', i, 'delta'] });
@@ -282,10 +290,7 @@ const COMPILERS = {
 
   agenda(c, slide, context, { ink }) {
     chrome(c, ink, context);
-    const flow = c.stack(200);
-    flow.put(c.block(slide.eyebrow || 'Agenda · 4 parts', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
-    flow.put(c.block(slide.title || "What we'll cover", { x: 80, w: 1760, size: headingPx('agenda', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 80 });
-    let { y } = flow;
+    let { y } = heading(c, slide, context, ink, { top: 200, w: 1760, eyebrow: 'Agenda · 4 parts', title: slide.title || "What we'll cover", after: 80, lh: 1 });
     // Two 810 px columns, 80 apart, rows 40 apart; each row as tall as its taller item, whose rule sits at its foot.
     const items = itemsOf(slide).map((it, i) => [it, i]).filter(([it]) => it);
     const B = CANVAS_BASELINE_PX.agenda;
@@ -327,10 +332,7 @@ const COMPILERS = {
 
   list(c, slide, context, { ink }) {
     chrome(c, ink, context);
-    const flow = c.stack(160);
-    flow.put(c.block(slide.eyebrow || 'Outlook', { ...EYEBROW, x: 80, w: 1760, path: ['eyebrow'] }), { after: 24 });
-    flow.put(c.block(slide.title, { x: 80, w: 1760, size: headingPx('list', context.deck), weight: 600, ls: -0.03, color: ink, path: ['title'] }), { after: 70 });
-    let { y } = flow;
+    let { y } = heading(c, slide, context, ink, { top: 160, w: 1760, eyebrow: 'Outlook', after: 70 });
     // Rows 28 apart: a number and the item on one baseline, a rule under each.
     const num = { x: 80, w: 100, size: 28, mono: true, color: ACCENT, weight: 500 };
     const item = { x: 208, w: 1372, size: CANVAS_BASELINE_PX.list.items, weight: 500, ls: -0.01, color: ink };
@@ -383,7 +385,7 @@ const COMPILERS = {
       if (!st) return;
       const row = baselineRow(c, flexRow(c, 1040, 760,
         { text: st.lbl, size: B['stats.lbl'], mono: true, ls: 0.05, upper: true, color: SECONDARY, path: ['stats', i, 'lbl'] },
-        { text: st.val, size: B['stats.val'], weight: 600, ls: -0.03, color: shown(st.val).startsWith('-') ? DOWN : UP, path: ['stats', i, 'val'] }));
+        { text: st.val, size: B['stats.val'], weight: 600, ls: -0.03, color: signed(st.val, UP), path: ['stats', i, 'val'] }));
       const h = 36 + row.h + 36;
       c.box(10, 1000, y, 840, h, { fill: CREAM });
       row.place(y + 36);
@@ -409,7 +411,7 @@ const COMPILERS = {
       const font = { size: T.rows, ...(ci === 0 ? { weight: 600 } : { mono: true }), color: ci > 0 ? signed(value, ink) : ink };
       if (!(badged && ci === ncol - 1)) return { ...c.inline(value, { ...font, x, w, path: ['rows', ri, ci] }, [font]), x };
       const text = c.inline(value, { ...BADGE, x: x + 12, w: w - 24, path: ['rows', ri, ci] }, [font, BADGE]);
-      return { ...text, x, badge: c.block('x', { ...BADGE, x, w }) }; // its background is the badge font's height, and 4 / 12 px of padding
+      return { ...text, x, badge: c.strutOf(BADGE) }; // its background is the badge font's height, and 4 / 12 px of padding
     };
     // A row of cells as the grid lays them out, `ncol` to a line; each line as tall as its tallest cell.
     const height = (cells) => (cells.b?.el || cells.badge ? cells.line : 0);
@@ -425,11 +427,12 @@ const COMPILERS = {
     const rows = (Array.isArray(slide.rows) ? slide.rows : []).map((r, ri) => lines((Array.isArray(r) ? r : []).map((v, ci) => cell(v, ci, ri))));
     const sum = (ls) => ls.reduce((a, l) => a + l.h, 0);
     const headH = 22 + sum(head) + 22 + 1;
-    const rowsH = rows.reduce((a, r, i) => a + 56 + sum(r) + (i < rows.length - 1 ? 1 : 0), 0);
+    const rowHs = rows.map((r) => 28 + sum(r) + 28);
+    const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
     c.box(12, 80, y, 1760, 1 + headH + rowsH + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 });
     c.box(0, 81, y + 1, 1758, headH, { fill: CREAM });
-    c.box(0, 81, y + headH, 1758, 1, { fill: RULE });
+    c.rule(81, y + headH, 1758);
     // The header's cells sit at the top of their line; a row's are centred on theirs.
     const draw = (ls, top, centre) => {
       for (const { cells, h } of ls) {
@@ -448,8 +451,8 @@ const COMPILERS = {
     draw(head, y + 1 + 22, false);
     y += 1 + headH;
     rows.forEach((r, i) => {
-      const h = 56 + sum(r);
-      if (i < rows.length - 1) c.box(0, 81, y + h, 1758, 1, { fill: RULE });
+      const h = rowHs[i];
+      if (i < rows.length - 1) c.rule(81, y + h, 1758);
       draw(r, y + 28, true);
       y += h + 1;
     });
@@ -470,9 +473,9 @@ const COMPILERS = {
       const h = 1 + 32 + Math.max(6 + label.h, t.h + 10 + d.h) + 32 + 1;
       // Unlock's model of a box whose sides differ: the fill, then each side as a bar.
       c.box(6, 80, y, 1760, h, { fill: WHITE });
-      c.box(0, 80, y, 1760, 1, { fill: RULE });
+      c.rule(80, y, 1760);
       c.box(0, 1839, y, 1, h, { fill: RULE });
-      c.box(0, 80, y + h - 1, 1760, 1, { fill: RULE });
+      c.rule(80, y + h - 1, 1760);
       c.box(0, 80, y, 6, h, { fill: sev });
       c.place(label, y + 33 + 6);
       c.place(t, y + 33);
