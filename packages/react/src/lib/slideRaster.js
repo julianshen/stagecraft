@@ -2,7 +2,7 @@
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { buildScene } from '@stagecraft/renderer/canvas/scene.js';
 import { createPaintEnv, envMetrics, paintSlide } from '@stagecraft/renderer/canvas/paint.js';
-import { decodeImage, ensureAssets } from '@stagecraft/renderer/canvas/assets.js';
+import { decodeImage, ensureAssets, sceneAssets } from '@stagecraft/renderer/canvas/assets.js';
 
 // Picture pixels per slide pixel: small text stays sharp when a page is zoomed or printed. A tall deck gets fewer, to
 // stay within what a phone allows one canvas.
@@ -30,17 +30,24 @@ async function loadImage(src) {
   }
 }
 
+// Lets go of the decoded pictures `sources` does not name. One that could not be had stays known, not to be waited for again.
+function keepOnly(env, sources) {
+  for (const [src, img] of env.images) if (img && !sources.includes(src)) env.images.delete(src);
+}
+
 /**
  * One export's rasterizer: call it with each slide in turn (`{ slide, deck, sectionName, num, total }`, as SlideCanvas)
- * for the bytes of its JPEG. It has a paint env of its own, so the pictures it decodes go when the export is done.
+ * for the bytes of its JPEG. It has a paint env of its own, and holds the pictures of one slide at a time.
  */
 export function slideRasterizer() {
-  const env = createPaintEnv({ imageLimit: Infinity }); // a slide is painted once, with no second try for a picture dropped
+  const env = createPaintEnv({ imageLimit: Infinity }); // a limit could drop a picture the slide needs; keepOnly does it by slide
   const canvas = document.createElement('canvas');
   return async ({ slide, deck, ...place }) => {
     const { w, h } = slideDims(deck);
     const scene = () => buildScene(slide, { w, h }, { deck, ...place, metrics: envMetrics(env) });
-    await ensureAssets(scene(), env, { loadImage });
+    const first = scene();
+    keepOnly(env, sceneAssets(first).images);
+    await ensureAssets(first, env, { loadImage });
     const scale = Math.min(SCALE, Math.sqrt(MAX_PIXELS / (w * h)));
     canvas.width = Math.floor(w * scale);
     canvas.height = Math.floor(h * scale);

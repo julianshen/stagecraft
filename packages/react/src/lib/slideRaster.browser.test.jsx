@@ -120,6 +120,18 @@ describe('slideRasterizer', () => {
     expect(near(pixelAt(ctx, k, 200, 200), [0, 0, 200])).toBe(true);
   });
 
+  it('lets a picture go once a slide does without it, but not that it could not be had', async () => {
+    const decode = HTMLImageElement.prototype.decode;
+    const asked = [];
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function () { asked.push(this.src); return decode.call(this); });
+    const [red, blue, broken] = [solidPng('red'), solidPng('blue'), 'data:image/png;base64,AAAA'];
+    const times = (src) => asked.filter((it) => it === src).length;
+    const raster = slideRasterizer();
+    for (const src of [red, red, broken, blue, red, broken]) await raster({ slide: picture(src), deck: {} });
+    expect([times(red), times(blue)]).toEqual([2, 1]);
+    expect(times(broken)).toBe(2); // the first slide's two tries: another could cost it the whole wait again
+  });
+
   it('holds no pixels between slides', async () => {
     const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
     await slideRasterizer()({ slide: picture(solidPng('red')), deck: {} });

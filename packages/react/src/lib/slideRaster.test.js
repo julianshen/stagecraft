@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const order = [];
 vi.mock('@stagecraft/renderer/canvas/assets.js', () => ({
   decodeImage: vi.fn(),
+  sceneAssets: () => ({ images: [] }),
   ensureAssets: async (scene, env) => { order.push(`ready ${scene.fonts}`); env.fontEpoch += 1; return true; },
 }));
 vi.mock('@stagecraft/renderer/canvas/paint.js', () => ({
-  createPaintEnv: () => ({ fontEpoch: 0 }),
+  createPaintEnv: () => ({ fontEpoch: 0, images: new Map() }),
   envMetrics: (env) => env.fontEpoch,
   paintSlide: (ctx, scene) => { order.push(`paint ${scene.fonts}`); },
 }));
