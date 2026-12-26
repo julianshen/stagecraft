@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
-import { textTypeStyle, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, hitBox, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
-import { alignSnap } from '@stagecraft/core/lib/align.js';
-import { readGeneralSettings } from '../../lib/generalSettings.js';
+import { textTypeStyle, hitBox } from '@stagecraft/core/lib/elements.js';
+import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { contentBoxOf, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
@@ -22,9 +21,6 @@ const HANDLE_POS = {
 const SELECTION = 'oklch(0.62 0.2 265)';
 // The lift of a field typing on the slide off what it covers.
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
-// Min slide-px between kept freehand points — a pen stroke decimates to this gap
-// so a slow drag doesn't store one vertex per raw pointermove.
-const PEN_MIN_GAP = 4;
 // Screen px kept free around a fitted slide (both sides together), so its shadow and edge are seen.
 const FIT_MARGIN = 16;
 // Rotate a box about its centre — shared by the hit-box outline and the
@@ -34,8 +30,7 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 
 // The 8 resize handles + rotate knob inside a selection frame (one element or a
 // group). The enclosing frame positions/rotates the box; this fills it.
-// onResize(handle, event) and onRotate(event) wire the gesture to either the
-// single-element (resizeElement/rotateElement) or group (resizeGroup/rotateGroup) path.
+// onResize(event, handle) and onRotate(event) start the gesture.
 // Without `onRotate` there is no knob (see canRotate).
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
@@ -46,7 +41,7 @@ function TransformHandles({ w, h, onResize, onRotate }) {
           className="sel-handle box-border"
           data-handle={hk}
           style={{ position: 'absolute', left: w * fx - 4, top: h * fy - 4, cursor: HANDLE_CURSOR[hk], pointerEvents: 'auto' }}
-          onPointerDown={(e) => onResize(hk, e)}
+          onPointerDown={(e) => onResize(e, hk)}
         />
       ))}
       {onRotate && (
@@ -64,12 +59,6 @@ function TransformHandles({ w, h, onResize, onRotate }) {
   );
 }
 
-// Normalize two sweep corners into a positive-size box — shared by the draw
-// gesture's commit and the marquee/draw preview rectangle.
-const boxFromCorners = (x1, y1, x2, y2) => ({
-  x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
-});
-
 // A caret Range at a viewport point, across browsers: Chrome/Safari expose
 // caretRangeFromPoint; Firefox exposes caretPositionFromPoint instead.
 function caretRangeAt(x, y) {
@@ -84,22 +73,6 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-// A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
-// finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
-// toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`, by default the
-// gesture's cancel.
-function followPointer(pointerId, { move, up, cancel, interrupt = cancel }) {
-  const own = (handler) => (ev) => { if (ev.pointerId === pointerId) handler(ev); };
-  const listeners = [['pointermove', own(move)], ['pointerup', own(up)], ['pointercancel', own(cancel)]];
-  const other = (ev) => { if (ev.pointerId !== pointerId) interrupt(ev); };
-  listeners.forEach(([type, handler]) => window.addEventListener(type, handler));
-  window.addEventListener('pointerdown', other, true);
-  return () => {
-    listeners.forEach(([type, handler]) => window.removeEventListener(type, handler));
-    window.removeEventListener('pointerdown', other, true);
-  };
-}
-
 // The frame's size. Fit sizes it to the room (times `magnify` once zoomed past fit); otherwise it is `zoom` % of
 // the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed
 // past that it is its full size and the area scrolls (usePinchZoom keeps the zoom's focus in view).
@@ -110,28 +83,9 @@ function frameStyle(fit, fitWidth, zoom, magnify) {
 }
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
-  // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
-  // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
-  // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
-  // outlives its slide: see the effect on `slide.id` below.
-  const commitElements = useRef(onUpdateElements);
-  useLayoutEffect(() => { commitElements.current = onUpdateElements; });
   const frameRef = useRef(null);
+  const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
-
-  // Settings→General "Snap to grid" (AC-5.2), read ONCE per mount: the Settings
-  // and editor views never coexist, so a toggle flip is picked up by the canvas
-  // remount on the next view switch — no storage listener needed.
-  const [{ snapToGrid }] = useState(readGeneralSettings);
-  // With snapping off, grid 1 turns every snap() into plain integer rounding —
-  // effectively the raw pointer geometry. undefined → the lib's 8px default.
-  const geomGrid = snapToGrid ? undefined : 1;
-  const geomOpts = { grid: geomGrid };
-  // A draw commit is re-snapped by createElement (Editor forwards the opts to it
-  // verbatim), so with snapping off the grid override must ride along in them.
-  const drawOpts = (o) => (snapToGrid ? o : { ...o, grid: 1 });
 
   useEffect(() => {
     function update() {
@@ -160,78 +114,29 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
   const fieldRef = useRef(null);
-  // Live drag preview: a map id→element while dragging (commits once on pointer-up).
-  const [drag, setDrag] = useState(null);
-  // During a group ROTATE drag: {x1,y1,x2,y2,rot} — the pre-drag bbox + swept
-  // angle, so the frame tilts rigidly instead of re-fitting to the rotated
-  // children every frame (the wobble). Null for resize / move / idle.
-  const [frameTilt, setFrameTilt] = useState(null);
-  // Live marquee rectangle (slide coords) while rubber-band selecting on empty space.
-  const [marquee, setMarquee] = useState(null);
-  // Live freehand stroke (slide-coord points) while drawing with the pen tool.
-  const [penStroke, setPenStroke] = useState(null);
-  // Active alignment guide lines (slide coords) while dragging a single element.
-  const [guides, setGuides] = useState([]);
-  const dragCleanup = useRef(null);
-  // A gesture belongs to the slide it began on. When the slide changes under a held pointer (a key, a thumbnail,
-  // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
-  // now the new slide's. This also runs on unmount.
-  const slideId = slide?.id;
-  const abortGesture = useCallback(() => {
-    dragCleanup.current?.();
-    setDrag(null); setFrameTilt(null); setMarquee(null); setPenStroke(null); setGuides([]);
-  }, []);
-  useEffect(() => abortGesture, [slideId, abortGesture]);
-  // A second finger landing (a pinch, see usePinchZoom) ends the gesture the first one began, uncommitted.
-  useEffect(() => {
-    if (!gestureRef) return undefined;
-    gestureRef.current = { abort: abortGesture };
-    return () => { gestureRef.current = null; };
-  }, [gestureRef, abortGesture]);
-
-  // Coerce + drop falsy entries at the source so every downstream use (drag map,
-  // selection, hit boxes) gets real elements — matches the export's filtering and
-  // guards against a malformed deck/MCP write ({} or a null entry).
-  const baseElements = (Array.isArray(slide.elements) ? slide.elements : []).filter(Boolean);
-  // Latest elements for the marquee's pointer-up (the deck can change mid-drag).
+  const {
+    baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
+  } = useSlideGestures({
+    frameRef, scale, slide, selectedIds, drawTool, gestureRef,
+    onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
+    // A press on the selected table or text box, like a double press, types in it.
+    onTypeIn: onChangeElement ? beginTyping : undefined,
+    // A finger has no double press to spare (a phone would zoom), so on touch a tap on the slide's own text puts
+    // the caret there, as a double press does with a mouse.
+    onTapSlide: (e) => focusTextAt(overlayRef.current, e.clientX, e.clientY),
+  });
+  // Latest elements for a draft's commit and a double press, which can come after the deck changed.
   const baseElementsRef = useRef(baseElements);
   baseElementsRef.current = baseElements;
-  // Map a screen point to slide coords against a cached frame rect (px → 1920×1080).
-  const toSlide = (rect, cx, cy) => {
-    const s = scaleRef.current || 1;
-    return { x: (cx - rect.left) / s, y: (cy - rect.top) / s };
-  };
-
   // The element the open field types in, while it is on this slide and still of its kind.
   const edited = fieldEdit && fieldEdit.slideId === slide.id
     ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
     : null;
-  const selectedSet = new Set(selectedIds);
-  const elements = drag ? baseElements.map((e) => drag.get(e.id) || e) : baseElements;
   // While a text box is typed in, its own text gives way to the field over it, so it is not shown twice.
   const hidden = edited?.type === 'text' ? edited.id : null;
-  const liveSlide = drag || hidden
+  const liveSlide = live || hidden
     ? { ...slide, elements: hidden ? elements.map((e) => (e.id === hidden ? { ...e, content: '' } : e)) : elements }
     : slide;
-  const selected = elements.filter((e) => selectedSet.has(e.id));
-  // Resize handles only when exactly one element is selected.
-  const resizeTarget = selected.length === 1 ? selected[0] : null;
-  // Selection-frame box in screen px (only meaningful when there's a target).
-  const fw = resizeTarget ? resizeTarget.w * scale : 0;
-  const fh = resizeTarget ? resizeTarget.h * scale : 0;
-  // A 2+ selection gets a group transform frame: an axis-aligned bbox whose
-  // handles scale / rotate the whole selection as a unit (resizeGroup/rotateGroup).
-  const groupBounds = !drawTool && selected.length >= 2 ? selectionBounds(selected) : null;
-  // While rotating, draw the pre-drag bbox tilted by the swept angle (frameTilt)
-  // so the frame stays rigid; otherwise the live axis-aligned bbox.
-  const frameBox = frameTilt ?? groupBounds;
-  const gw = frameBox ? (frameBox.x2 - frameBox.x1) * scale : 0;
-  const gh = frameBox ? (frameBox.y2 - frameBox.y1) * scale : 0;
-  // The marquee/draw preview rectangle (slide coords), normalized from its corners.
-  const marqueeBox = marquee ? boxFromCorners(marquee.x1, marquee.y1, marquee.x2, marquee.y2) : null;
-
-  // Drag `targets` (array): each pointermove maps the screen delta to slide
-  // coords and applies `apply(el, dx, dy)`; commits once on pointer-up.
   // Typing on the slide: in a table's cell (TABLE-EL T2) or a text box. A field opens over the cell or the box
   // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
   // keyboard. A draft belongs to its slide and element and remembers the text it started from: it is written
@@ -251,14 +156,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // breaks), and a draft nobody typed in is never written back.
   const untouched = useRef(null);
   const cellOf = (el, clientX, clientY) => {
-    const frame = frameRef.current?.getBoundingClientRect();
-    if (!frame) return null;
-    const s = scaleRef.current || 1;
+    if (!frameRef.current) return null;
+    const at = toSlide(clientX, clientY);
     const { rowH, colW } = tableMetrics(el);
     const clampTo = (n, max) => Math.min(max - 1, Math.max(0, Math.floor(n)));
     return {
-      row: clampTo(((clientY - frame.top) / s - el.y) / rowH, tableRowCount(el)),
-      column: clampTo(((clientX - frame.left) / s - el.x) / colW, el.columns.length),
+      row: clampTo((at.y - el.y) / rowH, tableRowCount(el)),
+      column: clampTo((at.x - el.x) / colW, el.columns.length),
     };
   };
   const cellDraft = (el, row, column) => ({
@@ -292,7 +196,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     return true;
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
-  const editSelected = () => { if (selected.length === 1) beginTyping(selected[0]); };
+  const editSelected = () => { if (single) beginTyping(single); };
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;
@@ -396,235 +300,6 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // Another slide, or the element gone: the field goes, keeping nothing it cannot place.
   useEffect(() => { if (fieldEdit && !edited) setFieldEdit(null); }, [fieldEdit, edited]);
 
-  function startDrag(e, targets, apply, onClick, snapOthers, onInterrupt) {
-    if (dragCleanup.current) return;
-    e.stopPropagation();
-    e.preventDefault();
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* unsupported */ }
-    const startX = e.clientX, startY = e.clientY;
-    const origin = new Map(targets.map((t) => [t.id, t]));
-    // Snap to alignment guides only for a single-element move (snapOthers given).
-    const snapping = snapOthers && targets.length === 1;
-    let latest = new Map();
-    // Ignore sub-threshold jitter so a click (which can emit a 0-delta
-    // pointermove) isn't treated as a drag — important now that snapping can
-    // nudge an element to a non-grid position, which would otherwise turn a
-    // click near a guide into a spurious move-commit. (Matches marquee/rotate.)
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    // Map a screen position to the dragged elements' new geometry (+ any
-    // alignment guides). Shared by move() and up() so the release position is
-    // authoritative — a fast flick may emit no pointermove past the threshold.
-    const computeAt = (cx, cy) => {
-      const s = scaleRef.current || 1;
-      const dx = (cx - startX) / s, dy = (cy - startY) / s;
-      const map = new Map(targets.map((t) => [t.id, apply(t, dx, dy)]));
-      if (snapping) {
-        const id = targets[0].id;
-        const m = map.get(id);
-        const r = alignSnap(m, snapOthers);
-        map.set(id, { ...m, x: r.x, y: r.y });
-        return { map, guides: r.guides };
-      }
-      return { map, guides: [] };
-    };
-    function move(ev) {
-      if (!swept(ev.clientX, ev.clientY)) return;
-      const { map, guides } = computeAt(ev.clientX, ev.clientY);
-      latest = map;
-      setGuides(guides);
-      setDrag(latest);
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-      setGuides([]); // clear guides when the gesture ends
-    }
-    // A canceled gesture (pointercancel never fires pointerup) discards the
-    // drag — detach listeners and clear the preview so the lifecycle isn't stuck.
-    function cancel() {
-      removeListeners();
-      setDrag(null);
-    }
-    function up(ev) {
-      removeListeners();
-      setDrag(null);
-      // The release position is authoritative: a fast flick can deliver no
-      // pointermove past the sweep threshold, leaving `latest` empty. Recompute
-      // from the release coords when it swept (matches startRotate).
-      if (swept(ev.clientX, ev.clientY)) latest = computeAt(ev.clientX, ev.clientY).map;
-      // One atomic commit, carrying only elements whose geometry actually
-      // changed. A click or a snap-back-to-origin gesture moves nothing, so it
-      // commits nothing and is treated as a click instead.
-      const moved = new Map();
-      latest.forEach((el, id) => {
-        const o = origin.get(id);
-        if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h) moved.set(id, el);
-      });
-      if (moved.size) commitElements.current?.(moved);
-      else onClick?.(ev);
-    }
-    function interrupt() { cancel(); onInterrupt?.(); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel, interrupt });
-    dragCleanup.current = removeListeners;
-  }
-
-  function startMove(e, el) {
-    // Primary button only — a right-press belongs to the context menu (which
-    // selects the element itself), not to a drag or a shift-toggle.
-    if (e.button !== 0) return;
-    const inSelection = selectedSet.has(el.id);
-    const additive = !!e.shiftKey;
-    // Select on pointer-down so a drag has the right targets. Shift-removing an
-    // already-selected element is deferred to pointer-up (only when it's a click,
-    // not a drag) so shift-dragging a selected element still moves the selection.
-    if (!inSelection) onSelectElement?.(el.id, additive);
-    // Drag the whole selection when the grabbed element is part of it. Otherwise
-    // drag the grabbed element's GROUP (expandToGroups → just [el] if ungrouped),
-    // so a group moves as a unit on the first drag — the pointer-down selection
-    // above is async, so the targets can't read it yet. A shift-grab adds that set.
-    const grabIds = new Set(expandToGroups(baseElements, [el.id]));
-    const grabbed = baseElements.filter((x) => grabIds.has(x.id));
-    const targets = inSelection ? selected : additive ? [...new Set([...selected, ...grabbed])] : grabbed;
-    const typesIn = !additive && inSelection && selected.length === 1 && onChangeElement && (el.type === 'table' || el.type === 'text');
-    const onClick = additive && inSelection ? () => onSelectElement?.(el.id, true)
-      : typesIn ? (ev) => beginTyping(el, ev) : undefined;
-    // Snap a lone dragged element against the others (and the slide edges/centre).
-    // The Settings toggle reads "8px grid with smart guides", so snapToGrid=false
-    // disables the alignment guides along with the grid.
-    const snapOthers = snapToGrid && targets.length === 1 ? baseElements.filter((x) => x.id !== targets[0].id) : null;
-    // A second pointer ends the move before it began (a pinch over this element): the press's selection goes too.
-    const before = selectedIds;
-    const unselect = inSelection ? undefined : () => onMarqueeSelect?.(before);
-    startDrag(e, targets, (t, dx, dy) => moveElement(t, dx, dy, geomOpts), onClick, snapOthers, unselect);
-  }
-  function startResize(e, el, handle) {
-    startDrag(e, [el], (t, dx, dy) => resizeElement(t, handle, dx, dy, geomOpts));
-  }
-
-  // Rotate the single selected element: the handle drags around the element's
-  // center, with `rot` derived from the pointer angle (commits on pointer-up).
-  function startRotate(e, el) {
-    if (dragCleanup.current) return;
-    if (e.button !== 0) return;
-    const frame = frameRef.current;
-    if (!frame) return;
-    e.stopPropagation();
-    e.preventDefault();
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* unsupported */ }
-    const rect = frame.getBoundingClientRect();
-    const startX = e.clientX, startY = e.clientY;
-    // A real drag past a screen-pixel threshold — a click on the handle must not
-    // rotate (it would otherwise snap the element to the handle's angle).
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    function move(ev) {
-      if (!swept(ev.clientX, ev.clientY)) return;
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      setDrag(new Map([[el.id, rotateElement(el, p.x, p.y)]]));
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-    }
-    function up(ev) {
-      removeListeners();
-      setDrag(null);
-      if (!swept(ev.clientX, ev.clientY)) return; // a click, not a rotation
-      // The release position is authoritative (a fast flick may deliver no
-      // pointermove). Commit only when the angle actually changed — a missing
-      // rot means the default 0°, so normalize before comparing.
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      const rotated = rotateElement(el, p.x, p.y);
-      if (rotated.rot !== (el.rot ?? 0)) commitElements.current?.(new Map([[el.id, rotated]]));
-    }
-    function cancel() { removeListeners(); setDrag(null); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
-    dragCleanup.current = removeListeners;
-  }
-
-  // Only the selected elements out of a full transformed array (for preview/commit).
-  function selectedMap(next) {
-    return new Map(next.filter((el) => el && selectedSet.has(el.id)).map((el) => [el.id, el]));
-  }
-  // Shared pointer scaffold for the group bbox handles: tracks the drag in slide
-  // space, previews via setDrag, commits the CHANGED selection on pointer-up.
-  // `computeMap` (current slide point, start slide point) → Map<id, transformed
-  // el>; `origin` is the pre-drag geometry, used to drop no-op writes (as startDrag does).
-  // `previewFrame` (optional, same args) → the frame's own {x1,y1,x2,y2,rot} for a
-  // rigid preview (rotate uses it; resize leaves it null → axis-aligned recompute).
-  function beginGroupDrag(e, computeMap, origin, previewFrame) {
-    if (dragCleanup.current || e.button !== 0) return;
-    const frame = frameRef.current;
-    if (!frame) return;
-    e.stopPropagation();
-    e.preventDefault();
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* unsupported */ }
-    const rect = frame.getBoundingClientRect();
-    const startX = e.clientX, startY = e.clientY;
-    const start = toSlide(rect, startX, startY);
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    let latest = null, hasSwept = false; // committed on pointer-up only once a real drag has swept
-    function move(ev) {
-      if (!swept(ev.clientX, ev.clientY)) return;
-      hasSwept = true;
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      latest = computeMap(p, start);
-      setDrag(latest);
-      if (previewFrame) setFrameTilt(previewFrame(p, start));
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-      setFrameTilt(null); // the tilt is transient — back to the axis-aligned bbox when the gesture ends
-    }
-    function up(ev) {
-      removeListeners();
-      setDrag(null);
-      const releaseHasCoords = Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY);
-      // A real gesture either swept during the drag or releases past the threshold
-      // (a no-move flick); a pure click / sub-threshold tremor never commits.
-      if (!hasSwept && !(releaseHasCoords && swept(ev.clientX, ev.clientY))) return;
-      // Recompute from the release when it carries coords — so "drag out then back
-      // to start" recomputes to a no-op the origin filter drops; a coordless flick
-      // keeps the last previewed transform.
-      if (releaseHasCoords) latest = computeMap(toSlide(rect, ev.clientX, ev.clientY), start);
-      if (!latest) return;
-      // Commit only elements whose geometry actually changed — a swept-but-net-
-      // zero drag (or a snap-back) shouldn't write the deck / push an undo entry.
-      const moved = new Map();
-      latest.forEach((el, id) => {
-        const o = origin?.get(id);
-        // Normalize rot (a zero-delta rotation stamps rot:0 on an unrotated
-        // element — 0 == "no rot", not a change), like the single-element path.
-        if (!o || el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h || (el.rot ?? 0) !== (o.rot ?? 0)) moved.set(id, el);
-      });
-      if (moved.size) commitElements.current?.(moved);
-    }
-    function cancel() { removeListeners(); setDrag(null); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
-    dragCleanup.current = removeListeners;
-  }
-  // Group resize: the slide-space drag delta scales every selected child from
-  // the edge opposite the dragged handle (resizeGroup operates on the bbox).
-  function startGroupResize(e, handle) {
-    const base = baseElements, ids = selectedIds;
-    beginGroupDrag(e, (p, start) => selectedMap(resizeGroup(base, ids, handle, p.x - start.x, p.y - start.y)), selectedMap(base));
-  }
-  // Group rotate: the angle the pointer sweeps about the bbox centre becomes the
-  // delta applied to every selected child (orbit + own rot) via rotateGroup. The
-  // frame tilts rigidly by the same delta around the pre-drag bbox `b`.
-  function startGroupRotate(e) {
-    const base = baseElements, ids = selectedIds;
-    const b = selectionBounds(selected), center = [b.cx, b.cy];
-    const deltaAt = (p, start) =>
-      (Math.atan2(p.y - center[1], p.x - center[0]) - Math.atan2(start.y - center[1], start.x - center[0])) * 180 / Math.PI;
-    beginGroupDrag(
-      e,
-      (p, start) => selectedMap(rotateGroup(base, ids, deltaAt(p, start), center)),
-      selectedMap(base),
-      (p, start) => ({ ...b, rot: deltaAt(p, start) }),
-    );
-  }
-
   // The interaction overlay sits above the slide, so a double-click on a text
   // field never reaches it. Hit-test through the overlay (briefly disabling its
   // own pointer events), and if the point lands on an editable field, focus it
@@ -682,151 +357,6 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     }
   }
 
-  // Pen tool: capture a freehand stroke (raw slide-coord points) and commit it as
-  // a `path` element on release (pathFromStroke → box + normalized points). A live
-  // polyline preview tracks the stroke; a click / sub-threshold tremor draws
-  // nothing, matching the other draw gestures.
-  function startPen(e) {
-    if (dragCleanup.current || e.button !== 0) return;
-    const frame = frameRef.current;
-    if (!frame) return;
-    e.preventDefault();
-    e.stopPropagation();
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* unsupported */ }
-    const rect = frame.getBoundingClientRect();
-    const startX = e.clientX, startY = e.clientY;
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    const pts = [toSlide(rect, startX, startY)];
-    let hasSwept = false;
-    // Decimate: keep a point only once it's PEN_MIN_GAP slide-px from the last kept
-    // one, so a slow stroke doesn't store a vertex per raw pointermove (which would
-    // bloat the polyline + custGeom export and churn the per-move preview).
-    const farEnough = (p) => {
-      const last = pts[pts.length - 1];
-      const dx = p.x - last.x, dy = p.y - last.y;
-      return dx * dx + dy * dy >= PEN_MIN_GAP * PEN_MIN_GAP; // squared compare — no per-pointermove sqrt
-    };
-    setPenStroke([...pts]);
-    function move(ev) {
-      if (swept(ev.clientX, ev.clientY)) hasSwept = true;
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      if (!farEnough(p)) return;
-      pts.push(p);
-      setPenStroke([...pts]);
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-      setPenStroke(null);
-    }
-    function up(ev) {
-      removeListeners();
-      if (!hasSwept && !swept(ev.clientX, ev.clientY)) return; // a click — draws nothing
-      const p = toSlide(rect, ev.clientX, ev.clientY); // the release is authoritative (a no-move flick)
-      if (farEnough(p)) pts.push(p);
-      if (pts.length < 2) return; // nothing past the start survived decimation — draw nothing
-      onDrawElement?.('path', drawOpts(pathFromStroke(pts.map((q) => [q.x, q.y]))));
-    }
-    function cancel() { removeListeners(); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
-    dragCleanup.current = removeListeners;
-  }
-
-  // Draw a new element: with a draw tool active, a sweep on the canvas defines
-  // the element's box; a click (no sweep) drops a default-size one at the point.
-  // Reuses the marquee rectangle as the live preview; commits via onDrawElement.
-  function startDraw(e, type) {
-    const frame = frameRef.current;
-    if (!frame) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = frame.getBoundingClientRect();
-    const startX = e.clientX, startY = e.clientY;
-    const start = toSlide(rect, startX, startY);
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    function move(ev) {
-      if (!swept(ev.clientX, ev.clientY)) return;
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      setMarquee({ x1: start.x, y1: start.y, x2: p.x, y2: p.y });
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-      setMarquee(null);
-    }
-    function up(ev) {
-      removeListeners();
-      // The release position is authoritative (a fast flick may emit no move).
-      if (swept(ev.clientX, ev.clientY)) {
-        const p = toSlide(rect, ev.clientX, ev.clientY);
-        // Grid-snap + per-type floor the drawn box (snapDrawnBox), so a draw
-        // aligns like move/resize and an on-axis sweep can't make a degenerate one.
-        onDrawElement?.(type, drawOpts(snapDrawnBox(type, boxFromCorners(start.x, start.y, p.x, p.y), geomOpts)));
-      } else {
-        onDrawElement?.(type, drawOpts({ x: snap(start.x, geomGrid), y: snap(start.y, geomGrid) })); // click → factory default size
-      }
-    }
-    function cancel() { removeListeners(); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
-    dragCleanup.current = removeListeners;
-  }
-
-  // Rubber-band selection: a drag on empty canvas sweeps a rectangle and selects
-  // the elements it overlaps on pointer-up. A click (no drag) deselects.
-  function startMarquee(e) {
-    if (dragCleanup.current) return;
-    // Primary button only — let right/middle clicks through to the context menu.
-    if (e.button !== 0) return;
-    // A draw tool turns the empty-canvas sweep into element creation instead. The
-    // pen captures a freehand polyline; the shape tools sweep a box.
-    if (drawTool === 'pen') return startPen(e);
-    if (drawTool) return startDraw(e, drawTool);
-    const frame = frameRef.current;
-    if (!frame) { onSelectElement?.(null); return; }
-    e.preventDefault();
-    e.stopPropagation();
-    // A finger has no double press to spare (a phone would zoom), so on touch a tap on the slide's own text puts
-    // the caret there, as a double press does with a mouse.
-    const overlay = e.currentTarget;
-    const touch = e.pointerType === 'touch';
-    // The slide canvas is a fixed, non-scrolling scaled viewport, so the frame
-    // rect is stable for the gesture — cache it once (no per-move layout read).
-    const rect = frame.getBoundingClientRect();
-    const startX = e.clientX, startY = e.clientY;
-    const additive = !!e.shiftKey; // hold Shift to ADD the sweep to the current selection
-    const start = toSlide(rect, startX, startY);
-    // Sweep past a screen-pixel threshold (zoom-independent), not a jittery click.
-    const swept = (cx, cy) => Math.abs(cx - startX) > 3 || Math.abs(cy - startY) > 3;
-    function move(ev) {
-      if (!swept(ev.clientX, ev.clientY)) return;
-      const p = toSlide(rect, ev.clientX, ev.clientY);
-      setMarquee({ x1: start.x, y1: start.y, x2: p.x, y2: p.y });
-    }
-    function removeListeners() {
-      stopFollowing();
-      dragCleanup.current = null;
-    }
-    function up(ev) {
-      removeListeners();
-      setMarquee(null);
-      // The release position is authoritative — a fast flick may deliver no
-      // pointermove at the release point. A real sweep selects the overlapped
-      // (live) elements (Shift adds them to the current selection; a plain sweep
-      // replaces it); a bare click deselects, but a Shift-click keeps the selection.
-      if (swept(ev.clientX, ev.clientY)) {
-        const p = toSlide(rect, ev.clientX, ev.clientY);
-        const hit = elementsInMarquee(baseElementsRef.current, start.x, start.y, p.x, p.y);
-        onMarqueeSelect?.(additive ? [...new Set([...(selectedIds || []), ...hit])] : hit);
-      } else if (!additive) {
-        onSelectElement?.(null);
-        if (touch) focusTextAt(overlay, ev.clientX, ev.clientY);
-      }
-    }
-    function cancel() { removeListeners(); setMarquee(null); }
-    const stopFollowing = followPointer(e.pointerId, { move, up, cancel });
-    dragCleanup.current = removeListeners;
-  }
-
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle(fit, fitWidth, zoom, magnify)}>
       <ScaledSlide>
@@ -838,7 +368,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       {/* `touch-action: none`: a finger on the slide drags, sweeps or taps, and a double tap is a double press (to
           type in a table or a text box); the browser neither pans nor zooms the page under it, which would cancel
           the drag. Two fingers zoom and pan the slide (usePinchZoom, on the area around it). */}
-      <div className="elements-overlay" style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'none' }}
+      <div className="elements-overlay" ref={overlayRef} style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'none' }}
         onPointerDownCapture={(e) => {
           if (!fieldEdit || e.target === fieldRef.current) return;
           // While an input method composes, a press elsewhere only asks the field to close when the composition
@@ -849,7 +379,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           }
           close(true);
         }}
-        onPointerDown={startMarquee} onDoubleClick={onDoublePress}>
+        onPointerDown={startOnSlide} onDoubleClick={onDoublePress}>
         {elements.map((el) => {
           // Click/selection target is padded to a minimum (hitBox) so a thin rule
           // is grabbable and shows a visible outline. Only the click+outline pads:
@@ -880,38 +410,19 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           );
         })}
 
-        {/* Selection frame: positioned at the element box and rotated with it,
-            so the resize handles and rotate knob sit on the rotated element's
-            edges. Handles/knob are placed relative to the box (px within it). */}
-        {resizeTarget && !drawTool && (
+        {/* The frame round the selection (one element's, turned with it, or a group's), with its handles and
+            rotate knob. */}
+        {frame && (
           <div
             style={{
               position: 'absolute',
-              left: resizeTarget.x * scale, top: resizeTarget.y * scale,
-              width: fw, height: fh,
-              ...rotStyle(resizeTarget.rot),
+              left: frame.x * scale, top: frame.y * scale,
+              width: frame.w * scale, height: frame.h * scale,
+              ...rotStyle(frame.rot),
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, resizeTarget, h)} onRotate={canRotate(resizeTarget) ? (e) => startRotate(e, resizeTarget) : null} />
-          </div>
-        )}
-
-        {/* Group transform frame around a 2+ selection. Its handles scale
-            (startGroupResize) and the knob rotates (startGroupRotate) the whole
-            selection as a unit. Normally axis-aligned (children rotate
-            individually); during a rotate drag it tilts rigidly via frameTilt. */}
-        {groupBounds && (
-          <div
-            style={{
-              position: 'absolute',
-              left: frameBox.x1 * scale, top: frameBox.y1 * scale,
-              width: gw, height: gh,
-              ...rotStyle(frameTilt?.rot),
-              pointerEvents: 'none',
-            }}
-          >
-            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={canRotateTogether(selected) ? startGroupRotate : null} />
+            <TransformHandles w={frame.w * scale} h={frame.h * scale} onResize={frame.onResize} onRotate={frame.onRotate} />
           </div>
         )}
 
@@ -999,12 +510,12 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           );
         })()}
 
-        {marqueeBox && (
+        {marquee && (
           <div
             className="marquee-rect"
             style={{
               position: 'absolute',
-              left: marqueeBox.x * scale, top: marqueeBox.y * scale, width: marqueeBox.w * scale, height: marqueeBox.h * scale,
+              left: marquee.x * scale, top: marquee.y * scale, width: marquee.w * scale, height: marquee.h * scale,
               border: `1px solid ${SELECTION}`,
               background: 'oklch(0.62 0.2 265 / 0.12)',
               pointerEvents: 'none',
