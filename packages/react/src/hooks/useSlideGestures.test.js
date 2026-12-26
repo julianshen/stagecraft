@@ -11,6 +11,8 @@ const RECT = { left: 10, top: 20, width: 960, height: 540 };
 const A = { id: 'a', type: 'rect', x: 96, y: 96, w: 200, h: 104 };
 const B = { id: 'b', type: 'rect', x: 800, y: 600, w: 200, h: 104 };
 const NOTE = { id: 't', type: 'text', x: 1200, y: 96, w: 200, h: 104, content: 'hi' };
+const slideOf = (...elements) => ({ id: 's1', elements });
+const SLIDE = slideOf(A, B, NOTE);
 
 let calls;
 beforeEach(() => {
@@ -19,7 +21,7 @@ beforeEach(() => {
 
 const mount = (props) => renderHook((p) => useSlideGestures(p), {
   initialProps: {
-    frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slideId: 's1', baseElements: [A, B, NOTE], selectedIds: [], ...calls, ...props,
+    frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slide: SLIDE, selectedIds: [], ...calls, ...props,
   },
 });
 // An event at a point of the slide.
@@ -54,7 +56,7 @@ describe('useSlideGestures', () => {
   });
 
   it('shows the guides of a lone element, and none once it is dropped', () => {
-    const { result } = mount({ baseElements: [A, B] });
+    const { result } = mount({ slide: slideOf(A, B) });
     press((ev) => result.current.startMove(ev, A), 100, 100);
     send('pointermove', 100 + 700, 100);
     expect(result.current.guides).toContainEqual(expect.objectContaining({ axis: 'v' }));
@@ -72,34 +74,36 @@ describe('useSlideGestures', () => {
   it('names what the handles act on: one element, or the box around several', () => {
     const { result, rerender } = mount({ selectedIds: ['a'] });
     expect(result.current.single).toBe(A);
-    expect(result.current.groupBox).toBe(null);
-    rerender({ ...calls, frameRef: { current: null }, scale: 0.5, slideId: 's1', baseElements: [A, B], selectedIds: ['a', 'b'] });
+    expect(result.current.frame).toMatchObject({ x: 96, y: 96, w: 200, h: 104 });
+    rerender({ ...calls, frameRef: { current: null }, scale: 0.5, slide: SLIDE, selectedIds: ['a', 'b'] });
     expect(result.current.single).toBe(null);
-    expect(result.current.groupBox).toMatchObject({ x1: 96, y1: 96, x2: 1000, y2: 704 });
+    expect(result.current.frame).toMatchObject({ x: 96, y: 96, w: 904, h: 608 });
   });
 
   it('resizes and rotates the selected element', () => {
     const { result } = mount({ selectedIds: ['a'] });
-    press((ev) => result.current.startResize(ev, A, 'e'), 296, 148);
+    press((ev) => result.current.frame.onResize(ev, 'e'), 296, 148);
     send('pointerup', 376, 148);
     expect(committed().a).toMatchObject({ x: 96, w: 280 });
     calls.onUpdateElements.mockClear();
-    press((ev) => result.current.startRotate(ev, A), 196, 40);
+    press((ev) => result.current.frame.onRotate(ev), 196, 40);
     send('pointermove', 400, 148);
     expect(result.current.single.rot).toBe(90);
+    expect(result.current.frame.rot).toBe(90);
     send('pointerup', 400, 148);
     expect(committed().a.rot).toBe(90);
   });
 
   it('leaves a press of another button on any handle to the menu', () => {
     const { result } = mount({ selectedIds: ['a', 'b'] });
+    const one = mount({ selectedIds: ['a'] }).result;
     const starts = {
-      startMove: (ev) => result.current.startMove(ev, A),
-      startResize: (ev) => result.current.startResize(ev, A, 'e'),
-      startRotate: (ev) => result.current.startRotate(ev, A),
-      startGroupResize: (ev) => result.current.startGroupResize(ev, 'se'),
-      startGroupRotate: (ev) => result.current.startGroupRotate(ev),
-      startOnSlide: (ev) => result.current.startOnSlide(ev),
+      move: (ev) => result.current.startMove(ev, A),
+      resize: (ev) => one.current.frame.onResize(ev, 'e'),
+      rotate: (ev) => one.current.frame.onRotate(ev),
+      groupResize: (ev) => result.current.frame.onResize(ev, 'se'),
+      groupRotate: (ev) => result.current.frame.onRotate(ev),
+      slide: (ev) => result.current.startOnSlide(ev),
     };
     for (const [name, start] of Object.entries(starts)) {
       expect(press(start, 100, 100, { button: 2 }).defaultPrevented, name).toBe(false);
@@ -110,13 +114,13 @@ describe('useSlideGestures', () => {
     expect(calls.onMarqueeSelect).not.toHaveBeenCalled();
   });
 
-  it('tilts the group box while the group turns', () => {
+  it('tilts the frame of a group while the group turns', () => {
     const { result } = mount({ selectedIds: ['a', 'b'] });
-    press((ev) => result.current.startGroupRotate(ev), 548, 40);
+    press((ev) => result.current.frame.onRotate(ev), 548, 40);
     send('pointermove', 1200, 400);
-    expect(result.current.groupBox).toMatchObject({ x1: 96, y1: 96, x2: 1000, y2: 704, rot: 90 });
+    expect(result.current.frame).toMatchObject({ x: 96, y: 96, w: 904, h: 608, rot: 90 });
     send('pointerup', 1200, 400);
-    expect(result.current.groupBox.rot).toBeUndefined();
+    expect(result.current.frame.rot).toBeUndefined();
     expect(Object.keys(committed())).toEqual(['a', 'b']);
   });
 
@@ -139,13 +143,44 @@ describe('useSlideGestures', () => {
     press((ev) => result.current.startOnSlide(ev), 400, 400);
     send('pointerup', 560, 480);
     expect(calls.onDrawElement).toHaveBeenCalledWith('ellipse', { x: 400, y: 400, w: 160, h: 80 });
-    rerender({ ...calls, frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slideId: 's1', baseElements: [], selectedIds: [], drawTool: 'pen' });
+    rerender({ ...calls, frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slide: slideOf(), selectedIds: [], drawTool: 'pen' });
     press((ev) => result.current.startOnSlide(ev), 400, 400);
     send('pointermove', 500, 450);
     expect(result.current.penStroke).toEqual([{ x: 400, y: 400 }, { x: 500, y: 450 }]);
     send('pointerup', 600, 400);
     expect(calls.onDrawElement).toHaveBeenLastCalledWith('path', expect.objectContaining({ x: 400, y: 400, w: 200, h: 50 }));
     expect(result.current.penStroke).toBe(null);
+  });
+
+  it('draws over an element too, and shows no handles while it does', () => {
+    const { result } = mount({ drawTool: 'rect', selectedIds: ['a'] });
+    expect(result.current.frame).toBe(null);
+    press((ev) => result.current.startMove(ev, A), 104, 104);
+    send('pointerup', 304, 208);
+    expect(calls.onDrawElement).toHaveBeenCalledWith('rect', { x: 104, y: 104, w: 200, h: 104 });
+    expect(calls.onSelectElement).not.toHaveBeenCalled();
+  });
+
+  it('gives no knob to what cannot turn', () => {
+    const table = { ...A, type: 'table', columns: [{ label: 'x' }], rows: [['1']] };
+    expect(mount({ slide: slideOf(table), selectedIds: ['a'] }).result.current.frame.onRotate).toBe(null);
+    expect(mount({ slide: slideOf(table, B), selectedIds: ['a', 'b'] }).result.current.frame.onRotate).toBe(null);
+  });
+
+  it('drops what is no element, and takes a slide without any', () => {
+    expect(mount({ slide: slideOf(null, A, undefined) }).result.current.elements).toEqual([A]);
+    expect(mount({ slide: { id: 's1', elements: {} } }).result.current.elements).toEqual([]);
+  });
+
+  it('lets a pinch end the gesture through `gestureRef`, while it is mounted', () => {
+    const gestureRef = { current: null };
+    const { result, unmount } = mount({ gestureRef });
+    press((ev) => result.current.startMove(ev, A), 100, 100);
+    send('pointermove', 180, 140);
+    act(() => gestureRef.current.abort());
+    expect(result.current.elements[0]).toBe(A);
+    unmount();
+    expect(gestureRef.current).toBe(null);
   });
 
   it('reads the snap setting', () => {
@@ -157,16 +192,15 @@ describe('useSlideGestures', () => {
   });
 
   it.each([
-    ['abort', ({ result }) => act(() => result.current.abort())],
-    ['another slide', ({ rerender, props }) => rerender({ ...props, slideId: 's2' })],
+    ['another slide', ({ rerender, props }) => rerender({ ...props, slide: { ...SLIDE, id: 's2' } })],
     ['another pointer', () => send('pointerdown', 0, 0, { pointerId: 2 })],
     ['pointercancel', () => send('pointercancel', 0, 0)],
   ])('drops a gesture, uncommitted, on %s', (_, end) => {
-    const props = { ...calls, frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slideId: 's1', baseElements: [A, B], selectedIds: [] };
+    const props = { ...calls, frameRef: { current: { getBoundingClientRect: () => RECT } }, scale: 0.5, slide: SLIDE, selectedIds: [] };
     const { result, rerender } = mount(props);
     press((ev) => result.current.startMove(ev, A), 100, 100);
     send('pointermove', 180, 140);
-    end({ result, rerender, props });
+    end({ rerender, props });
     expect(result.current.elements[0]).toBe(A);
     send('pointerup', 180, 140);
     expect(calls.onUpdateElements).not.toHaveBeenCalled();

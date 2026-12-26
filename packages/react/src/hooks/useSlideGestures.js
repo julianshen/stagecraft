@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { moveElement, resizeElement, elementsInMarquee, rotateElement, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
+import { geometryOf, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
 import { readGeneralSettings } from '../lib/generalSettings.js';
+import { shallowEqual } from '../lib/shallowEqual.js';
 
 // Min slide-px between kept freehand points — a pen stroke decimates to this gap
 // so a slow drag doesn't store one vertex per raw pointermove (which would bloat
@@ -19,10 +20,12 @@ const boxFromCorners = (a, b) => ({
 
 const byId = (els) => new Map(els.map((el) => [el.id, el]));
 // The elements of `next` whose geometry differs from where it started. A missing `rot` is 0.
-const changed = (next, origin) => new Map([...next].filter(([id, el]) => {
-  const o = origin.get(id);
-  return el.x !== o.x || el.y !== o.y || el.w !== o.w || el.h !== o.h || (el.rot ?? 0) !== (o.rot ?? 0);
-}));
+const placeOf = (el) => ({ ...geometryOf(el), rot: el.rot ?? 0 });
+const changed = (next, origin) => new Map([...next].filter(([id, el]) => !shallowEqual(placeOf(el), placeOf(origin.get(id)))));
+const boundsOf = (els) => {
+  const { x1, y1, x2, y2 } = selectionBounds(els);
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+};
 
 // A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
 // finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
@@ -47,20 +50,24 @@ function followPointer(pointerId, { move, up, cancel, interrupt }) {
  * A gesture previews in state and commits once, on release: an `onUpdateElements` Map of the elements that changed,
  * or an `onDrawElement`. `frameRef` is the element the slide fills and `scale` its screen px per slide px.
  * `onTypeIn(el, event)`: the only selected element was pressed, not dragged. `onTapSlide(event)`: the slide was
- * pressed by a finger where no element is.
+ * pressed by a finger where no element is. `gestureRef` is given `{ abort }`, to end a running gesture uncommitted.
  */
 export function useSlideGestures({
-  frameRef, scale, slideId, baseElements, selectedIds, drawTool = null,
+  frameRef, scale, slide, selectedIds, drawTool = null, gestureRef,
   onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement, onTypeIn, onTapSlide,
 }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
   // table cell committed by the same press). Its commit goes through the callback of the latest COMMITTED
   // render, which a host that checks revisions needs. That callback is the current slide's, so a gesture never
-  // outlives its slide: see the effect on `slideId` below.
+  // outlives its slide: see the effect on `slide.id` below.
   const commitElements = useRef(onUpdateElements);
   useLayoutEffect(() => { commitElements.current = onUpdateElements; });
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
+  // Coerce + drop falsy entries at the source so every downstream use (drag map,
+  // selection, hit boxes) gets real elements — matches the export's filtering and
+  // guards against a malformed deck/MCP write ({} or a null entry).
+  const baseElements = (Array.isArray(slide.elements) ? slide.elements : []).filter(Boolean);
   // Latest elements for the marquee's pointer-up (the deck can change mid-drag).
   const baseElementsRef = useRef(baseElements);
   baseElementsRef.current = baseElements;
@@ -76,14 +83,11 @@ export function useSlideGestures({
   // verbatim), so with snapping off the grid override must ride along in them.
   const drawOpts = (o) => (snapToGrid ? o : { ...o, grid: 1 });
 
-  const [drag, setDrag] = useState(null); // Map id → element as dragged so far
-  const [guides, setGuides] = useState(NONE); // alignment guides of a lone moving element
-  // During a group ROTATE drag: {x1,y1,x2,y2,rot} — the pre-drag bbox + swept
-  // angle, so the frame tilts rigidly instead of re-fitting to the rotated
-  // children every frame (the wobble). Null for resize / move / idle.
-  const [tilt, setTilt] = useState(null);
-  const [marquee, setMarquee] = useState(null); // the box swept by the marquee or a draw tool
-  const [penStroke, setPenStroke] = useState(null); // the pen's points
+  // What the running gesture has made of the slide, or null: { map (id → element), guides?, tilt? } of a move, resize
+  // or rotation, { marquee } the box swept by the marquee or a draw tool, or { penStroke } the pen's points.
+  // `tilt` is the group's box as it was, turned by the swept angle, so the frame turns rigidly instead of
+  // re-fitting to the rotated children every frame (the wobble).
+  const [preview, setPreview] = useState(null);
 
   // Ends the running gesture, uncommitted, and clears its preview. Null when none runs.
   const running = useRef(null);
@@ -91,14 +95,18 @@ export function useSlideGestures({
   // A gesture belongs to the slide it began on. When the slide changes under a held pointer (a key, a thumbnail,
   // a host edit) it is abandoned, uncommitted: its targets are that slide's elements, and the commit callback is
   // now the new slide's. This also runs on unmount.
-  useEffect(() => abort, [slideId, abort]);
+  useEffect(() => abort, [slide.id, abort]);
+  // A second finger landing (a pinch, see usePinchZoom) ends the gesture the first one began.
+  useEffect(() => {
+    if (!gestureRef) return undefined;
+    gestureRef.current = { abort };
+    return () => { gestureRef.current = null; };
+  }, [gestureRef, abort]);
 
   const selectedSet = new Set(selectedIds);
-  const elements = drag ? baseElements.map((el) => drag.get(el.id) || el) : baseElements;
+  const elements = preview?.map ? baseElements.map((el) => preview.map.get(el.id) || el) : baseElements;
   const selected = elements.filter((el) => selectedSet.has(el.id));
-  // A 2+ selection gets a group transform frame: an axis-aligned bbox whose
-  // handles scale / rotate the whole selection as a unit (resizeGroup/rotateGroup).
-  const groupBox = !drawTool && selected.length >= 2 ? tilt ?? selectionBounds(selected) : null;
+  const single = selected.length === 1 ? selected[0] : null;
 
   const toSlide = (clientX, clientY, rect = frameRef.current.getBoundingClientRect()) => {
     const s = scaleRef.current || 1;
@@ -106,7 +114,7 @@ export function useSlideGestures({
   };
 
   // The scaffold every gesture shares. `onMove` and `onRelease` get where the pointer is: its slide point (x, y),
-  // the slide distance covered (dx, dy), whether it is past the tremor now (`away`) and has been at all (`swept`),
+  // the one it was pressed at (`start`), the slide distance covered (dx, dy), whether it is past the tremor now (`away`) and has been at all (`swept`),
   // so a click, which can emit a pointermove of 0, is no drag. The release position is authoritative: a fast flick
   // may emit no pointermove past the tremor.
   function begin(e, { onMove, onRelease, onInterrupt }) {
@@ -118,18 +126,19 @@ export function useSlideGestures({
     // The slide does not scroll during a gesture, so the frame is measured once.
     const rect = frameRef.current.getBoundingClientRect();
     const { clientX, clientY } = e;
+    const start = toSlide(clientX, clientY, rect);
     let swept = false;
     const where = (ev) => {
       const sx = ev.clientX - clientX, sy = ev.clientY - clientY;
       const s = scaleRef.current || 1;
       const away = Math.abs(sx) > TREMOR || Math.abs(sy) > TREMOR;
       swept ||= away;
-      return { ...toSlide(ev.clientX, ev.clientY, rect), dx: sx / s, dy: sy / s, away, swept, known: Number.isFinite(sx) && Number.isFinite(sy) };
+      return { ...toSlide(ev.clientX, ev.clientY, rect), start, dx: sx / s, dy: sy / s, away, swept, known: Number.isFinite(sx) && Number.isFinite(sy) };
     };
     const end = () => {
       stopFollowing();
       running.current = null;
-      setDrag(null); setGuides(NONE); setTilt(null); setMarquee(null); setPenStroke(null);
+      setPreview(null);
     };
     const stopFollowing = followPointer(e.pointerId, {
       move: (ev) => onMove(where(ev)),
@@ -150,9 +159,7 @@ export function useSlideGestures({
         if (!p.away) return;
         const next = at(p);
         latest = next.map;
-        setDrag(latest);
-        setGuides(next.guides ?? NONE);
-        setTilt(next.tilt ?? null);
+        setPreview(next);
       },
       onRelease(p, ev) {
         const map = p.away ? at(p).map : settle(p, latest);
@@ -164,7 +171,9 @@ export function useSlideGestures({
     });
   }
 
+  // A press on an element. A draw tool draws over it.
   function startMove(e, el) {
+    if (drawTool) { startOnSlide(e); return; }
     if (e.button !== 0) return;
     const inSelection = selectedSet.has(el.id);
     const additive = !!e.shiftKey;
@@ -215,28 +224,31 @@ export function useSlideGestures({
   // The angle the pointer sweeps about the bbox centre is the delta every selected child turns by (orbit + own rot),
   // and the frame with them.
   function startGroupRotate(e) {
-    if (!frameRef.current) return;
-    const box = selectionBounds(selected);
-    const angle = (p) => Math.atan2(p.y - box.cy, p.x - box.cx) * DEGREES;
-    const from = angle(toSlide(e.clientX, e.clientY));
+    const box = boundsOf(selected);
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const angle = (p) => Math.atan2(p.y - cy, p.x - cx) * DEGREES;
     transformGroup(e, (p) => {
-      const rot = angle(p) - from;
-      return { map: selectedOf(rotateGroup(baseElements, selectedIds, rot, [box.cx, box.cy])), tilt: { ...box, rot } };
+      const rot = angle(p) - angle(p.start);
+      return { map: selectedOf(rotateGroup(baseElements, selectedIds, rot, [cx, cy])), tilt: { ...box, rot } };
     });
   }
 
   // Freehand: the stroke becomes a `path` (pathFromStroke → box + normalized points). A click draws nothing.
-  function startPen(e, start) {
-    const points = [start];
-    const add = ({ x, y }) => {
+  function startPen(e) {
+    const points = [];
+    // Keeps a point far enough from the last (squared compare — no per-pointermove sqrt).
+    const add = ({ x, y, start }) => {
+      if (!points.length) points.push(start);
       const last = points[points.length - 1];
       const dx = x - last.x, dy = y - last.y;
-      const far = dx * dx + dy * dy >= PEN_MIN_GAP * PEN_MIN_GAP; // squared compare — no per-pointermove sqrt
-      if (far) points.push({ x, y });
-      return far;
+      if (dx * dx + dy * dy >= PEN_MIN_GAP * PEN_MIN_GAP) points.push({ x, y });
     };
     begin(e, {
-      onMove(p) { if (add(p)) setPenStroke([...points]); },
+      onMove(p) {
+        const kept = points.length || 1; // the start is always kept
+        add(p);
+        if (points.length > kept) setPreview({ penStroke: [...points] });
+      },
       onRelease(p) {
         if (!p.swept) return;
         add(p);
@@ -246,15 +258,17 @@ export function useSlideGestures({
     });
   }
 
+  const sweep = (p) => { if (p.away) setPreview({ marquee: boxFromCorners(p.start, p) }); };
+
   // A sweep defines the new element's box, grid-snapped and floored per type (snapDrawnBox) so a draw aligns like
   // move/resize and an on-axis sweep can't make a degenerate one; a click drops a default-size one at the point.
-  function startDraw(e, start, type) {
+  function startDraw(e, type) {
     begin(e, {
-      onMove(p) { if (p.away) setMarquee(boxFromCorners(start, p)); },
+      onMove: sweep,
       onRelease(p) {
         onDrawElement?.(type, drawOpts(p.away
-          ? snapDrawnBox(type, boxFromCorners(start, p), { grid })
-          : { x: snap(start.x, grid), y: snap(start.y, grid) }));
+          ? snapDrawnBox(type, boxFromCorners(p.start, p), { grid })
+          : { x: snap(p.start.x, grid), y: snap(p.start.y, grid) }));
       },
     });
   }
@@ -262,18 +276,16 @@ export function useSlideGestures({
   // A press on the slide where no element is: the active draw tool's, or a marquee. The marquee selects the elements
   // it overlaps on release (Shift adds them to the selection); a click deselects, but a Shift-click keeps it.
   function startOnSlide(e) {
-    if (!frameRef.current) return;
-    const start = toSlide(e.clientX, e.clientY);
-    if (drawTool === 'pen') { startPen(e, start); return; }
-    if (drawTool) { startDraw(e, start, drawTool); return; }
+    if (drawTool === 'pen') { startPen(e); return; }
+    if (drawTool) { startDraw(e, drawTool); return; }
     const additive = !!e.shiftKey;
     const touch = e.pointerType === 'touch';
     begin(e, {
-      onMove(p) { if (p.away) setMarquee(boxFromCorners(start, p)); },
+      onMove: sweep,
       onRelease(p, ev) {
         if (p.away) {
-          const hit = elementsInMarquee(baseElementsRef.current, start.x, start.y, p.x, p.y);
-          onMarqueeSelect?.(additive ? [...new Set([...(selectedIds || []), ...hit])] : hit);
+          const hit = elementsInMarquee(baseElementsRef.current, p.start.x, p.start.y, p.x, p.y);
+          onMarqueeSelect?.(additive ? [...new Set([...selectedSet, ...hit])] : hit);
         } else if (!additive) {
           onSelectElement?.(null);
           if (touch) onTapSlide?.(ev);
@@ -282,12 +294,29 @@ export function useSlideGestures({
     });
   }
 
+  // The frame round the selection: one element's own box, turned with it, or an axis-aligned one round several, whose
+  // handles scale and turn them as a unit. None while drawing.
+  let frame = null;
+  if (!drawTool && single) {
+    const { x, y, w, h, rot } = single;
+    frame = {
+      x, y, w, h, rot,
+      onResize: (e, handle) => startResize(e, single, handle),
+      onRotate: canRotate(single) ? (e) => startRotate(e, single) : null,
+    };
+  } else if (!drawTool && selected.length) {
+    frame = {
+      ...(preview?.tilt ?? boundsOf(selected)),
+      onResize: startGroupResize,
+      onRotate: canRotateTogether(selected) ? startGroupRotate : null,
+    };
+  }
+
   return {
-    // The slide as the gesture has it so far; `single` is the only selected element, `groupBox` the box round several
-    // (with `rot` while it turns).
-    elements, live: drag !== null, selected, selectedSet, single: selected.length === 1 ? selected[0] : null, groupBox,
-    guides, marquee, penStroke,
-    startMove, startResize, startRotate, startGroupResize, startGroupRotate, startOnSlide,
-    abort, toSlide,
+    // `baseElements` are the slide's, `elements` as the gesture has them so far (`live`); `single` is the only selected
+    // element. `frame`: { x, y, w, h, rot, onResize(event, handle), onRotate(event) or null }, or null.
+    baseElements, elements, live: Boolean(preview?.map), selectedSet, single, frame,
+    guides: preview?.guides ?? NONE, marquee: preview?.marquee ?? null, penStroke: preview?.penStroke ?? null,
+    startMove, startOnSlide, toSlide,
   };
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
-import { textTypeStyle, canRotate, canRotateTogether, hitBox } from '@stagecraft/core/lib/elements.js';
+import { textTypeStyle, hitBox } from '@stagecraft/core/lib/elements.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { contentBoxOf, useLayoutSize } from '../../ui/layoutSize.jsx';
@@ -30,8 +30,7 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 
 // The 8 resize handles + rotate knob inside a selection frame (one element or a
 // group). The enclosing frame positions/rotates the box; this fills it.
-// onResize(handle, event) and onRotate(event) wire the gesture to either the
-// single-element (resizeElement/rotateElement) or group (resizeGroup/rotateGroup) path.
+// onResize(event, handle) and onRotate(event) start the gesture.
 // Without `onRotate` there is no knob (see canRotate).
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
@@ -42,7 +41,7 @@ function TransformHandles({ w, h, onResize, onRotate }) {
           className="sel-handle box-border"
           data-handle={hk}
           style={{ position: 'absolute', left: w * fx - 4, top: h * fy - 4, cursor: HANDLE_CURSOR[hk], pointerEvents: 'auto' }}
-          onPointerDown={(e) => onResize(hk, e)}
+          onPointerDown={(e) => onResize(e, hk)}
         />
       ))}
       {onRotate && (
@@ -115,22 +114,10 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
   const fieldRef = useRef(null);
-  // Coerce + drop falsy entries at the source so every downstream use (drag map,
-  // selection, hit boxes) gets real elements — matches the export's filtering and
-  // guards against a malformed deck/MCP write ({} or a null entry).
-  const baseElements = (Array.isArray(slide.elements) ? slide.elements : []).filter(Boolean);
-  // Latest elements for the marquee's pointer-up (the deck can change mid-drag).
-  const baseElementsRef = useRef(baseElements);
-  baseElementsRef.current = baseElements;
-  // The element the open field types in, while it is on this slide and still of its kind.
-  const edited = fieldEdit && fieldEdit.slideId === slide.id
-    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
-    : null;
   const {
-    elements, live, selected, selectedSet, single, groupBox, guides, marquee, penStroke,
-    startMove, startResize, startRotate, startGroupResize, startGroupRotate, startOnSlide, abort, toSlide,
+    baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
   } = useSlideGestures({
-    frameRef, scale, slideId: slide.id, baseElements, selectedIds, drawTool,
+    frameRef, scale, slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
     onTypeIn: onChangeElement ? beginTyping : undefined,
@@ -138,23 +125,18 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     // the caret there, as a double press does with a mouse.
     onTapSlide: (e) => focusTextAt(overlayRef.current, e.clientX, e.clientY),
   });
-  // A second finger landing (a pinch, see usePinchZoom) ends the gesture the first one began, uncommitted.
-  useEffect(() => {
-    if (!gestureRef) return undefined;
-    gestureRef.current = { abort };
-    return () => { gestureRef.current = null; };
-  }, [gestureRef, abort]);
+  // Latest elements for a draft's commit and a double press, which can come after the deck changed.
+  const baseElementsRef = useRef(baseElements);
+  baseElementsRef.current = baseElements;
+  // The element the open field types in, while it is on this slide and still of its kind.
+  const edited = fieldEdit && fieldEdit.slideId === slide.id
+    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
+    : null;
   // While a text box is typed in, its own text gives way to the field over it, so it is not shown twice.
   const hidden = edited?.type === 'text' ? edited.id : null;
   const liveSlide = live || hidden
     ? { ...slide, elements: hidden ? elements.map((e) => (e.id === hidden ? { ...e, content: '' } : e)) : elements }
     : slide;
-  // Selection-frame box in screen px (only meaningful when there's a target).
-  const fw = single ? single.w * scale : 0;
-  const fh = single ? single.h * scale : 0;
-  const gw = groupBox ? (groupBox.x2 - groupBox.x1) * scale : 0;
-  const gh = groupBox ? (groupBox.y2 - groupBox.y1) * scale : 0;
-
   // Typing on the slide: in a table's cell (TABLE-EL T2) or a text box. A field opens over the cell or the box
   // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
   // keyboard. A draft belongs to its slide and element and remembers the text it started from: it is written
@@ -428,38 +410,19 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           );
         })}
 
-        {/* Selection frame: positioned at the element box and rotated with it,
-            so the resize handles and rotate knob sit on the rotated element's
-            edges. Handles/knob are placed relative to the box (px within it). */}
-        {single && !drawTool && (
+        {/* The frame round the selection (one element's, turned with it, or a group's), with its handles and
+            rotate knob. */}
+        {frame && (
           <div
             style={{
               position: 'absolute',
-              left: single.x * scale, top: single.y * scale,
-              width: fw, height: fh,
-              ...rotStyle(single.rot),
+              left: frame.x * scale, top: frame.y * scale,
+              width: frame.w * scale, height: frame.h * scale,
+              ...rotStyle(frame.rot),
               pointerEvents: 'none',
             }}
           >
-            <TransformHandles w={fw} h={fh} onResize={(h, e) => startResize(e, single, h)} onRotate={canRotate(single) ? (e) => startRotate(e, single) : null} />
-          </div>
-        )}
-
-        {/* Group transform frame around a 2+ selection. Its handles scale
-            (startGroupResize) and the knob rotates (startGroupRotate) the whole
-            selection as a unit. Normally axis-aligned (children rotate
-            individually); during a rotate drag it tilts rigidly (its box has a `rot`). */}
-        {groupBox && (
-          <div
-            style={{
-              position: 'absolute',
-              left: groupBox.x1 * scale, top: groupBox.y1 * scale,
-              width: gw, height: gh,
-              ...rotStyle(groupBox.rot),
-              pointerEvents: 'none',
-            }}
-          >
-            <TransformHandles w={gw} h={gh} onResize={(h, e) => startGroupResize(e, h)} onRotate={canRotateTogether(selected) ? startGroupRotate : null} />
+            <TransformHandles w={frame.w * scale} h={frame.h * scale} onResize={frame.onResize} onRotate={frame.onRotate} />
           </div>
         )}
 
