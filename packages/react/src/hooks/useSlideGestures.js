@@ -114,9 +114,10 @@ export function useSlideGestures({
   };
 
   // The scaffold every gesture shares. `onMove` and `onRelease` get where the pointer is: its slide point (x, y),
-  // the one it was pressed at (`start`), the slide distance covered (dx, dy), whether it is past the tremor now (`away`) and has been at all (`swept`),
-  // so a click, which can emit a pointermove of 0, is no drag. The release position is authoritative: a fast flick
-  // may emit no pointermove past the tremor.
+  // the one it was pressed at (`start`), the slide distance covered (dx, dy), whether it is past the tremor now
+  // (`away`) and has been at all (`swept`), so a click, which can emit a pointermove of 0, is no drag, and whether
+  // the event had a position (`known`). The release position is authoritative: a fast flick may emit no pointermove
+  // past the tremor.
   function begin(e, { onMove, onRelease, onInterrupt }) {
     // Primary button only: a right press belongs to the context menu.
     if (running.current || e.button !== 0 || !frameRef.current) return;
