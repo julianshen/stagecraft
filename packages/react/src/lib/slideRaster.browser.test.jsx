@@ -60,7 +60,7 @@ describe('slideRasterizer', () => {
     const cached = vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValueOnce(new Error('no CORS header')).mockImplementation(decode);
     const fetched = vi.spyOn(window, 'fetch').mockResolvedValue(new Response());
     const { ctx, k } = await decoded(await slideRasterizer()({ slide: picture(png), deck: {} }));
-    expect(fetched).toHaveBeenCalledWith(png, { cache: 'reload' });
+    expect(fetched).toHaveBeenCalledWith(png, expect.objectContaining({ cache: 'reload' }));
     expect(cached).toHaveBeenCalledTimes(2);
     expect(near(pixelAt(ctx, k, 400, 250), [10, 120, 200])).toBe(true);
   });
@@ -92,6 +92,32 @@ describe('slideRasterizer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stops asking for a picture it has given up on', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(new Error('no'));
+    const fetched = vi.spyOn(window, 'fetch').mockReturnValue(new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const page = slideRasterizer()({ slide: picture(solidPng('red')), deck: {} });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(fetched.mock.calls[0][1].signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(fetched.mock.calls[0][1].signal.aborted).toBe(true);
+      await page;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps every picture of a slide, however many the deck has', async () => {
+    const color = (i) => `rgb(${i % 256} ${i >> 8} 200)`;
+    const elements = (from, n) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, type: 'image', x: i * 4, y: 0, w: 4, h: 4, src: solidPng(color(from + i)) }));
+    const raster = slideRasterizer();
+    const last = { id: 'l', layout: 'blank', elements: [{ ...elements(0, 1)[0], w: 400, h: 400 }, { ...elements(300, 1)[0], x: 800 }] };
+    await raster({ slide: { id: 'm', layout: 'blank', elements: elements(0, 256) }, deck: {} });
+    const { ctx, k } = await decoded(await raster({ slide: last, deck: {} }));
+    expect(near(pixelAt(ctx, k, 200, 200), [0, 0, 200])).toBe(true);
   });
 
   it('holds no pixels between slides', async () => {

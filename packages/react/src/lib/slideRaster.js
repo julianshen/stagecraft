@@ -18,12 +18,13 @@ const IMAGE_WAIT = 30_000; // ms, as the HTML screenshots wait
 // placeholder in the export, where drawing it anyway would fail the whole of it. So does one that stalls. The browser may
 // hold the picture as the editor loaded it, without that permission, hence the second try past its cache.
 const readable = (src) => decodeImage(src, { crossOrigin: 'anonymous' });
-const loadReadable = (src) => readable(src).catch(() => fetch(src, { cache: 'reload' }).then(() => readable(src)));
+const loadReadable = (src, signal) => readable(src).catch(() => fetch(src, { cache: 'reload', signal }).then(() => readable(src)));
 async function loadImage(src) {
-  let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The picture did not come in time')), IMAGE_WAIT); });
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), IMAGE_WAIT);
+  const late = new Promise((_, reject) => { giveUp.signal.onabort = () => reject(giveUp.signal.reason); });
   try {
-    return await Promise.race([loadReadable(src), late]);
+    return await Promise.race([loadReadable(src, giveUp.signal), late]);
   } finally {
     clearTimeout(timer);
   }
@@ -34,7 +35,7 @@ async function loadImage(src) {
  * for the bytes of its JPEG. It has a paint env of its own, so the pictures it decodes go when the export is done.
  */
 export function slideRasterizer() {
-  const env = createPaintEnv();
+  const env = createPaintEnv({ imageLimit: Infinity }); // a slide is painted once, with no second try for a picture dropped
   const canvas = document.createElement('canvas');
   return async ({ slide, deck, ...place }) => {
     const { w, h } = slideDims(deck);

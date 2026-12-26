@@ -8,6 +8,9 @@ import { drawsOnCanvas } from '@stagecraft/react/lib/drawsOnCanvas.js';
 import { slideRasterizer } from '@stagecraft/react/lib/slideRaster.js';
 import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
 
+// The longest side of a PDF page (14,400 pt) in jsPDF's px, which are 4/3 pt each; it cuts a longer page short.
+const MAX_SIDE = 10800;
+
 /**
  * Export a deck to a multi-page PDF, one page the size of the slide per slide,
  * entirely client-side (mirrors `exportToPPTX`'s contract, minus notes — a PDF
@@ -29,11 +32,12 @@ import { Slide } from '@stagecraft/react/components/slides/SlideRenderer.jsx';
  *   rendering/rasterization/assembly fails (never resolves on a silent failure).
  */
 export async function exportToPDF(deck, { range = null } = {}) {
-  let slides = flattenDeck(deck);
+  const all = flattenDeck(deck);
   // Inclusive, 1-indexed. Clamp the lower bound to 0 as defence-in-depth on the
   // public boundary — a caller passing range.from < 1 must not become a negative
   // slice start (which would grab from the tail). The modal already clamps to ≥1.
-  if (range) slides = slides.slice(Math.max(0, range.from - 1), Math.max(0, range.to));
+  const start = range ? Math.max(0, range.from - 1) : 0;
+  const slides = range ? all.slice(start, Math.max(0, range.to)) : all;
   if (!slides.length) return;
 
   const { jsPDF } = await import('jspdf');
@@ -43,16 +47,18 @@ export async function exportToPDF(deck, { range = null } = {}) {
 
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i];
-    const props = { slide, deck, sectionName: slide.sectionName, num: i + 1, total: slides.length };
+    const props = { slide, deck, sectionName: slide.sectionName, num: start + i + 1, total: all.length };
     const onCanvas = drawsOnCanvas(slide, settings);
     const { w, h } = slideDims(onCanvas ? deck : null); // a slide's HTML has one size, whatever the deck's
     const image = await (onCanvas ? canvasJpeg(props) : htmlPng(props, w, h));
     const orientation = w >= h ? 'landscape' : 'portrait'; // jsPDF swaps the sides of a page that is not as it says
-    if (doc) doc.addPage([w, h], orientation);
-    else doc = new jsPDF({ orientation, unit: 'px', format: [w, h] });
+    const fit = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const page = [w * fit, h * fit];
+    if (doc) doc.addPage(page, orientation);
+    else doc = new jsPDF({ orientation, unit: 'px', format: page });
     // Named: jsPDF would tell pictures apart by the first half of their bytes, which slides alike in their upper part
     // could share (not as Chromium writes a JPEG, but another browser may).
-    doc.addImage(image, onCanvas ? 'JPEG' : 'PNG', 0, 0, w, h, `slide ${i + 1}`);
+    doc.addImage(image, onCanvas ? 'JPEG' : 'PNG', 0, 0, ...page, `slide ${i + 1}`);
   }
 
   doc.save(`${safeFilename(deck?.title)}.pdf`);

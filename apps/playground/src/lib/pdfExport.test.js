@@ -184,6 +184,11 @@ describe('exportToPDF', () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
 
+    it('numbers the slides of a range by their place in the deck, as the PPTX export does', async () => {
+      await exportToPDF(deck(5), { range: { from: 2, to: 3 } });
+      expect(raster.mock.calls.map(([props]) => [props.slide.id, props.num, props.total])).toEqual([['s1', 2, 5], ['s2', 3, 5]]);
+    });
+
     it('names each page\'s picture', async () => { // so that jsPDF never takes one for another by its first bytes
       await exportToPDF(deck(3));
       const names = addImage.mock.calls.map((call) => call[6]);
@@ -218,6 +223,13 @@ describe('exportToPDF', () => {
       await exportToPDF({ ...deck(2), size: { h: 2560 } });
       expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ orientation: 'portrait', format: [1920, 2560] }));
       expect(addPage).toHaveBeenCalledWith([1920, 2560], 'portrait');
+    });
+
+    it('scales a page past the longest a PDF can have, slide and all', async () => { // jsPDF would cut the page short instead
+      await exportToPDF({ ...deck(2), size: { h: 21600 } });
+      expect(jsPDFCtor).toHaveBeenCalledWith(expect.objectContaining({ format: [960, 10800] }));
+      expect(addPage).toHaveBeenCalledWith([960, 10800], 'portrait');
+      expect(addImage.mock.calls[1].slice(1, 6)).toEqual(['JPEG', 0, 0, 960, 10800]);
     });
 
     it('rejects and saves nothing when a slide cannot be drawn', async () => {
