@@ -45,7 +45,8 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
     const onOut = () => { cancelHide(); hideTimer = setTimeout(() => setActive(null), 0); };
     // Keep the bar anchored to the field as the canvas scrolls or the window
     // resizes — the rect is captured at focus, so re-measure from the element.
-    const reposition = () => setActive((p) => (p?.element ? { ...p, rect: p.element.getBoundingClientRect() } : p));
+    // A field that is gone (the canvas stage takes its text back when the focus moves to the colour input) keeps its last place.
+    const reposition = () => setActive((p) => (p?.element?.isConnected ? { ...p, rect: p.element.getBoundingClientRect() } : p));
     document.addEventListener('focusin', onIn);
     document.addEventListener('focusout', onOut);
     window.addEventListener('scroll', reposition, true);

@@ -3,8 +3,11 @@
 //
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
 // each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
-// the HTML surface. Typing (K5.4) is still to come.
-import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+// the HTML surface, and so is the field that types in a text box or a table's cell (useSlideTyping, SlideField), over
+// the stage. A template layout's own text is typed in the HTML slide itself: while it is, that stands in for the
+// background, under the elements, with its fields and the format toolbar as they are there.
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox } from '@stagecraft/core/lib/elements.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
@@ -15,10 +18,14 @@ import { useSceneAssets } from '../../../hooks/useSceneAssets.js';
 import { useSlideFrame } from '../../../hooks/useSlideFrame.js';
 import { frameBox, useSlideGestures } from '../../../hooks/useSlideGestures.js';
 import { useSlideScene } from '../../../hooks/useSlideScene.js';
+import { useSlideTyping } from '../../../hooks/useSlideTyping.js';
 import { useStageView } from '../../../hooks/useStageView.js';
+import { typeInTextAt } from '../../../lib/editableText.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
 import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
+import { ScaledSlide } from '../../ui/Primitives.jsx';
 import { sceneText } from '../../ui/SlideCanvas.jsx';
+import SlideField from '../SlideField.jsx';
 import { HANDLE_PX, KNOB_PX, KNOB_STEM_PX } from '../slideChrome.js';
 import { Handles } from './Handles.jsx';
 import { enterBox, paintOverlay } from './overlay.js';
@@ -64,8 +71,9 @@ const Background = memo(function Background({ scene, env, assetsRev }) {
 });
 
 // One element, cut at the slide's edge. A press hits its box, at least as large as a finger or a pointer needs
-// (hitBox), and beyond the slide too, so an element dragged off it can be brought back.
-const ElementShape = memo(function ElementShape({ element, node, w, h, env, assetsRev }) {
+// (hitBox), and beyond the slide too, so an element dragged off it can be brought back. A `typed` one is not drawn:
+// the field that types in it shows its text.
+const ElementShape = memo(function ElementShape({ element, node, typed, w, h, env, assetsRev }) {
   return (
     <Shape
       element={element}
@@ -73,6 +81,7 @@ const ElementShape = memo(function ElementShape({ element, node, w, h, env, asse
       assetsRev={assetsRev}
       preventDefault={false}
       sceneFunc={(ctx) => {
+        if (typed) return;
         const c = native(ctx);
         c.save();
         c.beginPath();
@@ -101,7 +110,7 @@ const elementOf = (target) => target?.getAttr('element') ?? null;
  * The same props as CanvasSlide, and the same answers in `surfaceRef`: `elementAt(event)`, the id of the element under
  * a pointer or mouse event, and `covers(event)`, whether it is on the slide or on what an element has beyond it.
  */
-export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement, gestureRef, surfaceRef }) {
+export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, onMarqueeSelect, drawTool = null, onDrawElement, editRef, gestureRef, surfaceRef }) {
   const size = slideDims(deckCtx.deck);
   const { w, h } = size;
   const env = sharedPaintEnv;
@@ -110,11 +119,26 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   const reachAt = useCallback((scale) => reachOf(slide.elements, selectedIds, { w, h }, scale), [slide.elements, selectedIds, w, h]);
   const view = useStageView(frameRef, size, reachAt);
   const reach = useMemo(() => reachAt(view.scale), [reachAt, view.scale]);
-  const { baseElements, elements, selectedSet, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide } = useSlideGestures({
+  const { baseElements, elements, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide } = useSlideGestures({
     frameRef, scale: view.scale, size, slide, selectedIds, drawTool, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
+    onTypeIn: (el, e) => beginTyping(el, e),
+    onTapSlide: typeInSlideText,
+  });
+  const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
+    slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
+  });
+  // The slide whose own text is being typed in, while it is the one shown.
+  const [textSlideId, setTextSlideId] = useState(null);
+  const typingText = textSlideId === slide.id;
+  // The field typed in. React tells of no blur when it takes a focused field away (another slide, a layout without it):
+  // the typing ends with the field.
+  const textField = useRef(null);
+  useLayoutEffect(() => {
+    if (textSlideId !== null && textField.current && !textField.current.isConnected) setTextSlideId(null);
   });
 
-  const template = useSlideScene(useMemo(() => ({ ...slide, elements: NONE }), [slide]), deckCtx, env);
+  const bare = useMemo(() => ({ ...slide, elements: NONE }), [slide]);
+  const template = useSlideScene(bare, deckCtx, env);
   // An element keeps its node, and so its laid-out text, until it changes: a drag lays out what it moves, no more.
   const nodes = useRef(new WeakMap()).current;
   const nodeOf = (el) => {
@@ -129,6 +153,8 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
     return { element, node };
   }).filter(({ node }) => node);
   const selected = drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => pressBox(node));
+  // Not drawn again as the stage scrolls.
+  const textSlide = useMemo(() => typingText && renderSlide(bare, deckCtx), [typingText, renderSlide, bare, deckCtx]);
   // The slide as it is stored, not as a gesture shows it.
   const scene = useMemo(() => ({ ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] }), [template, slide.elements]);
   const label = useMemo(() => sceneText(scene), [scene]);
@@ -158,7 +184,7 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   useLayoutEffect(() => {
     surfaceRef.current = {
       elementAt: (event) => elementOf(markAt(event))?.id ?? null,
-      covers: (event) => onStage(event) && (onPaper(event) || markAt(event) != null),
+      covers: (event) => (onStage(event) ? onPaper(event) || markAt(event) != null : frameRef.current.contains(event.target)),
     };
     return () => { surfaceRef.current = null; };
   });
@@ -170,6 +196,21 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
     else if (element) startMove(evt, element);
     else if (onPaper(evt)) startOnSlide(evt);
   }
+  // In the same event as the press, which is what lets a phone show its keyboard.
+  function typeInSlideText({ clientX, clientY }) {
+    if (slide.layout === 'blank') return; // it has none
+    textField.current = null;
+    flushSync(() => setTextSlideId(slide.id));
+    if (!typeInTextAt(clientX, clientY)) setTextSlideId(null);
+  }
+  // A window that loses the focus blurs the field too, and gives it back: the field is still the active element then.
+  function onTextBlur({ currentTarget, target, relatedTarget }) {
+    if (!currentTarget.contains(relatedTarget) && document.activeElement !== target) setTextSlideId(null);
+  }
+  function onDoubleClick(e) {
+    if (markAt(e.nativeEvent)?.getAttr('grab')) return; // a handle, whatever is under it
+    onDoublePress(e, (event) => elementOf(markAt(event.nativeEvent)), typeInSlideText);
+  }
   function onHover({ target, evt }) {
     if (evt.buttons) return; // a gesture keeps the cursor it began with, whatever it passes
     const cursor = drawTool ? onPaper(evt) && 'crosshair' : target.getAttr('cursor');
@@ -179,13 +220,18 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   return (
     <div className="slide-frame" ref={frameRef} style={style}>
       {(reach.w > w || reach.h > h) && <div style={{ position: 'absolute', left: 0, top: 0, width: reach.w * view.scale, height: reach.h * view.scale, pointerEvents: 'none' }} />}
-      <div className="slide-stage" role="img" aria-label={label || slide.title || ''}
-        style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none' }}>
+      {typingText && (
+        <div style={{ position: 'absolute', inset: 0 }} onFocus={(e) => { textField.current = e.target; }} onBlur={onTextBlur}>
+          <ScaledSlide size={size}>{textSlide}</ScaledSlide>
+        </div>
+      )}
+      <div className="slide-stage" role="img" aria-label={label || slide.title || ''} onPointerDownCapture={onPressOver} onDoubleClick={onDoubleClick}
+        style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none', pointerEvents: typingText ? 'none' : undefined }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
-          <Layer listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
+          <Layer visible={!typingText} listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
           {/* A draw tool draws over what is there. */}
           <Layer listening={!drawTool}>
-            {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
+            {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} typed={hiddenId != null && hiddenId === element.id} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
           <Layer listening={Boolean(frame)}>
             <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee, penStroke }, size, view.scale)} />
@@ -193,6 +239,7 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
           </Layer>
         </Stage>
       </div>
+      {edited && <SlideField edited={edited} field={field} scale={view.scale} frame={frameRef.current} />}
     </div>
   );
 }

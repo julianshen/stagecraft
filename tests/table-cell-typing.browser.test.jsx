@@ -13,6 +13,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { pressablePoint, settledRect } from './helpers/settled.js';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -31,9 +32,11 @@ const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
     </div>
   );
 });
-function open({ width = 1280, height = 800 } = {}) {
+let surface;
+async function open({ width = 1280, height = 800 } = {}) {
   const live = React.createRef();
   const view = render(<Live ref={live} deck={deckWith([table])} width={width} height={height} />);
+  await surface.ready();
   const cells = () => live.current.deck.slides[0].elements[0];
   return { ...view, cells, history: () => live.current, canvas: () => view.container.querySelector('.canvas-area') };
 }
@@ -46,113 +49,113 @@ function cellPoint(view, row, column) {
   return { x: frame.left + (t.x + colW * (column + 0.5)) * scale, y: frame.top + (t.y + rowH * (row + 0.5)) * scale };
 }
 const field = () => screen.queryByRole('textbox', { name: /^Cell, row \d+, column \d+$/ });
-async function pressAt(point) {
-  const target = document.elementFromPoint(point.x, point.y);
-  await userEvent.setup().pointer({ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } });
-}
 
-describe('typing in a table cell on the slide, with a mouse and the keyboard', () => {
-  it('opens the field on a press on a cell of the selected table, and Enter keeps the text and goes down a row', async () => {
-    const view = open();
-    await pressAt(cellPoint(view, 1, 1));
-    expect(field()).toBeNull(); // the first press selects the table
-    await pressAt(cellPoint(view, 1, 1));
-    const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
-    expect(input).toHaveFocus();
-    expect(input).toHaveAccessibleName('Cell, row 2, column 2');
-    expect(input).toHaveValue('Ana');
-    await userEvent.setup().keyboard('{Control>}a{/Control}Lee{Enter}');
-    expect(view.cells().rows[0]).toEqual(['Plan', 'Lee', 'Mon']);
-    expect(field()).toHaveAccessibleName('Cell, row 3, column 2');
-    expect(field()).toHaveValue('Bo');
-    expect(field()).toHaveFocus();
+describe.each(SURFACES)('%s', (_, given) => {
+  useSurface(given);
+  beforeAll(() => { surface = given; });
+
+  describe('typing in a table cell on the slide, with a mouse and the keyboard', () => {
+    it('opens the field on a press on a cell of the selected table, and Enter keeps the text and goes down a row', async () => {
+      const view = await open();
+      await pressAt(cellPoint(view, 1, 1));
+      expect(field()).toBeNull(); // the first press selects the table
+      await pressAt(cellPoint(view, 1, 1));
+      const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
+      expect(input).toHaveFocus();
+      expect(input).toHaveAccessibleName('Cell, row 2, column 2');
+      expect(input).toHaveValue('Ana');
+      await userEvent.setup().keyboard('{Control>}a{/Control}Lee{Enter}');
+      expect(view.cells().rows[0]).toEqual(['Plan', 'Lee', 'Mon']);
+      expect(field()).toHaveAccessibleName('Cell, row 3, column 2');
+      expect(field()).toHaveValue('Bo');
+      expect(field()).toHaveFocus();
+    });
+
+    it('goes cell to cell with Tab and back with Shift+Tab, keeping each, as one undo step per cell', async () => {
+      const view = await open();
+      await pressAt(cellPoint(view, 0, 0));
+      await pressAt(cellPoint(view, 0, 0));
+      const keys = userEvent.setup();
+      await waitFor(() => expect(field()).toHaveFocus());
+      await keys.keyboard('{Control>}a{/Control}Task{Tab}');
+      expect(field()).toHaveAccessibleName('Cell, row 1, column 2');
+      await keys.keyboard('{Control>}a{/Control}Lead{Shift>}{Tab}{/Shift}');
+      expect(field()).toHaveAccessibleName('Cell, row 1, column 1');
+      expect(field()).toHaveValue('Task');
+      await keys.keyboard('{Escape}');
+      expect(field()).toBeNull();
+      expect(view.cells().columns).toEqual(['Task', 'Lead', 'Due']);
+      act(() => view.history().undo());
+      expect(view.cells().columns).toEqual(['Task', 'Owner', 'Due']);
+      act(() => view.history().undo());
+      expect(view.cells().columns).toEqual(['Name', 'Owner', 'Due']);
+    });
+
+    it('gives the typing up on Escape, and keeps the table selected', async () => {
+      const view = await open();
+      await pressAt(cellPoint(view, 2, 2));
+      await pressAt(cellPoint(view, 2, 2));
+      await waitFor(() => expect(field()).toHaveFocus());
+      await userEvent.setup().keyboard('{Control>}a{/Control}Never{Escape}');
+      expect(field()).toBeNull();
+      expect(view.cells().rows[1][2]).toBe('Fri');
+      expect(surface.handles()).toBeGreaterThan(0);
+    });
+
+    it('keeps what was typed when the field is left by a press elsewhere', async () => {
+      const view = await open();
+      await pressAt(cellPoint(view, 1, 0));
+      await pressAt(cellPoint(view, 1, 0));
+      await waitFor(() => expect(field()).toHaveFocus());
+      await userEvent.setup().keyboard('{Control>}a{/Control}Draft');
+      const frame = view.canvas().querySelector('.slide-frame').getBoundingClientRect();
+      await pressAt({ x: frame.left + 10, y: frame.top + 10 });
+      expect(field()).toBeNull();
+      expect(view.cells().rows[0][0]).toBe('Draft');
+    });
+
+    it('opens the field on a double press on a table that was not selected', async () => {
+      const view = await open();
+      const point = cellPoint(view, 2, 0);
+      await pressAt(point, 2);
+      await waitFor(() => expect(field()).toHaveAccessibleName('Cell, row 3, column 1'));
+    });
+
+    it('does not open the field when the selected table is dragged', async () => {
+      const view = await open();
+      const start = cellPoint(view, 1, 1);
+      await pressAt(start);
+      const target = document.elementFromPoint(start.x, start.y);
+      await userEvent.setup().pointer([
+        { keys: '[MouseLeft>]', target, coords: { clientX: start.x, clientY: start.y } },
+        { target, coords: { clientX: start.x + 40, clientY: start.y + 20 } },
+        { keys: '[/MouseLeft]', target, coords: { clientX: start.x + 40, clientY: start.y + 20 } },
+      ]);
+      expect(field()).toBeNull();
+      expect(view.cells().x).not.toBe(320);
+    });
   });
 
-  it('goes cell to cell with Tab and back with Shift+Tab, keeping each, as one undo step per cell', async () => {
-    const view = open();
-    await pressAt(cellPoint(view, 0, 0));
-    await pressAt(cellPoint(view, 0, 0));
-    const keys = userEvent.setup();
-    await waitFor(() => expect(field()).toHaveFocus());
-    await keys.keyboard('{Control>}a{/Control}Task{Tab}');
-    expect(field()).toHaveAccessibleName('Cell, row 1, column 2');
-    await keys.keyboard('{Control>}a{/Control}Lead{Shift>}{Tab}{/Shift}');
-    expect(field()).toHaveAccessibleName('Cell, row 1, column 1');
-    expect(field()).toHaveValue('Task');
-    await keys.keyboard('{Escape}');
-    expect(field()).toBeNull();
-    expect(view.cells().columns).toEqual(['Task', 'Lead', 'Due']);
-    act(() => view.history().undo());
-    expect(view.cells().columns).toEqual(['Task', 'Owner', 'Due']);
-    act(() => view.history().undo());
-    expect(view.cells().columns).toEqual(['Name', 'Owner', 'Due']);
-  });
-
-  it('gives the typing up on Escape, and keeps the table selected', async () => {
-    const view = open();
-    await pressAt(cellPoint(view, 2, 2));
-    await pressAt(cellPoint(view, 2, 2));
-    await waitFor(() => expect(field()).toHaveFocus());
-    await userEvent.setup().keyboard('{Control>}a{/Control}Never{Escape}');
-    expect(field()).toBeNull();
-    expect(view.cells().rows[1][2]).toBe('Fri');
-    expect(view.canvas().querySelector('.el-hit.selected')).not.toBeNull();
-  });
-
-  it('keeps what was typed when the field is left by a press elsewhere', async () => {
-    const view = open();
-    await pressAt(cellPoint(view, 1, 0));
-    await pressAt(cellPoint(view, 1, 0));
-    await waitFor(() => expect(field()).toHaveFocus());
-    await userEvent.setup().keyboard('{Control>}a{/Control}Draft');
-    const frame = view.canvas().querySelector('.slide-frame').getBoundingClientRect();
-    await pressAt({ x: frame.left + 10, y: frame.top + 10 });
-    expect(field()).toBeNull();
-    expect(view.cells().rows[0][0]).toBe('Draft');
-  });
-
-  it('opens the field on a double press on a table that was not selected', async () => {
-    const view = open();
-    const point = cellPoint(view, 2, 0);
-    const target = document.elementFromPoint(point.x, point.y);
-    await userEvent.setup().pointer([{ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }, { keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }]);
-    await waitFor(() => expect(field()).toHaveAccessibleName('Cell, row 3, column 1'));
-  });
-
-  it('does not open the field when the selected table is dragged', async () => {
-    const view = open();
-    const start = cellPoint(view, 1, 1);
-    await pressAt(start);
-    const target = document.elementFromPoint(start.x, start.y);
-    await userEvent.setup().pointer([
-      { keys: '[MouseLeft>]', target, coords: { clientX: start.x, clientY: start.y } },
-      { target, coords: { clientX: start.x + 40, clientY: start.y + 20 } },
-      { keys: '[/MouseLeft]', target, coords: { clientX: start.x + 40, clientY: start.y + 20 } },
-    ]);
-    expect(field()).toBeNull();
-    expect(view.cells().x).not.toBe(320);
-  });
-});
-
-describe('typing in a table cell on a phone', () => {
-  it('opens the field on a tap on the selected table, 16 px and large enough to type in, with no sheet over it', async () => {
-    const view = open({ width: 390, height: 844 });
-    await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
-    const point = await pressablePoint(() => cellPoint(view, 1, 1), (node) => Boolean(node?.closest('[data-el-id="t1"]')));
-    await commands.touchGesture([point]);
-    // The second tap is on the selected table: it is pressed once the first tap's selection is drawn.
-    await waitFor(() => expect(view.canvas().querySelector('.sel-handle[data-handle]')).not.toBeNull());
-    await commands.touchGesture([point]);
-    const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(input).toHaveFocus();
-    expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(16);
-    const box = input.getBoundingClientRect();
-    expect(box.height).toBeGreaterThanOrEqual(36);
-    expect(box.width).toBeGreaterThanOrEqual(120);
-    expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(390);
-    await userEvent.setup().keyboard('{Control>}a{/Control}Kim{Enter}');
-    expect(view.cells().rows[0][1]).toBe('Kim');
+  describe('typing in a table cell on a phone', () => {
+    it('opens the field on a tap on the selected table, 16 px and large enough to type in, with no sheet over it', async () => {
+      const view = await open({ width: 390, height: 844 });
+      await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
+      const point = await pressablePoint(() => cellPoint(view, 1, 1), () => surface.elementAt(cellPoint(view, 1, 1)) === 't1');
+      await commands.touchGesture([point]);
+      // The second tap is on the selected table: it is pressed once the first tap's selection is drawn.
+      await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+      await commands.touchGesture([point]);
+      const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(input).toHaveFocus();
+      expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(16);
+      const box = input.getBoundingClientRect();
+      expect(box.height).toBeGreaterThanOrEqual(36);
+      expect(box.width).toBeGreaterThanOrEqual(120);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(390);
+      await userEvent.setup().keyboard('{Control>}a{/Control}Kim{Enter}');
+      expect(view.cells().rows[0][1]).toBe('Kim');
+    });
   });
 });

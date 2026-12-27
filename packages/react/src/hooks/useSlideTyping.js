@@ -1,0 +1,216 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
+import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
+
+/**
+ * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
+ * opens, moves on and closes, and what it writes back. It draws nothing (components/editor/SlideField.jsx does).
+ *
+ * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
+ * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
+ * that types in the selected element.
+ *
+ * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
+ * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
+ * element and its scale; and, for presses on the slide outside the field, `onPressOver(event)`, before anything else
+ * takes them, and `onDoublePress(event, elementAt, typeInSlideText)`, which types in the element `elementAt(event)`
+ * or, where there is none to type in, calls `typeInSlideText(event)`.
+ */
+export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef }) {
+  // Typing on the slide (see beginTyping): the open field's draft, or null.
+  const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
+  const fieldRef = useRef(null);
+  // Latest elements for a draft's commit and a double press, which can come after the deck changed.
+  const baseElementsRef = useRef(baseElements);
+  baseElementsRef.current = baseElements;
+  // The element the open field types in, while it is on this slide and still of its kind.
+  const edited = fieldEdit && fieldEdit.slideId === slide.id
+    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
+    : null;
+  // Typing on the slide: in a table's cell (TABLE-EL T2) or a text box. A field opens over the cell or the box
+  // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
+  // keyboard. A draft belongs to its slide and element and remembers the text it started from: it is written
+  // back only if it was typed in, only to that element on that slide, and (for a cell) only while the table has
+  // the shape it had, so a slide or a table that changed underneath is never written over. The typing itself
+  // lives in the field, so a keystroke redraws the field alone, not the slide.
+  const slideIdRef = useRef(slide.id);
+  slideIdRef.current = slide.id;
+  // An input method composing (Chinese, Japanese, …): a commit waits for the composition to end, with its text.
+  const composing = useRef(false);
+  const closeWhenComposed = useRef(null);
+  // Set while a field is given up (Escape): giving focus back to the editor blurs the field, and that blur must
+  // not write the draft it is giving up.
+  const discarding = useRef(false);
+  // The field's text as it was set when it opened: a field may store text differently (an <input> drops line
+  // breaks), and a draft nobody typed in is never written back.
+  const untouched = useRef(null);
+  const cellOf = (el, clientX, clientY) => {
+    if (!frameRef.current) return null;
+    const at = toSlide(clientX, clientY);
+    const { rowH, colW } = tableMetrics(el);
+    const clampTo = (n, max) => Math.min(max - 1, Math.max(0, Math.floor(n)));
+    return {
+      row: clampTo((at.y - el.y) / rowH, tableRowCount(el)),
+      column: clampTo((at.x - el.x) / colW, el.columns.length),
+    };
+  };
+  const cellDraft = (el, row, column) => ({
+    kind: 'cell', slideId: slide.id, id: el.id, row, column, rows: tableRowCount(el), columns: el.columns.length, initial: getTableCell(el, row, column),
+  });
+  // What a draft edits: the same key is the same field.
+  const keyOf = (edit) => (edit ? `${edit.kind}:${edit.slideId}:${edit.id}:${edit.row ?? ''}:${edit.column ?? ''}` : '');
+  const fieldKey = keyOf(fieldEdit);
+  // A field that opens or moves on (another cell) starts from its draft's text.
+  useLayoutEffect(() => {
+    if (!fieldEdit || !fieldRef.current) return;
+    fieldRef.current.value = fieldEdit.initial;
+    untouched.current = fieldRef.current.value;
+  }, [fieldEdit]);
+  const openField = (draft) => {
+    flushSync(() => setFieldEdit(draft));
+    fieldRef.current?.focus({ preventScroll: true });
+    fieldRef.current?.select();
+  };
+  // Typing starts in a table (in the cell under `point`, or its first cell) or a text box. False for an element
+  // that cannot be typed in on the slide.
+  function beginTyping(el, point) {
+    if (!onChangeElement) return false;
+    if (el?.type === 'table') {
+      if (!isTableData(el)) return true;
+      const cell = point ? cellOf(el, point.clientX, point.clientY) : { row: 0, column: 0 };
+      if (cell) openField(cellDraft(el, cell.row, cell.column));
+      return true;
+    }
+    if (el?.type !== 'text') return false;
+    openField({ kind: 'text', slideId: slide.id, id: el.id, initial: typeof el.content === 'string' ? el.content : '' });
+    return true;
+  }
+  // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
+  const editSelected = () => { if (single) beginTyping(single); };
+  useEffect(() => {
+    if (!editRef) return undefined;
+    editRef.current = editSelected;
+    return () => { editRef.current = null; };
+  });
+  // Writes a draft's text to the element it was opened on, if that element is still on the slide it was opened
+  // on and the text was typed in.
+  const commit = (edit, text) => {
+    const el = edit && edit.slideId === slideIdRef.current ? baseElementsRef.current.find((x) => x.id === edit.id) : null;
+    if (!el || typeof text !== 'string' || text === edit.initial || text === untouched.current) return;
+    if (edit.kind === 'text') {
+      if (el.type === 'text') onChangeElement?.({ ...el, content: text }, { isolated: true });
+      return;
+    }
+    if (!isTableData(el) || tableRowCount(el) !== edit.rows || el.columns.length !== edit.columns) return; // rows or columns moved: its cell is not where it was
+    const next = setTableCell(el, edit.row, edit.column, text);
+    if (next !== el) onChangeElement?.(next, { isolated: true });
+  };
+  // Closing writes the draft back; while an input method is composing, it waits for its final text.
+  const close = () => {
+    if (discarding.current) return;
+    if (composing.current) { closeWhenComposed.current = fieldEdit; return; }
+    commit(fieldEdit, fieldRef.current?.value);
+    setFieldEdit(null);
+  };
+  const compositionProps = {
+    onCompositionStart: () => { composing.current = true; },
+    onCompositionEnd: (e) => {
+      composing.current = false;
+      const pending = closeWhenComposed.current;
+      closeWhenComposed.current = null;
+      // Only the field that was composing when its close was asked for is written, with its final text.
+      if (!pending || keyOf(pending) !== fieldKey) return;
+      commit(fieldEdit, e.currentTarget.value);
+      setFieldEdit(null);
+    },
+  };
+  // A press inside the field is the field's own (the caret, a selection): it neither starts a canvas gesture
+  // nor reaches the slide text underneath. So is its menu (a right-click or a long press: Cut, Copy, Paste,
+  // spelling), which the canvas's own menu would replace and close the field with.
+  const keepPressInField = {
+    onPointerDown: (e) => e.stopPropagation(),
+    onDoubleClick: (e) => e.stopPropagation(),
+    onContextMenu: (e) => e.stopPropagation(),
+  };
+  // Leaving the field from the keyboard (Escape, or past the last cell) gives focus back to the editor, so its
+  // shortcuts and Enter work again.
+  const doneFromKeyboard = () => {
+    discarding.current = true;
+    try { onKeyboardDone?.(); } finally { discarding.current = false; }
+  };
+  const stopTyping = () => { setFieldEdit(null); doneFromKeyboard(); };
+  // Enter goes down a row, Tab across (wrapping to the next row), Shift+Tab back; past the end, typing stops.
+  const stepCell = (by) => {
+    const el = edited;
+    commit(fieldEdit, fieldRef.current?.value);
+    if (!el) { stopTyping(); return; }
+    const columns = el.columns.length;
+    const at = fieldEdit.row * columns + fieldEdit.column + (by === 'down' ? columns : by === 'next' ? 1 : -1);
+    if (at < 0 || at >= tableRowCount(el) * columns) { stopTyping(); return; }
+    // The next cell reads its own text from the table as it was before this commit; that cell is not the one
+    // just written, so its text is current.
+    setFieldEdit(cellDraft(el, Math.floor(at / columns), at % columns));
+    requestAnimationFrame(() => fieldRef.current?.select());
+  };
+  function onFieldKeyDown(e) {
+    // Safari ends a composition before the keydown that confirms it, and that keydown is not marked composing;
+    // its keyCode, 229, says the input method had it.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      stopTyping();
+    } else if (fieldEdit.kind === 'cell' && e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
+    else if (fieldEdit.kind === 'cell' && e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
+  }
+  // A press anywhere outside the open field closes it (keeping the typing). Safari on an iPhone leaves the focus
+  // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
+  // so its blur cannot be relied on. Presses on the slide itself are the overlay's (it also holds a press while
+  // an input method composes).
+  const closeOutside = useRef(null);
+  closeOutside.current = (target) => {
+    const field = fieldRef.current;
+    if (!field || field.contains(target) || frameRef.current?.contains(target)) return;
+    close();
+  };
+  const fieldOpen = Boolean(fieldEdit);
+  useEffect(() => {
+    if (!fieldOpen) return undefined;
+    const onPress = (e) => closeOutside.current?.(e.target);
+    document.addEventListener('pointerdown', onPress, true);
+    return () => document.removeEventListener('pointerdown', onPress, true);
+  }, [fieldOpen]);
+  // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned
+  // without its end (its element removed meanwhile) must not hold back the next field's closing.
+  useEffect(() => {
+    composing.current = false;
+    closeWhenComposed.current = null;
+  }, [fieldKey]);
+  // Another slide, or the element gone: the field goes, keeping nothing it cannot place.
+  useEffect(() => { if (fieldEdit && !edited) setFieldEdit(null); }, [fieldEdit, edited]);
+  // A press elsewhere on the slide closes the field. While an input method composes, it only asks the field to close
+  // when the composition ends: it opens nothing and selects nothing, so the final text cannot land in another cell.
+  function onPressOver(e) {
+    if (!fieldEdit || e.target === fieldRef.current) return;
+    if (composing.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    close();
+  }
+  // While an input method composes, a double press is held like a press: it opens nothing else, so the final text cannot
+  // land in another cell, box or slide text.
+  function onDoublePress(e, elementAt, typeInSlideText) {
+    if (composing.current && fieldEdit) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!beginTyping(elementAt(e), e)) typeInSlideText(e);
+  }
+  return {
+    edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
+    field: { draft: fieldEdit, props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: close, ...compositionProps, ...keepPressInField } },
+  };
+}
