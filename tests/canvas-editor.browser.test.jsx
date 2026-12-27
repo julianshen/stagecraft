@@ -6,7 +6,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { commands } from 'vitest/browser';
 import '@stagecraft/react/styles.css';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
-import { HIT_MIN } from '@stagecraft/core/lib/elements.js';
+import { HIT_MIN, SLIDE_W } from '@stagecraft/core/lib/elements.js';
+import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { StagecraftEditor } from '@stagecraft/react';
 import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
 import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
@@ -45,12 +46,11 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
   const rect = (selector) => find(selector).getBoundingClientRect();
   await waitFor(() => expect(find('.slide-stage canvas')).not.toBeNull(), { timeout: 10_000 });
   await settledRect(() => [rect('.slide-frame'), rect('.slide-stage')]);
-  const slideW = 1920;
   const view = {
     container, find, rect,
     canvases: () => [...container.querySelectorAll('.slide-stage canvas')],
     // The screen point of a slide point.
-    at: (x, y) => { const r = rect('.slide-frame'), k = r.width / slideW; return { clientX: r.left + x * k, clientY: r.top + y * k }; },
+    at: (x, y) => { const r = rect('.slide-frame'), k = r.width / SLIDE_W; return { clientX: r.left + x * k, clientY: r.top + y * k }; },
     // The colour each layer has at a slide point, off by some screen px: background, elements, overlay.
     layers(x, y, dx = 0, dy = 0) {
       const { clientX, clientY } = view.at(x, y);
@@ -224,6 +224,19 @@ describe('moving on the stage', () => {
     act(() => view.history().undo());
     expect(view.el('a')).toMatchObject({ x: 200, y: 200 });
     expect(view.history().canUndo).toBe(false);
+  });
+
+  it('lays no text out again while it moves', async () => {
+    const texts = [0, 1, 2].map((i) => ({ id: `t${i}`, type: 'text', x: 100 + i * 500, y: 200, w: 400, h: 200, content: `Some words ${i} that wrap over a few lines`, size: 40, color: '#ff0000' }));
+    const view = await open(texts);
+    view.drag([50, 50], [1800, 600]);
+    await waitFor(() => expect(view.outlined(texts[2])).toBe(true));
+    const { hits, misses } = sharedPaintEnv.measures.stats();
+    view.fire('pointerdown', 300, 300);
+    view.fire('pointermove', 340, 600);
+    await waitFor(() => expect(view.outlined({ ...texts[2], x: texts[2].x + 40, y: 500 })).toBe(true));
+    expect(sharedPaintEnv.measures.stats()).toMatchObject({ hits, misses });
+    view.fire('pointerup', 340, 600);
   });
 
   it('draws the guide it snaps to, and none once it is dropped', async () => {

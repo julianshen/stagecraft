@@ -6,14 +6,14 @@
 // crisp at any size; the painter works in slide px under one transform. The
 // slide paints at once, then again when ensureAssets has decoded its pictures
 // and loaded its fonts (a template layout is laid out again with those).
-import { useEffect, useLayoutEffect, useRef, useReducer, useState } from 'react';
-import { useDevicePixelRatio } from '../../lib/useDevicePixelRatio.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { paintSlide } from '@stagecraft/renderer/canvas/paint.js';
-import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { useSlideScene } from '../../hooks/useSlideScene.js';
 import { useNearScreen } from '../../lib/useNearScreen.js';
 
-export const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
 /** The text a slide's scene shows, in z-order — the canvas's accessible label. */
 const nodeText = (n) => (n.kind === 'text' ? [n.content] : n.kind === 'table' && n.lines ? n.lines.flat() : []);
 export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
@@ -28,11 +28,11 @@ export default function SlideCanvas({ slide, deck, sectionName, num, total, widt
   const canvasRef = useRef(null);
   const [measured, setMeasured] = useState(0);
   const near = useNearScreen(canvasRef);
-  const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
-  const [assetsRev, assetsChanged] = useReducer((n) => n + 1, 0);
+  const dpr = useCanvasPixelRatio();
   const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);
   const { w: slideW, h: slideH } = scene;
   const cssW = width ?? measured;
+  const assetsRev = useSceneAssets(scene, env, cssW, near);
 
   // Track the width the slide is shown at (unless one was given): the container's, or less in a frame too low for it.
   useLayoutEffect(() => {
@@ -66,16 +66,6 @@ export default function SlideCanvas({ slide, deck, sectionName, num, total, widt
     ctx.setTransform(canvas.width / scene.w, 0, 0, canvas.height / scene.h, 0, 0);
     paintSlide(ctx, scene, env);
   }, [scene, cssW, dpr, env, assetsRev, near]);
-
-  // Render again (a new layout if fonts came, then a repaint) once the scene's pictures have decoded and its fonts have loaded.
-  // Re-checked after a resize too: a picture the bounded image cache dropped
-  // while this canvas sat unpainted decodes again (a cheap no-op otherwise).
-  useEffect(() => {
-    if (!near) return undefined;
-    let live = true;
-    ensureAssets(scene, env).then((changed) => { if (changed && live) assetsChanged(); });
-    return () => { live = false; };
-  }, [scene, cssW, env, near]);
 
   // Free the backing store when the canvas goes (thumbnail rails mount many).
   // The canvas is captured on mount: React clears the ref before this cleanup runs.

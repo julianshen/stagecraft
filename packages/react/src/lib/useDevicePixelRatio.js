@@ -14,3 +14,7 @@ export function useDevicePixelRatio() {
   }, [dpr]);
   return dpr;
 }
+
+const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
+/** Canvas pixels per CSS px for a slide drawn on the screen. */
+export const useCanvasPixelRatio = () => Math.min(useDevicePixelRatio(), MAX_DPR);

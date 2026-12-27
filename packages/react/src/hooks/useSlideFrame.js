@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { contentBoxOf } from '../ui/layoutSize.jsx';
 import { observeResize } from '../ui/observeResize.js';
 
 // Screen px kept free around a fitted slide (both sides together), so its shadow and edge are seen.
 const FIT_MARGIN = 16;
-const HD = Object.freeze({ w: 1920, h: 1080 });
 
 /**
  * The frame that holds the slide being edited (`.slide-frame`): the ref and the style of its element, a child of the
@@ -12,7 +12,7 @@ const HD = Object.freeze({ w: 1920, h: 1080 });
  * the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed past
  * that it is its full size and the area scrolls (usePinchZoom keeps the zoom's focus in view). `size` is the slide's.
  */
-export function useSlideFrame({ fit = false, zoom, magnify = 1, size: { w, h } = HD }) {
+export function useSlideFrame({ fit = false, zoom, magnify = 1, size: { w, h } = slideDims() }) {
   const frameRef = useRef(null);
   // `fit`: the whole slide in the room it has, whichever of width and height runs out first. A percentage width
   // follows only the width, so a short, wide area would cut the slide off.

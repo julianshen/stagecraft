@@ -2,7 +2,7 @@
 // buildScene, painted at 1/4 scale onto a real canvas, sampled in slide px.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { buildScene } from './scene.js';
-import { paintSlide, createPaintEnv, canvasFont } from './paint.js';
+import { paintSlide, createPaintEnv, canvasFont, paintsAs } from './paint.js';
 import { resolveTextFamily } from '../vendor/officeview/drawing/text-layout.ts';
 import { pixelAt, near } from '../../../../tests/helpers/pixels.js';
 import { SHADOW_OPACITY, FONT_SANS } from '@stagecraft/core/lib/elements.js';
@@ -317,6 +317,19 @@ describe('text', () => {
     env.fontEpoch += 1;
     paint(sc, env);
     expect(env.prepared.get(sc.nodes[0]).layout).not.toBe(before);
+  });
+
+  it('paints a node said to be another one moved without laying it out again', () => {
+    const env = createPaintEnv();
+    const at = (x) => scene([{ id: 't', type: 'text', ...box, x, content: 'Hello', color: '#000000' }]);
+    const [here, there] = [at(0), at(900)];
+    paintsAs(env, there.nodes[0], here.nodes[0]); // not painted yet: nothing to share
+    paint(here, env);
+    paintsAs(env, there.nodes[0], here.nodes[0]);
+    const measured = env.measures.stats();
+    paint(there, env);
+    expect(env.measures.stats()).toEqual(measured);
+    expect(env.prepared.get(there.nodes[0])).toBe(env.prepared.get(here.nodes[0]));
   });
 });
 

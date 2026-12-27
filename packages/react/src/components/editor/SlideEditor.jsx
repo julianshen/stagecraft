@@ -212,14 +212,14 @@ export default function SlideEditor(props) {
   const canvasInnerRef = useRef(null);
   const slideSize = useMemo(() => slideDims(deck), [deck?.size?.h]);
   const canvasGestureRef = useRef(null);
-  const canvasSurfaceRef = useRef(null); // what is under a pointer, where the slide is a canvas (StageSlide)
+  const canvasSurfaceRef = useRef(null); // what is under a pointer: { elementAt(event), covers(event) }
   const slideFrame = useMemo(() => ({ get current() { return canvasInnerRef.current?.querySelector('.slide-frame') ?? null; } }), []);
   usePinchZoom({
     area: canvasInnerRef, frame: slideFrame,
     value: phone ? magnify : zoom, onChange: phone ? setMagnify : setZoom,
     min: phone ? 1 : ZOOM_MIN, max: phone ? 4 : ZOOM_MAX,
     onGestureStart: () => canvasGestureRef.current?.abort(),
-    onSlide: (e) => canvasSurfaceRef.current?.covers(e) ?? slideFrame.current?.contains(e.target),
+    onSlide: (e) => canvasSurfaceRef.current?.covers(e),
     onDoubleTapAround: () => { if (phone) setMagnify(1); },
   });
   // Open right-click menu: { x, y, kind: 'canvas' | 'element' | 'slide', fixed? }.
@@ -470,7 +470,7 @@ export default function SlideEditor(props) {
           const r = e.currentTarget.getBoundingClientRect();
           // On an element: select it (unless it's already part of the
           // selection, so a multi-selection survives) and offer element commands.
-          const elId = canvasSurfaceRef.current ? canvasSurfaceRef.current.elementAt(e.nativeEvent) : e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+          const elId = canvasSurfaceRef.current?.elementAt(e.nativeEvent);
           if (elId && !(props.selectedElementIds || []).includes(elId)) onSelectElement(elId);
           setSubMenu(null);
           setCtxMenu({ x: e.clientX - r.left, y: e.clientY - r.top, kind: elId ? 'element' : 'canvas' });
@@ -481,7 +481,6 @@ export default function SlideEditor(props) {
             {cur && (
               <SlideSurface
                 slide={cur}
-                size={slideSize}
                 deckCtx={{ ...deckCtx, num: curIdx + 1 }}
                 renderSlide={renderCanvasSlide || renderSlide}
                 selectedIds={props.selectedElementIds}

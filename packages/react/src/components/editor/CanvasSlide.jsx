@@ -71,7 +71,10 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
+// The id of the element an event is on, or undefined.
+const elementIdAt = (e) => e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
   const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify });
   const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
@@ -172,6 +175,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
   const editSelected = () => { if (single) beginTyping(single); };
+  // What the editor asks the surface about a pointer or mouse event: the element under it, and whether it is on the
+  // slide (or on what an element has beyond it).
+  useLayoutEffect(() => {
+    if (!surfaceRef) return undefined;
+    surfaceRef.current = { elementAt: elementIdAt, covers: (e) => frameRef.current.contains(e.target) };
+    return () => { surfaceRef.current = null; };
+  }, [surfaceRef]);
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;
@@ -288,7 +298,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       e.stopPropagation();
       return;
     }
-    const id = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+    const id = elementIdAt(e);
     const el = id && baseElementsRef.current.find((x) => x.id === id);
     if (onChangeElement && beginTyping(el, e)) return;
     focusTextAt(e.currentTarget, e.clientX, e.clientY);

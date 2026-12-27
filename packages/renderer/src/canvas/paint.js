@@ -54,6 +54,15 @@ function prepared(env, node, make) {
 }
 
 /**
+ * Says `node` looks as `other` does and is only somewhere else (x, y), so it paints with what was prepared for `other`:
+ * no part of that depends on the place. An element being dragged is a new node each frame.
+ */
+export function paintsAs(env, node, other) {
+  const p = env.prepared.get(other);
+  if (p) env.prepared.set(node, p);
+}
+
+/**
  * A text box's canvas font stack: its family (with the same substitutes the
  * canvas uses) over the app sans. A box with no family is given the app sans
  * stack itself as its family (officeview would read none as Calibri), and that

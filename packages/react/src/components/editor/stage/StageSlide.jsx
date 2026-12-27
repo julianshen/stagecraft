@@ -4,27 +4,33 @@
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
 // each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
 // the HTML surface. Handles, drawing (K5.3) and typing (K5.4) are still to come.
-import { memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox } from '@stagecraft/core/lib/elements.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
-import { paintNode, paintSlide } from '@stagecraft/renderer/canvas/paint.js';
-import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { paintNode, paintSlide, paintsAs } from '@stagecraft/renderer/canvas/paint.js';
+import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { useSceneAssets } from '../../../hooks/useSceneAssets.js';
 import { useSlideFrame } from '../../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../../hooks/useSlideGestures.js';
 import { useSlideScene } from '../../../hooks/useSlideScene.js';
 import { useStageView } from '../../../hooks/useStageView.js';
-import { useDevicePixelRatio } from '../../../lib/useDevicePixelRatio.js';
-import { MAX_DPR, sceneText } from '../../ui/SlideCanvas.jsx';
+import { shallowEqual } from '../../../lib/shallowEqual.js';
+import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
+import { sceneText } from '../../ui/SlideCanvas.jsx';
 import { enterBox, paintOverlay } from './overlay.js';
 
 const NONE = Object.freeze([]);
 // Konva hands a shape its own wrapper of the canvas context; the painters take the browser's.
 const native = (ctx) => ctx._context;
 
+// What a press on an element hits, and what its outline goes round.
+const pressBox = (node) => ({ ...hitBox(node), rot: node.rot });
+
 // `assetsRev` is only there to draw again: the painter reads the pictures and fonts off the env.
 const Background = memo(function Background({ scene, env, assetsRev }) {
-  return <Shape listening={false} assetsRev={assetsRev} sceneFunc={(ctx) => paintSlide(native(ctx), scene, env)} />;
+  return <Shape assetsRev={assetsRev} sceneFunc={(ctx) => paintSlide(native(ctx), scene, env)} />;
 });
 
 // One element, cut at the slide's edge. A press hits its box, at least as large as a finger or a pointer needs
@@ -45,7 +51,7 @@ const ElementShape = memo(function ElementShape({ element, node, w, h, env, asse
         c.restore();
       }}
       hitFunc={(ctx, shape) => {
-        const box = enterBox(ctx, { ...hitBox(node), rot: node.rot });
+        const box = enterBox(ctx, pressBox(node));
         ctx.beginPath();
         ctx.rect(...box);
         ctx.fillShape(shape);
@@ -57,11 +63,11 @@ const ElementShape = memo(function ElementShape({ element, node, w, h, env, asse
 const elementOf = (target) => target?.getAttr('element') ?? null;
 
 /**
- * The same props as CanvasSlide, with the slide's `size`. `surfaceRef` is given what the editor would else ask the DOM
- * about a pointer or mouse event: `elementAt`, the id of the element under it or null, and `covers`, whether it is on
- * the slide or on an element that reaches beyond it.
+ * The same props as CanvasSlide, and the same answers in `surfaceRef`: `elementAt(event)`, the id of the element under
+ * a pointer or mouse event, and `covers(event)`, whether it is on the slide or on what an element has beyond it.
  */
-export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, gestureRef, surfaceRef }) {
+export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, gestureRef, surfaceRef }) {
+  const size = slideDims(deckCtx.deck);
   const { w, h } = size;
   const env = sharedPaintEnv;
   const stageRef = useRef(null);
@@ -71,7 +77,6 @@ export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, s
     frameRef, scale: view.scale, slide, selectedIds, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements,
   });
 
-  const [assetsRev, assetsChanged] = useReducer((n) => n + 1, 0);
   const template = useSlideScene(useMemo(() => ({ ...slide, elements: NONE }), [slide]), deckCtx, env);
   // An element keeps its node, and so its laid-out text, until it changes: a drag lays out what it moves, no more.
   const nodes = useRef(new WeakMap()).current;
@@ -79,22 +84,25 @@ export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, s
     if (!nodes.has(el)) nodes.set(el, elementNode(el));
     return nodes.get(el);
   };
-  const drawn = elements.map((element) => ({ element, node: nodeOf(element) })).filter(({ node }) => node);
-  const scene = { ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] };
+  const drawn = elements.map((element, i) => {
+    const node = nodeOf(element);
+    const stored = baseElements[i];
+    if (node && element !== stored && shallowEqual({ ...stored, x: element.x, y: element.y }, element)) paintsAs(env, node, nodeOf(stored));
+    return { element, node };
+  }).filter(({ node }) => node);
+  const selected = drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => pressBox(node));
+  // The slide as it is stored, not as a gesture shows it.
+  const scene = useMemo(() => ({ ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] }), [template, slide.elements]);
+  const label = useMemo(() => sceneText(scene), [scene]);
+  const assetsRev = useSceneAssets(scene, env, view.scale);
 
-  // Draw again once the slide's pictures have decoded and its fonts have loaded.
-  useEffect(() => {
-    let live = true;
-    ensureAssets(scene, env).then((changed) => { if (changed && live) assetsChanged(); });
-    return () => { live = false; };
-  }, [template, slide.elements, env]);
-
-  // A resized canvas is empty until it is drawn, and Konva draws in the next frame: draw now, before this one is shown.
-  const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
+  // A resized canvas is empty until it is drawn, and Konva draws in the next frame: draw now, before this one is
+  // shown. A scroll changes neither, and comes early enough in its frame for Konva's own draw.
+  const dpr = useCanvasPixelRatio();
   useLayoutEffect(() => {
     for (const layer of stageRef.current.getLayers()) if (layer.getCanvas().getPixelRatio() !== dpr) layer.getCanvas().setPixelRatio(dpr);
     stageRef.current.draw();
-  }, [view, dpr]);
+  }, [view.w, view.h, view.scale, dpr]);
 
   const elementAt = (event) => {
     const stage = stageRef.current;
@@ -120,7 +128,7 @@ export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, s
 
   return (
     <div className="slide-frame" ref={frameRef} style={style}>
-      <div className="slide-stage" role="img" aria-label={sceneText(scene) || slide.title || ''}
+      <div className="slide-stage" role="img" aria-label={label || slide.title || ''}
         style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none' }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
           <Layer listening={false}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
@@ -128,9 +136,7 @@ export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, s
             {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
           <Layer listening={false}>
-            <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), {
-              selected: drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => ({ ...hitBox(node), rot: node.rot })), guides, marquee,
-            }, size, view.scale)} />
+            <Shape sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee }, size, view.scale)} />
           </Layer>
         </Stage>
       </div>

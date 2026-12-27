@@ -60,6 +60,7 @@ export default defineConfig({
         'packages/react/src/hooks/useSlideGestures.js',
         'packages/react/src/hooks/useSlideFrame.js',
         'packages/react/src/hooks/useSlideScene.js',
+        'packages/react/src/hooks/useSceneAssets.js',
         'packages/react/src/hooks/useStageView.js',
         'packages/react/src/components/editor/SlideSurface.jsx',
         'packages/react/src/components/editor/stage/*.{js,jsx}',

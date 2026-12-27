@@ -14,13 +14,13 @@ const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
  * laid out. A second finger landing calls `onGestureStart` first, so a one-finger gesture already under way (a
  * drag, a marquee) is ended without committing, and the press is kept from the slide.
  *
- * A double tap on the area around the slide (not on it, where a double tap types) calls `onDoubleTapAround`. What is on
- * it is what is in `frame`, unless `onSlide(event)` says otherwise.
+ * A double tap on the area around the slide (not on it, where a double tap types) calls `onDoubleTapAround`.
+ * `onSlide(event)` says which it is.
  *
  * The area has `touch-action: none` (set by the caller), so the browser neither pans nor zooms the page there and
  * delivers every finger as pointer events.
  */
-export function usePinchZoom({ area, frame, value, onChange, min, max, onGestureStart, onDoubleTapAround, onSlide = (e) => frame.current?.contains(e.target), enabled = true }) {
+export function usePinchZoom({ area, frame, value, onChange, min, max, onGestureStart, onDoubleTapAround, onSlide, enabled = true }) {
   const latest = useRef({});
   latest.current = { value, onChange, min, max, onGestureStart, onDoubleTapAround, onSlide };
   // Where the slide must sit once the next size is laid out: a point of the slide as fractions of its box, and
