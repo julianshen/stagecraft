@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isTextEntryTarget, isTextEditingTarget } from './domEvents.js';
+import { inputMethodHas, isTextEntryTarget, isTextEditingTarget } from './domEvents.js';
 
 // Minimal element stand-ins (the helpers read tagName / isContentEditable / type).
 const el = (tagName, isContentEditable = false) => ({ tagName, isContentEditable });
@@ -56,4 +56,13 @@ describe('isTextEditingTarget', () => {
     expect(isTextEditingTarget(el('DIV'))).toBe(false);
     expect(isTextEditingTarget(null)).toBe(false);
   });
+});
+
+describe('inputMethodHas', () => {
+  const key = (isComposing, keyCode) => ({ nativeEvent: { isComposing }, keyCode });
+  it('is true while composing, and for the unmarked keydown Safari sends after it', () => {
+    expect(inputMethodHas(key(true, 13))).toBe(true);
+    expect(inputMethodHas(key(false, 229))).toBe(true);
+  });
+  it('is false for an ordinary key', () => expect(inputMethodHas(key(false, 13))).toBe(false));
 });

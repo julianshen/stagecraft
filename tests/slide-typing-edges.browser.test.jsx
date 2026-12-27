@@ -52,6 +52,9 @@ async function openCell(view, row, column, t) {
   if (!cellField()) await pressAt(tableCell(view, row, column, t));
   await waitFor(() => expect(cellField()).toHaveFocus());
 }
+const cover = { id: 'one', layout: 'cover', title: 'Annual plan', elements: [] };
+const titleField = () => document.querySelector('.slide-frame h1[contenteditable="true"]');
+async function openTitle(view) { await pressAt(view.at(200, 860), 2); await waitFor(() => expect(titleField()).toHaveFocus()); }
 async function openText(view, x) { await pressAt(textMiddle(view, x)); await pressAt(textMiddle(view, x)); await waitFor(() => expect(textField()).toHaveFocus()); }
 
 describe.each(SURFACES)('%s', (_, given) => {
@@ -269,6 +272,20 @@ describe.each(SURFACES)('%s', (_, given) => {
       expect(cellField()).toHaveValue('你');
     });
 
+    it('keeps a title open for the Enter that confirms a candidate, and commits it on the next', async () => {
+      const view = await open(deckOf([cover]));
+      await openTitle(view);
+      const field = titleField();
+      fireEvent.compositionStart(field);
+      field.textContent = '年度計畫';
+      fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+      fireEvent.compositionEnd(field, { data: '年度計畫' });
+      expect(titleField()).toHaveFocus();
+      expect(view.live().canUndo).toBe(false);
+      fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(view.live().deck.slides[0].title).toBe('年度計畫'));
+    });
+
     it('keeps the field open when Edit text is run from the command palette', async () => {
       const view = await open(deckOf([{ id: 'one', layout: 'blank', elements: [text()] }]));
       await pressAt(textMiddle(view));
@@ -290,8 +307,9 @@ describe.each(SURFACES)('%s', (_, given) => {
     it.each([
       ['a table cell', (view) => openCell(view, 1, 1), cellField],
       ['a text box', (view) => openText(view, text(600)), textField],
-    ])('in %s leaves the browser its menu and keeps the field', async (_, openField, field) => {
-      const view = await open(deckOf([{ id: 'one', layout: 'blank', elements: [table(), text(600)] }]));
+      ['a title', openTitle, titleField, cover],
+    ])('in %s leaves the browser its menu and keeps the field', async (_, openField, field, slide = { id: 'one', layout: 'blank', elements: [table(), text(600)] }) => {
+      const view = await open(deckOf([slide]));
       await openField(view);
       const input = field();
       const shown = fireEvent.contextMenu(input);

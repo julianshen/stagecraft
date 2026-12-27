@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
+import { inputMethodHas } from '../lib/domEvents.js';
 
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
@@ -154,9 +155,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     requestAnimationFrame(() => fieldRef.current?.select());
   };
   function onFieldKeyDown(e) {
-    // Safari ends a composition before the keydown that confirms it, and that keydown is not marked composing;
-    // its keyCode, 229, says the input method had it.
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (inputMethodHas(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

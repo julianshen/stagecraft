@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react';
+import { inputMethodHas } from '../../lib/domEvents.js';
 
 // The editable branch: an uncontrolled `contentEditable`. React never owns its
 // children (that would reset the caret on every parent re-render), so the DOM
@@ -32,7 +33,10 @@ function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
       contentEditable
       suppressContentEditableWarning
       onBlur={commit}
+      // The browser's menu (Cut, Copy, Paste, spelling), not the canvas's.
+      onContextMenu={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
+        if (inputMethodHas(e)) return;
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); }
         else if (e.key === 'Escape') {
           // Cancel: restore the original text and blur — the blur then commits a
