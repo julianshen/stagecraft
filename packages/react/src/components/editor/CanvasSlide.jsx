@@ -7,7 +7,7 @@ import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
-import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SWEPT } from './slideChrome.js';
+import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT } from './slideChrome.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
 // The lift of a field typing on the slide off what it covers.
@@ -39,7 +39,7 @@ function TransformHandles({ w, h, onResize, onRotate }) {
           <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -KNOB_STEM_PX, width: 1, height: KNOB_STEM_PX, background: SELECTION }} />
           <div
             className="rotate-handle"
-            style={{ position: 'absolute', left: w / 2 - KNOB_PX / 2, top: -KNOB_STEM_PX - KNOB_PX / 2, width: KNOB_PX, height: KNOB_PX, borderRadius: '50%', border: `1.5px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+            style={{ position: 'absolute', left: w / 2 - KNOB_PX / 2, top: -KNOB_STEM_PX - KNOB_PX / 2, width: KNOB_PX, height: KNOB_PX, borderRadius: '50%', border: `${SELECTION_PX}px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
             onPointerDown={onRotate}
           />
         </>
@@ -379,7 +379,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
                 // In draw mode, let the pointer fall through to the overlay so a
                 // sweep starting over an element still draws a new one.
                 pointerEvents: drawTool ? 'none' : undefined,
-                outline: selectedSet.has(el.id) ? `1.5px solid ${SELECTION}` : '1px solid transparent',
+                outline: selectedSet.has(el.id) ? `${SELECTION_PX}px solid ${SELECTION}` : '1px solid transparent',
               }}
               onPointerDown={(e) => startMove(e, el)}
             />

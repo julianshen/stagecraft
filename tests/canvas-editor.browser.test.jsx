@@ -391,7 +391,7 @@ describe('the handles on the stage', () => {
 describe('drawing on the stage', () => {
   const pick = async (name) => {
     fireEvent.click(screen.getByTitle('Shapes'));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name }).catch(() => screen.getByText(name)));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name }));
   };
   const drawn = (view) => view.history().deck.slides[0].elements.filter(({ id }) => id !== 'a');
 

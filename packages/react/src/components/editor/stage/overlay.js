@@ -1,7 +1,6 @@
-import { GUIDE, SELECTION, SWEPT } from '../slideChrome.js';
+import { GUIDE, SELECTION, SELECTION_PX, SWEPT } from '../slideChrome.js';
 
-const OUTLINE = 1.5; // screen px
-const STROKE = 2; // screen px
+const PEN_PX = 2; // screen px
 
 /** Puts `ctx` in a node's own frame, turned about its centre, and gives its box there. */
 export function enterBox(ctx, { x, y, w, h, rot }) {
@@ -18,11 +17,11 @@ export function enterBox(ctx, { x, y, w, h, rot }) {
 export function paintOverlay(ctx, { selected, guides, marquee, penStroke }, { w, h }, scale) {
   const px = 1 / scale;
   ctx.strokeStyle = SELECTION;
-  ctx.lineWidth = OUTLINE * px;
+  ctx.lineWidth = SELECTION_PX * px;
   for (const node of selected) {
     ctx.save();
     const [x, y, bw, bh] = enterBox(ctx, node);
-    const out = (OUTLINE * px) / 2; // outside the box, as a CSS outline is
+    const out = (SELECTION_PX * px) / 2; // outside the box, as a CSS outline is
     ctx.strokeRect(x - out, y - out, bw + 2 * out, bh + 2 * out);
     ctx.restore();
   }
@@ -32,7 +31,7 @@ export function paintOverlay(ctx, { selected, guides, marquee, penStroke }, { w,
     else ctx.fillRect(0, pos, w, px);
   }
   if (penStroke) {
-    ctx.lineWidth = STROKE * px;
+    ctx.lineWidth = PEN_PX * px;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const { x, y } of penStroke) ctx.lineTo(x, y);

@@ -140,17 +140,15 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   };
   useLayoutEffect(() => {
     surfaceRef.current = {
-      elementAt: (event) => (drawTool ? null : elementOf(markAt(event))?.id ?? null),
-      covers: (event) => onStage(event) && (onPaper(event) || (!drawTool && markAt(event) != null)),
+      elementAt: (event) => elementOf(markAt(event))?.id ?? null,
+      covers: (event) => onStage(event) && (onPaper(event) || markAt(event) != null),
     };
     return () => { surfaceRef.current = null; };
   });
 
   function onPress({ target, evt }) {
-    // A draw tool draws over what is there.
-    const mark = drawTool ? null : target;
-    const element = elementOf(mark);
-    const grab = mark?.getAttr('grab');
+    const element = elementOf(target);
+    const grab = target.getAttr('grab');
     if (grab) grab(evt);
     else if (element) startMove(evt, element);
     else if (onPaper(evt)) startOnSlide(evt);
@@ -168,10 +166,11 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
         style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none' }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
           <Layer listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
-          <Layer>
+          {/* A draw tool draws over what is there. */}
+          <Layer listening={!drawTool}>
             {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
-          <Layer>
+          <Layer listening={Boolean(frame)}>
             <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee, penStroke }, size, view.scale)} />
             {frame && view.scale > 0 && <Handles frame={frame} scale={view.scale} />}
           </Layer>
