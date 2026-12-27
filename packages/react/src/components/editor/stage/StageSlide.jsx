@@ -130,6 +130,12 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   // The slide whose own text is being typed in, while it is the one shown.
   const [textSlideId, setTextSlideId] = useState(null);
   const typingText = textSlideId === slide.id;
+  // The field typed in. React tells of no blur when it takes a focused field away (another slide, a layout without it):
+  // the typing ends with the field.
+  const textField = useRef(null);
+  useLayoutEffect(() => {
+    if (textSlideId !== null && textField.current && !textField.current.isConnected) setTextSlideId(null);
+  });
 
   const bare = useMemo(() => ({ ...slide, elements: NONE }), [slide]);
   const template = useSlideScene(bare, deckCtx, env);
@@ -193,8 +199,17 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   // In the same event as the press, which is what lets a phone show its keyboard.
   function typeInSlideText({ clientX, clientY }) {
     if (slide.layout === 'blank') return; // it has none
+    textField.current = null;
     flushSync(() => setTextSlideId(slide.id));
     if (!typeInTextAt(clientX, clientY)) setTextSlideId(null);
+  }
+  // A window that loses the focus blurs the field too, and gives it back: the field is still the active element then.
+  function onTextBlur({ currentTarget, target, relatedTarget }) {
+    if (!currentTarget.contains(relatedTarget) && document.activeElement !== target) setTextSlideId(null);
+  }
+  function onDoubleClick(e) {
+    if (markAt(e.nativeEvent)?.getAttr('grab')) return; // a handle, whatever is under it
+    onDoublePress(e, (event) => elementOf(markAt(event.nativeEvent)), typeInSlideText);
   }
   function onHover({ target, evt }) {
     if (evt.buttons) return; // a gesture keeps the cursor it began with, whatever it passes
@@ -206,11 +221,11 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
     <div className="slide-frame" ref={frameRef} style={style}>
       {(reach.w > w || reach.h > h) && <div style={{ position: 'absolute', left: 0, top: 0, width: reach.w * view.scale, height: reach.h * view.scale, pointerEvents: 'none' }} />}
       {typingText && (
-        <div style={{ position: 'absolute', inset: 0 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTextSlideId(null); }}>
+        <div style={{ position: 'absolute', inset: 0 }} onFocus={(e) => { textField.current = e.target; }} onBlur={onTextBlur}>
           <ScaledSlide size={size}>{textSlide}</ScaledSlide>
         </div>
       )}
-      <div className="slide-stage" role="img" aria-label={label || slide.title || ''} onPointerDownCapture={onPressOver} onDoubleClick={(e) => onDoublePress(e, (event) => elementOf(markAt(event.nativeEvent)), typeInSlideText)}
+      <div className="slide-stage" role="img" aria-label={label || slide.title || ''} onPointerDownCapture={onPressOver} onDoubleClick={onDoubleClick}
         style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none', pointerEvents: typingText ? 'none' : undefined }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
           <Layer visible={!typingText} listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>

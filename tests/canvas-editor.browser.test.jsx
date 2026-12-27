@@ -584,6 +584,48 @@ describe('typing on the stage', () => {
     expect(view.history().deck.slides[0].title).toBe('Other');
   });
 
+  it('does not take up a text again when its slide comes back', async () => {
+    const view = await open([A], { slide: cover });
+    await typeTitle(view);
+    act(() => view.history().commit((deck) => ({ ...deck, sections: [{ ...deck.sections[0], slides: ['two'] }], slides: [{ ...deck.slides[0], id: 'two' }] })));
+    await waitFor(() => expect(html(view)).toBeNull());
+    act(() => view.history().undo());
+    await waitFor(() => expect(view.history().deck.slides[0].id).toBe('one'));
+    expect(html(view)).toBeNull();
+    view.press(400, 300);
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+  });
+
+  it('gives the slide back when the text typed in is taken away', async () => {
+    const view = await open([A], { slide: cover });
+    await typeTitle(view);
+    act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], layout: 'blank' }] })));
+    await waitFor(() => expect(html(view)).toBeNull());
+    view.press(400, 300);
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+  });
+
+  it('types in nothing under a handle that is double-pressed', async () => {
+    const over = { ...A, x: 300, y: 860, h: 100 };
+    const view = await open([over], { slide: cover });
+    view.press(500, 900);
+    await waitFor(() => expect(view.handle(300, 860)).toBe(true));
+    await doublePress(view, 300, 860);
+    expect(html(view)).toBeNull();
+  });
+
+  it('keeps the caret in the text while another window has the focus', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('{Control>}a{/Control}Half');
+    // A window that loses the focus blurs its field, which stays the document's active element.
+    fireEvent.focusOut(view.find('.slide-frame h1'));
+    expect(view.find('.slide-frame h1')).toHaveFocus();
+    await userEvent.setup().keyboard(' done{Enter}');
+    expect(html(view)).toBeNull();
+    expect(view.history().deck.slides[0].title).toBe('Half done');
+  });
+
   it('types in a chart\'s labels', async () => {
     const view = await open([], { slide: { layout: 'chart', title: 'Sales', chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } } });
     // Where the label is, from the HTML slide a double press on the title brings.
