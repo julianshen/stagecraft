@@ -78,16 +78,28 @@ export function touchEvents(gesture, { end = 'lift' } = {}) {
 
 // Runs in the tester frame: the fingers it has seen go down and not yet leave. `left()` resolves when there are none.
 function watchFingers() {
-  const down = new Set();
+  const down = new Map();
+  const watching = new AbortController();
   let done = () => {};
-  const press = (event) => { if (event.pointerType === 'touch') down.add(event.pointerId); };
-  const leave = (event) => { if (down.delete(event.pointerId) && !down.size) done(); };
-  const listeners = [['pointerdown', press], ['pointerup', leave], ['pointercancel', leave]];
+  const leave = (gone) => {
+    for (const id of gone) down.delete(id);
+    if (!down.size) done();
+  };
+  // In a frame, an element removed under its fingers is all that hears them leave, and only by touch events.
+  const leaveTarget = (event) => {
+    if (!event.targetTouches.length) leave([...down.keys()].filter((id) => down.get(id) === event.target));
+  };
   // On the window and capturing, so a page that stops an event further in does not hide it.
-  for (const [type, listener] of listeners) window.addEventListener(type, listener, true);
+  const onWindow = { capture: true, signal: watching.signal };
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    down.set(event.pointerId, event.target);
+    for (const type of ['touchend', 'touchcancel']) event.target.addEventListener(type, leaveTarget, { passive: true, signal: watching.signal });
+  }, onWindow);
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (event) => leave([event.pointerId]), onWindow);
   return {
-    left: () => new Promise((resolve) => { done = resolve; if (!down.size) resolve(); }),
-    stop: () => { for (const [type, listener] of listeners) window.removeEventListener(type, listener, true); },
+    left: () => new Promise((resolve) => { done = resolve; leave([]); }),
+    stop: () => watching.abort(),
   };
 }
 
