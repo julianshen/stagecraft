@@ -27,6 +27,17 @@ const boundsOf = (els) => {
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 };
 
+/**
+ * The box the frame of `selected` goes round, { x, y, w, h, rot? }, or null: one element's own, turned with it, or an
+ * axis-aligned one round several, by their boxes as if not turned.
+ */
+export function frameBox(selected) {
+  if (selected.length > 1) return boundsOf(selected);
+  if (!selected.length) return null;
+  const [{ x, y, w, h, rot }] = selected;
+  return { x, y, w, h, rot };
+}
+
 // A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
 // finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
 // toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`.
@@ -48,12 +59,13 @@ function followPointer(pointerId, { move, up, cancel, interrupt }) {
  * pointerdown it got, React's or the browser's, and draws what comes back, all in slide px.
  *
  * A gesture previews in state and commits once, on release: an `onUpdateElements` Map of the elements that changed,
- * or an `onDrawElement`. `frameRef` is the element the slide fills and `scale` its screen px per slide px.
+ * or an `onDrawElement`. `frameRef` is the element the slide fills and `scale` its screen px per slide px;
+ * `size` is the slide's (slideDims), 1920 × 1080 if not given.
  * `onTypeIn(el, event)`: the only selected element was pressed, not dragged. `onTapSlide(event)`: the slide was
  * pressed by a finger where no element is. `gestureRef` is given `{ abort }`, to end a running gesture uncommitted.
  */
 export function useSlideGestures({
-  frameRef, scale, slide, selectedIds, drawTool = null, gestureRef,
+  frameRef, scale, size: bounds, slide, selectedIds, drawTool = null, gestureRef,
   onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement, onTypeIn, onTapSlide,
 }) {
   // A gesture ends in a later event than the one that began it, and the deck may have changed in between (a
@@ -196,9 +208,9 @@ export function useSlideGestures({
     // A second pointer ends the move before it began (a pinch over this element): the press's selection goes too.
     const before = selectedIds;
     transform(e, targets, ({ dx, dy }) => {
-      const moved = targets.map((t) => moveElement(t, dx, dy, { grid }));
+      const moved = targets.map((t) => moveElement(t, dx, dy, { grid, bounds }));
       if (!others) return { map: byId(moved) };
-      const { x, y, guides: lines } = alignSnap(moved[0], others);
+      const { x, y, guides: lines } = alignSnap(moved[0], others, { bounds });
       return { map: byId([{ ...moved[0], x, y }]), guides: lines };
     }, {
       onClick: !inSelection ? undefined
@@ -208,7 +220,7 @@ export function useSlideGestures({
     });
   }
 
-  const startResize = (e, el, handle) => transform(e, [el], ({ dx, dy }) => ({ map: byId([resizeElement(el, handle, dx, dy, { grid })]) }));
+  const startResize = (e, el, handle) => transform(e, [el], ({ dx, dy }) => ({ map: byId([resizeElement(el, handle, dx, dy, { grid, bounds })]) }));
 
   // The knob goes round the element's centre: `rot` is the pointer's angle. Released where it was pressed it is a
   // click, wherever it has been: the element would otherwise snap to the knob's own angle.
@@ -295,19 +307,17 @@ export function useSlideGestures({
     });
   }
 
-  // The frame round the selection: one element's own box, turned with it, or an axis-aligned one round several, whose
-  // handles scale and turn them as a unit. None while drawing.
+  // The frame round the selection. Several elements' handles scale and turn them as a unit. None while drawing.
   let frame = null;
   if (!drawTool && single) {
-    const { x, y, w, h, rot } = single;
     frame = {
-      x, y, w, h, rot,
+      ...frameBox(selected),
       onResize: (e, handle) => startResize(e, single, handle),
       onRotate: canRotate(single) ? (e) => startRotate(e, single) : null,
     };
   } else if (!drawTool && selected.length) {
     frame = {
-      ...(preview?.tilt ?? boundsOf(selected)),
+      ...(preview?.tilt ?? frameBox(selected)),
       onResize: startGroupResize,
       onRotate: canRotateTogether(selected) ? startGroupRotate : null,
     };

@@ -1,4 +1,5 @@
 import { forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import Icon from './Icon.jsx';
 import { Button as UiButton } from '../../ui/button.jsx';
 import { cn } from '../../ui/utils.js';
@@ -163,7 +164,8 @@ export function Seg({ value, onChange, options, disabled = false, className, sty
 }
 
 // ---------------- scalable slide wrapper ----------------
-export function ScaledSlide({ children, fit = 'contain', align = 'start', className = '', style }) {
+// `size` is the slide's (slideDims), 1920 × 1080 if not given.
+export function ScaledSlide({ children, fit = 'contain', align = 'start', className = '', style, size: { w, h } = slideDims() }) {
   const ref = useRef(null);
   const innerRef = useRef(null);
   // A window moved to a screen of another density keeps its CSS size, so nothing resizes: the floor below
@@ -175,15 +177,15 @@ export function ScaledSlide({ children, fit = 'contain', align = 'start', classN
       if (!el) return;
       const { width, height } = el.getBoundingClientRect();
       if (!width || !height) return;
-      const sx = width / 1920;
-      const sy = height / 1080;
+      const sx = width / w;
+      const sy = height / h;
       const s = fit === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
       if (innerRef.current) {
         // `center` puts the scaled slide in the middle of the room it does not fill (letterboxed), as a
         // slide show does; `start` keeps it at the top left.
         const offset = (room, size) => (align === 'center' ? (room - size * s) / 2 : 0);
-        innerRef.current.style.left = `${offset(width, 1920)}px`;
-        innerRef.current.style.top = `${offset(height, 1080)}px`;
+        innerRef.current.style.left = `${offset(width, w)}px`;
+        innerRef.current.style.top = `${offset(height, h)}px`;
         innerRef.current.style.transform = `scale(${s})`;
         // What one slide pixel comes to on the screen, for content that must not get thinner than a device
         // pixel (a table's rules: Safari leaves out rules under one).
@@ -193,10 +195,10 @@ export function ScaledSlide({ children, fit = 'contain', align = 'start', classN
     }
     tick();
     return observeResize(ref.current, tick);
-  }, [fit, align, dpr]);
+  }, [fit, align, dpr, w, h]);
   return (
     <div ref={ref} className={className} style={{ ...style, position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-      <div ref={innerRef} data-scaled-slide="" style={{ position: 'absolute', top: 0, left: 0, width: 1920, height: 1080, transformOrigin: 'top left' }}>
+      <div ref={innerRef} data-scaled-slide="" style={{ position: 'absolute', top: 0, left: 0, width: w, height: h, '--sc-slide-h': `${h}px`, transformOrigin: 'top left' }}>
         {children}
       </div>
     </div>

@@ -231,3 +231,13 @@ describe('Unlock layout in the editor', () => {
     await waitFor(() => expect(view.slide().elements.find((el) => el.id === title.id).y).toBeLessThan(title.y - 50));
   });
 });
+
+describe('Unlock on a slide taller than 1080', () => {
+  it('measures the slide at the deck\'s height, as the editor draws it', () => {
+    const { container } = render(<div className="stagecraft-editor" />);
+    const cover = { id: 'c', layout: 'cover', title: 'Tall', subtitle: 'At the foot' };
+    const { elements } = measureUnlocked(container.firstChild, cover, (s) => <Slide slide={s} />, { w: 1920, h: 1440 });
+    const foot = elements.find((el) => el.content === 'At the foot');
+    expect(foot.y + foot.h).toBeGreaterThan(1340); // 80 px above the slide's foot
+  });
+});

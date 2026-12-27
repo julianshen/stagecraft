@@ -8,6 +8,7 @@ import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
 
 export default function Editor({ deck, onDeckChange, accent, layoutVariant, density, onPresent, onOpenExport, onUndo, onRedo, canUndo, canRedo, keysEnabled = true, keyboardScope = 'window', keyboardTargetRef, renderAIDrawer, slots }) {
@@ -121,7 +122,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // Prepare the patch (mint element ids → validate → clamp; see prepareAIPatch)
     // outside the reducer so id-minting is StrictMode-safe, then apply it against
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
-    const { patch: p, applied } = prepareAIPatch(patch, target.layout, genElId);
+    const { patch: p, applied } = prepareAIPatch(patch, target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
       onDeckChange(prev => applyPreparedPatch(prev, targetId, p));
     }
@@ -180,7 +181,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   function addElement(type, opts = {}, options) {
     if (!curId) return;
     const id = genElId();
-    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, id })]), options);
+    onDeckChange(prev => updateSlideElements(prev, curId, els => [...els, createElement(type, { ...opts, bounds: slideDims(prev), id })]), options);
     setSelElIds([id]);
   }
   // Duplicate the selection: offset clones with fresh ids, then select them.
@@ -221,19 +222,20 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     const updates = new Map();
     slideElements.forEach(el => {
       if (!ids.has(el.id)) return;
-      const moved = moveElement(el, dx, dy);
+      const moved = moveElement(el, dx, dy, { bounds: slideDims(deck) });
       if (moved.x !== el.x || moved.y !== el.y) updates.set(el.id, moved);
     });
     updateElements(updates);
   }
   // The same array when no element changed (the element is gone, or a table refused the patch), so an edit that
   // does nothing is not a deck change and leaves no undo step.
-  const patchElements = (els, patchFor) => {
-    const next = els.map(e => { const patch = patchFor(e); return patch ? mergeElementPatch(e, patch) : e; });
+  const patchElements = (deck, els, patchFor) => {
+    const bounds = slideDims(deck);
+    const next = els.map(e => { const patch = patchFor(e); return patch ? mergeElementPatch(e, patch, { bounds }) : e; });
     return next.some((e, i) => e !== els[i]) ? next : els;
   };
   function updateElement(id, patch, options) {
-    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (e.id === id ? patch : null))), options);
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(prev, els, e => (e.id === id ? patch : null))), options);
   }
   // Batch path for a multi-element drag: one deck commit (and one PUT) for the
   // whole gesture. `updates` is a Map id→element. Only each element's geometry is
@@ -242,7 +244,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // the very press that starts a drag).
   function updateElements(updates) {
     if (!updates || updates.size === 0) return;
-    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(els, e => (updates.has(e.id) ? geometryOf(updates.get(e.id)) : null))));
+    onDeckChange(prev => updateSlideElements(prev, curId, els => patchElements(prev, els, e => (updates.has(e.id) ? geometryOf(updates.get(e.id)) : null))));
   }
   function deleteSelectedElements() {
     if (!selElIds.length) return;
@@ -304,7 +306,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // Tidy the multi-selection into a grid (no-op for <2). The layout math lives in
   // autoArrangeElements; positions derive from the selection's own centroid.
   function autoArrangeSelected() {
-    transformSelection(2, autoArrangeElements);
+    transformSelection(2, els => autoArrangeElements(els, { bounds: slideDims(deck) }));
   }
   // Z-order the single selected element ('front'|'back'); paint order = array order.
   function arrangeElement(op) {

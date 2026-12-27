@@ -7,6 +7,13 @@ import { observeResize } from '../ui/observeResize.js';
 const FIT_MARGIN = 16;
 
 /**
+ * The screen px per slide px in a frame of a size (its client rect): the frame can be wider than its slide needs, where
+ * the area is too low for it (its height is capped), and the slide is then as large as the height allows. What lies
+ * over the slide must use this too, not the width alone.
+ */
+export const slideScale = ({ width, height }, { w, h }) => Math.min(width / w, height / h);
+
+/**
  * The frame that holds the slide being edited (`.slide-frame`): the ref and the style of its element, a child of the
  * area that scrolls it. `fit` sizes it to the room (times `magnify` once zoomed past fit); otherwise it is `zoom` % of
  * the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed past

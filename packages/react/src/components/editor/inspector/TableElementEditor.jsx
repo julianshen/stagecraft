@@ -13,11 +13,11 @@ const withDraft = (table, draft) => (draft ? setTableCell(table, draft.row, draf
 // is committed once, when the field loses focus, on Enter, or when something outside this editor is pressed, and
 // given up on Escape; an unchanged cell commits nothing. Adding or deleting a row or column carries a pending
 // draft with it, as one change, so the structural edit never restores an older cell. `onChange(table, options)`
-// receives the whole edited element.
+// receives the whole edited element. `slideSize` is what a table that grows is kept inside (slideDims).
 //
 // While an input method is composing, the field holds text that is not final: nothing is committed (and the
 // row and column buttons wait) until the composition ends, and Escape is the input method's.
-export default function TableElementEditor({ table, onChange }) {
+export default function TableElementEditor({ table, slideSize, onChange }) {
   const [draft, setDraft] = useState(null); // { row, column, text }
   const [composing, setComposing] = useState(false);
   // A commit asked for during a composition, made when it ends.
@@ -128,9 +128,9 @@ export default function TableElementEditor({ table, onChange }) {
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
         <Button variant="outline" style={{ height: 26, fontSize: 11 }} disabled={composing || columnCount >= TABLE_MAX_COLUMNS}
-          onClick={() => restructure(addTableColumn)}>Add column</Button>
+          onClick={() => restructure((base) => addTableColumn(base, { bounds: slideSize }))}>Add column</Button>
         <Button variant="outline" style={{ height: 26, fontSize: 11 }} disabled={composing || tableRowCount(table) >= TABLE_MAX_ROWS}
-          onClick={() => restructure(addTableRow)}>Add row</Button>
+          onClick={() => restructure((base) => addTableRow(base, { bounds: slideSize }))}>Add row</Button>
       </div>
     </div>
   );

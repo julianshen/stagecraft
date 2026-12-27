@@ -1,4 +1,5 @@
 import React from 'react';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 
 import { cn } from '../../../ui/utils.js';
 import DesignPanel from './DesignPanel.jsx';
@@ -34,7 +35,7 @@ export default function InspectorBody({ labels, tabFocusClass = 'focus-ring', ta
       </div>
       <div className="inspector-body flex-1 overflow-y-auto px-3 overflow-x-clip" role="tabpanel">
         {tab === 'design' && <DesignPanel deck={deck} current={slide?.layout} slide={slide} onChangeLayout={onChangeLayout} onChangeTheme={onChangeTheme} onAddComponent={onAddComponent} onChangeHeadingScale={onChangeHeadingScale} onUnlockLayout={onUnlockLayout} />}
-        {tab === 'props' && <PropsPanel selected={selection} setSelected={setSelection} count={count} />}
+        {tab === 'props' && <PropsPanel slideSize={slideDims(deck)} selected={selection} setSelected={setSelection} count={count} />}
         {tab === 'data' && <DataPanel slide={slide} onApply={onApplyPatch} />}
         {tab === 'notes' && <NotesPanel slide={slide} onApply={onApplyPatch} />}
         {tab === 'anim' && <AnimPanel slide={slide} onApply={onApplyPatch} />}

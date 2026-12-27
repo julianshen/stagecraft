@@ -5,18 +5,18 @@ import { assignElementIds, clampElement, isProtectedOverlay, mergeOverlay } from
 // (the free-form overlay), the order is **mint ids → validate → clamp**: ids are
 // minted on the RAW elements first (the gate requires an id, and adding one can't
 // launder a bad geometry value, so strict validation still runs on raw x/y/w/h),
-// then the validated survivors are clamped to the slide like a manual create.
+// then the validated survivors are clamped to the slide (`bounds`, its size) like a manual create.
 // `genId` is injected so ids are minted outside any reducer (StrictMode-safe) and
 // tests stay deterministic. Returns `{ patch, applied }` — `patch` ready to merge,
 // `applied` the field keys that survived the gate (so a caller can report what
 // actually changed). Non-element patches pass through the normal gate unchanged.
-export function prepareAIPatch(rawPatch, layout, genId) {
+export function prepareAIPatch(rawPatch, layout, genId, { bounds } = {}) {
   const seeded = Array.isArray(rawPatch?.elements)
     ? { ...rawPatch, elements: assignElementIds(rawPatch.elements, genId) }
     : rawPatch;
   const safe = sanitizeSlidePatch(seeded, layout);
   const patch = Array.isArray(safe.elements)
-    ? { ...safe, elements: safe.elements.map((el) => clampElement(el)) }
+    ? { ...safe, elements: safe.elements.map((el) => clampElement(el, { bounds })) }
     : safe;
   // A non-empty elements array of only images and tables is no overlay edit — the model can't author either and
   // the merge drops them, so applying it would only wipe the existing text/shape/line overlay. Drop the field

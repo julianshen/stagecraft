@@ -1229,3 +1229,13 @@ describe('shadowAngle (the direction the canvas draws a shadow, after flips and 
     expect(shadowAngle({ type: 'text', flipV: true, shadow: sh(10, 0) })).toBe(180);
   });
 });
+
+describe('createElement on a slide of another height', () => {
+  it('centres, keeps and limits a new element by the bounds it is given', () => {
+    const bounds = { w: SLIDE_W, h: 1440 };
+    expect(createElement('rect', { bounds })).toMatchObject({ y: 624, h: 200 }); // (1440 − 200) / 2, on the grid
+    expect(createElement('rect', { y: 1200, bounds }).y).toBe(1200);
+    expect(createElement('rect', { y: 700, bounds: { w: SLIDE_W, h: 800 } }).y).toBe(600);
+    expect(createElement('rect', { bounds })).not.toHaveProperty('bounds');
+  });
+});

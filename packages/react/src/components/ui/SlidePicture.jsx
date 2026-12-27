@@ -26,7 +26,7 @@ export default memo(function SlidePicture({ align, style, fallback, ...props }) 
   if (useOnCanvas(props.slide)) {
     return <SlideCanvas {...props} fit="contain" style={align === 'start' ? { objectPosition: 'left top', ...style } : style} />;
   }
-  return fallback ?? <ScaledSlide align={align} style={style}><Slide {...props} /></ScaledSlide>;
+  return fallback ?? <ScaledSlide align={align} style={style} size={slideDims(props.deck)}><Slide {...props} /></ScaledSlide>;
 });
 
 /** Decodes the pictures of a slide that is about to be shown (none if there is none), so that it comes on complete. */

@@ -415,3 +415,18 @@ describe('a table stored with an empty group tag (ungrouped, and valid for the g
     expect(mergeElementPatch(grouped, { groupId: '' })).toBe(grouped);
   });
 });
+
+describe('a table on a slide of another height', () => {
+  const bounds = { w: SLIDE_W, h: 1440 };
+  const low = { ...table(3, 3), x: 100, y: 1200, w: 600, h: 200 };
+
+  it('stays where a patch puts it', () => {
+    expect(mergeElementPatch({ ...low, y: 100 }, { y: 1200 }, { bounds }).y).toBe(1200);
+    expect(mergeElementPatch(low, { y: 1400 }, { bounds }).y).toBe(1240);
+  });
+
+  it('is not moved by a new row or column that fits', () => {
+    expect(addTableRow(low, { bounds }).y).toBe(1200);
+    expect(addTableColumn(low, { bounds }).y).toBe(1200);
+  });
+});

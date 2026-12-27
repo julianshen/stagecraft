@@ -42,7 +42,7 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
   );
 }
 
-export default function PropsPanel({ selected, setSelected, count = 0 }) {
+export default function PropsPanel({ selected, setSelected, count = 0, slideSize }) {
   if (count > 1) return <div className="pane-section text-[12.5px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
   if (!selected) return <div className="pane-section text-[12.5px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
@@ -80,7 +80,7 @@ export default function PropsPanel({ selected, setSelected, count = 0 }) {
         )}
       </div>
 
-      {selected.type === 'table' && <TableElementEditor key={selected.id} table={selected} onChange={setSelected} />}
+      {selected.type === 'table' && <TableElementEditor key={selected.id} table={selected} slideSize={slideSize} onChange={setSelected} />}
 
       {selected.type === 'text' && (
         <div className="pane-section">

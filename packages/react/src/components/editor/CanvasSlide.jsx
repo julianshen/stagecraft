@@ -2,23 +2,15 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { textTypeStyle, hitBox } from '@stagecraft/core/lib/elements.js';
-import { useSlideFrame } from '../../hooks/useSlideFrame.js';
+import { slideScale, useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
-import { GUIDE, SELECTION, SWEPT } from './slideChrome.js';
+import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT } from './slideChrome.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
-const HANDLE_CURSOR = {
-  nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
-  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
-};
-const HANDLE_POS = {
-  nw: [0, 0], n: [0.5, 0], ne: [1, 0],
-  w: [0, 0.5], e: [1, 0.5],
-  sw: [0, 1], s: [0.5, 1], se: [1, 1],
-};
 // The lift of a field typing on the slide off what it covers.
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
 // Rotate a box about its centre — shared by the hit-box outline and the
@@ -33,22 +25,22 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
     <>
-      {Object.entries(HANDLE_POS).map(([hk, [fx, fy]]) => (
+      {HANDLES.map(({ id: hk, at: [fx, fy], cursor }) => (
         <div
           key={hk}
           className="sel-handle box-border"
           data-handle={hk}
-          style={{ position: 'absolute', left: w * fx - 4, top: h * fy - 4, cursor: HANDLE_CURSOR[hk], pointerEvents: 'auto' }}
+          style={{ position: 'absolute', left: w * fx - HANDLE_PX / 2, top: h * fy - HANDLE_PX / 2, cursor, pointerEvents: 'auto' }}
           onPointerDown={(e) => onResize(e, hk)}
         />
       ))}
       {onRotate && (
         <>
           {/* stem from the top-center handle up to the rotate knob */}
-          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: SELECTION }} />
+          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -KNOB_STEM_PX, width: 1, height: KNOB_STEM_PX, background: SELECTION }} />
           <div
             className="rotate-handle"
-            style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: `1.5px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+            style={{ position: 'absolute', left: w / 2 - KNOB_PX / 2, top: -KNOB_STEM_PX - KNOB_PX / 2, width: KNOB_PX, height: KNOB_PX, borderRadius: '50%', border: `${SELECTION_PX}px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
             onPointerDown={onRotate}
           />
         </>
@@ -75,7 +67,8 @@ function caretRangeAt(x, y) {
 const elementIdAt = (e) => e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1, inert = false }) {
-  const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify });
+  const size = slideDims(deckCtx?.deck);
+  const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify, size });
   const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
 
@@ -83,11 +76,11 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     function update() {
       const el = frameRef.current;
       if (!el) return;
-      setScale(el.getBoundingClientRect().width / 1920);
+      setScale(slideScale(el.getBoundingClientRect(), size));
     }
     update();
     return observeResize(frameRef.current, update);
-  }, []);
+  }, [size.w, size.h]);
 
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
@@ -95,7 +88,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const {
     baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
   } = useSlideGestures({
-    frameRef, scale, slide, selectedIds, drawTool, gestureRef,
+    frameRef, scale, size, slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
     onTypeIn: onChangeElement ? beginTyping : undefined,
@@ -344,7 +337,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
 
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
-      <ScaledSlide>
+      <ScaledSlide size={size}>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>
 
@@ -388,7 +381,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
                 // In draw mode, let the pointer fall through to the overlay so a
                 // sweep starting over an element still draws a new one.
                 pointerEvents: drawTool ? 'none' : undefined,
-                outline: selectedSet.has(el.id) ? `1.5px solid ${SELECTION}` : '1px solid transparent',
+                outline: selectedSet.has(el.id) ? `${SELECTION_PX}px solid ${SELECTION}` : '1px solid transparent',
               }}
               onPointerDown={(e) => startMove(e, el)}
             />
