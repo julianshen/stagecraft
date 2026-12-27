@@ -425,6 +425,9 @@
   margin: auto;
   background-color: white;
   aspect-ratio: 16 / 9;
+  /* The slide's shape alone sets the height. A box sized by its ratio otherwise grows to fit what it holds, and
+     WebKit counts the slide drawn inside, which made the frame a few px taller than 16:9 on an iPad. */
+  min-height: 0;
   box-shadow: var(--shadow-2);
   border-radius: 2px;
   max-height: calc(100% - 32px);
