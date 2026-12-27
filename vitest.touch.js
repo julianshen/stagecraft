@@ -76,6 +76,35 @@ export function touchEvents(gesture, { end = 'lift' } = {}) {
   return events;
 }
 
+// Runs in the tester frame: the fingers it has seen go down and not yet leave. `left()` resolves when there are none.
+function watchFingers() {
+  const down = new Map();
+  const watching = new AbortController();
+  let done = () => {};
+  const leave = (gone) => {
+    for (const id of gone) down.delete(id);
+    if (!down.size) done();
+  };
+  // In a frame, an element removed under its fingers is all that hears them leave, and only by touch events.
+  const leaveTarget = (event) => {
+    if (!event.targetTouches.length) leave([...down.keys()].filter((id) => down.get(id) === event.target));
+  };
+  // On the window and capturing, so a page that stops an event further in does not hide it.
+  const onWindow = { capture: true, signal: watching.signal };
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    down.set(event.pointerId, event.target);
+    for (const type of ['touchend', 'touchcancel']) event.target.addEventListener(type, leaveTarget, { passive: true, signal: watching.signal });
+  }, onWindow);
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (event) => leave([event.pointerId]), onWindow);
+  return {
+    left: () => new Promise((resolve) => { done = resolve; leave([]); }),
+    stop: () => watching.abort(),
+  };
+}
+
+// Returns once the page has seen every finger leave. The browser's answer is not enough: on a loaded Linux
+// machine it came up to 75 ms before the page was given a touchCancel's pointercancel.
 export async function touchGesture({ page, context, frame }, gesture, options) {
   const events = touchEvents(gesture, options);
   const tester = await frame();
@@ -83,6 +112,7 @@ export async function touchGesture({ page, context, frame }, gesture, options) {
   const width = await tester.evaluate(() => window.innerWidth);
   const scale = box.width / width;
   const toPage = ({ id, x, y }) => ({ id, x: box.x + x * scale, y: box.y + y * scale });
+  const fingers = await tester.evaluateHandle(watchFingers);
   const cdp = await context.newCDPSession(page);
   let down = false;
   try {
@@ -94,12 +124,14 @@ export async function touchGesture({ page, context, frame }, gesture, options) {
         down = event.touchPoints.length > 0;
       }
     }
+    await fingers.evaluate((watch) => watch.left());
   } finally {
     try {
       // A gesture that failed part-way must not leave a finger down for the next test; one cancel lifts them all.
       if (down) await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     } finally {
       await cdp.detach();
+      await fingers.evaluate((watch) => watch.stop());
     }
   }
 }

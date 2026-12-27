@@ -95,8 +95,14 @@ it('refuses an ending for a list of steps, which ends itself', () => {
 });
 
 describe('touchGesture', () => {
+  // `page` stands for the tester frame's window; what the gesture runs there sees it as `window`.
   function harness({ failOn } = {}) {
     const sent = [];
+    const page = new EventTarget();
+    const inPage = (run, ...args) => {
+      vi.stubGlobal('window', page);
+      try { return run(...args); } finally { vi.unstubAllGlobals(); }
+    };
     const cdp = {
       send: vi.fn(async (method, params) => {
         sent.push(params);
@@ -107,10 +113,40 @@ describe('touchGesture', () => {
     const tester = {
       frameElement: async () => ({ boundingBox: async () => ({ x: 100, y: 50, width: 828, height: 1792 }) }),
       evaluate: async () => 414,
+      evaluateHandle: async (run) => {
+        const value = inPage(run);
+        return { evaluate: async (use) => inPage(use, value) };
+      },
     };
+    const sees = (type, pointerId, pointerType = 'touch') => page.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType }));
     const ctx = { page: {}, context: { newCDPSession: async () => cdp }, frame: async () => tester };
-    return { ctx, cdp, sent };
+    return { ctx, cdp, sent, sees };
   }
+
+  // The browser can answer a cancel before the page has been given it.
+  it.each([
+    ['cancelled', 'pointercancel', { cancel: true }],
+    ['lifted', 'pointerup', { up: 'b' }],
+  ])('returns once the page has seen every finger %s, not when the browser answers', async (_, type, last) => {
+    const { ctx, cdp, sent, sees } = harness();
+    cdp.send.mockImplementation(async (method, params) => {
+      sent.push(params);
+      if (params.type === 'touchStart') sees('pointerdown', 70 + sent.length);
+    });
+    const returned = vi.fn();
+    const done = touchGesture(ctx, [{ down: 'a', x: 1, y: 1 }, { down: 'b', x: 2, y: 2 }, last]).then(returned);
+    const answered = () => new Promise((resolve) => { setImmediate(resolve); });
+    await vi.waitFor(() => expect(sent.at(-1).touchPoints).toEqual([]));
+    await answered();
+    expect(returned).not.toHaveBeenCalled();
+    sees(type, 71);
+    sees(type, 5, 'mouse');
+    await answered();
+    expect(returned).not.toHaveBeenCalled();
+    sees(type, 72);
+    await done;
+    expect(returned).toHaveBeenCalledOnce();
+  });
 
   it('sends tester-frame points as page points, scaled and offset by the frame', async () => {
     const { ctx, sent, cdp } = harness();

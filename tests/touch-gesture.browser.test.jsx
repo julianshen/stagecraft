@@ -68,6 +68,21 @@ describe('touchGesture', () => {
     expect(of('pointerup')).toHaveLength(0);
   });
 
+  // The browser then tells only the removed element that its fingers have left, and with touch events alone.
+  it.each([
+    ['lifted', []],
+    ['cancelled', [{ cancel: true }]],
+  ])('returns when the pressed element is removed and its fingers are then %s', async (_, end) => {
+    mount();
+    const inner = document.createElement('div');
+    inner.style.cssText = 'width: 100px; height: 300px;';
+    pad.append(inner);
+    inner.addEventListener('pointerdown', () => inner.remove());
+    await commands.touchGesture([{ down: 'a', x: 50, y: 150 }, { down: 'b', x: 250, y: 150 }, { move: 'a', x: 60, y: 150 }, ...end]);
+    expect(inner.isConnected).toBe(false);
+    expect(of(end.length ? 'pointercancel' : 'pointerup').map((event) => event.id)).toContain(of('pointerdown').at(-1).id);
+  });
+
   it('still takes a plain list of points as one finger dragged and lifted', async () => {
     mount();
     await commands.touchGesture([{ x: 50, y: 50 }, { x: 100, y: 100 }]);
