@@ -67,7 +67,8 @@ function caretRangeAt(x, y) {
 const elementIdAt = (e) => e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
 
 export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1, inert = false }) {
-  const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify });
+  const size = slideDims(deckCtx?.deck);
+  const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify, size });
   const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
 
@@ -87,7 +88,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const {
     baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
   } = useSlideGestures({
-    frameRef, scale, size: slideDims(deckCtx?.deck), slide, selectedIds, drawTool, gestureRef,
+    frameRef, scale, size, slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
     onTypeIn: onChangeElement ? beginTyping : undefined,
@@ -336,7 +337,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
 
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
-      <ScaledSlide>
+      <ScaledSlide size={size}>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>
 

@@ -227,7 +227,7 @@ export function unlockSlide(slideNode, slide) {
 export function measureUnlocked(root, slide, render, { w: width, h: height }) {
   const host = root.ownerDocument.createElement('div');
   host.setAttribute('aria-hidden', 'true');
-  host.style.cssText = `position:fixed;left:${-2 * width}px;top:0;width:${width}px;height:${height}px;opacity:0;pointer-events:none;`;
+  host.style.cssText = `position:fixed;left:${-2 * width}px;top:0;width:${width}px;height:${height}px;--sc-slide-h:${height}px;opacity:0;pointer-events:none;`;
   root.appendChild(host);
   const view = createRoot(host);
   try {

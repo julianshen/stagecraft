@@ -203,7 +203,7 @@
    ============================================================ */
 .stagecraft-editor .slide {
   width: 1920px;
-  height: 1080px;
+  height: var(--sc-slide-h, 1080px); /* the deck's, from ScaledSlide */
   background: white;
   color: #0a0a0b;
   font-family: var(--f-sans);
