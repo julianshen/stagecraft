@@ -8,6 +8,7 @@ import { observeResize } from '../../ui/observeResize.js';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
 import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT } from './slideChrome.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
 // The lift of a field typing on the slide off what it covers.
@@ -86,7 +87,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const {
     baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
   } = useSlideGestures({
-    frameRef, scale, slide, selectedIds, drawTool, gestureRef,
+    frameRef, scale, size: slideDims(deckCtx.deck), slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
     onTypeIn: onChangeElement ? beginTyping : undefined,

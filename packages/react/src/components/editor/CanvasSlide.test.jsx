@@ -59,6 +59,17 @@ describe('CanvasSlide alignment guides', () => {
     expect(container.querySelector('.align-guide')).toBeFalsy();    // cleared on drop
   });
 
+  it('moves an element low on a slide taller than 1080 without lifting it', () => {
+    const onUpdateElements = vi.fn();
+    const low = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 104, y: 1000, w: 200, h: 200 }] };
+    const { container } = render(
+      <CanvasSlide slide={low} deckCtx={{ deck: { size: { h: 1440 } } }} renderSlide={renderSlide} zoom={62}
+        selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
+    );
+    drag(hits(container)[0], { dx: 80 });
+    expect(onUpdateElements.mock.calls[0][0].get('a')).toMatchObject({ x: 184, y: 1000 });
+  });
+
   it('treats a click (0-delta pointermove) as a select, not a snap/grid commit', () => {
     const onUpdateElements = vi.fn();
     // x=103 is off-grid: without a sweep threshold, moveElement(0,0) would

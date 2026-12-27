@@ -558,7 +558,7 @@ describe('zooming the stage', () => {
   it('scrolls to the handles past the slide\'s edge', async () => {
     const over = { ...A, x: 1520, y: 880, rot: 180 }; // its top is at the slide's foot, and the knob below that
     const view = await open([over]);
-    await zoomTo(view, 150);
+    await zoomTo(view, 200);
     const inner = view.find('.canvas-inner');
     inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
     await settledRect(() => view.rect('.slide-stage'));
@@ -569,6 +569,28 @@ describe('zooming the stage', () => {
     await waitFor(() => expect(view.handle(1920, 1080)).toBe(true));
     view.drag([1720, 1080 + view.px(KNOB)], [1720, 500]);
     expect(view.el('a').rot).toBe(0);
+  });
+
+  it('scrolls to the handles of several turned elements, which stand round their boxes as if not turned', async () => {
+    const turned = [200, 700].map((y, i) => ({ ...A, id: `t${i}`, x: 1600, y, w: 400, h: 100, rot: 90 })); // on the screen x ends at 1850
+    const view = await open(turned);
+    turned.forEach((el, i) => view.press(1800, el.y + 50, { shiftKey: i > 0 }));
+    await waitFor(() => expect(view.handle(1600, 200)).toBe(true));
+    await zoomTo(view, 150);
+    const inner = view.find('.canvas-inner');
+    inner.scrollTo(inner.scrollWidth, 0);
+    await waitFor(() => expect(view.handle(2000, 500)).toBe(true));
+  });
+
+  it('scrolls to the knob of flipped text', async () => {
+    const text = { id: 'a', type: 'text', x: 800, y: 880, w: 400, h: 200, content: 'Flipped', size: 40, color: '#ff0000', rot: 180, flipV: true };
+    const view = await open([text]);
+    view.press(1000, 980);
+    await waitFor(() => expect(view.handle(800, 880)).toBe(true));
+    await zoomTo(view, 200);
+    const inner = view.find('.canvas-inner');
+    inner.scrollTo(inner.scrollWidth / 4, inner.scrollHeight);
+    await waitFor(() => expect(view.handle(1000, 1080, 0, KNOB)).toBe(true));
   });
 
   it('leaves no room to scroll once the slide fits again', async () => {

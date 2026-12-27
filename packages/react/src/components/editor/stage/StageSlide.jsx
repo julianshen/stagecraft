@@ -13,7 +13,7 @@ import { paintNode, paintSlide, paintsAs } from '@stagecraft/renderer/canvas/pai
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { useSceneAssets } from '../../../hooks/useSceneAssets.js';
 import { useSlideFrame } from '../../../hooks/useSlideFrame.js';
-import { useSlideGestures } from '../../../hooks/useSlideGestures.js';
+import { frameBox, useSlideGestures } from '../../../hooks/useSlideGestures.js';
 import { useSlideScene } from '../../../hooks/useSlideScene.js';
 import { useStageView } from '../../../hooks/useStageView.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
@@ -30,27 +30,30 @@ const native = (ctx) => ctx._context;
 // What a press on an element hits, and what its outline goes round.
 const pressBox = (node) => ({ ...hitBox(node), rot: node.rot });
 
-const grow = (box, by) => Object.assign(box, { x: box.x - by, y: box.y - by, w: box.w + 2 * by, h: box.h + 2 * by });
-
 // How far right and down there is something to scroll to, at a scale: the slide's own edges, or those of an element or
 // of the selection's handles beyond them.
 function reachOf(elements, selectedIds, { w, h }, scale) {
   const reach = { w, h };
-  for (const el of Array.isArray(elements) ? elements : []) {
-    const node = elementNode(el);
-    if (!node) continue;
-    const box = pressBox(node);
-    const held = scale > 0 && selectedIds.includes(el.id);
-    if (held) grow(box, HANDLE_PX / 2 / scale);
-    const turn = (box.rot * Math.PI) / 180;
+  const include = (box, by = 0) => {
+    const turn = ((box.rot || 0) * Math.PI) / 180;
     const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
-    reach.w = Math.max(reach.w, box.x + (box.w + box.w * cos + box.h * sin) / 2);
-    reach.h = Math.max(reach.h, box.y + (box.h + box.w * sin + box.h * cos) / 2);
-    if (held && selectedIds.length === 1) {
-      const out = node.h / 2 + KNOB_STEM_PX / scale; // from the middle to the knob's
-      reach.w = Math.max(reach.w, node.x + node.w / 2 + out * Math.sin(turn) + KNOB_PX / 2 / scale);
-      reach.h = Math.max(reach.h, node.y + node.h / 2 - out * Math.cos(turn) + KNOB_PX / 2 / scale);
-    }
+    const bw = box.w + 2 * by, bh = box.h + 2 * by;
+    reach.w = Math.max(reach.w, box.x + (box.w + bw * cos + bh * sin) / 2);
+    reach.h = Math.max(reach.h, box.y + (box.h + bw * sin + bh * cos) / 2);
+  };
+  const drawn = (Array.isArray(elements) ? elements : []).filter((el) => {
+    const node = elementNode(el);
+    if (node) include(pressBox(node));
+    return node;
+  });
+  const frame = frameBox(drawn.filter((el) => selectedIds.includes(el.id)));
+  if (frame && scale > 0) {
+    include(frame, HANDLE_PX / 2 / scale);
+    const turn = ((frame.rot || 0) * Math.PI) / 180;
+    const out = frame.h / 2 + KNOB_STEM_PX / scale; // from the middle to the knob's
+    const knob = KNOB_PX / 2 / scale;
+    reach.w = Math.max(reach.w, frame.x + frame.w / 2 + out * Math.sin(turn) + knob);
+    reach.h = Math.max(reach.h, frame.y + frame.h / 2 - out * Math.cos(turn) + knob);
   }
   return reach;
 }

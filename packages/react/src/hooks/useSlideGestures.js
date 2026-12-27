@@ -27,6 +27,17 @@ const boundsOf = (els) => {
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 };
 
+/**
+ * The box the frame of `selected` goes round, { x, y, w, h, rot? }, or null: one element's own, turned with it, or an
+ * axis-aligned one round several, by their boxes as if not turned.
+ */
+export function frameBox(selected) {
+  if (selected.length > 1) return boundsOf(selected);
+  if (!selected.length) return null;
+  const [{ x, y, w, h, rot }] = selected;
+  return { x, y, w, h, rot };
+}
+
 // A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
 // finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
 // toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`.
@@ -296,19 +307,17 @@ export function useSlideGestures({
     });
   }
 
-  // The frame round the selection: one element's own box, turned with it, or an axis-aligned one round several, whose
-  // handles scale and turn them as a unit. None while drawing.
+  // The frame round the selection. Several elements' handles scale and turn them as a unit. None while drawing.
   let frame = null;
   if (!drawTool && single) {
-    const { x, y, w, h, rot } = single;
     frame = {
-      x, y, w, h, rot,
+      ...frameBox(selected),
       onResize: (e, handle) => startResize(e, single, handle),
       onRotate: canRotate(single) ? (e) => startRotate(e, single) : null,
     };
   } else if (!drawTool && selected.length) {
     frame = {
-      ...(preview?.tilt ?? boundsOf(selected)),
+      ...(preview?.tilt ?? frameBox(selected)),
       onResize: startGroupResize,
       onRotate: canRotateTogether(selected) ? startGroupRotate : null,
     };
