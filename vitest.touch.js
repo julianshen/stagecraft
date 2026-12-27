@@ -76,6 +76,23 @@ export function touchEvents(gesture, { end = 'lift' } = {}) {
   return events;
 }
 
+// Runs in the tester frame: the fingers it has seen go down and not yet leave. `left()` resolves when there are none.
+function watchFingers() {
+  const down = new Set();
+  let done = () => {};
+  const press = (event) => { if (event.pointerType === 'touch') down.add(event.pointerId); };
+  const leave = (event) => { if (down.delete(event.pointerId) && !down.size) done(); };
+  const listeners = [['pointerdown', press], ['pointerup', leave], ['pointercancel', leave]];
+  // On the window and capturing, so a page that stops an event further in does not hide it.
+  for (const [type, listener] of listeners) window.addEventListener(type, listener, true);
+  return {
+    left: () => new Promise((resolve) => { done = resolve; if (!down.size) resolve(); }),
+    stop: () => { for (const [type, listener] of listeners) window.removeEventListener(type, listener, true); },
+  };
+}
+
+// Returns once the page has seen every finger leave. The browser's answer is not enough: on a loaded Linux
+// machine it came up to 75 ms before the page was given a touchCancel's pointercancel.
 export async function touchGesture({ page, context, frame }, gesture, options) {
   const events = touchEvents(gesture, options);
   const tester = await frame();
@@ -83,6 +100,7 @@ export async function touchGesture({ page, context, frame }, gesture, options) {
   const width = await tester.evaluate(() => window.innerWidth);
   const scale = box.width / width;
   const toPage = ({ id, x, y }) => ({ id, x: box.x + x * scale, y: box.y + y * scale });
+  const fingers = await tester.evaluateHandle(watchFingers);
   const cdp = await context.newCDPSession(page);
   let down = false;
   try {
@@ -94,12 +112,14 @@ export async function touchGesture({ page, context, frame }, gesture, options) {
         down = event.touchPoints.length > 0;
       }
     }
+    await fingers.evaluate((watch) => watch.left());
   } finally {
     try {
       // A gesture that failed part-way must not leave a finger down for the next test; one cancel lifts them all.
       if (down) await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     } finally {
       await cdp.detach();
+      await fingers.evaluate((watch) => watch.stop());
     }
   }
 }
