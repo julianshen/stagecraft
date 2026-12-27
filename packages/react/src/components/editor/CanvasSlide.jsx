@@ -2,10 +2,12 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { textTypeStyle, hitBox } from '@stagecraft/core/lib/elements.js';
+import { useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
-import { contentBoxOf, useLayoutSize } from '../../ui/layoutSize.jsx';
+import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
+import { GUIDE, SELECTION, SWEPT } from './slideChrome.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
 const HANDLE_CURSOR = {
@@ -17,12 +19,8 @@ const HANDLE_POS = {
   w: [0, 0.5], e: [1, 0.5],
   sw: [0, 1], s: [0.5, 1], se: [1, 1],
 };
-// The selection's colour: frames, handles, the marquee and the field typing on the slide.
-const SELECTION = 'oklch(0.62 0.2 265)';
 // The lift of a field typing on the slide off what it covers.
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
-// Screen px kept free around a fitted slide (both sides together), so its shadow and edge are seen.
-const FIT_MARGIN = 16;
 // Rotate a box about its centre — shared by the hit-box outline and the
 // selection frame so both track the rotated content identically (one source of
 // truth for the transform + origin).
@@ -73,17 +71,11 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-// The frame's size. Fit sizes it to the room (times `magnify` once zoomed past fit); otherwise it is `zoom` % of
-// the area's width. Up to the width of the area the frame is also capped to the area, as it always was; zoomed
-// past that it is its full size and the area scrolls (usePinchZoom keeps the zoom's focus in view).
-function frameStyle(fit, fitWidth, zoom, magnify) {
-  const past = fit ? magnify > 1 : zoom > 92;
-  const width = fit ? (fitWidth == null ? '100%' : fitWidth * magnify) : `${zoom}%`;
-  return { width, aspectRatio: '16/9', ...(past && { maxWidth: 'none', maxHeight: 'none' }) };
-}
+// The id of the element an event is on, or undefined.
+const elementIdAt = (e) => e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
-  const frameRef = useRef(null);
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1, inert = false }) {
+  const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify });
   const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
 
@@ -96,20 +88,6 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     update();
     return observeResize(frameRef.current, update);
   }, []);
-
-  // `fit`: the whole slide in the room it has, whichever of width and height runs out first. A percentage width
-  // (the zoom below) follows only the width, so a short, wide area would cut the slide off.
-  const [fitWidth, setFitWidth] = useState(null);
-  useLayoutEffect(() => {
-    const area = fit ? frameRef.current?.parentElement : null;
-    if (!area) { setFitWidth(null); return undefined; }
-    const measure = () => {
-      const room = contentBoxOf(area);
-      if (room.width > 0 && room.height > 0) setFitWidth(Math.max(0, Math.floor(Math.min(room.width - FIT_MARGIN, (room.height - FIT_MARGIN) * 16 / 9))));
-    };
-    measure();
-    return observeResize(area, measure);
-  }, [fit]);
 
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
@@ -197,6 +175,13 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
   const editSelected = () => { if (single) beginTyping(single); };
+  // What the editor asks the surface about a pointer or mouse event: the element under it, and whether it is on the
+  // slide (or on what an element has beyond it).
+  useLayoutEffect(() => {
+    if (!surfaceRef) return undefined;
+    surfaceRef.current = { elementAt: elementIdAt, covers: (e) => frameRef.current.contains(e.target) };
+    return () => { surfaceRef.current = null; };
+  }, [surfaceRef]);
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;
@@ -313,7 +298,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
       e.stopPropagation();
       return;
     }
-    const id = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+    const id = elementIdAt(e);
     const el = id && baseElementsRef.current.find((x) => x.id === id);
     if (onChangeElement && beginTyping(el, e)) return;
     focusTextAt(e.currentTarget, e.clientX, e.clientY);
@@ -358,7 +343,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }
 
   return (
-    <div className="slide-frame" ref={frameRef} style={frameStyle(fit, fitWidth, zoom, magnify)}>
+    <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
       <ScaledSlide>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>
@@ -432,7 +417,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
             className="align-guide"
             style={{
               position: 'absolute',
-              background: 'oklch(0.62 0.2 25)',
+              background: GUIDE,
               pointerEvents: 'none',
               ...(g.axis === 'v'
                 ? { left: g.pos * scale, top: 0, width: 1, height: '100%' }
@@ -517,7 +502,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
               position: 'absolute',
               left: marquee.x * scale, top: marquee.y * scale, width: marquee.w * scale, height: marquee.h * scale,
               border: `1px solid ${SELECTION}`,
-              background: 'oklch(0.62 0.2 265 / 0.12)',
+              background: SWEPT,
               pointerEvents: 'none',
             }}
           />
