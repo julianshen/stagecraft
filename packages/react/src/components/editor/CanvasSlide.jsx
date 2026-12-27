@@ -74,7 +74,7 @@ function caretRangeAt(x, y) {
 // The id of the element an event is on, or undefined.
 const elementIdAt = (e) => e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
 
-export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1 }) {
+export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = false, selectedIds = [], onSelectElement, onUpdateElements, onChangeElement, onKeyboardDone, editRef, gestureRef, surfaceRef, onMarqueeSelect, drawTool = null, onDrawElement, magnify = 1, inert = false }) {
   const { frameRef, style: frameStyle } = useSlideFrame({ fit, zoom, magnify });
   const overlayRef = useRef(null);
   const [scale, setScale] = useState(0.5);
@@ -343,7 +343,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   }
 
   return (
-    <div className="slide-frame" ref={frameRef} style={frameStyle}>
+    <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
       <ScaledSlide>
         {renderSlide(liveSlide, deckCtx)}
       </ScaledSlide>

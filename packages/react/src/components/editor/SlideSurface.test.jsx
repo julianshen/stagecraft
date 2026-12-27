@@ -19,9 +19,10 @@ it('does not fetch the stage with the setting off', () => {
 
 it('edits the slide as HTML while the stage loads, and when it cannot be loaded', async () => {
   generalSettings.write({ ...generalSettings.defaults, canvasEditor: true });
-  const { getByText } = show();
+  const { getByText, container } = show();
   expect(getByText('the slide')).toBeInTheDocument();
+  expect(container.querySelector('.slide-frame')).toHaveAttribute('inert'); // what is begun here would be lost to the stage
   await waitFor(() => expect(asked).toHaveBeenCalled());
-  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  await waitFor(() => expect(container.querySelector('.slide-frame')).not.toHaveAttribute('inert'));
   expect(getByText('the slide')).toBeInTheDocument();
 });

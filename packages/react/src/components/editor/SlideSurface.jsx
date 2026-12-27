@@ -14,5 +14,6 @@ export default function SlideSurface(props) {
   const [{ canvasEditor }] = useState(readGeneralSettings);
   const html = <CanvasSlide {...props} />;
   if (!canvasEditor || !canDrawOnCanvas(props.slide)) return html;
-  return <Suspense fallback={html}><StageSlide {...props} /></Suspense>;
+  // Not to be used while it stands in: a gesture or a text begun on it would be lost when the stage takes its place.
+  return <Suspense fallback={<CanvasSlide {...props} editRef={undefined} inert />}><StageSlide {...props} /></Suspense>;
 }

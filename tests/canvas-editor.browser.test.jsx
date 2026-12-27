@@ -146,6 +146,36 @@ describe('the slide on the stage', () => {
   });
 });
 
+describe('the edges of the slide', () => {
+  it('shows a slide whole in a short area, as large as its height allows', async () => {
+    const view = await open([{ ...A, y: 600, h: 60 }], { height: 340 });
+    const frame = view.rect('.slide-frame');
+    const k = frame.height / 1080;
+    expect(k).toBeLessThan(frame.width / SLIDE_W - 0.02); // the frame is wider than the slide needs
+    const canvas = view.canvases()[1], r = canvas.getBoundingClientRect();
+    const point = { clientX: frame.left + 400 * k, clientY: frame.top + 630 * k };
+    expect(near([...canvas.getContext('2d').getImageData(point.clientX - r.left, point.clientY - r.top, 1, 1).data], RED)).toBe(true);
+    const target = document.elementFromPoint(point.clientX, point.clientY);
+    act(() => { target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, ...point })); });
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, ...point })); });
+    expect(await screen.findByRole('button', { name: /^Bring to front/ })).toBeEnabled();
+  });
+
+  it('cuts a template layout that is too long at the slide\'s edge', async () => {
+    const view = await open([], { slide: { layout: 'list', title: 'Long', items: Array.from({ length: 40 }, (_, i) => ({ t: `Item ${i}`, d: 'More' })) } });
+    const [canvas] = view.canvases();
+    const frame = view.rect('.slide-frame'), r = canvas.getBoundingClientRect();
+    expect(r.bottom - frame.bottom).toBeGreaterThan(20);
+    const below = canvas.getContext('2d').getImageData(0, Math.ceil(frame.bottom - r.top) + 1, canvas.width, Math.floor(r.bottom - frame.bottom) - 2).data;
+    expect(below.some((v) => v > 0)).toBe(false);
+  });
+
+  it('leaves out what is not an element', async () => {
+    const view = await open(['junk', 7, A]);
+    await shows(view, 400, 300, RED);
+  });
+});
+
 describe('selecting on the stage', () => {
   it('selects what is pressed, adds with Shift, and deselects on the empty slide', async () => {
     const view = await open([A, B]);
@@ -272,6 +302,20 @@ describe('the menu on the stage', () => {
   });
 });
 
+describe('what lies over the stage', () => {
+  it('is not taken for the element under it', async () => {
+    const view = await open([A, B]);
+    const { clientX, clientY } = view.at(400, 300);
+    const over = Object.assign(document.createElement('div'), { textContent: 'over' });
+    Object.assign(over.style, { position: 'fixed', left: `${clientX - 20}px`, top: `${clientY - 20}px`, width: '40px', height: '40px', zIndex: 999 });
+    view.find('.canvas-area').append(over);
+    act(() => { over.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 })); });
+    expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
+    expect(view.outlined(A)).toBe(false);
+    over.remove();
+  });
+});
+
 describe('zooming the stage', () => {
   const zoomTo = async (view, percent) => {
     for (let i = 0; i < 40 && Math.round((view.rect('.slide-frame').width / view.find('.canvas-inner').clientWidth) * 100) < percent; i += 1) fireEvent.click(screen.getByTitle(/Zoom in/i));
@@ -294,6 +338,18 @@ describe('zooming the stage', () => {
     expect([inner.scrollWidth, inner.scrollHeight]).toEqual(extent);
     view.press(1700, 960);
     await waitFor(() => expect(view.outlined({ ...B, x: 1500, y: 860 })).toBe(true));
+  });
+
+  it('scrolls to an element beyond the slide', async () => {
+    const away = { ...A, x: 2000, y: 1150 };
+    const view = await open([away]);
+    await zoomTo(view, 120);
+    const inner = view.find('.canvas-inner');
+    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
+    await waitFor(() => expect(view.at(2390, 1340).clientX).toBeLessThan(inner.getBoundingClientRect().right));
+    await settledRect(() => view.rect('.slide-stage'));
+    view.press(2200, 1250);
+    await waitFor(() => expect(view.outlined(away)).toBe(true));
   });
 
   it('leaves no room to scroll once the slide fits again', async () => {

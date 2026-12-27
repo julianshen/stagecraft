@@ -28,6 +28,19 @@ const native = (ctx) => ctx._context;
 // What a press on an element hits, and what its outline goes round.
 const pressBox = (node) => ({ ...hitBox(node), rot: node.rot });
 
+// How far right and down there is something to scroll to: the slide's own edges, or those of an element beyond them.
+function reachOf(elements, { w, h }) {
+  const reach = { w, h };
+  for (const node of (Array.isArray(elements) ? elements : []).map(elementNode).filter(Boolean)) {
+    const box = pressBox(node);
+    const turn = (box.rot * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+    reach.w = Math.max(reach.w, box.x + (box.w + box.w * cos + box.h * sin) / 2);
+    reach.h = Math.max(reach.h, box.y + (box.h + box.w * sin + box.h * cos) / 2);
+  }
+  return reach;
+}
+
 // `assetsRev` is only there to draw again: the painter reads the pictures and fonts off the env.
 const Background = memo(function Background({ scene, env, assetsRev }) {
   return <Shape assetsRev={assetsRev} sceneFunc={(ctx) => paintSlide(native(ctx), scene, env)} />;
@@ -72,7 +85,8 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   const env = sharedPaintEnv;
   const stageRef = useRef(null);
   const { frameRef, style } = useSlideFrame({ fit, zoom, magnify, size });
-  const view = useStageView(frameRef, w);
+  const reach = useMemo(() => reachOf(slide.elements, size), [slide.elements, w, h]);
+  const view = useStageView(frameRef, size, reach);
   const { baseElements, elements, selectedSet, guides, marquee, startMove, startOnSlide, toSlide } = useSlideGestures({
     frameRef, scale: view.scale, slide, selectedIds, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements,
   });
@@ -81,6 +95,7 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   // An element keeps its node, and so its laid-out text, until it changes: a drag lays out what it moves, no more.
   const nodes = useRef(new WeakMap()).current;
   const nodeOf = (el) => {
+    if (typeof el !== 'object') return null; // junk in the deck, as elementNode takes it
     if (!nodes.has(el)) nodes.set(el, elementNode(el));
     return nodes.get(el);
   };
@@ -104,7 +119,10 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
     stageRef.current.draw();
   }, [view.w, view.h, view.scale, dpr]);
 
+  // By what the event is on first: a drawer or a menu can lie over the stage.
+  const onStage = ({ target }) => stageRef.current.container().contains(target);
   const elementAt = (event) => {
+    if (!onStage(event)) return null;
     const stage = stageRef.current;
     stage.setPointersPositions(event);
     return elementOf(stage.getIntersection(stage.getPointerPosition()))?.id ?? null;
@@ -115,7 +133,7 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
     return x >= 0 && y >= 0 && x <= w && y <= h;
   };
   useLayoutEffect(() => {
-    surfaceRef.current = { elementAt, covers: (event) => onPaper(event) || elementAt(event) != null };
+    surfaceRef.current = { elementAt, covers: (event) => onStage(event) && (onPaper(event) || elementAt(event) != null) };
     return () => { surfaceRef.current = null; };
   });
 
@@ -128,10 +146,11 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
 
   return (
     <div className="slide-frame" ref={frameRef} style={style}>
+      {(reach.w > w || reach.h > h) && <div style={{ position: 'absolute', left: 0, top: 0, width: reach.w * view.scale, height: reach.h * view.scale, pointerEvents: 'none' }} />}
       <div className="slide-stage" role="img" aria-label={label || slide.title || ''}
         style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none' }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
-          <Layer listening={false}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
+          <Layer listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
           <Layer>
             {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
