@@ -1,8 +1,9 @@
 // The canvas editor (docs/CANVAS-EDITOR.md, K5): the slide being edited, drawn and selected on a Konva stage, with
-// the hidden `canvasEditor` setting on. The gestures themselves are useSlideGestures.test.js's.
+// the `canvasEditor` setting on. The gestures themselves are useSlideGestures.test.js's.
 import React, { useImperativeHandle } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { commands } from 'vitest/browser';
 import '@stagecraft/react/styles.css';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -56,6 +57,7 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
       const { clientX, clientY } = view.at(x, y);
       return view.canvases().map((canvas) => {
         const r = canvas.getBoundingClientRect();
+        if (!r.width) return [0, 0, 0, 0]; // a hidden layer
         const k = canvas.width / r.width;
         return [...canvas.getContext('2d').getImageData(Math.floor((clientX + dx - r.left) * k), Math.floor((clientY + dy - r.top) * k), 1, 1).data];
       });
@@ -480,6 +482,122 @@ describe('a slide taller than 16:9', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
     fireEvent.change(screen.getByDisplayValue('400'), { target: { value: '500' } });
     expect(view.el('a')).toMatchObject({ y: 1200, w: 500 });
+  });
+});
+
+describe('typing on the stage', () => {
+  const textBox = { id: 't', type: 'text', x: 200, y: 200, w: 800, h: 200, content: '████', color: '#ff0000', fontSize: 100 };
+  const cover = { layout: 'cover', title: 'Quarterly review', eyebrow: 'Q3' };
+  const html = (view) => view.find('.slide-frame [data-scaled-slide]');
+  const doublePress = async (view, x, y) => {
+    const { clientX, clientY } = view.at(x, y);
+    const target = document.elementFromPoint(clientX, clientY), at = { target, coords: { clientX, clientY } };
+    await userEvent.setup().pointer([{ keys: '[MouseLeft]', ...at }, { keys: '[MouseLeft]', ...at }]);
+  };
+  const title = [200, 860]; // on the cover
+  const typeTitle = async (view) => {
+    await doublePress(view, ...title);
+    await waitFor(() => expect(document.activeElement).toBe(view.find('.slide-frame h1')));
+  };
+
+  it('takes a text box off the canvas while it is typed in, and draws it again after', async () => {
+    const view = await open([textBox]);
+    await shows(view, 260, 260, RED);
+    view.press(260, 260);
+    view.press(260, 260);
+    expect(await screen.findByRole('textbox', { name: 'Text box' })).toHaveFocus();
+    await waitFor(() => expect(view.layers(260, 260)[1][3]).toBe(0));
+    await userEvent.setup().keyboard('{Escape}');
+    await shows(view, 260, 260, RED);
+  });
+
+  it('types in a template\'s own text under the elements, as one step, and draws it on the canvas again', async () => {
+    const view = await open([A], { slide: cover });
+    expect(html(view)).toBeNull();
+    await typeTitle(view);
+    expect(view.canvases()[0].checkVisibility()).toBe(false); // the title is shown once
+    expect(near(view.layers(400, 300)[1], RED)).toBe(true);
+    await userEvent.setup().keyboard('{Control>}a{/Control}Year in review{Enter}');
+    expect(html(view)).toBeNull();
+    expect(view.canvases()[0].checkVisibility()).toBe(true);
+    expect(view.history().deck.slides[0].title).toBe('Year in review');
+    expect(view.find('.slide-stage')).toHaveAccessibleName(/Year in review/);
+    act(() => view.history().undo());
+    expect(view.history().deck.slides[0].title).toBe('Quarterly review');
+  });
+
+  it('gives a template\'s text up on Escape', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('Never{Escape}');
+    expect(html(view)).toBeNull();
+    expect(view.history().deck.slides[0].title).toBe('Quarterly review');
+    expect(view.history().canUndo).toBe(false);
+  });
+
+  it('keeps the typing when it is left by a press, on another field too', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('{Control>}a{/Control}One');
+    const eyebrow = screen.getByText('Q3', { selector: '.slide-frame [contenteditable]' });
+    await userEvent.setup().click(eyebrow);
+    expect(eyebrow).toHaveFocus();
+    expect(view.history().deck.slides[0].title).toBe('One');
+    await userEvent.setup().keyboard('{Control>}a{/Control}Two');
+    const beside = view.at(1500, 1000);
+    await userEvent.setup().pointer({ keys: '[MouseLeft]', target: document.elementFromPoint(beside.clientX, beside.clientY), coords: beside });
+    expect(view.history().deck.slides[0].eyebrow).toBe('Two');
+    expect(html(view)).toBeNull();
+  });
+
+  it('stays on the canvas on a double press where there is no text', async () => {
+    const view = await open([], { slide: cover });
+    await doublePress(view, 1000, 300);
+    expect(html(view)).toBeNull();
+    expect(view.canvases()[0].checkVisibility()).toBe(true);
+  });
+
+  it('formats a template\'s text from the format toolbar, which stays with it', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Italic' }));
+    expect(view.history().deck.slides[0].fmt.title.italic).toBe(true);
+    expect(view.find('.slide-frame h1')).toHaveFocus();
+    expect(getComputedStyle(view.find('.slide-frame h1')).fontStyle).toBe('italic');
+  });
+
+  it('keeps the format toolbar where it was while a colour is picked', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    const toolbar = view.find('.format-toolbar'), before = toolbar.getBoundingClientRect();
+    act(() => screen.getByLabelText('Text color').focus());
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    const after = view.find('.format-toolbar').getBoundingClientRect();
+    expect([after.left, after.top]).toEqual([before.left, before.top]);
+    fireEvent.change(screen.getByLabelText('Text color'), { target: { value: '#ff0000' } });
+    expect(view.history().deck.slides[0].fmt.title.color).toBe('#ff0000');
+  });
+
+  it('leaves the text of a slide that is replaced', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('{Control>}a{/Control}Draft');
+    act(() => view.history().commit((deck) => ({ ...deck, sections: [{ ...deck.sections[0], slides: ['two'] }], slides: [{ ...deck.slides[0], id: 'two', title: 'Other' }] })));
+    await waitFor(() => expect(html(view)).toBeNull());
+    expect(view.history().deck.slides[0].title).toBe('Other');
+  });
+
+  it('types in a chart\'s labels', async () => {
+    const view = await open([], { slide: { layout: 'chart', title: 'Sales', chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } } });
+    // Where the label is, from the HTML slide a double press on the title brings.
+    await doublePress(view, 120, 230);
+    const label = await waitFor(() => { const node = [...document.querySelectorAll('.slide-frame [contenteditable]')].find((n) => n.textContent === 'North'); expect(node).toBeTruthy(); return node; });
+    const r = label.getBoundingClientRect(), f = view.rect('.slide-frame'), k = SLIDE_W / f.width;
+    await userEvent.setup().keyboard('{Escape}');
+    expect(html(view)).toBeNull();
+    await doublePress(view, (r.left + r.width / 2 - f.left) * k, (r.top + r.height / 2 - f.top) * k);
+    await userEvent.setup().keyboard('{Control>}a{/Control}East{Enter}');
+    expect(view.history().deck.slides[0].chart.categories).toEqual(['East', 'South']);
   });
 });
 

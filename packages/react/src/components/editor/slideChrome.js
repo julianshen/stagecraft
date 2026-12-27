@@ -18,3 +18,8 @@ export const SELECTION_PX = 1.5;
 export const HANDLE_PX = 8;
 export const KNOB_PX = 12;
 export const KNOB_STEM_PX = 22;
+
+// Rotate a box about its centre — shared by the hit-box outline and the
+// selection frame so both track the rotated content identically (one source of
+// truth for the transform + origin).
+export const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrigin: 'center' } : null);

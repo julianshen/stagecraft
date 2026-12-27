@@ -1,0 +1,34 @@
+// The two surfaces a slide is edited on: HTML, and the canvas stage (the `canvasEditor` setting). A test written with
+// these runs on both: `describe.each(SURFACES)('… %s', (_, surface) => { useSurface(surface); … })`.
+import { afterEach, beforeEach, expect } from 'vitest';
+import { waitFor } from '@testing-library/react';
+import Konva from 'konva/lib/Core.js';
+import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
+
+const inFrame = (selector) => document.querySelectorAll(`.slide-frame ${selector}`);
+const stage = () => Konva.stages.find((s) => s.container().isConnected);
+const grips = () => stage()?.find((node) => node.getAttr('grab')).length ?? 0;
+
+const HTML = {
+  canvas: false,
+  ready: async () => {},
+  handles: () => inFrame('.sel-handle[data-handle]').length,
+  elementAt: ({ x, y }) => document.elementFromPoint(x, y)?.dataset?.elId ?? null,
+};
+const CANVAS = {
+  canvas: true,
+  // The stage is fetched when it is first used.
+  ready: () => waitFor(() => expect(inFrame('.slide-stage canvas')).toHaveLength(3), { timeout: 10_000 }),
+  handles: () => grips(),
+  elementAt: ({ x, y }) => {
+    const { left, top } = stage().container().getBoundingClientRect();
+    return stage().getIntersection({ x: x - left, y: y - top })?.getAttr('element')?.id ?? null;
+  },
+};
+
+export const SURFACES = [['as HTML', HTML], ['on the canvas stage', CANVAS]];
+
+export function useSurface(surface) {
+  beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: surface.canvas }));
+  afterEach(() => localStorage.clear());
+}

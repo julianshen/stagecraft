@@ -308,6 +308,17 @@ describe('General section honesty (Task 4)', () => {
     expect(JSON.parse(store.get('stagecraft.general')).canvasRenderer).toBe(false);
   });
 
+  it('turns the canvas editor on and off; it is off until asked for', () => {
+    renderSettings();
+    openGeneral();
+    const row = screen.getByRole('switch', { name: 'Canvas editor' });
+    expect(row).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(row);
+    expect(JSON.parse(store.get('stagecraft.general')).canvasEditor).toBe(true);
+    fireEvent.click(row);
+    expect(JSON.parse(store.get('stagecraft.general')).canvasEditor).toBe(false);
+  });
+
   it('persists showRulers back to true when toggled twice', () => {
     renderSettings();
     openGeneral();
