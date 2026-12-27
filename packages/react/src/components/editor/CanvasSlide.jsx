@@ -87,7 +87,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   const {
     baseElements, elements, live, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide,
   } = useSlideGestures({
-    frameRef, scale, size: slideDims(deckCtx.deck), slide, selectedIds, drawTool, gestureRef,
+    frameRef, scale, size: slideDims(deckCtx?.deck), slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
     onTypeIn: onChangeElement ? beginTyping : undefined,

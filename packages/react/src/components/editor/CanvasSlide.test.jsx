@@ -70,6 +70,11 @@ describe('CanvasSlide alignment guides', () => {
     expect(onUpdateElements.mock.calls[0][0].get('a')).toMatchObject({ x: 184, y: 1000 });
   });
 
+  it('draws without a deck context', () => {
+    const { container } = render(<CanvasSlide slide={slide} renderSlide={renderSlide} zoom={62} selectedIds={[]} />);
+    expect(hits(container)).toHaveLength(2);
+  });
+
   it('treats a click (0-delta pointermove) as a select, not a snap/grid commit', () => {
     const onUpdateElements = vi.fn();
     // x=103 is off-grid: without a sweep threshold, moveElement(0,0) would
