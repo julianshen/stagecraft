@@ -63,6 +63,21 @@ describe('EditableText', () => {
     expect(onCommit).not.toHaveBeenCalled();     // no-op, discarded
   });
 
+  it.each(['Enter', 'Escape'])('leaves %s to an input method that has it', (key) => {
+    const onCommit = vi.fn();
+    const { container } = render(<EditableText editable value="A" onCommit={onCommit} />);
+    const el = container.querySelector('[contenteditable]');
+    el.tabIndex = 0; // jsdom focuses no contenteditable otherwise
+    el.focus();
+    el.textContent = '你';
+    expect(fireEvent.keyDown(el, { key, isComposing: true })).toBe(true); // not prevented
+    expect(el).toHaveFocus();
+    expect(el.textContent).toBe('你');
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.keyDown(el, { key: 'Enter' }); // the next Enter is the field's
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('你');
+  });
+
   it('re-syncs the DOM when the value prop changes from outside', () => {
     const { container, rerender } = render(<EditableText editable value="A" onCommit={vi.fn()} />);
     rerender(<EditableText editable value="B" onCommit={vi.fn()} />);

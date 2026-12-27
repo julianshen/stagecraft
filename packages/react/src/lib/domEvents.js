@@ -17,9 +17,16 @@ const NON_TEXT_INPUT = /^(button|checkbox|color|file|hidden|image|radio|range|re
 // undo/redo we should defer to (so global ⌘Z / ⌘⇧Z stands down)? True for
 // textareas, contentEditable, and text-like inputs — but NOT dropdowns,
 // checkboxes, or sliders, where ⌘Z has no native meaning and deck undo should win.
+// The same targets keep the browser's own right-click menu.
 export function isTextEditingTarget(el) {
   if (!el) return false;
   if (el.tagName === 'TEXTAREA' || el.isContentEditable === true) return true;
   if (el.tagName === 'INPUT') return !NON_TEXT_INPUT.test(el.type || 'text');
   return false;
+}
+
+// Does an input method have this React keydown (Enter confirms a candidate, Escape drops it)? Safari ends a
+// composition before the keydown that confirms it, and that keydown is not marked composing; its keyCode, 229, says so.
+export function inputMethodHas(event) {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
 }

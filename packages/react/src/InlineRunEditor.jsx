@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canonicalInlineTextFontFamily, canonicalInlineTextMetrics } from '@stagecraft/renderer/canonical';
+import { inputMethodHas } from './lib/domEvents.js';
 import { useDevicePixelRatio } from './lib/useDevicePixelRatio.js';
 
 /** Shared local-draft textarea used by the SVG and Konva surfaces. */
@@ -137,7 +138,7 @@ export default function InlineRunEditor({
       }}
       onKeyDown={event => {
         event.stopPropagation();
-        if (composingRef.current || event.nativeEvent?.isComposing || event.keyCode === 229) return;
+        if (composingRef.current || inputMethodHas(event)) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           skipNextBlurRef.current = true;
