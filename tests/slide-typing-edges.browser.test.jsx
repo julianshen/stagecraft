@@ -307,9 +307,9 @@ describe.each(SURFACES)('%s', (_, given) => {
     it.each([
       ['a table cell', (view) => openCell(view, 1, 1), cellField],
       ['a text box', (view) => openText(view, text(600)), textField],
-      ['a title', openTitle, titleField, cover],
-    ])('in %s leaves the browser its menu and keeps the field', async (_, openField, field, slide = { id: 'one', layout: 'blank', elements: [table(), text(600)] }) => {
-      const view = await open(deckOf([slide]));
+      ['a title', openTitle, titleField],
+    ])('in %s leaves the browser its menu and keeps the field', async (_, openField, field) => {
+      const view = await open(deckOf([{ ...cover, elements: [table(), text(600)] }]));
       await openField(view);
       const input = field();
       const shown = fireEvent.contextMenu(input);

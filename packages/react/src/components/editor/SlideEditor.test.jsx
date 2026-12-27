@@ -264,6 +264,12 @@ describe('SlideEditor canvas context menu', () => {
     expect(onPasteElements).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the browser its menu in a text field over the canvas', () => {
+    const { container, getByRole } = renderEditor({}, 1, { slots: { belowCanvas: <textarea aria-label="Host notes" /> } });
+    expect(fireEvent.contextMenu(getByRole('textbox', { name: 'Host notes' }))).toBe(true); // not prevented
+    expect(container.querySelector('.ctx')).toBeNull();
+  });
+
   it('Generate with AI opens the injected Co-pilot drawer', () => {
     const renderAIDrawer = vi.fn(({ slideNum, onClose }) => (
       <div data-testid="injected-ai-drawer">

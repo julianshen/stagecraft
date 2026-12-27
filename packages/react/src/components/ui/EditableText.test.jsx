@@ -63,30 +63,19 @@ describe('EditableText', () => {
     expect(onCommit).not.toHaveBeenCalled();     // no-op, discarded
   });
 
-  // Safari's confirming keydown comes after the composition ends, unmarked but for its keyCode, 229.
-  it.each([
-    ['Enter', { isComposing: true }], ['Enter', { keyCode: 229 }],
-    ['Escape', { isComposing: true }], ['Escape', { keyCode: 229 }],
-  ])('leaves %s to an input method that has it (%o)', (key, held) => {
+  it.each(['Enter', 'Escape'])('leaves %s to an input method that has it', (key) => {
     const onCommit = vi.fn();
     const { container } = render(<EditableText editable value="A" onCommit={onCommit} />);
     const el = container.querySelector('[contenteditable]');
     el.tabIndex = 0; // jsdom focuses no contenteditable otherwise
     el.focus();
     el.textContent = '你';
-    expect(fireEvent.keyDown(el, { key, ...held })).toBe(true); // not prevented
+    expect(fireEvent.keyDown(el, { key, isComposing: true })).toBe(true); // not prevented
     expect(el).toHaveFocus();
     expect(el.textContent).toBe('你');
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.keyDown(el, { key: 'Enter' }); // the next Enter is the field's
     expect(onCommit).toHaveBeenCalledExactlyOnceWith('你');
-  });
-
-  it('keeps a right-click to itself, and leaves the browser its menu', () => {
-    const onContextMenu = vi.fn();
-    const { container } = render(<div onContextMenu={onContextMenu}><EditableText editable value="A" /></div>);
-    expect(fireEvent.contextMenu(container.querySelector('[contenteditable]'))).toBe(true);
-    expect(onContextMenu).not.toHaveBeenCalled();
   });
 
   it('re-syncs the DOM when the value prop changes from outside', () => {

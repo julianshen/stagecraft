@@ -127,12 +127,10 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     },
   };
   // A press inside the field is the field's own (the caret, a selection): it neither starts a canvas gesture
-  // nor reaches the slide text underneath. So is its menu (a right-click or a long press: Cut, Copy, Paste,
-  // spelling), which the canvas's own menu would replace and close the field with.
+  // nor reaches the slide text underneath.
   const keepPressInField = {
     onPointerDown: (e) => e.stopPropagation(),
     onDoubleClick: (e) => e.stopPropagation(),
-    onContextMenu: (e) => e.stopPropagation(),
   };
   // Leaving the field from the keyboard (Escape, or past the last cell) gives focus back to the editor, so its
   // shortcuts and Enter work again.

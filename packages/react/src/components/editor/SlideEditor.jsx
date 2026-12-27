@@ -463,6 +463,8 @@ export default function SlideEditor(props) {
         )}
 
         <section ref={canvasAreaRef} className="canvas-area" onContextMenu={(e) => {
+          // In a text field, the browser's menu: Cut, Copy, Paste, spelling.
+          if (isTextEditingTarget(e.target)) return;
           // Position relative to the canvas, not e.target: offsetX/Y is measured
           // from whatever child (shape/text box) was right-clicked. (Outside-click
           // dismissal is handled by the document listener above.)

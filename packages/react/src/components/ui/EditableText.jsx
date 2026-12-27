@@ -33,8 +33,6 @@ function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
       contentEditable
       suppressContentEditableWarning
       onBlur={commit}
-      // The browser's menu (Cut, Copy, Paste, spelling), not the canvas's.
-      onContextMenu={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (inputMethodHas(e)) return;
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); }
