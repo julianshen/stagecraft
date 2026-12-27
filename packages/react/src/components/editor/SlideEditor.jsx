@@ -152,7 +152,7 @@ export default function SlideEditor(props) {
   const onSelectElement = props.onSelectElement || (() => {});
   // Properties-panel edits hand back the full element; clamp to bounds (typed
   // values bypass the drag clamps) before forwarding as a patch.
-  const updateSelEl = (el, options) => { if (el?.id) callbacks.onUpdateElement?.(el.id, clampElement(el), options); };
+  const updateSelEl = (el, options) => { if (el?.id) callbacks.onUpdateElement?.(el.id, clampElement(el, { bounds: slideDims(deck) }), options); };
 
   // Transient notifications (image-insert errors today; reusable surface).
   const { toasts, notify, dismiss } = useToasts();

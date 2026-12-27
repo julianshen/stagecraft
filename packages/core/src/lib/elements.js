@@ -128,19 +128,21 @@ const DEFAULTS = {
 // setting is off, so the raw pointer point survives this factory re-snap);
 // absent → the default 8px GRID, unchanged for every other caller. It rides in
 // `opts` because the draw commit (CanvasSlide → Editor's addElement) forwards
-// opts verbatim; it is read here, never stamped onto the element.
+// opts verbatim; it is read here, never stamped onto the element. Nor is
+// `opts.bounds`, the slide's size (slideDims; 1920×1080 when absent).
 export function createElement(type, opts = {}) {
+  const bounds = opts.bounds ?? { w: SLIDE_W, h: SLIDE_H };
   const d = DEFAULTS[type] || DEFAULTS.rect;
   const table = type === 'table' ? createTableData(opts.rowCount, opts.columnCount) : null;
   // A table is always created whole: a box value that is not a finite number falls back to its default.
   const given = (value) => (table && !Number.isFinite(value) ? undefined : value);
   const w = given(opts.w) ?? d.w;
-  const h = given(opts.h) ?? (table ? Math.min(SLIDE_H, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
+  const h = given(opts.h) ?? (table ? Math.min(bounds.h, TABLE_DEFAULT_ROW_H * tableRowCount(table)) : d.h);
   const el = {
     id: opts.id ?? `el-${type}`,
     type,
-    x: snap(given(opts.x) ?? (SLIDE_W - w) / 2, opts.grid),
-    y: snap(given(opts.y) ?? (SLIDE_H - h) / 2, opts.grid),
+    x: snap(given(opts.x) ?? (bounds.w - w) / 2, opts.grid),
+    y: snap(given(opts.y) ?? (bounds.h - h) / 2, opts.grid),
     w,
     h,
   };
@@ -163,7 +165,7 @@ export function createElement(type, opts = {}) {
   // Keep a new element on-slide and at/above its per-type minimum, like every
   // other element op (moveElement/resizeElement) — so a draw or click near the
   // edge can't create clipped or degenerate geometry.
-  return clampElement(el);
+  return clampElement(el, { bounds });
 }
 
 // Snap a freshly DRAWN element box (raw pointer-sweep coords) to the grid and

@@ -4,7 +4,7 @@
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
 // each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
 // the HTML surface. Typing (K5.4) is still to come.
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox } from '@stagecraft/core/lib/elements.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
@@ -19,6 +19,7 @@ import { useStageView } from '../../../hooks/useStageView.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
 import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
 import { sceneText } from '../../ui/SlideCanvas.jsx';
+import { HANDLE_PX, KNOB_PX, KNOB_STEM_PX } from '../slideChrome.js';
 import { Handles } from './Handles.jsx';
 import { enterBox, paintOverlay } from './overlay.js';
 
@@ -29,15 +30,27 @@ const native = (ctx) => ctx._context;
 // What a press on an element hits, and what its outline goes round.
 const pressBox = (node) => ({ ...hitBox(node), rot: node.rot });
 
-// How far right and down there is something to scroll to: the slide's own edges, or those of an element beyond them.
-function reachOf(elements, { w, h }) {
+const grow = (box, by) => Object.assign(box, { x: box.x - by, y: box.y - by, w: box.w + 2 * by, h: box.h + 2 * by });
+
+// How far right and down there is something to scroll to, at a scale: the slide's own edges, or those of an element or
+// of the selection's handles beyond them.
+function reachOf(elements, selectedIds, { w, h }, scale) {
   const reach = { w, h };
-  for (const node of (Array.isArray(elements) ? elements : []).map(elementNode).filter(Boolean)) {
+  for (const el of Array.isArray(elements) ? elements : []) {
+    const node = elementNode(el);
+    if (!node) continue;
     const box = pressBox(node);
+    const held = scale > 0 && selectedIds.includes(el.id);
+    if (held) grow(box, HANDLE_PX / 2 / scale);
     const turn = (box.rot * Math.PI) / 180;
     const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
     reach.w = Math.max(reach.w, box.x + (box.w + box.w * cos + box.h * sin) / 2);
     reach.h = Math.max(reach.h, box.y + (box.h + box.w * sin + box.h * cos) / 2);
+    if (held && selectedIds.length === 1) {
+      const out = node.h / 2 + KNOB_STEM_PX / scale; // from the middle to the knob's
+      reach.w = Math.max(reach.w, node.x + node.w / 2 + out * Math.sin(turn) + KNOB_PX / 2 / scale);
+      reach.h = Math.max(reach.h, node.y + node.h / 2 - out * Math.cos(turn) + KNOB_PX / 2 / scale);
+    }
   }
   return reach;
 }
@@ -91,8 +104,9 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   const env = sharedPaintEnv;
   const stageRef = useRef(null);
   const { frameRef, style } = useSlideFrame({ fit, zoom, magnify, size });
-  const reach = useMemo(() => reachOf(slide.elements, size), [slide.elements, w, h]);
-  const view = useStageView(frameRef, size, reach);
+  const reachAt = useCallback((scale) => reachOf(slide.elements, selectedIds, { w, h }, scale), [slide.elements, selectedIds, w, h]);
+  const view = useStageView(frameRef, size, reachAt);
+  const reach = useMemo(() => reachAt(view.scale), [reachAt, view.scale]);
   const { baseElements, elements, selectedSet, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide } = useSlideGestures({
     frameRef, scale: view.scale, size, slide, selectedIds, drawTool, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
   });

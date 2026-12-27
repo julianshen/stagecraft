@@ -22,15 +22,16 @@ export function setTableCell(table, row, column, text) {
   return { ...table, rows: replaceAt(table.rows, body, replaceAt(table.rows[body], column, text)) };
 }
 
-// A table that gains a track grows to keep every track at its minimum, then moves back inside the slide.
-export function addTableRow(table) {
+// A table that gains a track grows to keep every track at its minimum, then moves back inside the slide
+// (`bounds`, its size: slideDims; 1920 × 1080 when absent).
+export function addTableRow(table, { bounds } = {}) {
   if (!isTableData(table) || tableRowCount(table) >= TABLE_MAX_ROWS) return table;
-  return clampElement({ ...table, rows: [...table.rows, table.columns.map(() => '')] });
+  return clampElement({ ...table, rows: [...table.rows, table.columns.map(() => '')] }, { bounds });
 }
 
-export function addTableColumn(table) {
+export function addTableColumn(table, { bounds } = {}) {
   if (!isTableData(table) || table.columns.length >= TABLE_MAX_COLUMNS) return table;
-  return clampElement({ ...table, columns: [...table.columns, ''], rows: table.rows.map((row) => [...row, '']) });
+  return clampElement({ ...table, columns: [...table.columns, ''], rows: table.rows.map((row) => [...row, '']) }, { bounds });
 }
 
 export function deleteTableRow(table, row) {
@@ -53,7 +54,7 @@ export function deleteTableColumn(table, column) {
 //    still be moved and resized.
 // A patch that would break the table, or that changes nothing, returns the SAME element. No patch turns another
 // element into a table; any other patch to another element merges as it always has.
-export function mergeElementPatch(el, patch) {
+export function mergeElementPatch(el, patch, { bounds } = {}) {
   if (el.type !== 'table') return patch.type === 'table' ? el : { ...el, ...patch };
   if (patch.type !== undefined && patch.type !== 'table') return el;
   const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
@@ -66,6 +67,6 @@ export function mergeElementPatch(el, patch) {
   const finiteBox = ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(merged[key]));
   const cellsChange = changed('columns') || changed('rows');
   if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
-  const next = clampElement(merged);
+  const next = clampElement(merged, { bounds });
   return jsonEqual(next, el) ? el : next;
 }

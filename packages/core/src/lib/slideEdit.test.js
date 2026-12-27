@@ -108,3 +108,12 @@ describe('fieldPatch', () => {
     expect(patch.rows[0][0]).toBe('X');
   });
 });
+
+describe('prepareAIPatch on a slide of another height', () => {
+  it('keeps the elements inside the bounds it is given', () => {
+    const raw = { elements: [{ type: 'rect', x: 100, y: 1200, w: 300, h: 200, fill: '#ff0000' }] };
+    const at = (options) => prepareAIPatch(raw, 'blank', () => 'el-1', options).patch.elements[0].y;
+    expect(at({ bounds: { w: 1920, h: 1440 } })).toBe(1200);
+    expect(at()).toBe(880);
+  });
+});

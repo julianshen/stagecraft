@@ -388,13 +388,13 @@ describe('the handles on the stage', () => {
   });
 });
 
-describe('drawing on the stage', () => {
-  const pick = async (name) => {
-    fireEvent.click(screen.getByTitle('Shapes'));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name }));
-  };
-  const drawn = (view) => view.history().deck.slides[0].elements.filter(({ id }) => id !== 'a');
+const pick = async (name) => {
+  fireEvent.click(screen.getByTitle('Shapes'));
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
+const drawn = (view) => view.history().deck.slides[0].elements.filter(({ id }) => id !== 'a');
 
+describe('drawing on the stage', () => {
   it('draws a shape by a sweep, over an element too, which stays where it is', async () => {
     const view = await open([A]);
     view.press(400, 300);
@@ -443,6 +443,43 @@ describe('drawing on the stage', () => {
     await pick('Rectangle');
     view.fire('contextmenu', 400, 300, { button: 2 });
     expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
+  });
+});
+
+describe('a slide taller than 16:9', () => {
+  const tall = { deck: { size: { h: 1440 } } };
+  const low = { ...A, y: 1200 };
+  const select = async (view, el) => {
+    view.press(el.x + el.w / 2, el.y + el.h / 2);
+    await waitFor(() => expect(view.outlined(el)).toBe(true));
+  };
+
+  it('keeps what is drawn near its foot there', async () => {
+    const view = await open([A], tall);
+    await pick('Rectangle');
+    view.drag([800, 1160], [1200, 1400]);
+    expect(drawn(view)).toEqual([expect.objectContaining({ x: 800, y: 1160, w: 400, h: 240 })]);
+  });
+
+  it('keeps a table dragged to its foot there', async () => {
+    const view = await open([{ id: 'a', type: 'table', x: 200, y: 200, w: 600, h: 200, columns: ['a', 'b'], rows: [['1', '2']] }], tall);
+    view.drag([400, 300], [400, 1300]);
+    const { y } = view.el('a');
+    expect(y).toBeGreaterThan(1150);
+    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+    expect(view.el('a').rows).toHaveLength(2);
+    expect(view.el('a').y).toBe(y);
+  });
+
+  it('nudges and edits an element near its foot without moving it up', async () => {
+    const view = await open([low], tall);
+    await select(view, low);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(view.el('a')).toMatchObject({ x: 208, y: 1200 });
+    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+    fireEvent.change(screen.getByDisplayValue('400'), { target: { value: '500' } });
+    expect(view.el('a')).toMatchObject({ y: 1200, w: 500 });
   });
 });
 
@@ -516,6 +553,22 @@ describe('zooming the stage', () => {
     await settledRect(() => view.rect('.slide-stage'));
     view.press(2200, 1250);
     await waitFor(() => expect(view.outlined(away)).toBe(true));
+  });
+
+  it('scrolls to the handles past the slide\'s edge', async () => {
+    const over = { ...A, x: 1520, y: 880, rot: 180 }; // its top is at the slide's foot, and the knob below that
+    const view = await open([over]);
+    await zoomTo(view, 150);
+    const inner = view.find('.canvas-inner');
+    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
+    await settledRect(() => view.rect('.slide-stage'));
+    view.press(1720, 980);
+    await waitFor(() => expect(view.outlined(over)).toBe(true));
+    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
+    await waitFor(() => expect(view.handle(1720, 1080, 0, KNOB)).toBe(true));
+    await waitFor(() => expect(view.handle(1920, 1080)).toBe(true));
+    view.drag([1720, 1080 + view.px(KNOB)], [1720, 500]);
+    expect(view.el('a').rot).toBe(0);
   });
 
   it('leaves no room to scroll once the slide fits again', async () => {
