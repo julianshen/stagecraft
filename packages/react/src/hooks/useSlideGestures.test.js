@@ -47,6 +47,15 @@ describe('useSlideGestures', () => {
     expect(result.current.elements[0]).toBe(A);
   });
 
+  it('takes the pointer, so a move that leaves the surface is still followed', () => {
+    const { result } = mount();
+    const surface = document.createElement('div');
+    surface.setPointerCapture = vi.fn();
+    surface.addEventListener('pointerdown', (e) => result.current.startMove(e, A));
+    act(() => { surface.dispatchEvent(at('pointerdown', 100, 100, { pointerId: 7 })); });
+    expect(surface.setPointerCapture).toHaveBeenCalledWith(7);
+  });
+
   it('commits a drag brought back near its start as it was last shown', () => {
     const { result } = mount();
     press((ev) => result.current.startMove(ev, A), 100, 100);

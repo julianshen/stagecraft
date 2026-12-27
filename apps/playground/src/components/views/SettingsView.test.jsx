@@ -292,7 +292,7 @@ describe('General section honesty (Task 4)', () => {
     fireEvent.click(screen.getByText('Snap to grid').closest('.toggle-row'));
 
     const persisted = JSON.parse(store.get('stagecraft.general'));
-    expect(Object.keys(persisted).sort()).toEqual(['canvasRenderer', 'presentTarget', 'showRulers', 'snapToGrid']);
+    expect(Object.keys(persisted).sort()).toEqual(['canvasEditor', 'canvasRenderer', 'presentTarget', 'showRulers', 'snapToGrid']);
     expect(persisted.snapToGrid).toBe(false);
     expect(persisted.showRulers).toBe(true);
   });

@@ -8,7 +8,7 @@ import Ruler from './Ruler.jsx';
 import StatusBar, { ZOOM_FIT, ZOOM_MAX, ZOOM_MIN } from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
 import ThumbsPane from './ThumbsPane.jsx';
-import CanvasSlide from './CanvasSlide.jsx';
+import SlideSurface from './SlideSurface.jsx';
 import FormatToolbar from './FormatToolbar.jsx';
 import Toaster from '../ui/Toaster.jsx';
 import { useToasts } from '../../hooks/useToasts.js';
@@ -212,12 +212,14 @@ export default function SlideEditor(props) {
   const canvasInnerRef = useRef(null);
   const slideSize = useMemo(() => slideDims(deck), [deck?.size?.h]);
   const canvasGestureRef = useRef(null);
+  const canvasSurfaceRef = useRef(null); // what is under a pointer, where the slide is a canvas (StageSlide)
   const slideFrame = useMemo(() => ({ get current() { return canvasInnerRef.current?.querySelector('.slide-frame') ?? null; } }), []);
   usePinchZoom({
     area: canvasInnerRef, frame: slideFrame,
     value: phone ? magnify : zoom, onChange: phone ? setMagnify : setZoom,
     min: phone ? 1 : ZOOM_MIN, max: phone ? 4 : ZOOM_MAX,
     onGestureStart: () => canvasGestureRef.current?.abort(),
+    onSlide: (e) => canvasSurfaceRef.current?.covers(e) ?? slideFrame.current?.contains(e.target),
     onDoubleTapAround: () => { if (phone) setMagnify(1); },
   });
   // Open right-click menu: { x, y, kind: 'canvas' | 'element' | 'slide', fixed? }.
@@ -468,7 +470,7 @@ export default function SlideEditor(props) {
           const r = e.currentTarget.getBoundingClientRect();
           // On an element: select it (unless it's already part of the
           // selection, so a multi-selection survives) and offer element commands.
-          const elId = e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
+          const elId = canvasSurfaceRef.current ? canvasSurfaceRef.current.elementAt(e.nativeEvent) : e.target.closest?.('[data-el-id]')?.getAttribute('data-el-id');
           if (elId && !(props.selectedElementIds || []).includes(elId)) onSelectElement(elId);
           setSubMenu(null);
           setCtxMenu({ x: e.clientX - r.left, y: e.clientY - r.top, kind: elId ? 'element' : 'canvas' });
@@ -477,8 +479,9 @@ export default function SlideEditor(props) {
           <div className="canvas-inner" ref={canvasInnerRef} style={{ touchAction: 'none' }}>
             <div className="canvas-backdrop"/>
             {cur && (
-              <CanvasSlide
+              <SlideSurface
                 slide={cur}
+                size={slideSize}
                 deckCtx={{ ...deckCtx, num: curIdx + 1 }}
                 renderSlide={renderCanvasSlide || renderSlide}
                 selectedIds={props.selectedElementIds}
@@ -488,6 +491,7 @@ export default function SlideEditor(props) {
                 onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
                 editRef={canvasEditRef}
                 gestureRef={canvasGestureRef}
+                surfaceRef={canvasSurfaceRef}
                 onMarqueeSelect={callbacks.onMarqueeSelect}
                 drawTool={!phone && DRAW_TOOL_IDS.has(tool) ? tool : null}
                 onDrawElement={insertElement}

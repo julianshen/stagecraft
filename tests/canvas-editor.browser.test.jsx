@@ -1,0 +1,335 @@
+// The canvas editor (docs/CANVAS-EDITOR.md, K5): the slide being edited, drawn and selected on a Konva stage, with
+// the hidden `canvasEditor` setting on. The gestures themselves are useSlideGestures.test.js's.
+import React, { useImperativeHandle } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { commands } from 'vitest/browser';
+import '@stagecraft/react/styles.css';
+import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
+import { HIT_MIN } from '@stagecraft/core/lib/elements.js';
+import { StagecraftEditor } from '@stagecraft/react';
+import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
+import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
+import { cssRgba, near, solidPng } from './helpers/pixels.js';
+import { settledRect } from './helpers/settled.js';
+
+useDesktopPage();
+beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: true }));
+afterEach(() => { cleanup(); localStorage.clear(); });
+
+const RED = [255, 0, 0], BLUE = [0, 0, 255], WHITE = [255, 255, 255];
+const SELECTED = cssRgba('oklch(0.62 0.2 265)'), GUIDE = cssRgba('oklch(0.62 0.2 25)');
+const A = { id: 'a', type: 'rect', x: 200, y: 200, w: 400, h: 200, fill: '#ff0000' };
+const B = { id: 'b', type: 'rect', x: 1000, y: 600, w: 400, h: 200, fill: '#0000ff' };
+const deckOf = (elements, slide, deck) => ({
+  theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }],
+  slides: [{ id: 'one', layout: 'blank', elements, ...slide }], ...deck,
+});
+
+const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
+  const history = useDeckHistory(deck);
+  useImperativeHandle(ref, () => history, [history]);
+  return (
+    <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
+      <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
+        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
+    </div>
+  );
+});
+
+async function open(elements, { width = 1440, height = 900, slide, deck } = {}) {
+  const live = React.createRef();
+  const { container } = render(<Live ref={live} deck={deckOf(elements, slide, deck)} width={width} height={height} />);
+  const find = (selector) => container.querySelector(selector);
+  const rect = (selector) => find(selector).getBoundingClientRect();
+  await waitFor(() => expect(find('.slide-stage canvas')).not.toBeNull(), { timeout: 10_000 });
+  await settledRect(() => [rect('.slide-frame'), rect('.slide-stage')]);
+  const slideW = 1920;
+  const view = {
+    container, find, rect,
+    canvases: () => [...container.querySelectorAll('.slide-stage canvas')],
+    // The screen point of a slide point.
+    at: (x, y) => { const r = rect('.slide-frame'), k = r.width / slideW; return { clientX: r.left + x * k, clientY: r.top + y * k }; },
+    // The colour each layer has at a slide point, off by some screen px: background, elements, overlay.
+    layers(x, y, dx = 0, dy = 0) {
+      const { clientX, clientY } = view.at(x, y);
+      return view.canvases().map((canvas) => {
+        const r = canvas.getBoundingClientRect();
+        const k = canvas.width / r.width;
+        return [...canvas.getContext('2d').getImageData(Math.floor((clientX + dx - r.left) * k), Math.floor((clientY + dy - r.top) * k), 1, 1).data];
+      });
+    },
+    // The colour the slide shows at a point: the top layer with something there.
+    colour: (x, y) => view.layers(x, y).slice(0, 2).findLast((c) => c[3] > 250) ?? null,
+    // Whether the overlay has `colour` within 2 screen px of a point.
+    overlay(x, y, colour) {
+      for (let dx = -2; dx <= 2; dx += 1) for (let dy = -2; dy <= 2; dy += 1) {
+        const c = view.layers(x, y, dx, dy)[2];
+        if (c[3] > 120 && near(c, colour, 40)) return true;
+      }
+      return false;
+    },
+    // Whether an element's selection outline is drawn, on its left edge.
+    outlined: (el) => view.overlay(el.x, el.y + el.h / 2, SELECTED),
+    fire(type, x, y, init) {
+      const point = view.at(x, y);
+      const target = type === 'pointerdown' || type === 'contextmenu' ? document.elementFromPoint(point.clientX, point.clientY) : window;
+      const Event = type === 'contextmenu' ? MouseEvent : PointerEvent;
+      act(() => { target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...point, ...init })); });
+    },
+    press(x, y, init) { view.fire('pointerdown', x, y, init); view.fire('pointerup', x, y, init); },
+    drag([x1, y1], [x2, y2], init) { view.fire('pointerdown', x1, y1, init); view.fire('pointermove', x2, y2, init); view.fire('pointerup', x2, y2, init); },
+    el: (id) => live.current.deck.slides[0].elements.find((e) => e.id === id),
+    history: () => live.current,
+  };
+  return view;
+}
+const shows = (view, x, y, colour) => waitFor(() => expect(near(view.colour(x, y) ?? [NaN, NaN, NaN], colour), `${view.colour(x, y)} at ${x}, ${y}`).toBe(true));
+
+describe('the canvas editor setting', () => {
+  it('is off by default: the slide is edited as HTML', () => {
+    localStorage.clear();
+    const { container } = render(<Live deck={deckOf([A])} width={1440} height={900} />);
+    expect(container.querySelector('.slide-frame [data-scaled-slide]')).not.toBeNull();
+    expect(container.querySelector('.slide-stage')).toBeNull();
+  });
+
+  it('keeps HTML for a layout the canvas does not draw', async () => {
+    const { container } = render(<Live deck={deckOf([A], { layout: 'mystery' })} width={1440} height={900} />);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(container.querySelector('.slide-frame [data-scaled-slide]')).not.toBeNull();
+    expect(container.querySelector('.slide-stage')).toBeNull();
+  });
+});
+
+describe('the slide on the stage', () => {
+  it('draws the background and the elements where they are, on three canvases', async () => {
+    const view = await open([A, B], { slide: { bgColor: '#ffff00' } });
+    expect(view.canvases()).toHaveLength(3);
+    expect(view.find('.slide-frame [data-scaled-slide]')).toBeNull();
+    await shows(view, 400, 300, RED);
+    await shows(view, 1200, 700, BLUE);
+    await shows(view, 800, 100, [255, 255, 0]);
+  });
+
+  it('draws a template layout and names its text', async () => {
+    const text = SAMPLE_DECK.slides.find((s) => s.layout === 'text');
+    const view = await open([A], { slide: { ...text, id: 'one', elements: [A] } });
+    await shows(view, 400, 300, RED);
+    expect(screen.getAllByRole('img', { name: new RegExp(text.title.slice(0, 12)) }).some((node) => node.closest('.slide-frame'))).toBe(true);
+    // Some of the slide's own text, on the background's canvas.
+    const [canvas] = view.canvases();
+    const frame = view.rect('.slide-frame'), r = canvas.getBoundingClientRect();
+    const data = canvas.getContext('2d').getImageData(frame.left - r.left, frame.top - r.top, frame.width, frame.height).data;
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 90 && data[i + 3] > 200) dark += 1;
+    expect(dark).toBeGreaterThan(200);
+  });
+
+  it('draws a picture once it has decoded', async () => {
+    const view = await open([{ ...A, type: 'image', src: solidPng('#00ff00'), fill: undefined }]);
+    await shows(view, 400, 300, [0, 255, 0]);
+  });
+
+  it('gives a slide of another shape its own height', async () => {
+    const view = await open([{ ...A, y: 1200 }], { deck: { size: { h: 1440 } } });
+    const { width, height } = view.rect('.slide-frame');
+    expect(width / height).toBeCloseTo(1920 / 1440, 1);
+    await shows(view, 400, 1300, RED);
+  });
+
+  it('cuts an element at the slide\'s edge, as the slide show does', async () => {
+    const view = await open([{ ...A, x: -100 }]);
+    await shows(view, 100, 300, RED);
+    expect(view.layers(-50, 300)[1][3]).toBe(0);
+  });
+});
+
+describe('selecting on the stage', () => {
+  it('selects what is pressed, adds with Shift, and deselects on the empty slide', async () => {
+    const view = await open([A, B]);
+    expect(view.outlined(A)).toBe(false);
+    view.press(400, 300);
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+    expect(view.outlined(B)).toBe(false);
+    view.press(1200, 700, { shiftKey: true });
+    await waitFor(() => expect(view.outlined(B)).toBe(true));
+    expect(view.outlined(A)).toBe(true);
+    view.press(1700, 100);
+    await waitFor(() => expect(view.outlined(A)).toBe(false));
+    expect(view.outlined(B)).toBe(false);
+  });
+
+  it('presses the element on top, by its turned box', async () => {
+    const turned = { ...B, x: 200, y: 250, w: 400, h: 100, rot: 90 }; // on the screen: x 350–450, y 100–500
+    const view = await open([A, turned]);
+    view.press(400, 300);
+    await waitFor(() => expect(view.overlay(400, 100, SELECTED)).toBe(true));
+    view.press(1700, 100);
+    view.press(230, 300); // in the turned box as it was before the turn: only A is there
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+  });
+
+  it('makes a thin line easy to press', async () => {
+    const view = await open([{ ...A, h: 2 }]);
+    view.press(400, 201 + HIT_MIN / 2 - 2);
+    await waitFor(() => expect(view.overlay(400, 201 - HIT_MIN / 2, SELECTED)).toBe(true));
+  });
+
+  it('selects by a marquee, which it draws', async () => {
+    const view = await open([A, B]);
+    view.fire('pointerdown', 100, 100);
+    view.fire('pointermove', 700, 500);
+    await waitFor(() => expect(view.overlay(700, 450, SELECTED)).toBe(true));
+    view.fire('pointerup', 700, 500);
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+    expect(view.outlined(B)).toBe(false);
+    expect(view.overlay(700, 450, SELECTED)).toBe(false);
+  });
+
+  it('shows a move cursor over an element only', async () => {
+    const view = await open([A]);
+    const cursorAt = (x, y) => {
+      const point = view.at(x, y);
+      const target = document.elementFromPoint(point.clientX, point.clientY);
+      act(() => { target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, ...point })); });
+      return getComputedStyle(target).cursor;
+    };
+    expect(cursorAt(400, 300)).toBe('move');
+    expect(cursorAt(1500, 900)).not.toBe('move');
+  });
+
+  it('presses the part of an element that is off the slide, and nothing else there', async () => {
+    const off = { ...A, x: -300 };
+    const view = await open([off, B]);
+    view.press(-150, 300);
+    await waitFor(() => expect(view.overlay(-300, 300, SELECTED)).toBe(true));
+    view.press(-150, 700); // beside the slide: the selection stays
+    expect(view.overlay(-300, 300, SELECTED)).toBe(true);
+  });
+});
+
+describe('moving on the stage', () => {
+  it('shows an element on its way and commits it as one step', async () => {
+    const view = await open([A, B]);
+    view.fire('pointerdown', 400, 300);
+    view.fire('pointermove', 400, 800);
+    await shows(view, 400, 800, RED);
+    await shows(view, 400, 300, WHITE);
+    expect(view.el('a').y).toBe(200);
+    view.fire('pointerup', 400, 800);
+    expect(view.el('a')).toMatchObject({ x: 200, w: 400, h: 200 });
+    expect(Math.abs(view.el('a').y - 700)).toBeLessThanOrEqual(8);
+    act(() => view.history().undo());
+    expect(view.el('a')).toMatchObject({ x: 200, y: 200 });
+    expect(view.history().canUndo).toBe(false);
+  });
+
+  it('draws the guide it snaps to, and none once it is dropped', async () => {
+    const view = await open([A, B]);
+    view.fire('pointerdown', 400, 300);
+    view.fire('pointermove', 1200, 300);
+    await waitFor(() => expect(view.overlay(1000, 950, GUIDE) || view.overlay(1200, 950, GUIDE) || view.overlay(1400, 950, GUIDE)).toBe(true));
+    view.fire('pointerup', 1200, 300);
+    await waitFor(() => expect(view.overlay(1000, 950, GUIDE) || view.overlay(1200, 950, GUIDE) || view.overlay(1400, 950, GUIDE)).toBe(false));
+    expect(view.el('a').x).toBe(1000);
+  });
+});
+
+describe('the menu on the stage', () => {
+  it('opens on the element under the pointer, selecting it, or on the slide', async () => {
+    const view = await open([A, B]);
+    view.fire('contextmenu', 400, 300, { button: 2 });
+    expect(await screen.findByRole('menuitem', { name: /Bring to front/ })).toBeVisible();
+    await waitFor(() => expect(view.outlined(A)).toBe(true));
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    view.fire('contextmenu', 1700, 100, { button: 2 });
+    expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /Bring to front/ })).toBeNull();
+  });
+
+  it('keeps a selection the pressed element is part of', async () => {
+    const view = await open([A, B]);
+    view.press(400, 300);
+    view.press(1200, 700, { shiftKey: true });
+    view.fire('contextmenu', 400, 300, { button: 2 });
+    await screen.findByRole('menuitem', { name: /^Group/ });
+    expect(view.outlined(A) && view.outlined(B)).toBe(true);
+  });
+});
+
+describe('zooming the stage', () => {
+  const zoomTo = async (view, percent) => {
+    for (let i = 0; i < 40 && Math.round((view.rect('.slide-frame').width / view.find('.canvas-inner').clientWidth) * 100) < percent; i += 1) fireEvent.click(screen.getByTitle(/Zoom in/i));
+    await settledRect(() => [view.rect('.slide-frame'), view.rect('.slide-stage')]);
+  };
+
+  it('is never larger than the area it is seen in, and follows the scroll', async () => {
+    const view = await open([A, { ...B, x: 1500, y: 860 }]);
+    await zoomTo(view, 180);
+    const inner = view.find('.canvas-inner');
+    expect(view.rect('.slide-frame').width).toBeGreaterThan(inner.clientWidth * 1.5);
+    const extent = [inner.scrollWidth, inner.scrollHeight];
+    for (const canvas of view.canvases()) {
+      expect(canvas.getBoundingClientRect().width).toBeLessThanOrEqual(inner.clientWidth);
+      expect(canvas.getBoundingClientRect().height).toBeLessThanOrEqual(inner.clientHeight);
+    }
+    await shows(view, 400, 300, RED);
+    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
+    await shows(view, 1700, 960, BLUE);
+    expect([inner.scrollWidth, inner.scrollHeight]).toEqual(extent);
+    view.press(1700, 960);
+    await waitFor(() => expect(view.outlined({ ...B, x: 1500, y: 860 })).toBe(true));
+  });
+
+  it('leaves no room to scroll once the slide fits again', async () => {
+    const view = await open([A]);
+    await zoomTo(view, 180);
+    const inner = view.find('.canvas-inner');
+    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
+    await settledRect(() => view.rect('.slide-stage'));
+    for (let i = 0; i < 40 && view.rect('.slide-frame').width > inner.clientWidth * 0.6; i += 1) fireEvent.click(screen.getByTitle(/Zoom out/i));
+    await waitFor(() => expect([inner.scrollWidth, inner.scrollHeight]).toEqual([inner.clientWidth, inner.clientHeight]));
+    await shows(view, 400, 300, RED);
+  });
+});
+
+describe('the stage under fingers (390 × 844)', () => {
+  const phone = (elements) => open(elements, { width: 390, height: 844 });
+  const finger = (view, x, y) => { const { clientX, clientY } = view.at(x, y); return { x: clientX, y: clientY }; };
+
+  it('moves an element with one finger, and gives the move up when a second lands', async () => {
+    const view = await phone([A]);
+    const on = finger(view, 400, 300);
+    await commands.touchGesture([
+      { down: 'a', ...on }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
+      { down: 'b', x: on.x + 40, y: on.y + 80 }, { move: 'a', x: on.x + 60, y: on.y }, { up: 'a' }, { up: 'b' },
+    ]);
+    expect(view.el('a').x).toBe(200);
+    await settledRect(() => view.rect('.slide-frame'));
+    const again = finger(view, 400, 300);
+    await commands.touchGesture([again, { x: again.x + 20, y: again.y }, { x: again.x + 40, y: again.y }]);
+    await waitFor(() => expect(view.el('a').x).toBeGreaterThan(300));
+  });
+
+  it('zooms by a pinch, and fits again on a double tap beside the slide', async () => {
+    const above = { ...A, x: 800, y: -120 };
+    const view = await phone([above]);
+    const before = view.rect('.slide-frame');
+    const x = before.left + before.width / 2, y = before.top + before.height / 2;
+    await commands.touchGesture([
+      { down: 'a', x: x - 30, y }, { down: 'b', x: x + 30, y }, { move: 'a', x: x - 40, y }, { move: 'b', x: x + 40, y },
+      { move: 'a', x: x - 45, y }, { move: 'b', x: x + 45, y }, { up: 'a' }, { up: 'b' },
+    ]);
+    await waitFor(() => expect(view.rect('.slide-frame').width).toBeCloseTo(before.width * 1.5, -1));
+    const twice = (at) => commands.touchGesture([{ down: 'a', ...at }, { up: 'a' }, { down: 'b', ...at }, { up: 'b' }]);
+    await twice(finger(view, 1000, -60)); // on what an element has beyond the slide
+    await settledRect(() => view.rect('.slide-frame'));
+    expect(view.rect('.slide-frame').width).toBeCloseTo(before.width * 1.5, -1);
+    const inner = view.rect('.canvas-inner');
+    const beside = { x: inner.left + inner.width / 2, y: inner.top + 6 };
+    await twice(beside);
+    await waitFor(() => expect(view.rect('.slide-frame').width).toBeCloseTo(before.width, 0));
+  });
+});

@@ -6,56 +6,32 @@
 // crisp at any size; the painter works in slide px under one transform. The
 // slide paints at once, then again when ensureAssets has decoded its pictures
 // and loaded its fonts (a template layout is laid out again with those).
-import { useEffect, useLayoutEffect, useMemo, useRef, useReducer, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useReducer, useState } from 'react';
 import { useDevicePixelRatio } from '../../lib/useDevicePixelRatio.js';
-import { buildScene } from '@stagecraft/renderer/canvas/scene.js';
-import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { paintSlide, envMetrics } from '@stagecraft/renderer/canvas/paint.js';
+import { paintSlide } from '@stagecraft/renderer/canvas/paint.js';
 import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
-import { COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
-import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
+import { useSlideScene } from '../../hooks/useSlideScene.js';
 import { useNearScreen } from '../../lib/useNearScreen.js';
-import { shallowEqual } from '../../lib/shallowEqual.js';
 
-const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
+export const MAX_DPR = 3; // a 4×+ backing store costs memory for no visible gain
 /** The text a slide's scene shows, in z-order — the canvas's accessible label. */
 const nodeText = (n) => (n.kind === 'text' ? [n.content] : n.kind === 'table' && n.lines ? n.lines.flat() : []);
 export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
 
-const NONE = Object.freeze({});
 const CONTAIN = Object.freeze({ height: '100%', objectFit: 'contain' });
-
-// The last value that was shallowly different, so an equal copy keeps its identity.
-function useSteady(value) {
-  const ref = useRef(value);
-  if (!shallowEqual(ref.current, value)) ref.current = value;
-  return ref.current;
-}
 
 /**
  * `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print.
  * `fit="contain"` fills the container's box with the slide whole inside it (else the height follows the width).
  */
-export default function SlideCanvas({ slide: givenSlide, deck, sectionName, num, total, width, fit, env = sharedPaintEnv, label, className, style }) {
+export default function SlideCanvas({ slide, deck, sectionName, num, total, width, fit, env = sharedPaintEnv, label, className, style }) {
   const canvasRef = useRef(null);
   const [measured, setMeasured] = useState(0);
   const near = useNearScreen(canvasRef);
   const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
   const [assetsRev, assetsChanged] = useReducer((n) => n + 1, 0);
-  // The scene's render key (docs/CANVAS-EDITOR.md §6, decision 2): the slide, the slide size, and for a template layout
-  // what it prints (its place in the deck, the deck's details) and the fonts it was laid out with. An unrelated deck
-  // edit changes none of them (flattenDeck wraps every slide anew, hence the comparison by value), so it doesn't
-  // rebuild every thumbnail.
-  const slide = useSteady(givenSlide);
-  const prints = COMPILED_LAYOUTS.has(slide?.layout);
-  const chrome = useSteady(prints ? Object.fromEntries(DECK_CHROME_FIELDS.map((field) => [field, deck?.[field]])) : NONE);
-  const place = useSteady(prints ? { sectionName, num, total } : NONE);
-  const { w: slideW, h: slideH } = slideDims(deck);
-  const fontEpoch = prints ? env.fontEpoch : 0; // not read by the memo: the metrics follow the env's fonts
-  const scene = useMemo(
-    () => buildScene(slide, { w: slideW, h: slideH }, { deck: chrome, ...place, metrics: prints ? envMetrics(env) : undefined }),
-    [slide, chrome, place, prints, slideW, slideH, env, fontEpoch],
-  );
+  const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);
+  const { w: slideW, h: slideH } = scene;
   const cssW = width ?? measured;
 
   // Track the width the slide is shown at (unless one was given): the container's, or less in a frame too low for it.

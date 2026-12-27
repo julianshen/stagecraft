@@ -1,0 +1,139 @@
+// The slide being edited, on a Konva stage (docs/CANVAS-EDITOR.md, K5; the hidden `canvasEditor` setting). Loaded
+// only when it is used: it is what brings Konva in (see SlideSurface).
+//
+// Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
+// each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
+// the HTML surface. Handles, drawing (K5.3) and typing (K5.4) are still to come.
+import { memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
+import { hitBox } from '@stagecraft/core/lib/elements.js';
+import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
+import { paintNode, paintSlide } from '@stagecraft/renderer/canvas/paint.js';
+import { ensureAssets, sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { useSlideFrame } from '../../../hooks/useSlideFrame.js';
+import { useSlideGestures } from '../../../hooks/useSlideGestures.js';
+import { useSlideScene } from '../../../hooks/useSlideScene.js';
+import { useStageView } from '../../../hooks/useStageView.js';
+import { useDevicePixelRatio } from '../../../lib/useDevicePixelRatio.js';
+import { MAX_DPR, sceneText } from '../../ui/SlideCanvas.jsx';
+import { enterBox, paintOverlay } from './overlay.js';
+
+const NONE = Object.freeze([]);
+// Konva hands a shape its own wrapper of the canvas context; the painters take the browser's.
+const native = (ctx) => ctx._context;
+
+// `assetsRev` is only there to draw again: the painter reads the pictures and fonts off the env.
+const Background = memo(function Background({ scene, env, assetsRev }) {
+  return <Shape listening={false} assetsRev={assetsRev} sceneFunc={(ctx) => paintSlide(native(ctx), scene, env)} />;
+});
+
+// One element, cut at the slide's edge. A press hits its box, at least as large as a finger or a pointer needs
+// (hitBox), and beyond the slide too, so an element dragged off it can be brought back.
+const ElementShape = memo(function ElementShape({ element, node, w, h, env, assetsRev }) {
+  return (
+    <Shape
+      element={element}
+      assetsRev={assetsRev}
+      preventDefault={false}
+      sceneFunc={(ctx) => {
+        const c = native(ctx);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, w, h);
+        c.clip();
+        paintNode(c, node, env);
+        c.restore();
+      }}
+      hitFunc={(ctx, shape) => {
+        const box = enterBox(ctx, { ...hitBox(node), rot: node.rot });
+        ctx.beginPath();
+        ctx.rect(...box);
+        ctx.fillShape(shape);
+      }}
+    />
+  );
+});
+
+const elementOf = (target) => target?.getAttr('element') ?? null;
+
+/**
+ * The same props as CanvasSlide, with the slide's `size`. `surfaceRef` is given what the editor would else ask the DOM
+ * about a pointer or mouse event: `elementAt`, the id of the element under it or null, and `covers`, whether it is on
+ * the slide or on an element that reaches beyond it.
+ */
+export default function StageSlide({ slide, deckCtx, size, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, gestureRef, surfaceRef }) {
+  const { w, h } = size;
+  const env = sharedPaintEnv;
+  const stageRef = useRef(null);
+  const { frameRef, style } = useSlideFrame({ fit, zoom, magnify, size });
+  const view = useStageView(frameRef, w);
+  const { baseElements, elements, selectedSet, guides, marquee, startMove, startOnSlide, toSlide } = useSlideGestures({
+    frameRef, scale: view.scale, slide, selectedIds, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements,
+  });
+
+  const [assetsRev, assetsChanged] = useReducer((n) => n + 1, 0);
+  const template = useSlideScene(useMemo(() => ({ ...slide, elements: NONE }), [slide]), deckCtx, env);
+  // An element keeps its node, and so its laid-out text, until it changes: a drag lays out what it moves, no more.
+  const nodes = useRef(new WeakMap()).current;
+  const nodeOf = (el) => {
+    if (!nodes.has(el)) nodes.set(el, elementNode(el));
+    return nodes.get(el);
+  };
+  const drawn = elements.map((element) => ({ element, node: nodeOf(element) })).filter(({ node }) => node);
+  const scene = { ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] };
+
+  // Draw again once the slide's pictures have decoded and its fonts have loaded.
+  useEffect(() => {
+    let live = true;
+    ensureAssets(scene, env).then((changed) => { if (changed && live) assetsChanged(); });
+    return () => { live = false; };
+  }, [template, slide.elements, env]);
+
+  // A resized canvas is empty until it is drawn, and Konva draws in the next frame: draw now, before this one is shown.
+  const dpr = Math.min(useDevicePixelRatio(), MAX_DPR);
+  useLayoutEffect(() => {
+    for (const layer of stageRef.current.getLayers()) if (layer.getCanvas().getPixelRatio() !== dpr) layer.getCanvas().setPixelRatio(dpr);
+    stageRef.current.draw();
+  }, [view, dpr]);
+
+  const elementAt = (event) => {
+    const stage = stageRef.current;
+    stage.setPointersPositions(event);
+    return elementOf(stage.getIntersection(stage.getPointerPosition()))?.id ?? null;
+  };
+  // The stage is wider than the slide, and beside it there is nothing.
+  const onPaper = ({ clientX, clientY }) => {
+    const { x, y } = toSlide(clientX, clientY);
+    return x >= 0 && y >= 0 && x <= w && y <= h;
+  };
+  useLayoutEffect(() => {
+    surfaceRef.current = { elementAt, covers: (event) => onPaper(event) || elementAt(event) != null };
+    return () => { surfaceRef.current = null; };
+  });
+
+  function onPress({ target, evt }) {
+    const element = elementOf(target);
+    if (element) startMove(evt, element);
+    else if (onPaper(evt)) startOnSlide(evt);
+  }
+  const onHover = ({ target }) => { stageRef.current.container().style.cursor = elementOf(target) ? 'move' : ''; };
+
+  return (
+    <div className="slide-frame" ref={frameRef} style={style}>
+      <div className="slide-stage" role="img" aria-label={sceneText(scene) || slide.title || ''}
+        style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none' }}>
+        <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
+          <Layer listening={false}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
+          <Layer>
+            {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
+          </Layer>
+          <Layer listening={false}>
+            <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), {
+              selected: drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => ({ ...hitBox(node), rot: node.rot })), guides, marquee,
+            }, size, view.scale)} />
+          </Layer>
+        </Stage>
+      </div>
+    </div>
+  );
+}

@@ -117,6 +117,8 @@ A new `layout` must be wired in up to four places:
 
 The editor's pointer gestures (move, resize, rotate, group, marquee, draw, pen) are `react/hooks/useSlideGestures.js`, not the surface's: it previews in slide px and commits once on release, and the surface (`CanvasSlide.jsx`, and the K5 canvas stage) starts a gesture and draws what comes back. Change gesture behaviour there.
 
+The canvas editor (K5) is behind `generalSettings.canvasEditor`, which Settings does not offer until typing works there (K5.4). `components/editor/SlideSurface.jsx` picks the surface: `CanvasSlide` (HTML), or `stage/StageSlide.jsx`, a Konva stage in a chunk of its own; never import that file, or Konva, from code that loads with the editor. The stage covers the visible part of the scrolling area (`hooks/useStageView.js`), not the slide, so it is wider than the slide when zoomed out: what is under a pointer comes from the `surfaceRef` it fills (`elementAt`, `covers`), not from the DOM. Both surfaces share the frame's size (`useSlideFrame`), and the stage shares its scene with `SlideCanvas` (`useSlideScene`).
+
 ## Vendored code
 
 `packages/renderer/src/vendor/officeview/` is a pinned, unmodified copy of officeview's Canvas2D drawing engine (preset geometry, Office fills/lines, rich-text layout/paint) for the Phase K canvas renderer. It is TypeScript stripped by Vite's Oxc (Stagecraft has no `tsc`). **Don't edit it by hand**: fix upstream, then `npm run sync:officeview` (the manifest `officeview.json` holds the pin and entry modules). It is outside the coverage gate. Decision record: `docs/adr/0001-canvas-engine.md`.
