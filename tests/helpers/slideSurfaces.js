@@ -2,6 +2,7 @@
 // these runs on both: `describe.each(SURFACES)('… %s', (_, surface) => { useSurface(surface); … })`.
 import { afterEach, beforeEach, expect } from 'vitest';
 import { waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import Konva from 'konva/lib/Core.js';
 import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 
@@ -31,4 +32,10 @@ export const SURFACES = [['as HTML', HTML], ['on the canvas stage', CANVAS]];
 export function useSurface(surface) {
   beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: surface.canvas }));
   afterEach(() => localStorage.clear());
+}
+
+// Presses with a mouse what is at a viewport point { x, y }, `times` in a row.
+export async function pressAt({ x, y }, times = 1) {
+  const press = { keys: '[MouseLeft]', target: document.elementFromPoint(x, y), coords: { clientX: x, clientY: y } };
+  await userEvent.setup().pointer(Array(times).fill(press));
 }

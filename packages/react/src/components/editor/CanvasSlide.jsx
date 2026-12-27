@@ -5,7 +5,7 @@ import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { slideScale, useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { useSlideTyping } from '../../hooks/useSlideTyping.js';
-import { editableTextAt, typeInText } from '../../lib/editableText.js';
+import { typeInTextAt } from '../../lib/editableText.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT, rotStyle } from './slideChrome.js';
 import SlideField from './SlideField.jsx';
@@ -66,20 +66,21 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     frameRef, scale, size, slide, selectedIds, drawTool, gestureRef,
     onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
     // A press on the selected table or text box, like a double press, types in it.
-    onTypeIn: onChangeElement ? (el, e) => beginTyping(el, e) : undefined,
+    onTypeIn: (el, e) => beginTyping(el, e),
     // A finger has no double press to spare (a phone would zoom), so on touch a tap on the slide's own text puts
     // the caret there, as a double press does with a mouse.
-    onTapSlide: (e) => focusTextAt(overlayRef.current, e.clientX, e.clientY),
+    onTapSlide: typeInSlideText,
   });
-  const { edited, beginTyping, onPressOver, holding, field } = useSlideTyping({
+  const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
   });
-  // While a text box is typed in, its own text gives way to the field over it, so it is not shown twice.
-  const hidden = edited?.type === 'text' ? edited.id : null;
-  const liveSlide = live || hidden
-    ? { ...slide, elements: hidden ? elements.map((e) => (e.id === hidden ? { ...e, content: '' } : e)) : elements }
+  const liveSlide = live || hiddenId
+    ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '' } : e)) : elements }
     : slide;
-
+  const pressedElement = (e) => {
+    const id = elementIdAt(e);
+    return id && baseElements.find((x) => x.id === id);
+  };
   // What the editor asks the surface about a pointer or mouse event: the element under it, and whether it is on the
   // slide (or on what an element has beyond it).
   useLayoutEffect(() => {
@@ -88,44 +89,21 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     return () => { surfaceRef.current = null; };
   }, [surfaceRef]);
 
-  // The interaction overlay sits above the slide, so a double-click on a text
-  // field never reaches it. Hit-test through the overlay (briefly disabling its
-  // own pointer events), and if the point lands on an editable field, focus it
-  // and drop the caret where the user clicked — that starts an inline text edit.
-  // A double press types: in the table's cell under the pointer, or in the text under it.
-  function onDoublePress(e) {
-    // While an input method composes, a double press is held like a press: it opens nothing else, so the final
-    // text cannot land in another cell, box or slide text.
-    if (holding()) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    const id = elementIdAt(e);
-    const el = id && baseElements.find((x) => x.id === id);
-    if (onChangeElement && beginTyping(el, e)) return;
-    focusTextAt(e.currentTarget, e.clientX, e.clientY);
-  }
-  function focusTextAt(overlay, clientX, clientY) {
-    const prev = overlay.style.pointerEvents;
-    // Hit-test AND read the caret range while the overlay is disabled, so both
-    // resolve against the slide text beneath it (not the overlay itself). The
-    // restore is in `finally` so a throwing DOM call can't leave the overlay
-    // permanently disabled (which would kill all drag/marquee interaction).
-    let text;
+  // The interaction overlay sits above the slide, so a press on its text never reaches it. Find the field through the
+  // overlay, and keep the overlay out of the way until the field blurs, so the pointer reaches the text (placing the
+  // caret, drag-selecting). The restore is in `finally` so a throwing DOM call can't leave the overlay disabled,
+  // which would kill all drag/marquee interaction.
+  function typeInSlideText({ clientX, clientY }) {
+    const { style } = overlayRef.current;
+    const prev = style.pointerEvents;
+    let text = null;
+    style.pointerEvents = 'none';
     try {
-      overlay.style.pointerEvents = 'none';
-      text = editableTextAt(clientX, clientY);
+      text = typeInTextAt(clientX, clientY);
     } finally {
-      overlay.style.pointerEvents = prev;
+      if (!text) style.pointerEvents = prev;
     }
-    if (!text) return;
-    typeInText(text);
-    // Keep the overlay out of the way for the duration of the edit so the
-    // pointer reaches the text — repositioning the caret, drag-selecting — and
-    // restore it when the field blurs (the editing session ends).
-    overlay.style.pointerEvents = 'none';
-    text.field.addEventListener('blur', () => { overlay.style.pointerEvents = prev; }, { once: true });
+    text?.addEventListener('blur', () => { style.pointerEvents = prev; }, { once: true });
   }
 
   return (
@@ -141,7 +119,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           the drag. Two fingers zoom and pan the slide (usePinchZoom, on the area around it). */}
       <div className="elements-overlay" ref={overlayRef} style={{ position: 'absolute', inset: 0, cursor: drawTool ? 'crosshair' : undefined, touchAction: 'none' }}
         onPointerDownCapture={onPressOver}
-        onPointerDown={startOnSlide} onDoubleClick={onDoublePress}>
+        onPointerDown={startOnSlide} onDoubleClick={(e) => onDoublePress(e, pressedElement, typeInSlideText)}>
         {elements.map((el) => {
           // Click/selection target is padded to a minimum (hitBox) so a thin rule
           // is grabbable and shows a visible outline. Only the click+outline pads:

@@ -11,9 +11,11 @@ import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js
  * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
  * that types in the selected element.
  *
- * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `holding()`, whether an input
- * method holds the field open; `onPressOver(event)`, for a press on the slide outside the field, before anything
- * else takes it; and `field`, what SlideField needs besides the element and its scale.
+ * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
+ * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
+ * element and its scale; and, for presses on the slide outside the field, `onPressOver(event)`, before anything else
+ * takes them, and `onDoublePress(event, elementAt, typeInSlideText)`, which types in the element `elementAt(event)`
+ * or, where there is none to type in, calls `typeInSlideText(event)`.
  */
 export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef }) {
   // Typing on the slide (see beginTyping): the open field's draft, or null.
@@ -73,6 +75,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // Typing starts in a table (in the cell under `point`, or its first cell) or a text box. False for an element
   // that cannot be typed in on the slide.
   function beginTyping(el, point) {
+    if (!onChangeElement) return false;
     if (el?.type === 'table') {
       if (!isTableData(el)) return true;
       const cell = point ? cellOf(el, point.clientX, point.clientY) : { row: 0, column: 0 };
@@ -103,11 +106,11 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     const next = setTableCell(el, edit.row, edit.column, text);
     if (next !== el) onChangeElement?.(next, { isolated: true });
   };
-  // `keep` writes the draft back; while an input method is composing, closing waits for its final text.
-  const close = (keep) => {
+  // Closing writes the draft back; while an input method is composing, it waits for its final text.
+  const close = () => {
     if (discarding.current) return;
-    if (keep && composing.current) { closeWhenComposed.current = fieldEdit; return; }
-    if (keep) commit(fieldEdit, fieldRef.current?.value);
+    if (composing.current) { closeWhenComposed.current = fieldEdit; return; }
+    commit(fieldEdit, fieldRef.current?.value);
     setFieldEdit(null);
   };
   const compositionProps = {
@@ -157,8 +160,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      close(false);
-      doneFromKeyboard();
+      stopTyping();
     } else if (fieldEdit.kind === 'cell' && e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
     else if (fieldEdit.kind === 'cell' && e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
   }
@@ -170,7 +172,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   closeOutside.current = (target) => {
     const field = fieldRef.current;
     if (!field || field.contains(target) || frameRef.current?.contains(target)) return;
-    close(true);
+    close();
   };
   const fieldOpen = Boolean(fieldEdit);
   useEffect(() => {
@@ -195,11 +197,20 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
       e.preventDefault();
       e.stopPropagation();
     }
-    close(true);
+    close();
+  }
+  // While an input method composes, a double press is held like a press: it opens nothing else, so the final text cannot
+  // land in another cell, box or slide text.
+  function onDoublePress(e, elementAt, typeInSlideText) {
+    if (composing.current && fieldEdit) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!beginTyping(elementAt(e), e)) typeInSlideText(e);
   }
   return {
-    edited, beginTyping, onPressOver,
-    holding: () => composing.current && fieldEdit != null,
-    field: { draft: fieldEdit, props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: () => close(true), ...compositionProps, ...keepPressInField } },
+    edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
+    field: { draft: fieldEdit, props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: close, ...compositionProps, ...keepPressInField } },
   };
 }

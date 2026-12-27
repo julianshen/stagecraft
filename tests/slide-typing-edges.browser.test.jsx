@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -44,10 +44,6 @@ async function open(deck, { width = 1280, height = 800 } = {}) {
 const el = (view, slide, id) => view.live().deck.slides.find((s) => s.id === slide).elements.find((e) => e.id === id);
 const cellField = () => screen.queryByRole('textbox', { name: /^Cell, row/ });
 const textField = () => screen.queryByRole('textbox', { name: 'Text box' });
-async function pressAt(point) {
-  const target = document.elementFromPoint(point.x, point.y);
-  await userEvent.setup().pointer({ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } });
-}
 const tableCell = (view, row, column, t = table()) => view.at(t.x + (t.w / 3) * (column + 0.5), t.y + (t.h / 3) * (row + 0.5));
 const textMiddle = (view, x = text()) => view.at(x.x + x.w / 2, x.y + x.h / 2);
 async function openCell(view, row, column, t) {
@@ -169,9 +165,8 @@ describe.each(SURFACES)('%s', (_, given) => {
       fireEvent.compositionStart(input);
       fireEvent.change(input, { target: { value: 'work' } });
       const header = tableCell(view, 0, 0);
-      const target = document.elementFromPoint(header.x, header.y);
-      await userEvent.setup().pointer([{ keys: '[MouseLeft]', target, coords: { clientX: header.x, clientY: header.y } }, { keys: '[MouseLeft]', target, coords: { clientX: header.x, clientY: header.y } }]);
-      fireEvent.doubleClick(target, { clientX: header.x, clientY: header.y });
+      await pressAt(header, 2);
+      fireEvent.doubleClick(document.elementFromPoint(header.x, header.y), { clientX: header.x, clientY: header.y });
       expect(cellField()).toHaveAccessibleName('Cell, row 2, column 2');
       fireEvent.change(input, { target: { value: 'final' } });
       fireEvent.compositionEnd(input, { data: 'final' });

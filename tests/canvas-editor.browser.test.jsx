@@ -15,6 +15,7 @@ import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { cssRgba, near, solidPng } from './helpers/pixels.js';
 import { settledRect } from './helpers/settled.js';
+import { pressAt } from './helpers/slideSurfaces.js';
 
 useDesktopPage();
 beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: true }));
@@ -489,11 +490,8 @@ describe('typing on the stage', () => {
   const textBox = { id: 't', type: 'text', x: 200, y: 200, w: 800, h: 200, content: '████', color: '#ff0000', fontSize: 100 };
   const cover = { layout: 'cover', title: 'Quarterly review', eyebrow: 'Q3' };
   const html = (view) => view.find('.slide-frame [data-scaled-slide]');
-  const doublePress = async (view, x, y) => {
-    const { clientX, clientY } = view.at(x, y);
-    const target = document.elementFromPoint(clientX, clientY), at = { target, coords: { clientX, clientY } };
-    await userEvent.setup().pointer([{ keys: '[MouseLeft]', ...at }, { keys: '[MouseLeft]', ...at }]);
-  };
+  const press = (view, [x, y], times) => { const { clientX, clientY } = view.at(x, y); return pressAt({ x: clientX, y: clientY }, times); };
+  const doublePress = (view, x, y) => press(view, [x, y], 2);
   const title = [200, 860]; // on the cover
   const typeTitle = async (view) => {
     await doublePress(view, ...title);
@@ -544,8 +542,7 @@ describe('typing on the stage', () => {
     expect(eyebrow).toHaveFocus();
     expect(view.history().deck.slides[0].title).toBe('One');
     await userEvent.setup().keyboard('{Control>}a{/Control}Two');
-    const beside = view.at(1500, 1000);
-    await userEvent.setup().pointer({ keys: '[MouseLeft]', target: document.elementFromPoint(beside.clientX, beside.clientY), coords: beside });
+    await press(view, [1500, 1000]);
     expect(view.history().deck.slides[0].eyebrow).toBe('Two');
     expect(html(view)).toBeNull();
   });

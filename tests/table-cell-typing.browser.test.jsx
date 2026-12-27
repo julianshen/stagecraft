@@ -13,7 +13,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { pressablePoint, settledRect } from './helpers/settled.js';
-import { SURFACES, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -49,10 +49,6 @@ function cellPoint(view, row, column) {
   return { x: frame.left + (t.x + colW * (column + 0.5)) * scale, y: frame.top + (t.y + rowH * (row + 0.5)) * scale };
 }
 const field = () => screen.queryByRole('textbox', { name: /^Cell, row \d+, column \d+$/ });
-async function pressAt(point) {
-  const target = document.elementFromPoint(point.x, point.y);
-  await userEvent.setup().pointer({ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } });
-}
 
 describe.each(SURFACES)('%s', (_, given) => {
   useSurface(given);
@@ -121,8 +117,7 @@ describe.each(SURFACES)('%s', (_, given) => {
     it('opens the field on a double press on a table that was not selected', async () => {
       const view = await open();
       const point = cellPoint(view, 2, 0);
-      const target = document.elementFromPoint(point.x, point.y);
-      await userEvent.setup().pointer([{ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }, { keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }]);
+      await pressAt(point, 2);
       await waitFor(() => expect(field()).toHaveAccessibleName('Cell, row 3, column 1'));
     });
 

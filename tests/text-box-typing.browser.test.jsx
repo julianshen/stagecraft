@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -42,10 +42,6 @@ async function open({ width = 1280, height = 800 } = {}) {
   return { ...view, text, frame, middle, history: () => live.current };
 }
 const field = () => screen.queryByRole('textbox', { name: 'Text box' });
-async function pressAt(point) {
-  const target = document.elementFromPoint(point.x, point.y);
-  await userEvent.setup().pointer({ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } });
-}
 
 describe.each(SURFACES)('%s', (_, given) => {
   useSurface(given);
@@ -97,8 +93,7 @@ describe.each(SURFACES)('%s', (_, given) => {
     it('opens on a double press on a box that was not selected', async () => {
       const view = await open();
       const point = view.middle();
-      const target = document.elementFromPoint(point.x, point.y);
-      await userEvent.setup().pointer([{ keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }, { keys: '[MouseLeft]', target, coords: { clientX: point.x, clientY: point.y } }]);
+      await pressAt(point, 2);
       await waitFor(() => expect(field()).toHaveFocus());
     });
 

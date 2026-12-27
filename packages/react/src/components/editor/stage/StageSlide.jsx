@@ -20,7 +20,7 @@ import { frameBox, useSlideGestures } from '../../../hooks/useSlideGestures.js';
 import { useSlideScene } from '../../../hooks/useSlideScene.js';
 import { useSlideTyping } from '../../../hooks/useSlideTyping.js';
 import { useStageView } from '../../../hooks/useStageView.js';
-import { editableTextAt, typeInText } from '../../../lib/editableText.js';
+import { typeInTextAt } from '../../../lib/editableText.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
 import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
 import { ScaledSlide } from '../../ui/Primitives.jsx';
@@ -121,10 +121,10 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   const reach = useMemo(() => reachAt(view.scale), [reachAt, view.scale]);
   const { baseElements, elements, selectedSet, single, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide } = useSlideGestures({
     frameRef, scale: view.scale, size, slide, selectedIds, drawTool, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
-    onTypeIn: onChangeElement ? (el, e) => beginTyping(el, e) : undefined,
+    onTypeIn: (el, e) => beginTyping(el, e),
     onTapSlide: typeInSlideText,
   });
-  const { edited, beginTyping, onPressOver, holding, field } = useSlideTyping({
+  const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
   });
   // The slide whose own text is being typed in, while it is the one shown.
@@ -147,6 +147,8 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
     return { element, node };
   }).filter(({ node }) => node);
   const selected = drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => pressBox(node));
+  // Not drawn again as the stage scrolls.
+  const textSlide = useMemo(() => typingText && renderSlide(bare, deckCtx), [typingText, renderSlide, bare, deckCtx]);
   // The slide as it is stored, not as a gesture shows it.
   const scene = useMemo(() => ({ ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] }), [template, slide.elements]);
   const label = useMemo(() => sceneText(scene), [scene]);
@@ -188,23 +190,11 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
     else if (element) startMove(evt, element);
     else if (onPaper(evt)) startOnSlide(evt);
   }
-  // A double press types, in the element under it or in the slide's own text.
-  function onDoublePress(e) {
-    if (holding()) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    const element = elementOf(markAt(e.nativeEvent));
-    if (element && onChangeElement && beginTyping(element, e)) return;
-    typeInSlideText(e);
-  }
   // In the same event as the press, which is what lets a phone show its keyboard.
   function typeInSlideText({ clientX, clientY }) {
+    if (slide.layout === 'blank') return; // it has none
     flushSync(() => setTextSlideId(slide.id));
-    const text = editableTextAt(clientX, clientY);
-    if (text) typeInText(text);
-    else setTextSlideId(null);
+    if (!typeInTextAt(clientX, clientY)) setTextSlideId(null);
   }
   function onHover({ target, evt }) {
     if (evt.buttons) return; // a gesture keeps the cursor it began with, whatever it passes
@@ -217,16 +207,16 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
       {(reach.w > w || reach.h > h) && <div style={{ position: 'absolute', left: 0, top: 0, width: reach.w * view.scale, height: reach.h * view.scale, pointerEvents: 'none' }} />}
       {typingText && (
         <div style={{ position: 'absolute', inset: 0 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTextSlideId(null); }}>
-          <ScaledSlide size={size}>{renderSlide(bare, deckCtx)}</ScaledSlide>
+          <ScaledSlide size={size}>{textSlide}</ScaledSlide>
         </div>
       )}
-      <div className="slide-stage" role="img" aria-label={label || slide.title || ''} onPointerDownCapture={onPressOver} onDoubleClick={onDoublePress}
+      <div className="slide-stage" role="img" aria-label={label || slide.title || ''} onPointerDownCapture={onPressOver} onDoubleClick={(e) => onDoublePress(e, (event) => elementOf(markAt(event.nativeEvent)), typeInSlideText)}
         style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h, touchAction: 'none', pointerEvents: typingText ? 'none' : undefined }}>
         <Stage ref={stageRef} width={view.w} height={view.h} x={-view.x} y={-view.y} scaleX={view.scale} scaleY={view.scale} onPointerDown={onPress} onPointerMove={onHover}>
           <Layer visible={!typingText} listening={false} clipX={0} clipY={0} clipWidth={w} clipHeight={h}><Background scene={template} env={env} assetsRev={assetsRev} /></Layer>
           {/* A draw tool draws over what is there. */}
           <Layer listening={!drawTool}>
-            {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} typed={edited?.type === 'text' && edited.id === element.id} w={w} h={h} env={env} assetsRev={assetsRev} />)}
+            {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} typed={hiddenId != null && hiddenId === element.id} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
           <Layer listening={Boolean(frame)}>
             <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee, penStroke }, size, view.scale)} />

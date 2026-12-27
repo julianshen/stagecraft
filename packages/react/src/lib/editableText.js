@@ -14,22 +14,21 @@ function caretRangeAt(x, y) {
   return null;
 }
 
-/** The text field at a viewport point and the caret's place in it, or null. What lies over the slide must let the pointer through while this asks. */
-export function editableTextAt(clientX, clientY) {
+/**
+ * Focuses the text field at a viewport point, with the caret where it was pressed. Returns the field, or null where
+ * there is none. What lies over the slide must let the pointer through while this looks.
+ */
+export function typeInTextAt(clientX, clientY) {
   const hit = document.elementFromPoint?.(clientX, clientY);
   const range = caretRangeAt(clientX, clientY);
   // Our inline fields always render contenteditable="true" (EditableText sets
   // `contentEditable`), so match that exactly — precise and testable, vs
   // isContentEditable which jsdom doesn't compute.
   const field = hit?.closest?.('[contenteditable="true"]');
-  return field ? { field, range } : null;
-}
-
-/** Focuses a field editableTextAt found, with the caret where it was pressed. */
-export function typeInText({ field, range }) {
+  if (!field) return null;
   field.focus();
   const sel = document.getSelection?.();
-  if (!sel) return;
+  if (!sel) return field;
   sel.removeAllRanges();
   if (range && field.contains(range.startContainer)) {
     sel.addRange(range); // caret where the user clicked
@@ -40,4 +39,5 @@ export function typeInText({ field, range }) {
     end.collapse(false);
     sel.addRange(end);
   }
+  return field;
 }
