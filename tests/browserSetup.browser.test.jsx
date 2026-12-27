@@ -28,3 +28,13 @@ it('starts each file with the pointer resting on nothing', async () => {
   expect(document.querySelectorAll(':hover')).toHaveLength(0);
   expect(next.matches(':hover')).toBe(false);
 });
+
+// The files on one page share its storage too: phone-routes left the Custom AI provider chosen, and the style sweep,
+// when it ran next, found the settings page with one control fewer.
+it('starts each file with nothing stored by the file before', async () => {
+  localStorage.setItem('stagecraft.ai', JSON.stringify({ provider: 'custom' }));
+
+  await startFile();
+
+  expect(localStorage).toHaveLength(0);
+});
