@@ -57,6 +57,7 @@ export default defineConfig({
         'packages/server/src/index.js',
 
         'packages/react/src/ui/**/*.{js,jsx}',
+        'packages/react/src/hooks/useSlideGestures.js',
         'packages/react/src/StagecraftEditor.jsx',
         'packages/react/src/components/editor/compact/**/*.{js,jsx}',
         'packages/react/src/EditorProvider.jsx',
