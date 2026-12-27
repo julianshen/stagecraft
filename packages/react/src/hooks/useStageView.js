@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { shallowEqual } from '../lib/shallowEqual.js';
+import { slideScale } from './useSlideFrame.js';
 import { observeResize } from '../ui/observeResize.js';
 
 const NOTHING = Object.freeze({ x: 0, y: 0, w: 0, h: 0, scale: 0 });
@@ -22,9 +23,7 @@ export function useStageView(frameRef, { w: slideW, h: slideH }, reachAt) {
       const f = frame.getBoundingClientRect();
       const a = area.getBoundingClientRect();
       const left = a.left + area.clientLeft, top = a.top + area.clientTop;
-      // The frame is wider than the slide needs where the area is too low for it (its height is capped): the slide is
-      // then as large as the height allows, as ScaledSlide draws it.
-      const scale = Math.min(f.width / slideW, f.height / slideH);
+      const scale = slideScale(f, { w: slideW, h: slideH });
       const reach = reachAt(scale);
       // Within what the slide gives the area to scroll: a stage past its end would hold the area open at a size the
       // slide no longer has.

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { buildRulerTicks } from '../../konva/rulerGeometry.js';
+import { slideScale } from '../../hooks/useSlideFrame.js';
 import { observeResize } from '../../ui/observeResize.js';
 
 const UNMEASURED = Object.freeze({ x: 0, y: 0, scale: 0 });
@@ -26,8 +27,8 @@ function Ticks({ axis, length, scale }) {
 /**
  * The rulers along the top and left of the slide area. They measure the slide: 0 is at its left and top edge,
  * in slide px, and they follow it as it is zoomed, scrolled or replaced. `area` is the scroller that holds the
- * slide frame and `slide` the slide's size (`slideDims`). The scale is the frame's width over the slide's, as
- * it is for the slide drawn in the frame.
+ * slide frame and `slide` the slide's size (`slideDims`). The scale is that of the slide
+ * drawn in the frame (`slideScale`).
  */
 export default function Ruler({ area, slide }) {
   // Settings→General "Show rulers" (AC-5.1), read ONCE per mount: the Settings
@@ -62,7 +63,7 @@ export default function Ruler({ area, slide }) {
       const next = {
         x: paper.left - across.current.getBoundingClientRect().left,
         y: paper.top - down.current.getBoundingClientRect().top,
-        scale: paper.width / width,
+        scale: slideScale(paper, { w: width, h: height }),
       };
       setView((prev) => (prev.x === next.x && prev.y === next.y && prev.scale === next.scale ? prev : next));
     };
@@ -77,7 +78,7 @@ export default function Ruler({ area, slide }) {
       scroller.removeEventListener('scroll', measure);
       mutations?.disconnect();
     };
-  }, [area, showRulers, width]);
+  }, [area, showRulers, width, height]);
 
   if (!showRulers) return null;
   return (

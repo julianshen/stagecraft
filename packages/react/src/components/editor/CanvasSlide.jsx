@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ScaledSlide } from '../ui/Primitives.jsx';
 import { textTypeStyle, hitBox } from '@stagecraft/core/lib/elements.js';
-import { useSlideFrame } from '../../hooks/useSlideFrame.js';
+import { slideScale, useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
@@ -76,11 +76,11 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     function update() {
       const el = frameRef.current;
       if (!el) return;
-      setScale(el.getBoundingClientRect().width / 1920);
+      setScale(slideScale(el.getBoundingClientRect(), size));
     }
     update();
     return observeResize(frameRef.current, update);
-  }, []);
+  }, [size.w, size.h]);
 
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }

@@ -16,9 +16,9 @@ const low = { id: 'low', type: 'text', x: 200, y: 1200, w: 400, h: 200, content:
 const slide = { id: 'one', layout: 'blank', elements: [low] };
 const deckOf = (size) => ({ theme: 'indigo', title: 'Deck', size, sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [slide] });
 
-function Live({ deck }) {
+function Live({ deck, height = 900 }) {
   const history = useDeckHistory(deck);
-  return <div style={{ width: 1440, height: 900 }}><StagecraftEditor deck={history.deck} onDeckChange={history.commit} /></div>;
+  return <div style={{ width: 1440, height }}><StagecraftEditor deck={history.deck} onDeckChange={history.commit} /></div>;
 }
 
 describe('a slide taller than 1080, as HTML', () => {
@@ -33,6 +33,22 @@ describe('a slide taller than 1080, as HTML', () => {
     const text = within(frame.querySelector('[data-scaled-slide]')).getByText('Low').getBoundingClientRect();
     expect(text.top).toBeGreaterThan(f.top + f.height * 1080 / 1440);
     expect(text.bottom).toBeLessThan(f.bottom);
+  });
+
+  it.each([[1440, 420], [1080, 340]])('of %i px has its click targets and rulers where it is drawn, in a window %i px high', async (h, height) => {
+    const { container } = render(<Live deck={deckOf({ h })} height={height} />);
+    await waitFor(() => expect(container.querySelector('.slide-frame .el-hit')).not.toBeNull());
+    const frame = container.querySelector('.slide-frame');
+    await settledRect(() => frame.getBoundingClientRect());
+    const f = frame.getBoundingClientRect(), slideBox = frame.querySelector('.slide').getBoundingClientRect();
+    expect(f.width - slideBox.width).toBeGreaterThan(20); // the frame is wider than the slide needs
+    const k = slideBox.height / h;
+    const hit = frame.querySelector('.el-hit').getBoundingClientRect();
+    expect(hit.left - f.left).toBeCloseTo(200 * k, 0);
+    expect(hit.top - f.top).toBeCloseTo(1200 * k, 0);
+    expect(hit.width).toBeCloseTo(400 * k, 0);
+    const tick = container.querySelector('[data-ruler-x="1000"]').getBoundingClientRect();
+    expect(tick.left - f.left).toBeCloseTo(1000 * k, 0);
   });
 
   it('is all in a slide picture, and one of 1080 keeps its size', () => {
