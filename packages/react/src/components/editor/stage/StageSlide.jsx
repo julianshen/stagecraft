@@ -3,7 +3,7 @@
 //
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
 // each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
-// the HTML surface. Handles, drawing (K5.3) and typing (K5.4) are still to come.
+// the HTML surface. Typing (K5.4) is still to come.
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox } from '@stagecraft/core/lib/elements.js';
@@ -19,6 +19,7 @@ import { useStageView } from '../../../hooks/useStageView.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
 import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
 import { sceneText } from '../../ui/SlideCanvas.jsx';
+import { Handles } from './Handles.jsx';
 import { enterBox, paintOverlay } from './overlay.js';
 
 const NONE = Object.freeze([]);
@@ -52,6 +53,7 @@ const ElementShape = memo(function ElementShape({ element, node, w, h, env, asse
   return (
     <Shape
       element={element}
+      cursor="move"
       assetsRev={assetsRev}
       preventDefault={false}
       sceneFunc={(ctx) => {
@@ -73,13 +75,17 @@ const ElementShape = memo(function ElementShape({ element, node, w, h, env, asse
   );
 });
 
+// Whether `b` is `a` somewhere else, or turned.
+const placeless = ({ x, y, rot, ...rest }) => rest;
+const onlyPlaced = (a, b) => shallowEqual(placeless(a), placeless(b));
+
 const elementOf = (target) => target?.getAttr('element') ?? null;
 
 /**
  * The same props as CanvasSlide, and the same answers in `surfaceRef`: `elementAt(event)`, the id of the element under
  * a pointer or mouse event, and `covers(event)`, whether it is on the slide or on what an element has beyond it.
  */
-export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, gestureRef, surfaceRef }) {
+export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onMarqueeSelect, drawTool = null, onDrawElement, gestureRef, surfaceRef }) {
   const size = slideDims(deckCtx.deck);
   const { w, h } = size;
   const env = sharedPaintEnv;
@@ -87,8 +93,8 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   const { frameRef, style } = useSlideFrame({ fit, zoom, magnify, size });
   const reach = useMemo(() => reachOf(slide.elements, size), [slide.elements, w, h]);
   const view = useStageView(frameRef, size, reach);
-  const { baseElements, elements, selectedSet, guides, marquee, startMove, startOnSlide, toSlide } = useSlideGestures({
-    frameRef, scale: view.scale, slide, selectedIds, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements,
+  const { baseElements, elements, selectedSet, frame, guides, marquee, penStroke, startMove, startOnSlide, toSlide } = useSlideGestures({
+    frameRef, scale: view.scale, size, slide, selectedIds, drawTool, gestureRef, onSelectElement, onMarqueeSelect, onUpdateElements, onDrawElement,
   });
 
   const template = useSlideScene(useMemo(() => ({ ...slide, elements: NONE }), [slide]), deckCtx, env);
@@ -102,7 +108,7 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
   const drawn = elements.map((element, i) => {
     const node = nodeOf(element);
     const stored = baseElements[i];
-    if (node && element !== stored && shallowEqual({ ...stored, x: element.x, y: element.y }, element)) paintsAs(env, node, nodeOf(stored));
+    if (node && element !== stored && onlyPlaced(stored, element)) paintsAs(env, node, nodeOf(stored));
     return { element, node };
   }).filter(({ node }) => node);
   const selected = drawn.filter(({ element }) => selectedSet.has(element.id)).map(({ node }) => pressBox(node));
@@ -121,11 +127,11 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
 
   // By what the event is on first: a drawer or a menu can lie over the stage.
   const onStage = ({ target }) => stageRef.current.container().contains(target);
-  const elementAt = (event) => {
+  const markAt = (event) => {
     if (!onStage(event)) return null;
     const stage = stageRef.current;
     stage.setPointersPositions(event);
-    return elementOf(stage.getIntersection(stage.getPointerPosition()))?.id ?? null;
+    return stage.getIntersection(stage.getPointerPosition());
   };
   // The stage is wider than the slide, and beside it there is nothing.
   const onPaper = ({ clientX, clientY }) => {
@@ -133,16 +139,27 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
     return x >= 0 && y >= 0 && x <= w && y <= h;
   };
   useLayoutEffect(() => {
-    surfaceRef.current = { elementAt, covers: (event) => onStage(event) && (onPaper(event) || elementAt(event) != null) };
+    surfaceRef.current = {
+      elementAt: (event) => (drawTool ? null : elementOf(markAt(event))?.id ?? null),
+      covers: (event) => onStage(event) && (onPaper(event) || (!drawTool && markAt(event) != null)),
+    };
     return () => { surfaceRef.current = null; };
   });
 
   function onPress({ target, evt }) {
-    const element = elementOf(target);
-    if (element) startMove(evt, element);
+    // A draw tool draws over what is there.
+    const mark = drawTool ? null : target;
+    const element = elementOf(mark);
+    const grab = mark?.getAttr('grab');
+    if (grab) grab(evt);
+    else if (element) startMove(evt, element);
     else if (onPaper(evt)) startOnSlide(evt);
   }
-  const onHover = ({ target }) => { stageRef.current.container().style.cursor = elementOf(target) ? 'move' : ''; };
+  function onHover({ target, evt }) {
+    if (evt.buttons) return; // a gesture keeps the cursor it began with, whatever it passes
+    const cursor = drawTool ? onPaper(evt) && 'crosshair' : target.getAttr('cursor');
+    stageRef.current.container().style.cursor = cursor || '';
+  }
 
   return (
     <div className="slide-frame" ref={frameRef} style={style}>
@@ -154,8 +171,9 @@ export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selecte
           <Layer>
             {drawn.map(({ element, node }, i) => <ElementShape key={element.id ?? i} element={element} node={node} w={w} h={h} env={env} assetsRev={assetsRev} />)}
           </Layer>
-          <Layer listening={false}>
-            <Shape sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee }, size, view.scale)} />
+          <Layer>
+            <Shape listening={false} sceneFunc={(ctx) => paintOverlay(native(ctx), { selected, guides, marquee, penStroke }, size, view.scale)} />
+            {frame && view.scale > 0 && <Handles frame={frame} scale={view.scale} />}
           </Layer>
         </Stage>
       </div>

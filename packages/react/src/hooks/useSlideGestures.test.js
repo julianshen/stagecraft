@@ -47,6 +47,14 @@ describe('useSlideGestures', () => {
     expect(result.current.elements[0]).toBe(A);
   });
 
+  it('keeps an element on a slide of the size it is given', () => {
+    const { result } = mount({ slide: slideOf(A), size: { w: 1920, h: 1440 } });
+    press((ev) => result.current.startMove(ev, A), 100, 100);
+    send('pointermove', 100, 2000);
+    expect(result.current.elements[0].y).toBe(1440 - A.h);
+    send('pointerup', 100, 2000);
+  });
+
   it('takes the pointer, so a move that leaves the surface is still followed', () => {
     const { result } = mount();
     const surface = document.createElement('div');

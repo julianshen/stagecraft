@@ -7,18 +7,9 @@ import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { TABLE_STYLE, tableMetrics, tableRowCount, isTableData } from '@stagecraft/core/lib/tableData.js';
-import { GUIDE, SELECTION, SWEPT } from './slideChrome.js';
+import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SWEPT } from './slideChrome.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
 
-const HANDLE_CURSOR = {
-  nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
-  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
-};
-const HANDLE_POS = {
-  nw: [0, 0], n: [0.5, 0], ne: [1, 0],
-  w: [0, 0.5], e: [1, 0.5],
-  sw: [0, 1], s: [0.5, 1], se: [1, 1],
-};
 // The lift of a field typing on the slide off what it covers.
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
 // Rotate a box about its centre — shared by the hit-box outline and the
@@ -33,22 +24,22 @@ const rotStyle = (rot) => (rot ? { transform: `rotate(${rot}deg)`, transformOrig
 function TransformHandles({ w, h, onResize, onRotate }) {
   return (
     <>
-      {Object.entries(HANDLE_POS).map(([hk, [fx, fy]]) => (
+      {HANDLES.map(({ id: hk, at: [fx, fy], cursor }) => (
         <div
           key={hk}
           className="sel-handle box-border"
           data-handle={hk}
-          style={{ position: 'absolute', left: w * fx - 4, top: h * fy - 4, cursor: HANDLE_CURSOR[hk], pointerEvents: 'auto' }}
+          style={{ position: 'absolute', left: w * fx - HANDLE_PX / 2, top: h * fy - HANDLE_PX / 2, cursor, pointerEvents: 'auto' }}
           onPointerDown={(e) => onResize(e, hk)}
         />
       ))}
       {onRotate && (
         <>
           {/* stem from the top-center handle up to the rotate knob */}
-          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -22, width: 1, height: 22, background: SELECTION }} />
+          <div style={{ position: 'absolute', left: w / 2 - 0.5, top: -KNOB_STEM_PX, width: 1, height: KNOB_STEM_PX, background: SELECTION }} />
           <div
             className="rotate-handle"
-            style={{ position: 'absolute', left: w / 2 - 6, top: -28, width: 12, height: 12, borderRadius: '50%', border: `1.5px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
+            style={{ position: 'absolute', left: w / 2 - KNOB_PX / 2, top: -KNOB_STEM_PX - KNOB_PX / 2, width: KNOB_PX, height: KNOB_PX, borderRadius: '50%', border: `1.5px solid ${SELECTION}`, background: 'white', cursor: 'grab', pointerEvents: 'auto' }}
             onPointerDown={onRotate}
           />
         </>

@@ -70,8 +70,21 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
       }
       return false;
     },
-    // Whether an element's selection outline is drawn, on its left edge.
-    outlined: (el) => view.overlay(el.x, el.y + el.h / 2, SELECTED),
+    // Whether a white handle with a coloured edge is centred on a slide point, off by some screen px.
+    handle(x, y, dx = 0, dy = 0) {
+      const at = (ox, oy) => view.layers(x, y, dx + ox, dy + oy)[2];
+      return at(0, 0)[3] > 250 && near(at(0, 0), WHITE) && [-6, -5, -4, -3].some((o) => at(o, 0)[3] > 100 && near(at(o, 0), SELECTED, 60));
+    },
+    // The slide px of some screen px.
+    px: (n) => (n * SLIDE_W) / view.rect('.slide-frame').width,
+    cursorAt(x, y) {
+      const point = view.at(x, y);
+      const target = document.elementFromPoint(point.clientX, point.clientY);
+      act(() => { target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, ...point })); });
+      return getComputedStyle(target).cursor;
+    },
+    // Whether an element's selection outline is drawn, on its left edge, clear of the handles.
+    outlined: (el) => view.overlay(el.x, el.y + el.h * 0.3, SELECTED),
     fire(type, x, y, init) {
       const point = view.at(x, y);
       const target = type === 'pointerdown' || type === 'contextmenu' ? document.elementFromPoint(point.clientX, point.clientY) : window;
@@ -195,7 +208,7 @@ describe('selecting on the stage', () => {
     const turned = { ...B, x: 200, y: 250, w: 400, h: 100, rot: 90 }; // on the screen: x 350–450, y 100–500
     const view = await open([A, turned]);
     view.press(400, 300);
-    await waitFor(() => expect(view.overlay(400, 100, SELECTED)).toBe(true));
+    await waitFor(() => expect(view.overlay(380, 100, SELECTED)).toBe(true));
     view.press(1700, 100);
     view.press(230, 300); // in the turned box as it was before the turn: only A is there
     await waitFor(() => expect(view.outlined(A)).toBe(true));
@@ -220,23 +233,17 @@ describe('selecting on the stage', () => {
 
   it('shows a move cursor over an element only', async () => {
     const view = await open([A]);
-    const cursorAt = (x, y) => {
-      const point = view.at(x, y);
-      const target = document.elementFromPoint(point.clientX, point.clientY);
-      act(() => { target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, ...point })); });
-      return getComputedStyle(target).cursor;
-    };
-    expect(cursorAt(400, 300)).toBe('move');
-    expect(cursorAt(1500, 900)).not.toBe('move');
+    expect(view.cursorAt(400, 300)).toBe('move');
+    expect(view.cursorAt(1500, 900)).not.toBe('move');
   });
 
   it('presses the part of an element that is off the slide, and nothing else there', async () => {
     const off = { ...A, x: -300 };
     const view = await open([off, B]);
     view.press(-150, 300);
-    await waitFor(() => expect(view.overlay(-300, 300, SELECTED)).toBe(true));
+    await waitFor(() => expect(view.overlay(-300, 250, SELECTED)).toBe(true));
     view.press(-150, 700); // beside the slide: the selection stays
-    expect(view.overlay(-300, 300, SELECTED)).toBe(true);
+    expect(view.overlay(-300, 250, SELECTED)).toBe(true);
   });
 });
 
@@ -277,6 +284,165 @@ describe('moving on the stage', () => {
     view.fire('pointerup', 1200, 300);
     await waitFor(() => expect(view.overlay(1000, 950, GUIDE) || view.overlay(1200, 950, GUIDE) || view.overlay(1400, 950, GUIDE)).toBe(false));
     expect(view.el('a').x).toBe(1000);
+  });
+});
+
+const KNOB = 22; // screen px from the frame's top to the middle of the rotate knob
+describe('the handles on the stage', () => {
+  const select = async (view, ...els) => {
+    els.forEach((el, i) => view.press(el.x + el.w / 2, el.y + el.h / 2, { shiftKey: i > 0 }));
+    await waitFor(() => els.forEach((el) => expect(view.outlined(el)).toBe(true)));
+  };
+
+  it('stand round the selection, with the knob above it', async () => {
+    const view = await open([A, B]);
+    expect(view.handle(200, 200)).toBe(false);
+    await select(view, A);
+    for (const x of [200, 400, 600]) for (const y of [200, 300, 400]) expect(view.handle(x, y), `${x}, ${y}`).toBe(x !== 400 || y !== 300);
+    expect(view.handle(400, 200, 0, -KNOB)).toBe(true);
+    expect(view.cursorAt(600, 400)).toBe('nwse-resize');
+    expect(view.cursorAt(200, 400)).toBe('nesw-resize');
+    expect(view.cursorAt(400, 200)).toBe('ns-resize');
+    expect(view.cursorAt(600, 300)).toBe('ew-resize');
+    expect(view.cursorAt(400, 200 - view.px(KNOB))).toBe('grab');
+  });
+
+  it('resize an element from the opposite corner, as one step', async () => {
+    const view = await open([A]);
+    await select(view, A);
+    view.fire('pointerdown', 600, 400);
+    view.fire('pointermove', 800, 600);
+    await shows(view, 750, 550, RED);
+    expect(view.el('a')).toMatchObject({ w: 400, h: 200 });
+    view.fire('pointerup', 800, 600);
+    expect(view.el('a')).toMatchObject({ x: 200, y: 200, w: 600, h: 400 });
+    await waitFor(() => expect(view.handle(800, 600)).toBe(true));
+    act(() => view.history().undo());
+    expect(view.el('a')).toMatchObject({ w: 400, h: 200 });
+  });
+
+  it('turn an element about its middle, and go round with it', async () => {
+    const view = await open([A]);
+    await select(view, A);
+    view.drag([400, 200 - view.px(KNOB)], [900, 300]);
+    expect(view.el('a')).toMatchObject({ x: 200, y: 200, w: 400, h: 200, rot: 90 });
+    await waitFor(() => expect(view.handle(500, 300, KNOB, 0)).toBe(true));
+    expect(view.handle(300, 100)).toBe(true); // a corner of the turned box
+    await shows(view, 400, 450, RED);
+    view.drag([400, 500], [400, 700]); // what was its right edge is at the bottom now
+    expect(view.el('a').w).toBeGreaterThan(500);
+  });
+
+  it('lay no text out again while it turns', async () => {
+    const text = { id: 't', type: 'text', x: 200, y: 400, w: 600, h: 200, content: 'Some words that wrap over a few lines', size: 40, color: '#ff0000' };
+    const view = await open([text]);
+    await select(view, text);
+    const { hits, misses } = sharedPaintEnv.measures.stats();
+    view.fire('pointerdown', 500, 400 - view.px(KNOB));
+    view.fire('pointermove', 1100, 500);
+    await waitFor(() => expect(view.handle(600, 500, KNOB, 0)).toBe(true));
+    expect(sharedPaintEnv.measures.stats()).toMatchObject({ hits, misses });
+    view.fire('pointerup', 1100, 500);
+  });
+
+  it('leave a table without a knob', async () => {
+    const table = { id: 't', type: 'table', x: 300, y: 300, w: 600, h: 200, columns: ['a', 'b'], rows: [['1', '2']] };
+    const view = await open([table]);
+    await select(view, table);
+    expect(view.handle(900, 500)).toBe(true);
+    expect(view.handle(600, 300, 0, -KNOB)).toBe(false);
+  });
+
+  it('scale and turn several elements as one', async () => {
+    const view = await open([A, B]);
+    await select(view, A, B);
+    expect(view.handle(600, 400)).toBe(false);
+    view.drag([1400, 800], [800, 500]);
+    expect(view.el('a')).toMatchObject({ x: 200, y: 200, w: 200, h: 100 });
+    expect(view.el('b')).toMatchObject({ x: 600, y: 400, w: 200, h: 100 });
+    await waitFor(() => expect(view.handle(800, 500)).toBe(true));
+    view.drag([500, 200 - view.px(KNOB)], [1200, 350]);
+    expect(view.el('a').rot).toBe(90);
+    expect(view.el('b').rot).toBe(90);
+  });
+
+  it('are pressed before what lies under them', async () => {
+    const over = { ...B, x: 580, y: 380, w: 300, h: 200 };
+    const view = await open([A, over]);
+    view.press(300, 300);
+    await waitFor(() => expect(view.handle(600, 400)).toBe(true));
+    view.drag([600, 400], [500, 350]);
+    expect(view.el('b')).toMatchObject({ x: 580, y: 380 });
+    expect(view.el('a').w).toBeLessThan(400);
+  });
+
+  it('take an element to the foot of a slide of another shape', async () => {
+    const view = await open([A], { deck: { size: { h: 1440 } } });
+    view.drag([400, 300], [400, 1340]);
+    expect(view.el('a').y).toBeGreaterThan(1200);
+    await waitFor(() => expect(view.outlined(view.el('a'))).toBe(true));
+    const { y } = view.el('a');
+    view.drag([400, y], [400, y - 100]);
+    view.drag([600, y + 200], [700, 1438]);
+    expect(view.el('a').y + view.el('a').h).toBeGreaterThan(1400);
+  });
+});
+
+describe('drawing on the stage', () => {
+  const pick = async (name) => {
+    fireEvent.click(screen.getByTitle('Shapes'));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name }).catch(() => screen.getByText(name)));
+  };
+  const drawn = (view) => view.history().deck.slides[0].elements.filter(({ id }) => id !== 'a');
+
+  it('draws a shape by a sweep, over an element too, which stays where it is', async () => {
+    const view = await open([A]);
+    view.press(400, 300);
+    await waitFor(() => expect(view.handle(600, 400)).toBe(true));
+    await pick('Ellipse');
+    await waitFor(() => expect(view.handle(600, 400)).toBe(false)); // the handles make way for the drawing
+    expect(view.cursorAt(400, 300)).toBe('crosshair');
+    view.fire('pointerdown', 400, 304);
+    view.fire('pointermove', 1000, 704);
+    await waitFor(() => expect(view.overlay(1000, 500, SELECTED)).toBe(true));
+    view.fire('pointerup', 1000, 704);
+    expect(view.el('a')).toEqual(A);
+    expect(drawn(view)).toEqual([expect.objectContaining({ type: 'circle', x: 400, y: 304, w: 600, h: 400 })]);
+  });
+
+  it('drops a shape of the usual size on a click', async () => {
+    const view = await open([A]);
+    await pick('Rectangle');
+    view.press(1000, 600);
+    expect(drawn(view)).toHaveLength(1);
+    expect(Math.abs(drawn(view)[0].x - 1000)).toBeLessThanOrEqual(8);
+  });
+
+  it('draws nothing beside the slide', async () => {
+    const view = await open([{ ...A, x: -300 }]);
+    await pick('Rectangle');
+    view.drag([-150, 300], [500, 700]);
+    expect(drawn(view)).toHaveLength(0);
+    expect(view.el('a').x).toBe(-300);
+  });
+
+  it('shows a pen stroke on its way and keeps it as a path', async () => {
+    const view = await open([A]);
+    fireEvent.click(screen.getByTitle(/^Pen/));
+    view.fire('pointerdown', 800, 500);
+    view.fire('pointermove', 1000, 600);
+    view.fire('pointermove', 1200, 500);
+    await waitFor(() => expect(view.overlay(900, 550, SELECTED)).toBe(true));
+    view.fire('pointerup', 1200, 500);
+    expect(drawn(view)).toEqual([expect.objectContaining({ type: 'path' })]);
+    expect(Math.abs(drawn(view)[0].w - 400)).toBeLessThanOrEqual(8);
+  });
+
+  it('gives the slide\'s menu while a tool is armed, even over an element', async () => {
+    const view = await open([A]);
+    await pick('Rectangle');
+    view.fire('contextmenu', 400, 300, { button: 2 });
+    expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
   });
 });
 

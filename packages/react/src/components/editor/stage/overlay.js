@@ -1,6 +1,7 @@
 import { GUIDE, SELECTION, SWEPT } from '../slideChrome.js';
 
 const OUTLINE = 1.5; // screen px
+const STROKE = 2; // screen px
 
 /** Puts `ctx` in a node's own frame, turned about its centre, and gives its box there. */
 export function enterBox(ctx, { x, y, w, h, rot }) {
@@ -11,10 +12,10 @@ export function enterBox(ctx, { x, y, w, h, rot }) {
 
 /**
  * Draws what the editor shows over the slide, in slide px, its lines as thin on the screen at any zoom (`scale` screen
- * px per slide px): an outline round each of the `selected` boxes, the alignment `guides` across the slide, and the
- * `marquee`.
+ * px per slide px): an outline round each of the `selected` boxes, the alignment `guides` across the slide, the
+ * `marquee`, and the `penStroke` so far.
  */
-export function paintOverlay(ctx, { selected, guides, marquee }, { w, h }, scale) {
+export function paintOverlay(ctx, { selected, guides, marquee, penStroke }, { w, h }, scale) {
   const px = 1 / scale;
   ctx.strokeStyle = SELECTION;
   ctx.lineWidth = OUTLINE * px;
@@ -29,6 +30,13 @@ export function paintOverlay(ctx, { selected, guides, marquee }, { w, h }, scale
   for (const { axis, pos } of guides) {
     if (axis === 'v') ctx.fillRect(pos, 0, px, h);
     else ctx.fillRect(0, pos, w, px);
+  }
+  if (penStroke) {
+    ctx.lineWidth = STROKE * px;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const { x, y } of penStroke) ctx.lineTo(x, y);
+    ctx.stroke();
   }
   if (marquee) {
     ctx.fillStyle = SWEPT;

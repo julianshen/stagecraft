@@ -54,8 +54,8 @@ function prepared(env, node, make) {
 }
 
 /**
- * Says `node` looks as `other` does and is only somewhere else (x, y), so it paints with what was prepared for `other`:
- * no part of that depends on the place. An element being dragged is a new node each frame.
+ * Says `node` looks as `other` does and is only somewhere else or turned (x, y, rot), so it paints with what was
+ * prepared for `other`: no part of that depends on the place. An element being dragged is a new node each frame.
  */
 export function paintsAs(env, node, other) {
   const p = env.prepared.get(other);
