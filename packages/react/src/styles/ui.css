@@ -330,6 +330,7 @@
     margin: auto;
     background-color: white;
     aspect-ratio: 16 / 9;
+    min-height: 0;
     box-shadow: var(--shadow-2);
     border-radius: 2px;
     max-height: calc(100% - 32px);

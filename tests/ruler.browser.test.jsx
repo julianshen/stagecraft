@@ -56,6 +56,22 @@ describe('the rulers', () => {
     await expectRulersOnSlide(view);
   });
 
+  // The frame's height comes from the slide's shape alone. Content taller than the slide must not stretch it: WebKit
+  // counts the slide drawn inside toward the frame's height, so on an iPad the frame came out a few px taller
+  // than 16:9 and the 1080 tick sat above its bottom edge.
+  it('end at the slide\'s bottom edge whatever the frame holds', async () => {
+    const view = await open();
+    const tall = document.createElement('div');
+    tall.style.height = '2000px';
+    view.frame().prepend(tall);
+    await waitFor(() => {
+      const slide = rectOf(view.frame());
+      expect(slide.height).toBeCloseTo(slide.width * 9 / 16, 0);
+    });
+    await expectRulersOnSlide(view);
+    tall.remove();
+  });
+
   it('follow the slide when it is zoomed', async () => {
     const view = await open();
     const before = rectOf(view.frame()).width;
