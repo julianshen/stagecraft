@@ -451,6 +451,18 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'Onea two three' }] }, { runs: [{ text: 'b', italic: true }] }]);
   });
 
+  it('keeps what is to be typed when Delete takes what is after the caret, and not when Backspace moves it', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await press(`{${MOD}>}b{/${MOD}}{Delete}`);
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
+    await press(`X{${MOD}>}b{/${MOD}}{${MOD}>}i{/${MOD}}{Backspace}`);
+    expect(button('Italic')).toHaveAttribute('aria-pressed', 'false');
+    await press('{Control>}z{/Control}');
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One' }, { text: 'X', ...B }, { text: 'two three' }]);
+  });
+
   it('steps each size from its own, and tells no size where they differ', async () => {
     const view = await open(box({ paragraphs: [{ runs: [{ text: 'big', fontSize: 60 }, { text: ' small' }] }] }));
     await typeAt(view, 1);

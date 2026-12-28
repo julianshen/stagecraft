@@ -233,12 +233,12 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
     let next = props.onChange(e);
     const { value, selectionStart, selectionEnd } = e.target;
     const { style: chosen } = editing.current;
-    let style;
     if (chosen && selectionEnd > before.from) {
       next = styleRange(shown, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
       setTyped(next, true);
-      if (/^\n+$/.test(value.slice(before.from, selectionEnd))) style = chosen; // a new line has nothing to format yet
     }
+    // It stays for what is typed next while there was nothing to format: a new line, or a deletion after the caret.
+    const style = selectionEnd >= before.from && /^\n*$/.test(value.slice(before.from, selectionEnd)) ? chosen : undefined;
     if (next !== paragraphs) {
       const startsWord = /^\s\S$/.test(value.slice(Math.max(0, selectionEnd - 2), selectionEnd));
       history.record(before, { to: selectionEnd, length: value.length, startsWord }, Boolean(composed));
