@@ -94,4 +94,42 @@ describe('EditableText', () => {
     expect(prevented).toBe(true);    // default (newline) prevented
     expect(onCommit).toHaveBeenCalledWith('C'); // Enter blurred → committed
   });
+
+  describe('formatted in part', () => {
+    const RUNS = [{ text: 'Big ' }, { text: 'news', style: { color: 'rgb(255, 0, 0)', fontSize: 40 } }];
+    const field = (container) => container.querySelector('[contenteditable]');
+    const spans = (el) => [...el.children].map((span) => [span.textContent, span.style.color, span.style.fontSize]);
+    const DRAWN = [['Big ', '', ''], ['news', 'rgb(255, 0, 0)', '40px']];
+
+    it('shows its runs, to read and to type in', () => {
+      const { container, rerender } = render(<EditableText value="Big news" runs={RUNS} />);
+      expect(spans(container.firstChild)).toEqual(DRAWN);
+      rerender(<EditableText editable value="Big news" runs={RUNS} />);
+      expect(spans(field(container))).toEqual(DRAWN);
+      rerender(<EditableText editable value="Big news" />);
+      expect([field(container).children.length, field(container).textContent]).toEqual([0, 'Big news']);
+    });
+
+    it('has them back after an edit is given up or refused', () => {
+      const { container } = render(<EditableText editable value="Big news" runs={RUNS} onCommit={() => false} />);
+      for (const leave of [(el) => fireEvent.keyDown(el, { key: 'Escape' }), (el) => fireEvent.blur(el)]) {
+        field(container).textContent = 'Other';
+        leave(field(container));
+        expect(spans(field(container))).toEqual(DRAWN);
+      }
+    });
+
+    it('keeps the caret, and words not yet written, when the formatting changes', () => {
+      const { container, rerender } = render(<EditableText editable value="Big news" runs={RUNS} />);
+      const el = field(container);
+      el.focus();
+      document.getSelection().setBaseAndExtent(el.children[1].firstChild, 1, el.children[1].firstChild, 3);
+      rerender(<EditableText editable value="Big news" runs={[{ text: 'Big news', style: { color: 'rgb(0, 0, 255)' } }]} />);
+      const { anchorNode, anchorOffset, focusOffset } = document.getSelection();
+      expect([anchorNode.data, anchorOffset, focusOffset]).toEqual(['Big news', 5, 7]);
+      el.firstChild.firstChild.data = 'Big good news';
+      rerender(<EditableText editable value="Big news" runs={RUNS} />);
+      expect(el.textContent).toBe('Big good news');
+    });
+  });
 });

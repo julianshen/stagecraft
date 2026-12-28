@@ -41,3 +41,40 @@ it('takes the last formatting off a text box when its type is set for all of it'
   expect(el).toMatchObject({ color: '#0000ff', content: 'Title' });
   expect(el).not.toHaveProperty('paragraphs');
 });
+
+describe('a template field formatted in part', () => {
+  const RUNS = [{ text: 'Big ' }, { text: 'news', color: '#ff0000' }];
+  const openList = () => open(deckOf([{ id: 'one', layout: 'list', title: 'Big news', items: ['Big news'], elements: [], fmt: { title: { runs: RUNS }, 'items.0': { runs: RUNS } } }]));
+  const slideOf = (view) => view.deck().slides[0];
+  const type = (view, key, words) => {
+    const field = view.container.querySelector(`[contenteditable][data-fmt-key="${key}"]`);
+    act(() => field.focus());
+    field.textContent = words;
+    fireEvent.blur(field);
+  };
+
+  it('keeps its formatting through typing on the slide, as one undo step', () => {
+    const view = openList();
+    type(view, 'title', 'Big good news');
+    expect(slideOf(view)).toMatchObject({ title: 'Big good news', fmt: { title: { runs: [{ text: 'Big good ' }, RUNS[1]] }, 'items.0': { runs: RUNS } } });
+    view.undo();
+    expect(slideOf(view)).toMatchObject({ title: 'Big news', fmt: { title: { runs: RUNS } } });
+    expect(view.canUndo()).toBe(false);
+  });
+
+  it('and through typing in the inspector', () => {
+    const view = openList();
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    fireEvent.change(screen.getByTitle('Item text'), { target: { value: 'Big newses' } });
+    expect(slideOf(view)).toMatchObject({ items: ['Big newses'], fmt: { 'items.0': { runs: [RUNS[0], { text: 'newses', color: '#ff0000' }] } } });
+  });
+
+  it('takes what the format bar sets for the whole field', () => {
+    const view = openList();
+    act(() => view.container.querySelector('[data-fmt-key="title"]').focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Italic' }));
+    expect(slideOf(view).fmt.title).toEqual({ italic: true, runs: RUNS });
+    fireEvent.change(screen.getByLabelText('Text color', { selector: '.fmt-bar input, .fmt-color input, input[type="color"]' }), { target: { value: '#0000ff' } });
+    expect(slideOf(view).fmt.title).toEqual({ italic: true, color: '#0000ff' });
+  });
+});

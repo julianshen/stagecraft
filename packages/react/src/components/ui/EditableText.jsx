@@ -1,5 +1,6 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useLayoutEffect } from 'react';
 import { inputMethodHas } from '../../lib/domEvents.js';
+import { selectIn, selectionIn } from '../../lib/editableText.js';
 
 // The editable branch: an uncontrolled `contentEditable`. React never owns its
 // children (that would reset the caret on every parent re-render), so the DOM
@@ -8,12 +9,31 @@ import { inputMethodHas } from '../../lib/domEvents.js';
 // Co-pilot edit) — never mid-typing, since the prop is unchanged until commit.
 // Commit fires on blur or Enter, skipping a no-op edit. (Single-line by design;
 // Shift+Enter is left to the browser.)
-function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
+// A field formatted in part (`runs`) starts with a span for each run, and has them again when its value or its
+// formatting changes; words typed meanwhile, and the caret, stay as they are.
+function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKey }) {
   const ref = useRef(null);
-  const text = value ?? '';
-  useEffect(() => {
-    if (ref.current && ref.current.textContent !== text) ref.current.textContent = text;
-  }, [text]);
+  const text = String(value ?? '');
+  const seeded = useRef(null); // the text it was last given
+  const seed = () => {
+    seeded.current = text;
+    if (!runs) { ref.current.textContent = text; return; }
+    ref.current.replaceChildren(...runs.map((run) => {
+      const span = document.createElement('span');
+      for (const [k, v] of Object.entries(run.style ?? {})) if (v != null) span.style[k] = k === 'fontSize' ? `${v}px` : v;
+      span.textContent = run.text;
+      return span;
+    }));
+  };
+  const drawn = JSON.stringify(runs);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (seeded.current === text && el.textContent !== text) return; // being typed in
+    if (!runs && !el.children.length && el.textContent === text) { seeded.current = text; return; }
+    const caret = selectionIn(el);
+    seed();
+    if (caret) selectIn(el, caret);
+  }, [text, drawn]);
   // Commit on blur. `onCommit` may return false to signal the edit was rejected
   // (e.g. the patch failed validation) — since a rejected edit triggers no state
   // change, the effect won't re-sync, so revert the DOM to `value` here rather
@@ -21,7 +41,7 @@ function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
   const commit = (e) => {
     const next = e.currentTarget.textContent;
     if (next === text) return;
-    if (onCommit?.(next) === false) e.currentTarget.textContent = text;
+    if (onCommit?.(next) === false) seed();
   };
   return (
     <Tag
@@ -40,7 +60,7 @@ function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
           // Cancel: restore the original text and blur — the blur then commits a
           // no-op (next === text) so the edit is discarded.
           e.preventDefault();
-          e.currentTarget.textContent = text;
+          seed();
           e.currentTarget.blur();
         }
       }}
@@ -48,11 +68,14 @@ function EditableField({ value, onCommit, as: Tag, className, style, fmtKey }) {
   );
 }
 
-// One slide text field: read-only by default, editable in place on the canvas.
+// One slide text field, `runs` ([{ text, style }]) its value formatted in part: read-only by default, editable in place on the canvas.
 // Read-only renders the plain tag with NO hooks — important because the shared
 // renderer mounts one of these per text field per slide in the thumbnail rail
 // and sorter, where only the editable branch (canvas) needs the ref/effect.
-export default function EditableText({ editable = false, value, onCommit, as: Tag = 'span', className, style, fmtKey }) {
-  if (!editable) return <Tag className={className} style={style}>{value}</Tag>;
-  return <EditableField value={value} onCommit={onCommit} as={Tag} className={className} style={style} fmtKey={fmtKey} />;
+export default function EditableText({ editable = false, value, runs, onCommit, as: Tag = 'span', className, style, fmtKey }) {
+  if (!editable) {
+    if (!runs) return <Tag className={className} style={style}>{value}</Tag>;
+    return <Tag className={className} style={style} data-runs="">{runs.map((run, i) => <span key={i} style={run.style}>{run.text}</span>)}</Tag>;
+  }
+  return <EditableField value={value} runs={runs} onCommit={onCommit} as={Tag} className={className} style={style} fmtKey={fmtKey} />;
 }

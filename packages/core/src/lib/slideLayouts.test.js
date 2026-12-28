@@ -110,15 +110,44 @@ describe('layoutElements', () => {
     expect(compile({ layout: 'agenda', items: 'nope' }).some((el) => el.type === 'rect')).toBe(false);
   });
 
-  it('draws a formatted thanks title as its own run, with the full stop after it in the heading\'s style', () => {
-    const els = compile({ layout: 'thanks', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } });
-    const [hi, stop] = [byContent(els, 'Hi'), byContent(els, '.')];
-    expect(hi).toMatchObject({ fontSize: 58, color: '#ff0000', letterSpacing: -11 });
-    expect(stop).toMatchObject({ fontSize: 220, color: '#f8f8f6' });
-    // The stop starts where the run's advance ends, and the two share a baseline.
-    expect(stop.x).toBeCloseTo(hi.x + metrics.lastLineWidth(hi), 2);
-    const baseline = (el) => { const { ascent, descent } = metrics.font(el); return el.y + (el.h - ascent - descent) / 2 + ascent; };
-    expect(baseline(hi)).toBeCloseTo(baseline(stop), 1);
+  it('draws a formatted thanks title and the full stop after it, in the heading\'s style, as one text', () => {
+    const els = compile({ layout: 'thanks', title: ' Hi ', fmt: { title: { fontSize: 58, color: '#ff0000' } } });
+    const title = byContent(els, 'Hi .');
+    expect(title).toMatchObject({ fontSize: 220, color: '#f8f8f6', letterSpacing: -11, lineSpacing: 0.9 });
+    expect(title.paragraphs).toEqual([{ runs: [{ text: 'Hi ', fontSize: 58, color: '#ff0000' }, { text: '.' }] }]);
+    expect(byContent(compile({ layout: 'thanks', title: '  ', fmt: { title: { bold: true } } }), '.')).not.toHaveProperty('paragraphs');
+  });
+
+  describe('text formatted in part', () => {
+    const runs = [{ text: 'Big ' }, { text: 'news', fontSize: 168, color: '#ff0000' }];
+
+    it('is a box of runs over the field\'s own type', () => {
+      const title = byContent(compile({ layout: 'text', title: 'Big news', fmt: { title: { italic: true, runs } } }), 'Big news');
+      expect(title).toMatchObject({ fontSize: 84, italic: true, color: '#0a0a0b', paragraphs: [{ runs }] });
+      expect(byContent(compile({ layout: 'text', title: 'Old news', fmt: { title: { runs } } }), 'Old news')).not.toHaveProperty('paragraphs');
+    });
+
+    it('is shown as the field is: white space collapsed across runs, and in capitals', () => {
+      const eyebrow = (text) => ({ layout: 'list', title: 'T', eyebrow: text.map((r) => r.text).join(''), fmt: { eyebrow: { runs: text } } });
+      const el = byContent(compile(eyebrow([{ text: ' a \n' }, { text: '  b', bold: true }, { text: ' ', italic: true }])), 'A B');
+      expect(el.paragraphs).toEqual([{ runs: [{ text: 'A ' }, { text: 'B', bold: true }] }]);
+    });
+
+    it('makes each line as high as the largest type on it, and moves what is under it', () => {
+      const y = (fmt) => byContent(compile({ layout: 'text', title: 'Big news', body: 'B', fmt }), 'B').y;
+      expect(y({ title: { runs } }) - y()).toBeCloseTo(84, 1); // one line of 168 in place of 84, at line-height 1
+      // A word that wraps onto a line of its own makes only that line higher.
+      const long = [{ text: `${'x'.repeat(40)} ` }, { text: 'y'.repeat(20), fontSize: 168 }], title = long.map((r) => r.text).join('');
+      const at = (fmt) => byContent(compile({ layout: 'text', title, body: 'B', fmt }), 'B').y;
+      expect(at({ title: { runs: long } }) - at()).toBeCloseTo(84, 1);
+    });
+
+    it('sits a table cell on its row\'s baseline by its largest type', () => {
+      const cell = (fmt) => byContent(compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', 'y z']], fmt }), 'y z');
+      const rich = cell({ 'rows.0.1': { runs: [{ text: 'y ' }, { text: 'z', fontSize: 52 }] } });
+      const whole = cell({ 'rows.0.1': { fontSize: 52 } });
+      expect([rich.y, rich.h]).toEqual([whole.y, whole.h]);
+    });
   });
 
   it('gives the cover eyebrow and subtitle the 1840 px their blocks can grow to, as the layout does', () => {
@@ -168,32 +197,6 @@ describe('layoutElements', () => {
     const els = compile({ layout: 'text', title: ' A\u00a0B \t\n C\u2003D\f', body: 'x' });
     expect(byContent(els, 'A\u00a0B C\u2003D')).toBeTruthy();
     expect(compile({ layout: 'text', title: '\u00a0', body: 'x' }).some((el) => el.content === '\u00a0')).toBe(true);
-  });
-
-  it('sets every line of a smaller formatted thanks title at the heading\'s line, as the layout does', () => {
-    const els = compile({ layout: 'thanks', title: 'Thank you '.repeat(12), fmt: { title: { color: '#ff0000', fontSize: 58 } } });
-    const stop = byContent(els, '.');
-    const run = els.find((el) => el.fontSize === 58);
-    expect(metrics.lines(run)).toBeGreaterThan(1);
-    expect(run.lineSpacing * run.fontSize).toBeCloseTo(stop.lineSpacing * stop.fontSize, 1);
-    // The stop sits on the run's last line: as far below its first as on a one-line title, plus the lines between.
-    const one = compile({ layout: 'thanks', title: 'Thank you', fmt: { title: { color: '#ff0000', fontSize: 58 } } });
-    const offset = byContent(one, '.').y - one.find((el) => el.fontSize === 58).y;
-    expect(stop.y - run.y).toBeCloseTo(offset + (metrics.lines(run) - 1) * stop.lineSpacing * stop.fontSize, 1);
-  });
-
-  it('keeps the stop after a formatted thanks title on the slide: when it would pass the edge, the last word starts a line', () => {
-    // At 220 px a fake glyph (or space) is 110 px less 11 px of spacing: 99. The heading's line is 1840 px.
-    const fmt = { title: { color: '#ff0000' } };
-    const fits = compile({ layout: 'thanks', title: 'xxxxxxxx xxxxxxxx', fmt }); // 17 + the stop: 1782
-    expect(byContent(fits, '.').x).toBeCloseTo(80 + 17 * 99, 1);
-    const full = compile({ layout: 'thanks', title: 'xxxxxxxx xxxxxxxxx', fmt }); // 18 + the stop: 1881
-    const [run, stop] = [byContent(full, 'xxxxxxxx\nxxxxxxxxx'), byContent(full, '.')];
-    expect(stop.x).toBeCloseTo(80 + 9 * 99, 1);
-    expect(stop.y).toBeCloseTo(run.y + 0.9 * 220, 0); // on the run's second line
-    // A last word alone on its line has nowhere to go: the stop runs past the edge after it, as in the layout.
-    const alone = compile({ layout: 'thanks', title: 'x'.repeat(18), fmt });
-    expect(byContent(alone, '.').x).toBeCloseTo(80 + 18 * 99, 1);
   });
 
   it('lays the white layouts\' chrome and foot out as flex rows: a long label takes what the short one leaves', () => {

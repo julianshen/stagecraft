@@ -1,7 +1,7 @@
 // "Unlock layout": a layout slide becomes a Blank slide whose content is ordinary elements, so every part of it
 // can be moved, resized and restyled, as with PowerPoint's placeholders. The elements are measured from the slide
 // as the one renderer draws it (SlideRenderer + slides.css), not from a second copy of each layout's geometry:
-// a text box for each run of text with its type, and a shape for each painted box, in drawing order.
+// a text box for each run of text with its type (one for a field formatted in part, marked `data-runs`), and a shape for each painted box, in drawing order.
 //
 // The Table layout's grid (marked `data-unlock="table"`) becomes one table element holding its cells, so it is still
 // a table to type in and to add rows and columns to; the element draws it in its own table style. A grid that a
@@ -14,6 +14,8 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { isTableData } from '@stagecraft/core/lib/tableData.js';
+import { withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { shownRuns } from '@stagecraft/core/lib/slideLayouts.js';
 
 const LOCKED = new Set(['chart', 'roadmap', 'blank']);
 export const canUnlock = (slide) => Boolean(slide?.layout) && !LOCKED.has(slide.layout);
@@ -115,6 +117,31 @@ export function unlockSlide(slideNode, slide) {
     }
   }
 
+  // A field formatted in part: one box in the field's type, with a run for each text in it.
+  function formattedText(node, cs, alpha) {
+    const walker = node.ownerDocument.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const runs = [], rects = [];
+    let tallest = null; // the largest type, which a line's height and its glyphs' go by
+    while (walker.nextNode()) {
+      const range = node.ownerDocument.createRange(), own = getComputedStyle(walker.currentNode.parentElement);
+      range.selectNodeContents(walker.currentNode);
+      const lines = [...range.getClientRects()].filter((l) => l.height), size = px(own.fontSize);
+      rects.push(...lines);
+      if (lines.length && !(size <= tallest?.size)) tallest = { size, glyphs: lines[0].height / scale, line: own.lineHeight };
+      const [bold, italic, underline] = [own, cs].map((c) => [Number(c.fontWeight) >= 600, c.fontStyle === 'italic', c.textDecorationLine.includes('underline')]).reduce((a, b) => a.map((v, i) => (v === b[i] ? undefined : v)));
+      runs.push(Object.fromEntries(Object.entries({
+        text: walker.currentNode.data, bold, italic, underline,
+        color: own.color === cs.color ? undefined : over(own.color, alpha, bgRgb), fontSize: own.fontSize === cs.fontSize ? undefined : size,
+      }).filter(([, v]) => v !== undefined)));
+    }
+    if (!tallest) return;
+    const [left, top, right, bottom] = [Math.min(...rects.map((r) => r.left)), Math.min(...rects.map((r) => r.top)), Math.max(...rects.map((r) => r.right)), Math.max(...rects.map((r) => r.bottom))];
+    const drawn = shownRuns(runs, cs.textTransform === 'uppercase');
+    const spacing = tallest.line === 'normal' ? undefined : px(tallest.line) / tallest.size;
+    textBox(box(cs.display === 'inline' ? { left, top, width: right - left, height: bottom - top } : node.getBoundingClientRect()),
+      drawn.map((r) => r.text).join(''), cs, alpha, tallest.glyphs, { runs: drawn, line: spacing ? spacing * tallest.size : tallest.glyphs, spacing });
+  }
+
   function text(node, cs, alpha) {
     const r = node.getBoundingClientRect();
     const inset = {
@@ -164,10 +191,11 @@ export function unlockSlide(slideNode, slide) {
   // it holds, and a line set tighter than its glyphs (a 140 px title at 0.95) draws them past the line, so such a
   // box grows by the overhang at the top and the bottom and centres its lines: they stay where they were drawn, as
   // CSS centres the glyphs on each line, and the descenders are no longer cut off.
-  function textBox(b, content, cs, alpha, glyphs = 0) {
+  // `formatted` gives a field formatted in part its { runs, line, spacing }: its tallest line, and the multiple of the type that is.
+  function textBox(b, content, cs, alpha, glyphs = 0, formatted = null) {
     if (!content.trim()) return;
     const size = px(cs.fontSize);
-    const line = cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight);
+    const line = formatted ? formatted.line : cs.lineHeight === 'normal' ? glyphs : px(cs.lineHeight);
     const overhang = Math.max(0, (glyphs - line) / 2);
     const weight = Number(cs.fontWeight) || 400;
     const el = {
@@ -186,6 +214,11 @@ export function unlockSlide(slideNode, slide) {
     if (cs.textDecorationLine.includes('underline')) el.underline = true;
     const spacing = px(cs.letterSpacing);
     if (spacing) el.letterSpacing = round(spacing);
+    if (formatted) {
+      if (formatted.spacing) el.lineSpacing = round(formatted.spacing);
+      elements.push(withParagraphs(el, [{ runs: formatted.runs }]));
+      return;
+    }
     if (cs.lineHeight !== 'normal') el.lineSpacing = round(px(cs.lineHeight) / size);
     elements.push(el);
   }
@@ -205,7 +238,8 @@ export function unlockSlide(slideNode, slide) {
       return;
     }
     decorate(node, cs, alpha);
-    if (!hasOwnText(node)) walk(node);
+    if (node.dataset.runs != null) formattedText(node, cs, alpha);
+    else if (!hasOwnText(node)) walk(node);
     else if (hasStyledRuns(node, cs)) styledRuns(node, cs, alpha);
     else text(node, cs, alpha);
   }

@@ -235,7 +235,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
     - indent;
     - align;
     - clear formatting.
-  - Template fields' `slide.fmt` stays per field. Rich runs are scoped to elements, and template fields can adopt them later.
+  - Template fields keep `slide.fmt` per field, whose record may hold `runs` for a field formatted in part (`core/lib/slideFmt.js`); they export as the runs of a text box do.
 - **Canvas:** laid out and painted by the Phase K text engine (officeview `layoutTextBody`) and edited on canvas (K6, [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md) §7). Bullets/numbers use the PowerPoint auto-number schemes, with the counter logic shared with the importer's `autoNumber`.
 - **Export:** the post-processor writes the paragraphs itself (`pptx/lib/pptxText.js`): pptxgenjs `addText([{text, options}])` has one bullet indent for all levels, takes only four-digit bullet codes and starts a paragraph at a line break. Links (`hyperlink`) are still to come.
 - **Import:** keep runs and paragraph props instead of flattening, and remove the "first run" approximation. Bullets become real bullet props instead of text glyphs.

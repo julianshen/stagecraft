@@ -3,6 +3,7 @@ import Icon from '../ui/Icon.jsx';
 import { Button, IconButton, Menu } from '../ui/Primitives.jsx';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { textInkOn } from '@stagecraft/core/lib/slideScheme.js';
+import { retypeFmt } from '@stagecraft/core/lib/slideFmt.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import Ruler from './Ruler.jsx';
 import StatusBar, { ZOOM_FIT, ZOOM_MAX, ZOOM_MIN } from './StatusBar.jsx';
@@ -184,7 +185,8 @@ export default function SlideEditor(props) {
   // DataPanel shows its "unavailable" hint instead of silently frozen inputs.
   // The editors emit gate-valid payloads, so a dropped field means the editor
   // and the schema gate have drifted — warn loudly.
-  const applyPatchToCurrent = !callbacks.onApplyAIPatch ? undefined : (patch) => {
+  const applyPatchToCurrent = !callbacks.onApplyAIPatch ? undefined : (edit) => {
+    const patch = cur ? retypeFmt(cur, edit) : edit;
     const applied = callbacks.onApplyAIPatch(patch, cur?.id);
     if (applied) {
       const dropped = Object.keys(patch).filter((k) => !applied.includes(k));

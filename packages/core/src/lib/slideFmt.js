@@ -3,6 +3,12 @@
 // formatting props; the renderer merges these over the field's template style.
 // Single source of truth for the key encoding and the prop→CSS mapping, shared
 // by the renderer, the floating toolbar, and the validation gate.
+//
+// Part of a field is formatted by its record's `runs`, a text box's (richText.js): the field's words, each run with the
+// props it has of its own over the record's. The words themselves stay in the field, and the runs count only while they
+// spell them, so whoever changes a field without knowing of its runs leaves plain words, not old ones.
+import { isHexColor } from './color.js';
+import { normalizeParagraphs, retypeText } from './richText.js';
 
 // The fixed top-level text fields that can carry formatting — the single-segment
 // fields the renderer edits via E(). One part of the "what is formattable"
@@ -82,11 +88,59 @@ const FMT_PROP_OK = {
   underline: (v) => typeof v === 'boolean',
   fontSize: (v) => Number.isFinite(v) && v > 0, // positive: ≤0 renders invisibly on the canvas and breaks the export (negative/zero pt), like element fontSize
   color: (v) => typeof v === 'string',
+  runs: (v) => isRuns(v),
 };
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isRun = (v) => isPlainObject(v) && typeof v.text === 'string'
+  && Object.entries(v).every(([k, p]) => k === 'text' || (k === 'color' ? isHexColor(p) : k !== 'runs' && has(FMT_PROP_OK, k) && FMT_PROP_OK[k](p)));
+const isRuns = (v) => Array.isArray(v) && v.length > 0 && v.every(isRun);
 export function isFmtRecord(e) {
   return isPlainObject(e)
     && Object.entries(e).every(([k, v]) =>
-      Object.prototype.hasOwnProperty.call(FMT_PROP_OK, k) && FMT_PROP_OK[k](v));
+      has(FMT_PROP_OK, k) && FMT_PROP_OK[k](v));
+}
+
+const wordsOf = (runs) => runs.map((r) => r.text).join('');
+const isPlain = (runs) => runs.every((r) => Object.keys(r).length === 1);
+
+/** A record's runs, if they spell `value`, what the field shows; else undefined. */
+export function fmtRuns(record, value) {
+  if (!isPlainObject(record) || !isRuns(record.runs)) return undefined;
+  return wordsOf(record.runs) === String(value ?? '') ? record.runs : undefined;
+}
+
+/** A record with these runs, or none if nothing in them is formatted. */
+export function withFmtRuns(record, runs) {
+  const { runs: _, ...whole } = record ?? {};
+  const [next] = normalizeParagraphs([{ runs }]);
+  return isPlain(next.runs) ? whole : { ...whole, runs: next.runs };
+}
+
+/** A slide's `fmt` with a prop set for a whole field: no run of it keeps its own. */
+export function setFieldFmt(fmt, key, prop, value) {
+  const record = { ...fmt?.[key], [prop]: value };
+  const runs = isRuns(record.runs) && record.runs.map(({ [prop]: _, ...run }) => run);
+  return { ...fmt, [key]: runs ? withFmtRuns(record, runs) : record };
+}
+
+/**
+ * A slide patch from someone typing in its fields, with the formatting of what they typed in: the runs take the new
+ * words as formatted text does (retypeText). The same patch if no formatted field changes, or it has a `fmt` of its own.
+ */
+export function retypeFmt(slide, patch) {
+  if (!patch || 'fmt' in patch || !isPlainObject(slide.fmt)) return patch;
+  const next = { ...slide, ...patch }, fmt = { ...slide.fmt };
+  let changed = false;
+  for (const [key, record] of Object.entries(slide.fmt)) {
+    const at = (from) => key.split('.').reduce((value, k) => value?.[k], from);
+    const before = at(slide), after = at(next);
+    // A field with no words of its own shows some in their place.
+    if (after === before || typeof after !== 'string' || !fmtRuns(record, before || wordsOf(isRuns(record?.runs) ? record.runs : []))) continue;
+    const written = withFmtRuns(record, retypeText([{ runs: record.runs }], after).flatMap((p) => p.runs));
+    if (Object.keys(written).length) fmt[key] = written; else delete fmt[key];
+    changed = true;
+  }
+  return changed ? { ...patch, fmt } : patch;
 }
 
 // Remap a slide's index-keyed `fmt` when a per-item `collection` is reordered or

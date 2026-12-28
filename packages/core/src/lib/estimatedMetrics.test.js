@@ -43,4 +43,11 @@ describe('estimatedMetrics', () => {
     }
     expect(m.lines(el({ content: '中', w: 10 }))).toBe(1); // a glyph wider than the box still has its line
   });
+
+  it('measures formatted text run by run, and tells the largest type on each line', () => {
+    const rich = el({ type: 'text', w: 400, content: 'Hi Hi Hi', paragraphs: [{ runs: [{ text: 'Hi H' }, { text: 'i H', fontSize: 200 }, { text: 'i', bold: true }] }] });
+    expect(m.lineSizes(rich)).toEqual([200, 200]); // "Hi Hi" is 98 + 28 + 74 + 48 = 248, and " H" of 200 passes 400
+    expect(m.lastLineWidth(rich)).toBeCloseTo(148 + 27, 0);
+    expect(m.lineSizes(el({ content: 'a\n\nb' }))).toEqual([100, 100, 100]);
+  });
 });
