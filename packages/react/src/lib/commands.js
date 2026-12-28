@@ -86,7 +86,7 @@ export const commandById = (id) => BY_ID.get(id);
 
 // Case-insensitive: Chromium's navigator.userAgentData.platform reports 'macOS'.
 export const isMacPlatform = (platform) => /Mac|iPhone|iPad|iPod/i.test(platform || '');
-const IS_MAC = typeof navigator !== 'undefined'
+export const IS_MAC = typeof navigator !== 'undefined'
   && isMacPlatform(navigator.userAgentData?.platform || navigator.platform);
 
 export function parseCombo(combo) {

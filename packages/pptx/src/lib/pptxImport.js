@@ -17,8 +17,9 @@
 
 import { inspectZip } from '@stagecraft/io/zip';
 import { throwIfAborted } from '@stagecraft/io';
-import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, orientation } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, SINGLE_LINE, orientation } from '@stagecraft/core/lib/elements.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
+import { RUN_TYPE, withParagraphs, isNumberScheme, isListStart, MAX_LEVEL } from '@stagecraft/core/lib/richText.js';
 import { SHAPES, shapeDef, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { MAX_IMAGE_BYTES } from '@stagecraft/core/lib/imageFile.js';
 import { clearOrientation } from '@stagecraft/core/lib/imageOrientation.js';
@@ -403,124 +404,181 @@ const firstOf = (chain, get) => {
   return null;
 };
 
-// An auto-number's label: arabic / alpha / roman numbering in PowerPoint's
-// period, paren-right or paren-both forms (unknown schemes fall back to "n.").
-function autoNumber(type, n) {
-  const roman = (v) => [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]
-    .reduce((acc, [k, r]) => { while (v >= k) { acc += r; v -= k; } return acc; }, '');
-  const alpha = (v) => { let out = ''; for (; v > 0; v = Math.floor((v - 1) / 26)) out = String.fromCharCode(97 + ((v - 1) % 26)) + out; return out; };
-  const m = /^(arabic|alphaLc|alphaUc|romanLc|romanUc)(Period|ParenR|ParenBoth)$/.exec(type);
-  if (!m) return `${n}.`;
-  const core = { arabic: String(n), alphaLc: alpha(n), alphaUc: alpha(n).toUpperCase(), romanLc: roman(n), romanUc: roman(n).toUpperCase() }[m[1]];
-  return m[2] === 'Period' ? `${core}.` : m[2] === 'ParenR' ? `${core})` : `(${core})`;
+// A bullet's character. Symbol fonts draw other signs at a letter's code (0xF0xx names the same ones): PowerPoint's
+// usual bullets are read as the sign they look like, the rest as a plain bullet.
+const SYMBOL_BULLETS = {
+  symbol: { 0x2d: '–' },
+  wingdings: { 0x6c: '●', 0x6e: '■', 0x6f: '□', 0x71: '❑', 0x76: '❖', 0xa7: '▪', 0xa8: '◻', 0xd8: '➢', 0xe0: '→', 0xfb: '✗', 0xfc: '✓' },
+};
+function bulletChar(char, face) {
+  const code = char ? char.codePointAt(0) : 0, signs = SYMBOL_BULLETS[face?.toLowerCase()];
+  return signs || (code >= 0xf000 && code <= 0xf0ff) ? signs?.[code & 0xff] ?? '•' : char || '•';
 }
 
-function textOf(sp, ctx, inh) {
-  const txBody = kid(sp, 'txBody');
-  if (!txBody) return null;
-  const lvlName = (p) => `lvl${Math.min(9, numAttr(kid(p, 'pPr'), 'lvl', 0) + 1)}pPr`;
-  // The list-style levels for a paragraph: shape → layout ph → master ph (local),
-  // then the master text style by placeholder category (kept apart: a shape
-  // style's fontRef colour ranks between the two). Each is an a:lvlNpPr.
-  const localFor = (p) => [txBody, ...inh.txBodies].map((tb) => path(tb, 'lstStyle', lvlName(p)));
-  const masterFor = (p) => kid(inh.txStyle, lvlName(p));
-  const lines = [];
-  const counters = {}; // auto-number state per indent level
-  let firstRun = null, firstPara = null;
-  for (const p of kids(txBody, 'p')) {
-    let t = '';
-    for (const c of p.children) {
-      if (c.localName === 'r' || c.localName === 'fld') {
-        const run = kid(c, 't')?.textContent ?? '';
-        t += run;
-        if (!firstRun && run.trim()) { firstRun = c; firstPara = p; }
-      } else if (c.localName === 'br') t += '\n';
-    }
-    if (!t.trim()) {
-      // A blank paragraph keeps numbering going, unless it explicitly sets a
-      // non-numbered bullet (a separator between two lists) — that restarts it.
-      const own = kid(p, 'pPr');
-      if (kid(own, 'buNone') || kid(own, 'buChar')) delete counters[numAttr(own, 'lvl', 0)];
-      lines.push(t);
-      continue;
-    }
-    const pPr = kid(p, 'pPr');
-    const lvl = numAttr(pPr, 'lvl', 0);
-    // Bullets: the nearest buNone / buChar / buAutoNum in the chain decides; an
-    // auto-number is materialized (its type + startAt, counted per level and
-    // restarting after a differently-bulleted paragraph at that level).
-    const bu = firstOf([pPr, ...localFor(p), masterFor(p)], (el) => kid(el, 'buNone') ?? kid(el, 'buChar') ?? kid(el, 'buAutoNum'));
-    let bullet = null;
-    if (bu?.localName === 'buChar') bullet = attr(bu, 'char') || '•';
-    else if (bu?.localName === 'buAutoNum') {
-      // PowerPoint repeats a list's startAt on every item, so the count only
-      // restarts when the scheme or the startAt value changes.
-      const type = attr(bu, 'type') || 'arabicPeriod';
-      const start = numAttr(bu, 'startAt', 1);
-      const prev = counters[lvl];
-      const n = prev && prev.type === type && prev.start === start ? prev.n + 1 : start;
-      counters[lvl] = { type, start, n };
-      bullet = autoNumber(type, n);
-    }
-    if (bu?.localName !== 'buAutoNum') delete counters[lvl];
-    lines.push(bullet ? `${'  '.repeat(lvl)}${bullet} ${t}` : t);
-  }
-  // Trim leading/trailing blank paragraphs; keep interior blank lines.
-  while (lines.length && !lines[0].trim()) lines.shift();
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  const content = lines.join('\n');
-  if (!content.trim()) return null;
+// A length in hundredths of a point, as text sizes and spaces are written, in slide px.
+const hundredthsPx = (v, ctx) => round2((v / 100) * EMU_PER_PT * ctx.fit.k);
+const defRPr = (level) => kid(level, 'defRPr');
 
-  // The element takes its first run's style, falling back through the chain.
-  const rPr = kid(firstRun, 'rPr');
-  const pPr0 = kid(firstPara, 'pPr');
-  // The paragraph's own pPr (its defRPr) outranks the list styles.
-  const local = [pPr0, ...localFor(firstPara)];
-  const chain = [...local, masterFor(firstPara)];
-  const defRPr = (el) => kid(el, 'defRPr');
+// A run's whole style, from its own properties back through its paragraph's levels (`local`, then `master`). `type` is
+// what a box has too, `only` what a run alone has.
+function runStyle(rPr, { local, master }, { ctx, inh, fontScale }) {
+  const chain = [...local, master];
   const runAttr = (name) => attr(rPr, name) ?? firstOf(chain, (el) => attr(defRPr(el), name));
-  const isOn = (name) => { const v = runAttr(name); return v === '1' || v === 'true'; };
-  const bodyPrs = [kid(txBody, 'bodyPr'), ...inh.txBodies.map((tb) => kid(tb, 'bodyPr'))];
-  const szHundredths = numAttr(rPr, 'sz') ?? firstOf(chain, (el) => numAttr(defRPr(el), 'sz')) ?? 1800;
-  // The first body that declares an autofit mode decides: only normAutofit
-  // scales (noAutofit / spAutoFit stop an inherited shrink).
-  const fontScale = firstOf(bodyPrs, (bp) => (kid(bp, 'normAutofit') ? numAttr(kid(bp, 'normAutofit'), 'fontScale', 100000)
-    : kid(bp, 'noAutofit') || kid(bp, 'spAutoFit') ? 100000 : null)) ?? 100000;
-  const u = runAttr('u');
+  const runNum = (name) => numAttr(rPr, name) ?? firstOf(chain, (el) => numAttr(defRPr(el), name)) ?? 0;
+  const isOn = (name) => ['1', 'true'].includes(runAttr(name));
+  const isSet = (name, none) => ![null, none].includes(runAttr(name));
+  const fillOfLvl = (el) => colorIn(kid(defRPr(el), 'solidFill'), ctx);
   // Colour precedence: run → list styles → the shape style's fontRef → the
   // master text style → tx1.
-  const fillOfLvl = (el) => colorIn(kid(defRPr(el), 'solidFill'), ctx);
   const color = colorIn(kid(rPr, 'solidFill'), ctx)
     || firstOf(local, fillOfLvl)
     || inh.fontRefColor
-    || firstOf([masterFor(firstPara)], fillOfLvl)
+    || firstOf([master], fillOfLvl)
     || schemeColor(ctx, 'tx1')
     || { hex: '#000000', alpha: 1 };
-  let face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'));
   // A shape style's fontRef (major/minor) picks the theme face when no list
   // style names one.
-  face ??= { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
-  if (face === '+mj-lt') face = ctx.fonts.major;
-  else if (face === '+mn-lt') face = ctx.fonts.minor;
-  const algn = firstOf(chain, (el) => attr(el, 'algn'));
-  const anchor = firstOf(bodyPrs, (bp) => attr(bp, 'anchor'));
-  const spcPct = firstOf(chain, (el) => numAttr(path(el, 'lnSpc', 'spcPct'), 'val'));
-
-  const px = (szHundredths / 100) * (fontScale / 100000) * EMU_PER_PT * ctx.fit.k;
+  const face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'))
+    ?? { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
+  const highlight = firstOf([rPr, ...chain.map(defRPr)], (el) => colorIn(kid(el, 'highlight'), ctx));
+  const baseline = runNum('baseline');
   return {
-    content,
-    fontSize: Math.max(1, round2(px)),
-    color: color.hex,
-    ...opacityOf(color.alpha),
-    ...(isOn('b') ? { bold: true } : {}),
-    ...(isOn('i') ? { italic: true } : {}),
-    ...(u && u !== 'none' ? { underline: true } : {}),
-    ...(face ? { fontFamily: face } : {}),
-    align: ALIGN[algn] || 'left',
-    valign: ANCHOR[anchor] || 'top',
-    // PowerPoint "single" spacing ≈ 1.2× the font size (the canvas default).
-    ...(spcPct != null && spcPct > 0 ? { lineSpacing: round2((spcPct / 100000) * 1.2) } : {}),
+    alpha: color.alpha,
+    type: {
+      fontSize: Math.max(1, hundredthsPx((runNum('sz') || 1800) * fontScale, ctx)),
+      color: color.hex,
+      bold: isOn('b'), italic: isOn('i'), underline: isSet('u', 'none'),
+      letterSpacing: hundredthsPx(runNum('spc'), ctx),
+      fontFamily: ({ '+mj-lt': ctx.fonts.major, '+mn-lt': ctx.fonts.minor }[face] ?? face) || undefined,
+    },
+    only: {
+      ...(isSet('strike', 'noStrike') && { strike: true }),
+      ...(highlight && { highlight: highlight.hex }),
+      ...(baseline && { baseline: baseline > 0 ? 'super' : 'sub' }),
+    },
   };
+}
+
+// A paragraph's bullet: the nearest buNone / buChar / buAutoNum in the chain (its own properties first) decides. An
+// empty one shows none, but if it says itself that it isn't numbered (a separator between two lists) it restarts the
+// numbers; an inherited bullet does not.
+const bulletIn = (level) => kid(level, 'buNone') ?? kid(level, 'buChar') ?? kid(level, 'buAutoNum');
+function readBullet(chain, empty) {
+  const bu = firstOf(chain, bulletIn);
+  if (bu?.localName === 'buAutoNum') {
+    const start = numAttr(bu, 'startAt', 1), scheme = attr(bu, 'type');
+    return { kind: 'number', scheme: isNumberScheme(scheme) ? scheme : 'arabicPeriod', ...(start !== 1 && isListStart(start) && { startAt: start }) };
+  }
+  if (!bu || (empty && !bulletIn(chain[0]))) return undefined;
+  if (bu.localName === 'buChar') return { kind: 'char', char: bulletChar(attr(bu, 'char'), firstOf(chain, (el) => attr(kid(el, 'buFont'), 'typeface'))) };
+  return empty ? { kind: 'none' } : undefined;
+}
+
+// A paragraph's margin and hanging first line, where anything sets them; without, the slide sets them by the level and
+// the bullet.
+function readIndents(chain, { listed, level }, { ctx, warn }) {
+  const emuPx = (emu) => Math.max(0, round2(emu * ctx.fit.k));
+  const marL = firstOf(chain, (el) => numAttr(el, 'marL')), first = firstOf(chain, (el) => numAttr(el, 'indent'));
+  if (first > 0) warn('First-line indents in text were not imported.');
+  const hanging = emuPx(-first);
+  return {
+    ...(marL != null && (marL > 0 || listed || level > 0 || hanging > 0) && { indent: emuPx(marL) }),
+    ...((marL != null || first != null) && (listed || hanging > 0) && { hanging }),
+  };
+}
+
+// A paragraph with everything it inherits; `props` are the ones it has whatever the box has.
+function readParagraph(p, env) {
+  const { txBody, ctx, inh } = env;
+  const pPr = kid(p, 'pPr');
+  const level = Math.max(0, Math.min(MAX_LEVEL, Math.trunc(numAttr(pPr, 'lvl', 0))));
+  const lvlName = `lvl${level + 1}pPr`;
+  // The list-style levels: its own pPr (whose defRPr outranks them), shape →
+  // layout ph → master ph (local), then the master text style by placeholder
+  // category (kept apart: a shape style's fontRef colour ranks between the two).
+  // Each is an a:lvlNpPr.
+  const levels = {
+    local: [pPr, ...[txBody, ...inh.txBodies].map((tb) => path(tb, 'lstStyle', lvlName))],
+    master: kid(inh.txStyle, lvlName),
+  };
+  const chain = [...levels.local, levels.master];
+
+  const runs = [];
+  const add = (text, rPr) => runs.push({ text, ...runStyle(rPr, levels, env) });
+  for (const c of p.children) {
+    if (c.localName === 'r' || c.localName === 'fld') {
+      const text = kid(c, 't')?.textContent;
+      if (text) add(text, kid(c, 'rPr'));
+    } else if (c.localName === 'br') {
+      // A break's own style is the height of the blank line it ends; after a text there is nothing to see of it.
+      const last = runs.at(-1);
+      if (last && !(last.text.endsWith('\n') && kid(c, 'rPr'))) last.text += '\n';
+      else add('\n', kid(c, 'rPr'));
+    }
+  }
+  const empty = !runs.length;
+  if (empty) add('', kid(p, 'endParaRPr'));
+
+  const bullet = readBullet(chain, empty);
+  const space = (name) => firstOf(chain, (el) => {
+    const s = kid(el, name), pts = numAttr(kid(s, 'spcPts'), 'val'), pct = numAttr(kid(s, 'spcPct'), 'val');
+    if (pts != null) return hundredthsPx(pts, ctx);
+    return pct != null ? round2((pct / 100000) * SINGLE_LINE * runs[0].type.fontSize) : null;
+  });
+  const spcPct = firstOf(chain, (el) => numAttr(path(el, 'lnSpc', 'spcPct'), 'val'));
+  return {
+    runs,
+    props: {
+      ...(level > 0 && { level }),
+      ...(bullet && { bullet }),
+      ...readIndents(chain, { level, listed: bullet && bullet.kind !== 'none' }, env),
+    },
+    before: space('spcBef'), after: space('spcAft'),
+    align: ALIGN[firstOf(chain, (el) => attr(el, 'algn'))] || 'left',
+    lineSpacing: spcPct > 0 ? Math.max(0.01, round2((spcPct / 100000) * SINGLE_LINE)) : undefined,
+  };
+}
+
+// The type fields a box and its runs share, those of a style that pass a test.
+const typeWhere = (type, test) => Object.fromEntries(Object.keys(RUN_TYPE).filter((k) => test(type[k], k)).map((k) => [k, type[k]]));
+
+// A shape's text as element fields: its words, the style of its first run for the whole box, and `paragraphs` for what
+// differs from it (core lib/richText.js); null where it has no words.
+function textOf(sp, ctx, inh, warn) {
+  const txBody = kid(sp, 'txBody');
+  if (!txBody) return null;
+  const bodyPrs = [kid(txBody, 'bodyPr'), ...inh.txBodies.map((tb) => kid(tb, 'bodyPr'))];
+  // The first body that declares an autofit mode decides: only normAutofit
+  // scales (noAutofit / spAutoFit stop an inherited shrink).
+  const fontScale = (firstOf(bodyPrs, (bp) => (kid(bp, 'normAutofit') ? numAttr(kid(bp, 'normAutofit'), 'fontScale', 100000)
+    : kid(bp, 'noAutofit') || kid(bp, 'spAutoFit') ? 100000 : null)) ?? 100000) / 100000;
+  const read = kids(txBody, 'p').map((p) => readParagraph(p, { txBody, ctx, inh, fontScale, warn }));
+
+  // Trim leading/trailing blank paragraphs; keep interior blank lines.
+  const isBlank = (p) => !p.runs.some((r) => r.text.trim());
+  while (read.length && isBlank(read[0])) read.shift();
+  while (read.length && isBlank(read[read.length - 1])) read.pop();
+  if (!read.length) return null;
+
+  const { align, lineSpacing, runs } = read[0], { type, alpha } = runs.find((r) => r.text.trim());
+  const paragraphs = read.map((p, i) => ({
+    ...p.props,
+    ...(p.align !== align && { align: p.align }),
+    ...(p.lineSpacing !== lineSpacing && { lineSpacing: p.lineSpacing ?? SINGLE_LINE }),
+    // The space over the first paragraph and under the last is not set.
+    ...(i > 0 && p.before > 0 && { spaceBefore: p.before }),
+    ...(i < read.length - 1 && p.after > 0 && { spaceAfter: p.after }),
+    // Only a face can be missing: such a run is in the default one.
+    runs: p.runs.map((r) => ({ text: r.text, ...r.only, ...typeWhere({ ...r.type, fontFamily: r.type.fontFamily ?? 'Inter' }, (v, k) => r.type[k] !== type[k]) })),
+  }));
+  const anchor = firstOf(bodyPrs, (bp) => attr(bp, 'anchor'));
+  return withParagraphs({
+    ...typeWhere(type, Boolean),
+    ...opacityOf(alpha),
+    align,
+    valign: ANCHOR[anchor] || 'top',
+    ...(lineSpacing && { lineSpacing }),
+  }, paragraphs);
 }
 
 // ---- slide parsing ----
@@ -607,7 +665,7 @@ class SlideReader {
   text(sp, inh) {
     const body = kid(sp, 'txBody');
     if (desc(body, 'hlinkClick') || desc(body, 'hlinkMouseOver')) this.warn('Hyperlinks in text were imported as plain text.');
-    return textOf(sp, this.ctx, inh);
+    return textOf(sp, this.ctx, inh, this.warn);
   }
 
   push(el, groupId) {

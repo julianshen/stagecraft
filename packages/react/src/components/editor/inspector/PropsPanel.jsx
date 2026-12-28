@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { FieldRow, InputGroup, Seg, Select, segClass, segButtonClass, segButtonActiveClass } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
@@ -7,7 +7,8 @@ import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf, canRotate, takesEffects } from '@stagecraft/core/lib/elements.js';
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
-import { isRichText, setBoxStyle } from '@stagecraft/core/lib/richText.js';
+import { fieldParagraphs, setBoxStyle, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { createRetyper } from '../../../lib/retyper.js';
 import TableElementEditor from './TableElementEditor.jsx';
 
 // Line-spacing presets for the dropdown (the field itself is a continuous
@@ -44,7 +45,7 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
 }
 
 export default function PropsPanel({ selected, setSelected, count = 0, slideSize }) {
-  const noteId = useId();
+  const [retype] = React.useState(createRetyper);
   if (count > 1) return <div className="pane-section text-[12.5px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
   if (!selected) return <div className="pane-section text-[12.5px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
@@ -54,10 +55,8 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
   // Like spacing: an imported family (e.g. PowerPoint's Calibri) joins the list.
   const fam = selected.fontFamily ?? 'Inter';
   const famOpts = FONT_FAMILIES.includes(fam) ? FONT_FAMILIES : [...FONT_FAMILIES, fam];
-  const rich = isRichText(selected);
-  // A text box's type fields are for all of its text, formatted runs included. (What is set is merged into the element, so
-  // `paragraphs` has to be named to go.)
-  const setType = (patch) => setSelected({ ...(rich && { paragraphs: undefined }), ...setBoxStyle(selected, patch) });
+  // A text box's type fields are for all of its text, formatted runs included.
+  const setType = (patch) => setSelected(setBoxStyle(selected, patch));
   return (
     <>
       <div className="pane-section">
@@ -95,11 +94,8 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
             className={inspectorTextareaClass}
             rows={3}
             value={selected.content ?? ''}
-            readOnly={rich}
-            aria-describedby={rich ? noteId : undefined}
-            onChange={e => setSelected({ ...selected, content: e.target.value })}
+            onChange={(e) => setSelected(withParagraphs(selected, retype(fieldParagraphs(selected), e)))}
           />
-          {rich && <p id={noteId} className="text-[12.5px] text-muted-foreground">Parts of this text have their own formatting, so its words can’t be edited yet.</p>}
         </div>
       )}
 

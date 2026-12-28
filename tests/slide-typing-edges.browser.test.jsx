@@ -120,7 +120,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       await openField(view);
       const input = field();
       const box = input.getBoundingClientRect();
-      await userEvent.setup().pointer({ keys: '[MouseLeft]', target: input, coords: { clientX: box.left + 4, clientY: box.top + box.height / 2 } });
+      await pressAt({ x: box.left + 4, y: box.top + box.height / 2 });
       expect(field()).toBe(input);
       expect(input).toHaveFocus();
       expect(surface.handles()).toBeGreaterThan(0);

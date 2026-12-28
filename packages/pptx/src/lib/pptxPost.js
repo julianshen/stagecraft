@@ -8,23 +8,24 @@
 //  - gradients: a shape's solid fill → its real two-stop linear `a:gradFill`
 //    (pptxgenjs only writes `a:solidFill`);
 //  - groups: a `groupId`'s members → one `p:grpSp`, so the group survives in
-//    PowerPoint.
+//    PowerPoint;
+//  - formatted text: a text box's paragraphs of its plain words → its own, with
+//    their runs, bullets and indents (pptxgenjs has one indent for them all, and
+//    starts a paragraph at a line break).
 //
 // A slide's plan is `{ gradients: { [name]: { from, to, angle } }, groups:
-// [[name, …], …] }`; plans line up with the slides in export order
+// [[name, …], …], texts: { [name]: element } }`; plans line up with the slides in export order
 // (pptxgenjs writes them as ppt/slides/slideN.xml).
 import JSZip from 'jszip';
 import { throwIfAborted } from '@stagecraft/io';
-import { parseXml, kid, path, xfrmBox } from './ooxml.js';
+import { parseXml, kid, path, xfrmBox, node, A, P } from './ooxml.js';
+import { writeParagraphs } from './pptxText.js';
+import { isRichText } from '@stagecraft/core/lib/richText.js';
 import { isRenderableGradient, linAngle } from '@stagecraft/core/lib/elements.js';
 import { isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { pptxHex } from '@stagecraft/core/lib/color.js';
 
-// Namespaces for the nodes the patches create.
-const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
-
-const hasWork = ({ gradients, groups }) => Object.keys(gradients).length > 0 || groups.length > 0;
+const hasWork = ({ gradients, groups, texts = {} }) => [gradients, groups, texts].some((work) => Object.keys(work).length > 0);
 
 /**
  * The object name an element exports under, which the patches key on: its id,
@@ -59,13 +60,13 @@ export function slideObjectNames(slide) {
 
 /**
  * A slide's plan, read from its elements (each exported under its id): every
- * shape's valid gradient, and each groupId's members in z-order. Members that
+ * shape's valid gradient, each formatted text, and each groupId's members in z-order. Members that
  * weren't drawn (an image without a src) and one-member groups need no
  * special case here — the patcher skips names it can't find and groups under
  * two members.
  */
 export function planFor(slide, objectNames = slideObjectNames(slide)) {
-  const gradients = Object.create(null); // keyed by arbitrary ids: no inherited __proto__ setter
+  const gradients = Object.create(null), texts = Object.create(null); // keyed by arbitrary ids: no inherited __proto__ setter
   const groups = new Map();
   const elements = Array.isArray(slide?.elements) ? slide.elements : [];
   for (const [index, el] of elements.entries()) {
@@ -74,13 +75,14 @@ export function planFor(slide, objectNames = slideObjectNames(slide)) {
     if (isFillableShape(el.type) && isRenderableGradient(el.gradient)) {
       gradients[name] = { from: pptxHex(el.gradient.from), to: pptxHex(el.gradient.to), angle: el.gradient.angle };
     }
+    if (isRichText(el)) texts[name] = el;
     // A table stays out: PowerPoint cannot group a table (its frame is locked `noGrp`).
     if (el.groupId && el.type !== 'table') {
       if (!groups.has(el.groupId)) groups.set(el.groupId, []);
       groups.get(el.groupId).push(name);
     }
   }
-  return { gradients, groups: [...groups.values()] };
+  return { gradients, groups: [...groups.values()], texts };
 }
 
 /** The pptxgenjs package `data` with each slide's plan applied; `data` itself when there is nothing to do. */
@@ -100,8 +102,8 @@ export async function postProcess(data, plans, { xml, signal } = {}) {
   return zip.generateAsync({ type: 'arraybuffer' });
 }
 
-/** One slide's XML with its gradients and groups applied. */
-export function patchSlideXml(xml, { gradients = {}, groups = [] } = {}, runtime) {
+/** One slide's XML with its gradients, formatted texts and groups applied. */
+export function patchSlideXml(xml, { gradients = {}, groups = [], texts = {} } = {}, runtime) {
   const doc = parseXml(xml, runtime);
   const cNvPrs = [...doc.getElementsByTagNameNS(P, 'cNvPr')];
   // Generated names are unique per slide; keep the guard for malformed external plans.
@@ -111,6 +113,10 @@ export function patchSlideXml(xml, { gradients = {}, groups = [] } = {}, runtime
   for (const [name, gradient] of Object.entries(gradients)) {
     const spPr = kid(drawableOf(named.get(name)), 'spPr');
     if (spPr) applyGradient(doc, spPr, gradient);
+  }
+  for (const [name, el] of Object.entries(texts)) {
+    const txBody = kid(drawableOf(named.get(name)), 'txBody');
+    if (txBody) writeParagraphs(doc, txBody, el);
   }
   let nextId = 1 + Math.max(0, ...cNvPrs.map((n) => Number(n.getAttribute('id')) || 0));
   for (const names of groups) {
@@ -129,14 +135,6 @@ function drawableOf(cNvPr) {
   while (n && !DRAWABLE.has(n.localName)) n = n.parentNode;
   return n || null;
 }
-
-
-const node = (doc, ns, tag, attrs = {}, children = []) => {
-  const n = doc.createElementNS(ns, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-  for (const c of children) n.appendChild(c);
-  return n;
-};
 
 // Swap the shape's own fill (spPr's solidFill — not the outline's) for a
 // two-stop linear gradient. The solid fill's colour modifiers (its alpha, i.e.

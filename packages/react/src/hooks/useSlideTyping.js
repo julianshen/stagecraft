@@ -2,11 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
-import { isRichText } from '@stagecraft/core/lib/richText.js';
+import { fieldParagraphs, isRichText, retypeText, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
+import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
+import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { inputMethodHas } from '../lib/domEvents.js';
+import { createRetyper } from '../lib/retyper.js';
+import { useTouchTyping } from './useTouchTyping.js';
 
-// The field types plain text: in formatted text (core lib/richText.js) it would lose the formatting.
-const isPlainText = (el) => el.type === 'text' && !isRichText(el);
+// Text that runs from right to left, which the caret map does not follow.
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
@@ -14,7 +19,9 @@ const isPlainText = (el) => el.type === 'text' && !isRichText(el);
  *
  * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
  * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
- * that types in the selected element.
+ * that types in the selected element. `onCanvas` says the surface draws its text on a canvas, so that all of it is typed
+ * as it is drawn (SlideTextEditor); without, only formatted text is, which a field of plain words cannot show. Text
+ * from right to left has the plain field on both.
  *
  * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
  * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
@@ -22,16 +29,21 @@ const isPlainText = (el) => el.type === 'text' && !isRichText(el);
  * takes them, and `onDoublePress(event, elementAt, typeInSlideText)`, which types in the element `elementAt(event)`
  * or, where there is none to type in, calls `typeInSlideText(event)`.
  */
-export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef }) {
+export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef, onCanvas = false }) {
+  const touch = useTouchTyping();
   // Typing on the slide (see beginTyping): the open field's draft, or null.
-  const [fieldEdit, setFieldEdit] = useState(null); // { kind: 'cell' | 'text', slideId, id, initial, row?, column?, rows?, columns? }
+  // A cell's: { kind: 'cell', slideId, id, initial, row, column, rows, columns }. A text box's: { kind: 'text', slideId, id,
+  // initial, paragraphs, drawn, opened, point? }, with the paragraphs it opened with, whether it is typed as it is drawn, a
+  // number of its own, and where it was pressed.
+  const [fieldEdit, setFieldEdit] = useState(null);
   const fieldRef = useRef(null);
+  const areaRef = useRef(null); // what a field is part of, if it is more than the element that takes the keys
   // Latest elements for a draft's commit and a double press, which can come after the deck changed.
   const baseElementsRef = useRef(baseElements);
   baseElementsRef.current = baseElements;
   // The element the open field types in, while it is on this slide and still of its kind.
   const edited = fieldEdit && fieldEdit.slideId === slide.id
-    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? isPlainText(x) : x.type === 'table' && isTableData(x)))
+    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
     : null;
   // Typing on the slide: in a table's cell (TABLE-EL T2) or a text box. A field opens over the cell or the box
   // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
@@ -50,6 +62,10 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // The field's text as it was set when it opened: a field may store text differently (an <input> drops line
   // breaks), and a draft nobody typed in is never written back.
   const untouched = useRef(null);
+  // The paragraphs being typed in a text box: its field holds their words alone.
+  const typed = useRef(null);
+  const [retype] = useState(createRetyper);
+  const opened = useRef(0);
   const cellOf = (el, clientX, clientY) => {
     if (!frameRef.current) return null;
     const at = toSlide(clientX, clientY);
@@ -71,11 +87,12 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (!fieldEdit || !fieldRef.current) return;
     fieldRef.current.value = fieldEdit.initial;
     untouched.current = fieldRef.current.value;
+    typed.current = fieldEdit.paragraphs;
   }, [fieldEdit]);
   const openField = (draft) => {
     flushSync(() => setFieldEdit(draft));
     fieldRef.current?.focus({ preventScroll: true });
-    fieldRef.current?.select();
+    if (!draft.drawn) fieldRef.current?.select();
   };
   // Typing starts in a table (in the cell under `point`, or its first cell) or a text box. False for an element
   // that cannot be typed in on the slide.
@@ -88,8 +105,11 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
       return true;
     }
     if (el?.type !== 'text') return false;
-    if (!isPlainText(el)) return true;
-    openField({ kind: 'text', slideId: slide.id, id: el.id, initial: typeof el.content === 'string' ? el.content : '' });
+    const paragraphs = fieldParagraphs(el), initial = toPlain(paragraphs);
+    openField({
+      kind: 'text', slideId: slide.id, id: el.id, initial, paragraphs, point, opened: opened.current += 1,
+      drawn: !touch && !RIGHT_TO_LEFT.test(initial) && (onCanvas || isRichText(el)) && envMetrics(sharedPaintEnv) != null,
+    });
     return true;
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
@@ -103,11 +123,17 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // on and the text was typed in.
   const commit = (edit, text) => {
     const el = edit && edit.slideId === slideIdRef.current ? baseElementsRef.current.find((x) => x.id === edit.id) : null;
-    if (!el || typeof text !== 'string' || text === edit.initial || text === untouched.current) return;
+    if (!el || typeof text !== 'string') return;
     if (edit.kind === 'text') {
-      if (isPlainText(el)) onChangeElement?.({ ...el, content: text }, { isolated: true });
+      const next = retypeText(typed.current, text);
+      if (jsonEqual(next, edit.paragraphs)) return;
+      // Formatting that changed meanwhile stays, and takes the words that were typed.
+      const now = fieldParagraphs(el);
+      const written = jsonEqual(now, edit.paragraphs) ? next : retypeText(now, text);
+      onChangeElement?.(withParagraphs(el, written), { isolated: true });
       return;
     }
+    if (text === edit.initial || text === untouched.current) return;
     if (!isTableData(el) || tableRowCount(el) !== edit.rows || el.columns.length !== edit.columns) return; // rows or columns moved: its cell is not where it was
     const next = setTableCell(el, edit.row, edit.column, text);
     if (next !== el) onChangeElement?.(next, { isolated: true });
@@ -119,6 +145,9 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     commit(fieldEdit, fieldRef.current?.value);
     setFieldEdit(null);
   };
+  // What is typed in a text box: as the field has it after an edit, or as the field is given it (`setTyped`, an undo).
+  const typeText = (e) => { typed.current = retype(typed.current, e); return typed.current; };
+  const setTyped = (paragraphs) => { typed.current = paragraphs; fieldRef.current.value = toPlain(paragraphs); };
   const compositionProps = {
     onCompositionStart: () => { composing.current = true; },
     onCompositionEnd: (e) => {
@@ -170,10 +199,11 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
   // so its blur cannot be relied on. Presses on the slide itself are the overlay's (it also holds a press while
   // an input method composes).
+  const inField = (target) => (areaRef.current ?? fieldRef.current)?.contains(target);
   const closeOutside = useRef(null);
   closeOutside.current = (target) => {
     const field = fieldRef.current;
-    if (!field || field.contains(target) || frameRef.current?.contains(target)) return;
+    if (!field || inField(target) || frameRef.current?.contains(target)) return;
     close();
   };
   const fieldOpen = Boolean(fieldEdit);
@@ -194,7 +224,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // A press elsewhere on the slide closes the field. While an input method composes, it only asks the field to close
   // when the composition ends: it opens nothing and selects nothing, so the final text cannot land in another cell.
   function onPressOver(e) {
-    if (!fieldEdit || e.target === fieldRef.current) return;
+    if (!fieldEdit || inField(e.target)) return;
     if (composing.current) {
       e.preventDefault();
       e.stopPropagation();
@@ -213,6 +243,9 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   }
   return {
     edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
-    field: { draft: fieldEdit, props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: close, ...compositionProps, ...keepPressInField } },
+    field: {
+      draft: fieldEdit, setTyped, areaRef, toSlide, touch,
+      props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: close, ...(fieldEdit?.kind === 'text' && { onChange: typeText }), ...compositionProps, ...keepPressInField },
+    },
   };
 }

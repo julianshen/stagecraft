@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels,
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs,
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -127,6 +127,12 @@ describe('editing', () => {
     expect(deleteRange(ab, range(0, 3, 1, 1))).toEqual({ paragraphs: [p(['ab', run('C', B), 'f'])], at: at(0, 3) });
     expect(deleteRange([p('a', { align: 'right' }), p('b')], range(0, 1, 1, 0)).paragraphs).toEqual([p('ab', { align: 'right' })]);
   });
+  it('leaves a paragraph its own properties when what goes is all before it', () => {
+    const item = p('Item', { bullet: { kind: 'char' }, align: 'right' });
+    expect(deleteRange([p(''), item], range(0, 0, 1, 0)).paragraphs).toEqual([item]);
+    expect(deleteRange([p('Head', { align: 'center' }), item], range(0, 0, 1, 2)).paragraphs).toEqual([{ ...item, runs: [run('em')] }]);
+    expect(deleteRange([p('Head', { align: 'center' }), item], range(0, 0, 1, 4)).paragraphs).toEqual([p('', { align: 'center' })]);
+  });
   it('keeps the style of the words deleted when none are left', () => {
     expect(deleteRange([p(run('ab', B))], range(0, 0, 0, 2)).paragraphs).toEqual([p(run('', B))]);
   });
@@ -167,6 +173,13 @@ describe('editing', () => {
 });
 
 describe('bulletLabels', () => {
+  it.each([
+    ['arabicPlain', '4'], ['arabicPeriod', '4.'], ['arabicParenBoth', '(4)'], ['alphaLcParenBoth', '(d)'], ['alphaUcParenR', 'D)'],
+    ['romanLcParenR', 'iv)'], ['romanUcParenBoth', '(IV)'],
+  ])('counts in PowerPoint\'s %s', (scheme, label) => {
+    expect(bulletLabels([p('a', { bullet: { kind: 'number', scheme, startAt: 4 } })])).toEqual([label]);
+  });
+
   const number = (props = {}, level) => ({ bullet: { kind: 'number', ...props }, ...(level && { level }) });
   it('gives the character, or the usual one', () => {
     expect(bulletLabels([p('a', { bullet: { kind: 'char' } }), p('b', { bullet: { kind: 'char', char: '–' } }), p('c'), p('d', { bullet: { kind: 'none' } })])).toEqual(['•', '–', null, null]);
@@ -289,4 +302,54 @@ it('restarts a numbered list after a blank paragraph that is not one of it', () 
 it('draws a paragraph of any number of runs', () => {
   const runs = Array.from({ length: 200000 }, (_, i) => run('a', { bold: i % 2 === 0 }));
   expect(textParagraphs({ type: 'text', fontSize: 40, content: 'a'.repeat(200000), paragraphs: [{ runs }] })[0].size).toBe(40);
+});
+
+describe('retypeText', () => {
+  it('reads each line break of plain text as one, however it is written', () => {
+    const el = { type: 'text', content: 'a\r\nb\rc\nd' };
+    expect(toPlain(paragraphsOf(el))).toBe('a\nb\nc\nd');
+    expect(toPlain(fieldParagraphs(el))).toBe('a\nb\nc\nd');
+    expect(toPlain(fieldParagraphs({ type: 'text', paragraphs: [p('a\r\nb', { align: 'right' })] }))).toBe('a\nb');
+  });
+  const B = { bold: true }, I = { italic: true };
+  const mixed = [{ runs: [{ text: 'one ' }, { text: 'two', ...B }, { text: ' three' }], align: 'center' }, { runs: [{ text: 'four', ...I }], level: 1 }];
+  // `|` in the new words is where the field's caret is after the edit.
+  const retype = (paragraphs, marked) => retypeText(paragraphs, marked.replace('|', ''), marked.indexOf('|'));
+
+  it.each([
+    ['typing takes the style of the text before it', 'one two!| three\nfour', [{ text: 'one ' }, { text: 'two!', ...B }, { text: ' three' }]],
+    ['a letter like its neighbour goes where it was typed', 'one t|two three\nfour', [{ text: 'one t' }, { text: 'two', ...B }, { text: ' three' }]],
+    ['deleting part of a run keeps the rest', 'one t|o three\nfour', [{ text: 'one ' }, { text: 'to', ...B }, { text: ' three' }]],
+    ['what replaces a text has the style of its first character', 'one 2| three\nfour', [{ text: 'one ' }, { text: '2', ...B }, { text: ' three' }]],
+    ['a word changed away from the caret leaves the words between alone', 'One two three\nfour|', [{ text: 'One ' }, { text: 'two', ...B }, { text: ' three' }]],
+  ])('%s', (_, marked, runs) => {
+    expect(retype(mixed, marked)).toEqual([{ ...mixed[0], runs }, mixed[1]]);
+  });
+
+  it('starts a paragraph like the one it was in at a line break, and joins them again', () => {
+    const split = retype(mixed, 'one two\n| three\nfour');
+    expect(split).toEqual([{ align: 'center', runs: mixed[0].runs.slice(0, 2) }, { align: 'center', runs: [{ text: ' three' }] }, mixed[1]]);
+    expect(retype(split, 'one two| three\nfour')).toEqual(mixed);
+  });
+
+  it('keeps the style of a text that is all deleted for what is typed next', () => {
+    const empty = retype([{ runs: [{ text: 'two', ...B }] }], '|');
+    expect(retype(empty, 'x|')).toEqual([{ runs: [{ text: 'x', ...B }] }]);
+  });
+
+  it('works out a break inside a run and one between paragraphs alike', () => {
+    const broken = [{ runs: [{ text: 'a\nb', ...B }] }, { runs: [{ text: 'c' }] }];
+    expect(retype(broken, 'a\nb\ncd|')).toEqual([broken[0], { runs: [{ text: 'cd' }] }]);
+    expect(retype(broken, 'a\nbx|\nc')).toEqual([{ runs: [{ text: 'a\nbx', ...B }] }, broken[1]]);
+  });
+
+  it('never cuts an emoji in two', () => {
+    const faces = [{ runs: [{ text: '\u{1F600}', ...B }, { text: '\u{1F601}' }] }];
+    expect(retype(faces, '\u{1F600}\u{1F602}|')).toEqual([{ runs: [{ text: '\u{1F600}', ...B }, { text: '\u{1F602}' }] }]);
+  });
+
+  it('gives back the same paragraphs for the same words, and takes the caret for the end without one', () => {
+    expect(retypeText(mixed, toPlain(mixed), 3)).toBe(mixed);
+    expect(retypeText(mixed, `${toPlain(mixed)}!`)[1].runs).toEqual([{ text: 'four!', ...I }]);
+  });
 });

@@ -35,6 +35,7 @@ export const createPaintEnv = ({ imageLimit = 256 } = {}) => ({
   // Text metrics, shared by every box this env lays out (the K2 measure cache), and the font epoch they were taken at.
   measures: createMeasureCache(), fontBoxes: new Map(), measuredEpoch: 0,
   metrics: null, // textMetrics on this env, made when first asked for (envMetrics)
+  measuring: null, // the canvas context that text is measured on where none is being painted (measuringOn)
 });
 
 const rgba = (hex, a = 1) => ({ ...hexToRgb(hex), a });
@@ -418,9 +419,11 @@ function rulesOf(lines) {
   });
 }
 
+const measuringOn = (env) => { env.measuring ??= measuringContext(); return env.measuring; };
+
 /** The env's own text metrics, shared by every scene built for it; null where the browser has no canvas to measure on. */
 export function envMetrics(env) {
-  const ctx = env.metrics ? null : measuringContext();
+  const ctx = env.metrics ? null : measuringOn(env);
   if (ctx) env.metrics = textMetrics(env, ctx);
   return env.metrics;
 }
@@ -432,10 +435,9 @@ function fillRects(ctx, rects) {
   }
 }
 
-function paintText(ctx, node, env) {
-  if (!node.content) return;
+// A text node laid out and ready to paint: once per node, and again only when fonts arrive (measured with the fallback before).
+function preparedText(ctx, node, env) {
   const p = prepared(env, node, () => ({ body: null, layout: null, lines: null, bands: null, rules: null, epoch: -1 }));
-  // Laid out once per node, and again only when fonts arrive (measured with the fallback before).
   if (p.epoch !== env.fontEpoch) {
     const measure = measurerFor(env, ctx);
     p.body = textBody(node, measure);
@@ -445,6 +447,34 @@ function paintText(ctx, node, env) {
     p.rules = rulesOf(p.lines);
     p.epoch = env.fontEpoch;
   }
+  return p;
+}
+
+/**
+ * A text node's lines as they are painted, for the caret (caretMap.js): officeview's own, whose segments know their
+ * place in the paragraph's text; and `typeOf(line, segment)`, a segment's type as drawn, or without one that an empty line
+ * is typed in: how high and low its font reaches, how far it is raised, its size and colour, and how wide a text is in it.
+ * Null where the browser has no canvas to measure on.
+ */
+export function textLines(node, env) {
+  const ctx = measuringOn(env);
+  if (!ctx) return null;
+  const { body, layout } = preparedText(ctx, node, env);
+  const measure = measurerFor(env, ctx);
+  return {
+    lines: layout.lines,
+    typeOf(line, segment) {
+      const style = segment?.style ?? body.paragraphs[line.paragraphIndex].endProperties;
+      const drawn = drawnStyle(style);
+      const { ascent, descent } = measure('', drawn);
+      return { ascent, descent, raise: style.script?.raise ?? 0, fontSize: drawn.fontSizePt / 0.75, color: drawn.color, width: (text) => measure(text, drawn).width };
+    },
+  };
+}
+
+function paintText(ctx, node, env) {
+  if (!node.content) return;
+  const p = preparedText(ctx, node, env);
   // officeview sets each segment's shadow from its style (clearing it when there
   // is none), so the box's shadow rides on its laid-out segments, mapped
   // through this paint's transform (a thumbnail and the editor differ).

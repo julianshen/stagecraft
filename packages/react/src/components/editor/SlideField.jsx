@@ -1,7 +1,7 @@
 import { textTypeStyle } from '@stagecraft/core/lib/elements.js';
 import { TABLE_STYLE, tableMetrics } from '@stagecraft/core/lib/tableData.js';
-import { useLayoutSize } from '../../ui/layoutSize.jsx';
 import { SELECTION, rotStyle } from './slideChrome.js';
+import SlideTextEditor from './SlideTextEditor.jsx';
 
 // The lift of a field typing on the slide off what it covers.
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
@@ -10,14 +10,13 @@ const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
  * The field that types in `edited`, a text box or a table's cell (`field`, from useSlideTyping), over the slide in
  * `frame`, at `scale` screen px per slide px.
  */
-export default function SlideField({ edited, field: { draft, props }, scale, frame }) {
-  const layoutSize = useLayoutSize();
+export default function SlideField({ edited, field, scale, frame }) {
+  const { draft, props, touch } = field;
+  // A text box typed in as it is drawn: a new editor each time it opens.
+  if (draft.drawn) return <SlideTextEditor key={draft.opened} edited={edited} field={field} scale={scale} frame={frame} />;
   // With a mouse the field sits exactly on the box or the cell, at its own type, scaled: the text is typed
-  // where it shows. On a phone layout or a touch screen that type is too small to read or type in, so the
-  // field is a 16 px card over it (below 16 px a phone zooms the page), big enough to type in and kept
-  // inside the slide.
-  const coarse = layoutSize.size === 'compact' || layoutSize.short
-    || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+  // where it shows. By touch that type is too small to read or type in, so the field is a 16 px card over it
+  // (below 16 px a phone zooms the page), big enough to type in and kept inside the slide.
   const frameW = frame?.clientWidth ?? 0;
   const frameH = frame?.clientHeight ?? 0;
   const insideFrame = (left, top, width, height) => {
@@ -28,7 +27,7 @@ export default function SlideField({ edited, field: { draft, props }, scale, fra
   const chrome = { position: 'absolute', border: 'none', outline: `2px solid ${SELECTION}`, borderRadius: 2, zIndex: 3 };
   if (draft.kind === 'text') {
     const t = textTypeStyle(edited);
-    const style = coarse
+    const style = touch
       ? {
         ...insideFrame(edited.x * scale, edited.y * scale, Math.max(edited.w * scale, 160), Math.max(edited.h * scale, 64)),
         fontFamily: t.fontFamily, fontSize: 16, color: TABLE_STYLE.ink, background: 'white', padding: 8, boxShadow: FIELD_SHADOW,
@@ -49,9 +48,9 @@ export default function SlideField({ edited, field: { draft, props }, scale, fra
       aria-label={`Cell, row ${row + 1}, column ${column + 1}`}
       style={{
         ...chrome,
-        ...insideFrame((edited.x + column * colW) * scale, (edited.y + row * rowH) * scale, Math.max(colW * scale, coarse ? 140 : 0), Math.max(rowH * scale, coarse ? 40 : 0)),
+        ...insideFrame((edited.x + column * colW) * scale, (edited.y + row * rowH) * scale, Math.max(colW * scale, touch ? 140 : 0), Math.max(rowH * scale, touch ? 40 : 0)),
         padding: `0 ${Math.max(4, padX * scale)}px`,
-        fontSize: Math.max(fontSize * scale, coarse ? 16 : 0),
+        fontSize: Math.max(fontSize * scale, touch ? 16 : 0),
         fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
         fontFamily: 'inherit',
         color: TABLE_STYLE.ink,

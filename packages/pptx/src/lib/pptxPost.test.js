@@ -53,6 +53,7 @@ describe('planFor (a slide\'s post-processing plan, read from its elements)', ()
     expect(planFor(slide)).toEqual({
       gradients: { g: { from: '112233', to: 'AABBCC', angle: 45 } },
       groups: [['a', 'pic', 'b'], ['solo']], // the patcher skips names it can't find and one-member groups
+      texts: {},
     });
   });
 
@@ -62,8 +63,8 @@ describe('planFor (a slide\'s post-processing plan, read from its elements)', ()
       { id: 't', type: 'text', gradient: { from: '#000000', to: '#ffffff', angle: 0 } },
       { type: 'rect', gradient: { from: '#000000', to: '#ffffff', angle: 0 }, groupId: 'G' },
       null,
-    ] })).toEqual({ gradients: {}, groups: [] });
-    expect(planFor({})).toEqual({ gradients: {}, groups: [] });
+    ] })).toEqual({ gradients: {}, groups: [], texts: {} });
+    expect(planFor({})).toEqual({ gradients: {}, groups: [], texts: {} });
   });
 
   it('keys any id as a plain name — even "__proto__" gets its own gradient entry', () => {

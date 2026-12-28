@@ -20,7 +20,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Every key known (and its own, so a parsed `__proto__` is refused) and of its type.
 const fits = (record, fields) => isRecord(record) && Object.entries(record).every(([k, v]) => has(fields, k) && fields[k](v));
 
-const MAX_LEVEL = 8;
+export const MAX_LEVEL = 8;
 
 // ---- Bullets ----
 const letters = (n) => {
@@ -34,22 +34,21 @@ const roman = (n) => {
   for (const [sign, value] of ROMAN) while (left >= value) { s += sign; left -= value; }
   return s;
 };
-// The number schemes, by their PowerPoint names.
-const SCHEMES = {
-  arabicPeriod: (n) => `${n}.`,
-  arabicParenR: (n) => `${n})`,
-  alphaLcPeriod: (n) => `${letters(n)}.`,
-  alphaLcParenR: (n) => `${letters(n)})`,
-  alphaUcPeriod: (n) => `${letters(n).toUpperCase()}.`,
-  alphaUcParenR: (n) => `${letters(n).toUpperCase()})`,
-  romanLcPeriod: (n) => `${roman(n)}.`,
-  romanUcPeriod: (n) => `${roman(n).toUpperCase()}.`,
-};
+// The number schemes, by their PowerPoint names: a way of counting, and what stands round the number.
+const upper = (count) => (n) => count(n).toUpperCase();
+const COUNTS = { arabic: String, alphaLc: letters, alphaUc: upper(letters), romanLc: roman, romanUc: upper(roman) };
+const AROUND = { Period: (s) => `${s}.`, ParenR: (s) => `${s})`, ParenBoth: (s) => `(${s})` };
+const SCHEMES = { arabicPlain: String, ...Object.fromEntries(Object.entries(COUNTS).flatMap(([name, count]) => (
+  Object.entries(AROUND).map(([end, around]) => [name + end, (n) => around(count(n))])))) };
+/** Whether numbers can be counted this way. */
+export const isNumberScheme = (v) => typeof v === 'string' && has(SCHEMES, v);
+/** Whether a numbered list can start at this. */
+export const isListStart = (v) => Number.isInteger(v) && v >= 1 && v <= 32767;
 const BULLET_FIELDS = {
   kind: (v) => v === 'none' || v === 'char' || v === 'number',
   char: (v) => typeof v === 'string' && v.length > 0,
-  scheme: (v) => typeof v === 'string' && has(SCHEMES, v),
-  startAt: (v) => Number.isInteger(v) && v >= 1 && v <= 32767,
+  scheme: isNumberScheme,
+  startAt: isListStart,
 };
 const hasBullet = (paragraph) => paragraph.bullet !== undefined && paragraph.bullet.kind !== 'none';
 
@@ -86,7 +85,14 @@ export const isRichText = (el) => el?.type === 'text' && isParagraphs(el.paragra
 const textOf = (paragraph) => paragraph.runs.map((r) => r.text).join('');
 
 /** A text element's paragraphs: its own, or its plain content's lines as unformatted ones. */
-export const paragraphsOf = (el) => (isRichText(el) ? el.paragraphs : (isStr(el.content) ? el.content : '').split('\n').map((text) => ({ runs: [{ text }] })));
+export const paragraphsOf = (el) => (isRichText(el) ? el.paragraphs : (isStr(el.content) ? el.content : '').split(/\r\n?|\n/).map((text) => ({ runs: [{ text }] })));
+
+/** The same with every line break as a text field has it, so that a place in one is the same place in the other (retypeText). */
+export const fieldParagraphs = (el) => paragraphsOf(el).map((p) => (
+  p.runs.some((r) => r.text.includes('\r')) ? { ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(/\r\n?/g, '\n') })) } : p));
+
+/** How long each paragraph's text is. */
+export const paragraphLengths = (paragraphs) => paragraphs.map((p) => textOf(p).length);
 
 /** The words alone, a line per paragraph. */
 export const toPlain = (paragraphs) => paragraphs.map(textOf).join('\n');
@@ -261,16 +267,60 @@ export function insertText(paragraphs, position, text, style) {
 /** Starts a new paragraph at a position, like the one it was in. */
 export const splitParagraph = (paragraphs, position) => insertText(paragraphs, position, '\n');
 
-/** Deletes a range, joining the paragraphs at its ends into one like the first. Gives { paragraphs, at }. */
+/** Deletes a range, joining the paragraphs at its ends into one like the first, or like the last if that alone has text left. Gives { paragraphs, at }. */
 export function deleteRange(paragraphs, range) {
   const [start, end] = ordered(paragraphs, range);
-  const first = paragraphs[start.p];
+  const first = paragraphs[start.p], last = paragraphs[end.p];
   const runs = [
     ...sliceRuns(first.runs, 0, start.o),
     { ...styleAt(first, start.o), text: '' }, // what is typed in the paragraph if no text is left
-    ...sliceRuns(paragraphs[end.p].runs, end.o),
+    ...sliceRuns(last.runs, end.o),
   ];
-  return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(first, runs)), at: start };
+  const like = start.o === 0 && end.o < textOf(last).length ? last : first;
+  return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(like, runs)), at: start };
+}
+
+// A place in the plain words (toPlain), as a position. A break can also stand inside a run.
+function positionAt(paragraphs, offset) {
+  let p = 0, o = offset;
+  for (; p < paragraphs.length - 1; p += 1) {
+    const { length } = textOf(paragraphs[p]);
+    if (o <= length) break;
+    o -= length + 1;
+  }
+  return { p, o };
+}
+
+function sharedStart(a, b, most) {
+  let n = 0;
+  while (n < most && a[n] === b[n]) n += 1;
+  return n > 0 && /[\uD800-\uDBFF]/.test(b[n - 1]) ? n - 1 : n; // not half an emoji
+}
+function sharedEnd(a, b, most) {
+  let n = 0;
+  while (n < most && a[a.length - 1 - n] === b[b.length - 1 - n]) n += 1;
+  return n > 0 && /[\uDC00-\uDFFF]/.test(b[b.length - n]) ? n - 1 : n;
+}
+
+/**
+ * The paragraphs (fieldParagraphs) with their words changed to `text`, as a field that holds the plain words (toPlain) gives them after
+ * an edit; `caret` is the field's caret then, which tells a letter typed before one like it from one typed after. Only
+ * what changed is touched: what replaces a text takes the style of its first character, and what is typed that of the
+ * text before it.
+ */
+export function retypeText(paragraphs, text, caret = text.length) {
+  const before = toPlain(paragraphs);
+  if (before === text) return paragraphs;
+  const shorter = Math.min(before.length, text.length);
+  const change = (tail) => ({ tail, start: sharedStart(before, text, shorter - tail) });
+  const least = change(sharedEnd(before, text, shorter - sharedStart(before, text, shorter)));
+  const typed = before.endsWith(text.slice(caret)) && text.length - caret <= shorter ? change(text.length - caret) : least;
+  const { start, tail } = typed.start + typed.tail >= least.start + least.tail ? typed : least;
+  const from = positionAt(paragraphs, start), to = positionAt(paragraphs, before.length - tail);
+  const replaced = start < before.length - tail && from.o < textOf(paragraphs[from.p]).length ? styleAt(paragraphs[from.p], from.o + 1) : undefined;
+  const rest = deleteRange(paragraphs, { start: from, end: to }).paragraphs;
+  const words = text.slice(start, text.length - tail);
+  return words ? insertText(rest, from, words, replaced).paragraphs : rest;
 }
 
 /** Lays a run style over a range's text (undefined takes a property off). A caret has no text to style. */

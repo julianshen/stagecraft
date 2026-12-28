@@ -319,7 +319,7 @@ describe('exportToPPTX — post-processing and download (F-EXP-1)', () => {
       { id: 'b', type: 'ellipse', x: 0, y: 0, w: 10, h: 10, fill: '#000000', groupId: 'G' },
     ]);
     await exportToPPTX(deck2(blank('one', [{ id: 'solo', type: 'rect', x: 0, y: 0, w: 10, h: 10, fill: '#000000' }]), two));
-    expect(post.plans).toEqual([{ gradients: {}, groups: [] }, planFor(two)]);
+    expect(post.plans).toEqual([{ gradients: {}, groups: [], texts: {} }, planFor(two)]);
     expect(post.plans[1].groups).toEqual([['a', 'b']]);
   });
 

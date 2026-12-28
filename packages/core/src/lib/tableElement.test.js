@@ -194,6 +194,13 @@ describe('tableMetrics', () => {
 });
 
 describe('mergeElementPatch', () => {
+  it('takes words that come without paragraphs as plain text', () => {
+    const el = { id: 't', type: 'text', content: 'old', paragraphs: [{ runs: [{ text: 'old', bold: true }] }] };
+    expect(mergeElementPatch(el, { content: 'new' })).toEqual({ id: 't', type: 'text', content: 'new' });
+    expect(mergeElementPatch(el, { x: 5 })).toEqual({ ...el, x: 5 });
+    expect(mergeElementPatch(el, { ...el, x: 5 })).toEqual({ ...el, x: 5 });
+  });
+
   const t = () => ({ ...table(3, 2), columns: ['A', 'B'], rows: [['1', '2'], ['3', '4']] });
   const rect = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#000000' };
 

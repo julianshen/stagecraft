@@ -1,3 +1,4 @@
+import { followPointer } from '../lib/domEvents.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { geometryOf, canRotate, canRotateTogether, moveElement, resizeElement, elementsInMarquee, rotateElement, snap, snapDrawnBox, expandToGroups, resizeGroup, rotateGroup, selectionBounds, pathFromStroke } from '@stagecraft/core/lib/elements.js';
 import { alignSnap } from '@stagecraft/core/lib/align.js';
@@ -36,21 +37,6 @@ export function frameBox(selected) {
   if (!selected.length) return null;
   const [{ x, y, w, h, rot }] = selected;
   return { x, y, w, h, rot };
-}
-
-// A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
-// finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
-// toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`.
-function followPointer(pointerId, { move, up, cancel, interrupt }) {
-  const own = (handler) => (ev) => { if (ev.pointerId === pointerId) handler(ev); };
-  const listeners = [['pointermove', own(move)], ['pointerup', own(up)], ['pointercancel', own(cancel)]];
-  const other = (ev) => { if (ev.pointerId !== pointerId) interrupt(ev); };
-  listeners.forEach(([type, handler]) => window.addEventListener(type, handler));
-  window.addEventListener('pointerdown', other, true);
-  return () => {
-    listeners.forEach(([type, handler]) => window.removeEventListener(type, handler));
-    window.removeEventListener('pointerdown', other, true);
-  };
 }
 
 /**

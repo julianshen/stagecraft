@@ -99,9 +99,9 @@ const widthMin = (el, min) => Math.max(min, tableMin(el)?.w ?? 0);
 const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : Math.max(min, tableMin(el)?.h ?? 0));
 
 // Element centre (slide coords).
-const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
+export const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
 // Rotate vector (x, y) by `rad` radians (standard 2D rotation matrix).
-const rotateVec = (x, y, rad) => {
+export const rotateVec = (x, y, rad) => {
   const cos = Math.cos(rad), sin = Math.sin(rad);
   return [x * cos - y * sin, x * sin + y * cos];
 };
@@ -258,10 +258,12 @@ export function textWeightOf(el) {
   return w != null && w < 600 ? w : 500;
 }
 
+/** A single-spaced line, in ems: what PowerPoint's 100 % line spacing is on the canvas, and the default. */
+export const SINGLE_LINE = 1.2;
 // A text element's line-spacing multiplier (default 1.2), clamped positive —
 // single-sourced so the canvas `line-height` and the export `lineSpacingMultiple`
 // agree, and a degenerate 0/negative value falls back rather than overlapping text.
-export const lineSpacingOf = (el) => (Number.isFinite(el.lineSpacing) && el.lineSpacing > 0 ? el.lineSpacing : 1.2);
+export const lineSpacingOf = (el) => (Number.isFinite(el.lineSpacing) && el.lineSpacing > 0 ? el.lineSpacing : SINGLE_LINE);
 
 // An element's opacity as 0–1 (its 0–100 `opacity`, clamped; absent or junk → opaque).
 export const opacityOf = (el) => (Number.isFinite(el.opacity) ? clamp(el.opacity, 0, 100) / 100 : 1);
