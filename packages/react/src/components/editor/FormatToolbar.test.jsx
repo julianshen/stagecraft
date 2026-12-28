@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FormatToolbar from './FormatToolbar.jsx';
 
@@ -119,16 +119,15 @@ describe('FormatToolbar', () => {
     expect(container.querySelector('.format-toolbar')).toBeNull();
   });
 
-  it('re-measures its position when the canvas scrolls', () => {
+  it('follows the field when it moves, whatever moved it', async () => {
     const { field, container } = setup();
     let top = 200;
     field.getBoundingClientRect = () => ({ top, left: 50, right: 0, bottom: 0, width: 0, height: 0 });
     fireEvent.focusIn(field);
     const before = container.querySelector('.format-toolbar').style.top;
-    top = 80; // the field scrolled up
-    fireEvent.scroll(window);
-    const after = container.querySelector('.format-toolbar').style.top;
-    expect(after).not.toBe(before); // toolbar followed the field
+    expect(before).toBe('156px');
+    top = 80;
+    await waitFor(() => expect(container.querySelector('.format-toolbar').style.top).toBe('36px'));
   });
 
   it('scopes activation to rootRef when multiple editors are mounted', () => {

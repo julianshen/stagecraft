@@ -1,10 +1,21 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { segClass, segButtonClass, segButtonActiveClass } from '../ui/Primitives.jsx';
 import { cn } from '../../ui/utils.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 
 const SIZE_STEP = 2;
+const EDGE = 4; // the least room between the bar and the screen's edge, or the text under it
+const RISE = 44; // from the top of the text to the top of the bar, unless the bar is taller
+
+function place(bar, field) {
+  const text = field.getBoundingClientRect();
+  const { width, height } = bar.getBoundingClientRect();
+  const left = Math.max(EDGE, Math.min(text.left, window.innerWidth - width - EDGE));
+  const top = Math.max(EDGE, text.top - Math.max(RISE, height + EDGE));
+  bar.style.left = `${left}px`;
+  bar.style.top = `${top}px`;
+}
 
 // A floating formatting bar for inline-edited template text. It tracks document
 // focus: when any [data-fmt-key] field is focused it floats above it (fixed
@@ -12,9 +23,9 @@ const SIZE_STEP = 2;
 // B/I/U, a size stepper, and a colour picker. Edits route through `onFormat`
 // (which the Editor turns into a validated `fmt` patch). The bar self-manages
 // from the DOM rather than a "selected field" state so it stays decoupled from
-// the shared renderer — only the focused field's path-key and rect matter.
+// the shared renderer — only the focused field's path-key and place matter.
 export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
-  // { key, element, rect, fontSize } for the focused field, or null when none is.
+  // { key, element, fontSize } for the focused field, or null when none is.
   const [active, setActive] = useState(null);
   const ref = useRef(null);
 
@@ -31,7 +42,7 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
         }
         cancelHide();
         const fontSize = parseInt(window.getComputedStyle(e.target).fontSize, 10) || null;
-        setActive({ key, element: e.target, rect: e.target.getBoundingClientRect(), fontSize });
+        setActive({ key, element: e.target, fontSize });
         return;
       }
       // Non-field focus: keep the bar only if focus entered the toolbar itself
@@ -43,22 +54,30 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
     // Defer the hide so the focusin above can cancel it; a genuine blur to
     // nowhere (clicking empty canvas) has no following focusin and proceeds.
     const onOut = () => { cancelHide(); hideTimer = setTimeout(() => setActive(null), 0); };
-    // Keep the bar anchored to the field as the canvas scrolls or the window
-    // resizes — the rect is captured at focus, so re-measure from the element.
-    // A field that is gone (the canvas stage takes its text back when the focus moves to the colour input) keeps its last place.
-    const reposition = () => setActive((p) => (p?.element?.isConnected ? { ...p, rect: p.element.getBoundingClientRect() } : p));
     document.addEventListener('focusin', onIn);
     document.addEventListener('focusout', onOut);
-    window.addEventListener('scroll', reposition, true);
-    window.addEventListener('resize', reposition);
     return () => {
       cancelHide();
       document.removeEventListener('focusin', onIn);
       document.removeEventListener('focusout', onOut);
-      window.removeEventListener('scroll', reposition, true);
-      window.removeEventListener('resize', reposition);
     };
   }, [rootRef]);
+
+  // The bar is placed from the field on every frame it is shown. The field moves for many reasons (scrolling, zoom,
+  // a new layout, a panel opening), and the slide takes its new scale some time after the event that caused it.
+  // A field that is gone (the canvas stage takes its text back when the focus moves to the colour input) keeps the
+  // bar in its last place.
+  const field = active?.element;
+  useLayoutEffect(() => {
+    if (!field) return undefined;
+    let frame;
+    const follow = () => {
+      if (field.isConnected && ref.current) place(ref.current, field);
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [field]);
 
   if (!active) return null;
   const fmt = currentSlide?.fmt?.[active.key] || {};
@@ -75,7 +94,7 @@ export default function FormatToolbar({ currentSlide, onFormat, rootRef }) {
     <div
       ref={ref}
       className="format-toolbar box-border"
-      style={{ position: 'fixed', top: Math.max(4, (active.rect?.top || 0) - 44), left: active.rect?.left || 0, zIndex: 50 }}
+      style={{ position: 'fixed', zIndex: 50 }}
     >
       <div className={cn(segClass, 'box-border')}>
         {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (

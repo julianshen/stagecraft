@@ -568,7 +568,7 @@ describe('typing on the stage', () => {
     await typeTitle(view);
     const toolbar = view.find('.format-toolbar'), before = toolbar.getBoundingClientRect();
     act(() => screen.getByLabelText('Text color').focus());
-    act(() => { window.dispatchEvent(new Event('resize')); });
+    for (let n = 0; n < 3; n += 1) await new Promise(requestAnimationFrame); // the bar is placed once a frame
     const after = view.find('.format-toolbar').getBoundingClientRect();
     expect([after.left, after.top]).toEqual([before.left, before.top]);
     fireEvent.change(screen.getByLabelText('Text color'), { target: { value: '#ff0000' } });
