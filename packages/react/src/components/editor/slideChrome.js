@@ -4,6 +4,8 @@
 export const SELECTION = 'oklch(0.62 0.2 265)';
 /** What the marquee has swept. */
 export const SWEPT = 'oklch(0.62 0.2 265 / 0.12)';
+/** Selected text, tinted over its words and their highlight. */
+export const SWEPT_TEXT = 'oklch(0.62 0.2 265 / 0.3)';
 /** An alignment guide. */
 export const GUIDE = 'oklch(0.62 0.2 25)';
 

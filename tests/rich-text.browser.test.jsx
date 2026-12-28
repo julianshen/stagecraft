@@ -1,19 +1,14 @@
-// Formatted text in a text box: the two surfaces set it alike, and neither opens it as plain text to type in, which
-// would lose the formatting.
-import React, { useImperativeHandle } from 'react';
+// Formatted text in a text box: the two surfaces set it alike.
+import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, render } from '@testing-library/react';
 
 import { buildScene } from '../packages/renderer/src/canvas/scene.js';
 import { createPaintEnv, paintSlide } from '../packages/renderer/src/canvas/paint.js';
 import { ElementsLayer } from '../packages/react/src/components/slides/SlideRenderer.jsx';
-import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
-import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
 beforeAll(() => injectChromeSheets(slidesCss));
@@ -80,51 +75,5 @@ describe('the HTML slide and the canvas', () => {
       expect(Math.abs(ink[i].left - page[i].left), `left of ${i}`).toBeLessThanOrEqual(2);
       expect(Math.abs(ink[i].bottom - page[i].bottom), `baseline of ${i}`).toBeLessThanOrEqual(2);
     }
-  });
-});
-
-const paragraphs = [{ runs: [{ text: 'Bold', bold: true }, { text: ' words' }] }];
-const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'cover', title: 'Behind', elements: [textBox(paragraphs)] }] };
-const Live = React.forwardRef(function Live(_, ref) {
-  const history = useDeckHistory(deck);
-  useImperativeHandle(ref, () => history, [history]);
-  return (
-    <div style={{ position: 'fixed', left: 0, top: 0, width: 1280, height: 800 }}>
-      <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
-        canUndo={history.canUndo} canRedo={history.canRedo} keyboardScope="window" style={{ height: '100%' }} />
-    </div>
-  );
-});
-
-describe.each(SURFACES)('%s', (_, surface) => {
-  useSurface(surface);
-  it('does not open formatted text as plain text to type in', async () => {
-    const live = React.createRef();
-    const view = render(<Live ref={live} />);
-    await surface.ready();
-    const f = view.container.querySelector('.slide-frame').getBoundingClientRect(), s = f.width / 1920;
-    const middle = { x: f.left + 800 * s, y: f.top + 500 * s };
-    const typing = () => screen.queryByRole('textbox', { name: 'Text box' }) ?? view.container.querySelector('.slide-frame [contenteditable]:focus');
-    await pressAt(middle, 2);
-    await waitFor(() => expect(surface.handles()).toBeGreaterThan(0)); // it is selected
-    expect(typing()).toBeNull();
-    await userEvent.setup().keyboard('{Enter}');
-    expect(typing()).toBeNull();
-    expect(live.current.deck.slides[0].elements[0]).toMatchObject({ content: 'Bold words', paragraphs });
-  });
-  it('gives up the typing in a box that is given formatted text meanwhile', async () => {
-    const live = React.createRef();
-    const view = render(<Live ref={live} />);
-    const put = (el) => act(() => live.current.commit({ ...live.current.deck, slides: [{ ...live.current.deck.slides[0], elements: [el] }] }));
-    const { paragraphs: rich, ...plain } = textBox(paragraphs);
-    put(plain);
-    await surface.ready();
-    const f = view.container.querySelector('.slide-frame').getBoundingClientRect(), s = f.width / 1920;
-    await pressAt({ x: f.left + 800 * s, y: f.top + 500 * s }, 2);
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Text box' })).toHaveFocus());
-    await userEvent.setup().keyboard('typed');
-    put({ ...plain, paragraphs: rich });
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text box' })).toBeNull());
-    expect(live.current.deck.slides[0].elements[0]).toMatchObject({ content: 'Bold words', paragraphs });
   });
 });

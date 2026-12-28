@@ -1,0 +1,292 @@
+// Typing on the canvas (docs/CANVAS-EDITOR.md, K6.3): formatted text on both surfaces, and plain text on the canvas stage.
+// The words are drawn as they are on the slide, with a caret and a selection of the editor's own over them; a textarea
+// nobody sees takes the keys, which here are the browser's real ones.
+import React, { useImperativeHandle } from 'react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { commands, userEvent } from 'vitest/browser';
+
+import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
+import { elementNode } from '../packages/renderer/src/canvas/scene.js';
+import { sharedPaintEnv } from '../packages/renderer/src/canvas/assets.js';
+import { caretMap } from '../packages/renderer/src/canvas/caretMap.js';
+import { toPlain } from '../packages/core/src/lib/richText.js';
+import { injectChromeSheets } from './helpers/chromeCss.js';
+import { useDesktopPage } from './helpers/desktopPage.js';
+import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+
+beforeAll(() => injectChromeSheets(slidesCss));
+useDesktopPage();
+afterEach(cleanup);
+
+const B = { bold: true };
+const paragraphs = [{ runs: [{ text: 'One ' }, { text: 'bold', ...B }, { text: ' word' }] }, { runs: [{ text: 'second' }], align: 'right' }];
+const box = (props) => {
+  const el = { id: 'x1', type: 'text', x: 400, y: 300, w: 800, h: 300, color: '#15171C', fontSize: 48, fontFamily: 'Arial', valign: 'top', paragraphs, ...props };
+  return { ...el, content: el.paragraphs ? toPlain(el.paragraphs) : el.content };
+};
+
+const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
+  const history = useDeckHistory(deck);
+  useImperativeHandle(ref, () => history, [history]);
+  return (
+    <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
+      <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
+        canUndo={history.canUndo} canRedo={history.canRedo} style={{ height: '100%' }} />
+    </div>
+  );
+});
+let surface;
+async function open(el, { width = 1280, height = 800 } = {}) {
+  const live = React.createRef();
+  const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'blank', elements: [el] }] };
+  const view = render(<Live ref={live} deck={deck} width={width} height={height} />);
+  await surface.ready();
+  const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
+  const at = (x, y) => { const f = frame(), s = f.width / 1920; return { x: f.left + x * s, y: f.top + y * s }; };
+  const map = caretMap(elementNode(el), sharedPaintEnv);
+  // Where on the screen the caret stands at an offset of the text, just past it, in a box that is not turned.
+  const caretPoint = (offset) => { const c = map.caretAt(offset); return at(el.x + Math.min(c.x + 2, el.w - 3), el.y + c.y + c.height / 2); };
+  return { ...view, frame, at, caretPoint, live: () => live.current, text: () => live.current.deck.slides[0].elements[0] };
+}
+const field = () => screen.queryByRole('textbox', { name: 'Text box' });
+const editor = () => document.querySelector('.slide-text-editor');
+const caret = () => document.querySelector('.slide-text-caret');
+const swept = () => [...document.querySelectorAll('.slide-text-swept')];
+// The browser's own keys come outside React's act(), a frame before what they change is drawn.
+async function press(keys) {
+  const was = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    await userEvent.keyboard(keys);
+    await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
+  } finally {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = was;
+  }
+}
+// Opens the box with the caret at an offset: a press selects it, the next types in it.
+async function typeAt(view, offset) {
+  await pressAt(view.caretPoint(offset));
+  await pressAt(view.caretPoint(offset));
+  await waitFor(() => expect(field()).toHaveFocus());
+  expect(editor()).not.toBeNull();
+}
+const leave = (view) => pressAt(view.at(20, 20));
+const sweep = (from, to) => {
+  const target = document.elementFromPoint(from.x, from.y), of = ({ x, y }) => ({ clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, isPrimary: true, bubbles: true });
+  fireEvent.pointerDown(target, of(from));
+  fireEvent.pointerMove(window, of({ x: (from.x + to.x) / 2, y: from.y }));
+  fireEvent.pointerMove(window, of(to));
+  fireEvent.pointerUp(window, { ...of(to), buttons: 0 });
+};
+
+describe.each(SURFACES)('formatted text %s', (_, given) => {
+  useSurface(given);
+  beforeAll(() => { surface = given; });
+
+  it('types where it was pressed, in the style there, and keeps the rest as it was, as one undo step', async () => {
+    const view = await open(box());
+    await typeAt(view, 6);
+    await press('XY');
+    await leave(view);
+    expect(editor()).toBeNull();
+    expect(view.text()).toMatchObject({ content: 'One boXYld word\nsecond', paragraphs: [{ runs: [{ text: 'One ' }, { text: 'boXYld', ...B }, { text: ' word' }] }, paragraphs[1]] });
+    act(() => view.live().undo());
+    expect(view.text()).toEqual(box());
+    expect(view.live().canUndo).toBe(false);
+  });
+
+  it('draws the words as they are typed, the caret after them, and neither a second time', async () => {
+    const view = await open(box());
+    await typeAt(view, 8);
+    const before = caret().getBoundingClientRect();
+    const words = view.caretPoint(8);
+    expect(before.left).toBeCloseTo(words.x - 2 * (view.frame().width / 1920), 0);
+    expect(before.top).toBeLessThan(words.y);
+    expect(before.bottom).toBeGreaterThan(words.y);
+    await press('MM');
+    expect(caret().getBoundingClientRect().left).toBeGreaterThan(before.left + 10);
+    const canvas = editor().querySelector('canvas');
+    expect(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v) => v > 0)).toBe(true);
+    expect([...view.container.querySelectorAll('.slide-frame span, .slide-frame div')].filter((n) => !n.children.length && n.textContent.includes('bold'))).toEqual([]);
+  });
+
+  it('leaves the box alone when nothing was typed, and gives the typing up on Escape', async () => {
+    const view = await open(box());
+    await typeAt(view, 3);
+    await leave(view);
+    await typeAt(view, 3);
+    await press('no{Escape}');
+    expect(field()).toBeNull();
+    expect(view.text()).toEqual(box());
+    expect(view.live().canUndo).toBe(false);
+  });
+
+  it('selects with a sweep, and what is typed replaces it in its style', async () => {
+    const view = await open(box());
+    await typeAt(view, 0);
+    sweep(view.caretPoint(4), view.caretPoint(8));
+    await waitFor(() => expect(swept()).toHaveLength(1));
+    expect([field().selectionStart, field().selectionEnd]).toEqual([4, 8]);
+    expect(caret()).toBeNull();
+    await press('new');
+    await leave(view);
+    expect(view.text().paragraphs[0].runs).toEqual([{ text: 'One ' }, { text: 'new', ...B }, { text: ' word' }]);
+  });
+
+  it('selects a word with a double press and its paragraph with a third', async () => {
+    const view = await open(box());
+    await typeAt(view, 0);
+    await pressAt(view.caretPoint(6), 2);
+    expect([field().selectionStart, field().selectionEnd]).toEqual([4, 8]);
+    await pressAt(view.caretPoint(6), 3);
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 13]);
+    expect(field()).toHaveFocus();
+  });
+
+  it('starts a paragraph like the one it is in with Enter, and joins them with Backspace', async () => {
+    const view = await open(box());
+    await typeAt(view, 20);
+    await press('{Enter}third');
+    await leave(view);
+    expect(view.text().paragraphs.slice(1)).toEqual([paragraphs[1], { runs: [{ text: 'third' }], align: 'right' }]);
+    await pressAt(view.at(410, 320));
+    await press('{Enter}'); // from the keyboard: all of it selected
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 26]);
+    await press('{Control>}{Home}{/Control}{ArrowDown}{Home}{Backspace}');
+    await leave(view);
+    expect(view.text().content).toBe('One bold wordsecond\nthird');
+  });
+
+  it('undoes and redoes the typing with its formatting, word by word, before it is kept', async () => {
+    const view = await open(box());
+    await typeAt(view, 8);
+    await press('{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}{Delete}');
+    expect(field()).toHaveValue('One  word\nsecond');
+    await press('a b');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One a  word\nsecond');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One  word\nsecond');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One bold word\nsecond');
+    await press('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(field()).toHaveValue('One  word\nsecond');
+    await press('{Control>}z{/Control}{Control>}z{/Control}');
+    await press('{Control>}{End}{/Control}!');
+    await leave(view);
+    expect(view.text().paragraphs).toEqual([paragraphs[0], { ...paragraphs[1], runs: [{ text: 'second!' }] }]);
+  });
+
+  it('underlines what an input method composes, holds a press meanwhile, and writes it once', async () => {
+    const view = await open(box());
+    await typeAt(view, 8);
+    const input = field();
+    fireEvent.compositionStart(input);
+    fireEvent.compositionUpdate(input, { data: 'にほ' });
+    input.setRangeText('にほ', 8, 8, 'end');
+    fireEvent.input(input);
+    await waitFor(() => expect(document.querySelectorAll('.slide-text-composed')).toHaveLength(1));
+    await pressAt(view.caretPoint(1));
+    expect(input.selectionStart).toBe(10);
+    await leave(view);
+    expect(view.text()).toEqual(box());
+    input.setRangeText('日本', 8, 10, 'end');
+    fireEvent.input(input);
+    fireEvent.compositionEnd(input, { data: '日本' });
+    await waitFor(() => expect(field()).toBeNull());
+    expect(view.text().paragraphs[0].runs).toEqual([{ text: 'One ' }, { text: 'bold日本', ...B }, { text: ' word' }]);
+  });
+
+  it('finds the place under a press in a turned box', async () => {
+    const el = box({ rot: 90 });
+    const view = await open(el);
+    const c = caretMap(elementNode({ ...el, rot: 0 }), sharedPaintEnv).caretAt(6);
+    // A quarter turn clockwise about the middle (800, 450): right is down, and down is left.
+    const point = view.at(800 - (c.y + c.height / 2 - 150), 450 + (c.x + 2 - 400));
+    await pressAt(point);
+    await pressAt(point);
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(field().selectionStart).toBe(6);
+  });
+
+  it('puts the typed words into formatting that changed meanwhile', async () => {
+    const view = await open(box());
+    await typeAt(view, 20);
+    await press('!');
+    act(() => view.live().commit((deck) => ({ ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.map((e) => ({ ...e, paragraphs: [{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, paragraphs[1]] })) })) })));
+    await leave(view);
+    expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, { ...paragraphs[1], runs: [{ text: 'second!' }] }]);
+  });
+
+  it('on a phone is typed in the 16 px field, and keeps its formatting', async () => {
+    const view = await open(box(), { width: 390, height: 844 });
+    const point = view.at(800, 450);
+    await commands.touchGesture([point]);
+    await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+    await commands.touchGesture([point]);
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(editor()).toBeNull();
+    expect(parseFloat(getComputedStyle(field()).fontSize)).toBeGreaterThanOrEqual(16);
+    act(() => field().setSelectionRange(8, 8));
+    await press('er');
+    await commands.touchGesture([view.at(30, 30)]);
+    expect(view.text().paragraphs[0].runs).toEqual([{ text: 'One ' }, { text: 'bolder', ...B }, { text: ' word' }]);
+  });
+});
+
+describe('plain text', () => {
+  const CANVAS = SURFACES[1][1], HTML = SURFACES[0][1];
+  const plain = box({ paragraphs: undefined, content: 'aaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
+
+  describe('on the canvas stage', () => {
+    useSurface(CANVAS);
+    beforeAll(() => { surface = CANVAS; });
+
+    it('is typed on the canvas, by the lines it is drawn in, and stays plain', async () => {
+      const view = await open(plain);
+      await typeAt(view, 5);
+      await press('{ArrowDown}');
+      const down = field().selectionStart;
+      expect(down).toBeGreaterThan(30);
+      await press('{ArrowUp}');
+      expect(field().selectionStart).toBe(5);
+      const top = caret().getBoundingClientRect().top;
+      await press('{End}'); // the line's, not the text's
+      expect(field().selectionStart).toBe(28);
+      await waitFor(() => expect(caret().getBoundingClientRect().top).toBeCloseTo(top, 0));
+      await press('{Home}{Shift>}{ArrowDown}{/Shift}');
+      expect([field().selectionStart, field().selectionEnd]).toEqual([0, 28]);
+      await press('x');
+      await leave(view);
+      expect(view.text().content).toBe(`x${'b'.repeat(30)}`);
+      expect(view.text().paragraphs).toBeUndefined();
+    });
+
+    it('can be typed into an empty box', async () => {
+      const view = await open(box({ paragraphs: undefined, content: 'x' }));
+      await typeAt(view, 0);
+      await press('{Delete}');
+      expect(caret()).not.toBeNull();
+      await press('new');
+      await leave(view);
+      expect(view.text().content).toBe('new');
+    });
+  });
+
+  describe('as HTML', () => {
+    useSurface(HTML);
+    beforeAll(() => { surface = HTML; });
+
+    it('keeps its own field', async () => {
+      const view = await open(plain);
+      await pressAt(view.caretPoint(1));
+      await pressAt(view.caretPoint(1));
+      await waitFor(() => expect(field()).toHaveFocus());
+      expect(editor()).toBeNull();
+    });
+  });
+});

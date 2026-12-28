@@ -87,6 +87,13 @@ const textOf = (paragraph) => paragraph.runs.map((r) => r.text).join('');
 /** A text element's paragraphs: its own, or its plain content's lines as unformatted ones. */
 export const paragraphsOf = (el) => (isRichText(el) ? el.paragraphs : (isStr(el.content) ? el.content : '').split('\n').map((text) => ({ runs: [{ text }] })));
 
+/** The same with every line break as a text field has it, so that a place in one is the same place in the other (retypeText). */
+export const fieldParagraphs = (el) => paragraphsOf(el).map((p) => (
+  p.runs.some((r) => r.text.includes('\r')) ? { ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(/\r\n?/g, '\n') })) } : p));
+
+/** How long each paragraph's text is. */
+export const paragraphLengths = (paragraphs) => paragraphs.map((p) => textOf(p).length);
+
 /** The words alone, a line per paragraph. */
 export const toPlain = (paragraphs) => paragraphs.map(textOf).join('\n');
 
@@ -270,6 +277,49 @@ export function deleteRange(paragraphs, range) {
     ...sliceRuns(paragraphs[end.p].runs, end.o),
   ];
   return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(first, runs)), at: start };
+}
+
+// A place in the plain words (toPlain), as a position. A break can also stand inside a run.
+function positionAt(paragraphs, offset) {
+  let p = 0, o = offset;
+  for (; p < paragraphs.length - 1; p += 1) {
+    const { length } = textOf(paragraphs[p]);
+    if (o <= length) break;
+    o -= length + 1;
+  }
+  return { p, o };
+}
+
+function sharedStart(a, b, most) {
+  let n = 0;
+  while (n < most && a[n] === b[n]) n += 1;
+  return n > 0 && /[\uD800-\uDBFF]/.test(b[n - 1]) ? n - 1 : n; // not half an emoji
+}
+function sharedEnd(a, b, most) {
+  let n = 0;
+  while (n < most && a[a.length - 1 - n] === b[b.length - 1 - n]) n += 1;
+  return n > 0 && /[\uDC00-\uDFFF]/.test(b[b.length - n]) ? n - 1 : n;
+}
+
+/**
+ * The paragraphs (fieldParagraphs) with their words changed to `text`, as a field that holds the plain words (toPlain) gives them after
+ * an edit; `caret` is the field's caret then, which tells a letter typed before one like it from one typed after. Only
+ * what changed is touched: what replaces a text takes the style of its first character, and what is typed that of the
+ * text before it.
+ */
+export function retypeText(paragraphs, text, caret = text.length) {
+  const before = toPlain(paragraphs);
+  if (before === text) return paragraphs;
+  const shorter = Math.min(before.length, text.length);
+  const change = (tail) => ({ tail, start: sharedStart(before, text, shorter - tail) });
+  const least = change(sharedEnd(before, text, shorter - sharedStart(before, text, shorter)));
+  const typed = before.endsWith(text.slice(caret)) && text.length - caret <= shorter ? change(text.length - caret) : least;
+  const { start, tail } = typed.start + typed.tail >= least.start + least.tail ? typed : least;
+  const from = positionAt(paragraphs, start), to = positionAt(paragraphs, before.length - tail);
+  const replaced = start < before.length - tail && from.o < textOf(paragraphs[from.p]).length ? styleAt(paragraphs[from.p], from.o + 1) : undefined;
+  const rest = deleteRange(paragraphs, { start: from, end: to }).paragraphs;
+  const words = text.slice(start, text.length - tail);
+  return words ? insertText(rest, from, words, replaced).paragraphs : rest;
 }
 
 /** Lays a run style over a range's text (undefined takes a property off). A caret has no text to style. */

@@ -1,0 +1,27 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lineAround, wordAt } from './words.js';
+
+const cases = [
+  ['inside a word', 'one two', 5, 'two'], ['at its start', 'one two', 4, 'two'], ['on a space', 'one two', 3, ' '],
+  ['at the end of the text', 'one two', 7, 'two'], ['at the end of a line', 'one\ntwo', 3, 'one'], ['at the start of a line', 'one\ntwo', 4, 'two'],
+  ['on an empty line', 'a\n\nb', 2, ''], ['on a sign', 'a, b', 1, ','], ['in no text', '', 0, ''],
+];
+const take = (wordOf, text, at) => text.slice(...wordOf(text, at));
+
+describe('wordAt', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  it.each(cases)('%s', (_, text, at, word) => expect(take(wordAt, text, at)).toBe(word));
+  it('does without the browser\'s own word rules', async () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+    vi.resetModules();
+    const { wordAt: plain } = await import('./words.js');
+    for (const [, text, at, word] of cases) expect(take(plain, text, at)).toBe(word);
+  });
+});
+
+it('finds the line around an offset', () => {
+  expect(lineAround('one\ntwo\n', 0)).toEqual([0, 3]);
+  expect(lineAround('one\ntwo\n', 3)).toEqual([0, 3]);
+  expect(lineAround('one\ntwo\n', 5)).toEqual([4, 7]);
+  expect(lineAround('one\ntwo\n', 8)).toEqual([8, 8]);
+});

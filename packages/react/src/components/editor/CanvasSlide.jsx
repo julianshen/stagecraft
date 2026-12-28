@@ -75,7 +75,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
   });
   const liveSlide = live || hiddenId
-    ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '' } : e)) : elements }
+    ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '', paragraphs: undefined } : e)) : elements }
     : slide;
   const pressedElement = (e) => {
     const id = elementIdAt(e);

@@ -292,16 +292,19 @@ describe('PropsPanel — imported text typography', () => {
 
 describe('PropsPanel — a text box with formatted text', () => {
   const rich = { ...el, content: 'Old', color: '#000000', paragraphs: [{ runs: [{ text: 'O', bold: true, color: '#ff0000' }, { text: 'ld' }] }] };
-  it('shows the words without letting them be typed over, and says why', () => {
-    render(<PropsPanel selected={rich} setSelected={vi.fn()} />);
+  it('takes new words into the formatting they are typed in', () => {
+    const setSelected = vi.fn();
+    render(<PropsPanel selected={rich} setSelected={setSelected} />);
     const area = screen.getByDisplayValue('Old');
-    expect(area).toHaveAttribute('readonly');
-    expect(area).toHaveAccessibleDescription(/formatting/i);
+    fireEvent.change(area, { target: { value: 'Older' } });
+    expect(setSelected).toHaveBeenLastCalledWith({ ...rich, content: 'Older', paragraphs: [{ runs: [rich.paragraphs[0].runs[0], { text: 'lder' }] }] });
   });
-  it('leaves a plain box to type in, with no note', () => {
-    render(<PropsPanel selected={el} setSelected={vi.fn()} />);
-    expect(screen.getByDisplayValue('Old')).not.toHaveAttribute('readonly');
-    expect(screen.getByDisplayValue('Old')).not.toHaveAccessibleDescription();
+  it('makes it plain when the formatted words are all typed over', () => {
+    const setSelected = vi.fn();
+    const { container } = render(<PropsPanel selected={{ ...rich, paragraphs: [{ runs: [{ text: '' }] }, { runs: [{ text: 'x', bold: true }] }], content: '\nx' }} setSelected={setSelected} />);
+    fireEvent.change(container.querySelector('textarea'), { target: { value: '' } });
+    expect(setSelected.mock.lastCall[0].content).toBe('');
+    expect(setSelected.mock.lastCall[0]).not.toHaveProperty('paragraphs');
   });
   it('sets a type field for all of its text', async () => {
     const setSelected = vi.fn();

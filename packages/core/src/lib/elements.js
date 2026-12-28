@@ -99,9 +99,9 @@ const widthMin = (el, min) => Math.max(min, tableMin(el)?.w ?? 0);
 const heightMin = (el, min) => (isLine(el) ? MIN_LINE_THICKNESS : Math.max(min, tableMin(el)?.h ?? 0));
 
 // Element centre (slide coords).
-const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
+export const centerOf = (el) => [el.x + el.w / 2, el.y + el.h / 2];
 // Rotate vector (x, y) by `rad` radians (standard 2D rotation matrix).
-const rotateVec = (x, y, rad) => {
+export const rotateVec = (x, y, rad) => {
   const cos = Math.cos(rad), sin = Math.sin(rad);
   return [x * cos - y * sin, x * sin + y * cos];
 };

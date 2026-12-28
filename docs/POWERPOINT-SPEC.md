@@ -196,7 +196,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
   - Its fill and text are both editable.
   - Round-trip keeps the insets.
 
-**F-TXT-3 · Rich text (paragraphs → runs).** This is the biggest fidelity item. *Status: the model and drawing it on both surfaces are done (K6.1, `core/lib/richText.js`, without `caps` and run links), and so are PPTX export and import (K6.2); the editing is not.*
+**F-TXT-3 · Rich text (paragraphs → runs).** This is the biggest fidelity item. *Status: the model and drawing it on both surfaces are done (K6.1, `core/lib/richText.js`, without `caps` and run links), and so are PPTX export and import (K6.2) and typing in it (K6.3); setting the formatting of a part of the text is not.*
 - **Model:** `paragraphs: Paragraph[]` alongside the plain `content`. `content` is derived, kept for search, AI and back-compat, and written by the gate.
   - `Paragraph`:
     - `runs: Run[]`

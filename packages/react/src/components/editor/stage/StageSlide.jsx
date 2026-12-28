@@ -125,7 +125,7 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
     onTapSlide: typeInSlideText,
   });
   const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
-    slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
+    slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef, onCanvas: true,
   });
   // The slide whose own text is being typed in, while it is the one shown.
   const [textSlideId, setTextSlideId] = useState(null);

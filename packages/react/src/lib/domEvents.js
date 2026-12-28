@@ -30,3 +30,18 @@ export function isTextEditingTarget(el) {
 export function inputMethodHas(event) {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
+
+// A gesture follows the pointer that began it: another pointer's moves and releases are not its own (a second
+// finger, a mouse while a finger is down). Another pointer pressed anywhere while it runs (on the slide, its
+// toolbar, the Fit button) ends it uncommitted, before that press does anything else: `interrupt`.
+export function followPointer(pointerId, { move, up, cancel, interrupt }) {
+  const own = (handler) => (ev) => { if (ev.pointerId === pointerId) handler(ev); };
+  const listeners = [['pointermove', own(move)], ['pointerup', own(up)], ['pointercancel', own(cancel)]];
+  const other = (ev) => { if (ev.pointerId !== pointerId) interrupt(ev); };
+  listeners.forEach(([type, handler]) => window.addEventListener(type, handler));
+  window.addEventListener('pointerdown', other, true);
+  return () => {
+    listeners.forEach(([type, handler]) => window.removeEventListener(type, handler));
+    window.removeEventListener('pointerdown', other, true);
+  };
+}

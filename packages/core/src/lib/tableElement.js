@@ -53,9 +53,14 @@ export function deleteTableColumn(table, column) {
 //    moved element, so cells that have not changed are not an edit: a table whose stored data is malformed can
 //    still be moved and resized.
 // A patch that would break the table, or that changes nothing, returns the SAME element. No patch turns another
-// element into a table; any other patch to another element merges, and a field it gives as undefined goes.
+// element into a table; any other patch to another element merges, and a field it gives as undefined goes. Words that
+// come without `paragraphs` are plain text: the formatted ones they replace go.
 export function mergeElementPatch(el, patch, { bounds } = {}) {
-  if (el.type !== 'table') return patch.type === 'table' ? el : Object.fromEntries(Object.entries({ ...el, ...patch }).filter(([, value]) => value !== undefined));
+  if (el.type !== 'table') {
+    if (patch.type === 'table') return el;
+    const plain = 'content' in patch && !('paragraphs' in patch) && { paragraphs: undefined };
+    return Object.fromEntries(Object.entries({ ...el, ...plain, ...patch }).filter(([, value]) => value !== undefined));
+  }
   if (patch.type !== undefined && patch.type !== 'table') return el;
   const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
   if (changed('groupId') && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
