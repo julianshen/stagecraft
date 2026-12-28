@@ -1,7 +1,5 @@
 import React from 'react';
-import Icon from '../../ui/Icon.jsx';
-import { FieldRow, InputGroup, Seg, Select, segClass, segButtonClass, segButtonActiveClass } from '../../ui/Primitives.jsx';
-import { cn } from '../../../ui/utils.js';
+import { FieldRow, InputGroup, Seg, Select } from '../../ui/Primitives.jsx';
 import { inspectorTextareaClass } from './classes.js';
 import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
@@ -9,6 +7,7 @@ import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, vali
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
 import { fieldParagraphs, setBoxStyle, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { createRetyper } from '../../../lib/retyper.js';
+import StyleToggles from '../StyleToggles.jsx';
 import TableElementEditor from './TableElementEditor.jsx';
 
 // Line-spacing presets for the dropdown (the field itself is a continuous
@@ -238,13 +237,7 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
               options={[{ v: 'top', ico: 'align-top', title: 'Anchor top' }, { v: 'middle', ico: 'align-middle', title: 'Anchor middle' }, { v: 'bottom', ico: 'align-bottom', title: 'Anchor bottom' }]} />
           </FieldRow>
           <FieldRow label="STYLE">
-            <div className={segClass}>
-              {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
-                <button key={k} className={cn(segButtonClass, 'focus-ring', selected[k] && segButtonActiveClass)} aria-label={label} onClick={() => setType({ [k]: !selected[k] })}>
-                  <Icon name={k} size={12} />
-                </button>
-              ))}
-            </div>
+            <StyleToggles style={selected} onToggle={(name) => setType({ [name]: !selected[name] })} />
           </FieldRow>
         </div>
       )}

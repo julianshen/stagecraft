@@ -203,6 +203,13 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     } else if (fieldEdit.kind === 'cell' && e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
     else if (fieldEdit.kind === 'cell' && e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
   }
+  // The field's format bar, a part of it that lies elsewhere on the page (its portal): the focus leaving the bar for
+  // neither closes the field, but not to the picker or another window, and what is pressed on it is not a press on the slide.
+  const stopPropagation = (e) => e.stopPropagation();
+  const barProps = {
+    barRef, onBlur: (e) => { if (e.relatedTarget) onBlur(e); },
+    onPointerDown: stopPropagation, onClick: stopPropagation, onDoubleClick: stopPropagation, onContextMenu: stopPropagation,
+  };
   // A press anywhere outside the open field closes it (keeping the typing). Safari on an iPhone leaves the focus
   // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
   // so its blur cannot be relied on. Presses on the slide itself are the overlay's (it also holds a press while
@@ -257,7 +264,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   return {
     edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
     field: {
-      draft: fieldEdit, setTyped, areaRef, barRef, toSlide, touch,
+      draft: fieldEdit, setTyped, areaRef, barProps, toSlide, touch,
       props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur, ...(fieldEdit?.kind === 'text' && { onChange: typeText }), ...compositionProps, ...keepPressInField },
     },
   };

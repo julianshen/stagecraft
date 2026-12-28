@@ -370,13 +370,14 @@ describe('formatting part of a text', () => {
   it('tells what would be typed at a caret, and over a line break alone', () => {
     expect(rangeStyle(box, one, over(4, 4))).toMatchObject({ bold: true, fontSize: 60 });
     expect(rangeStyle(box, one, over(2, 2))).toMatchObject({ bold: false, fontSize: 48 });
+    expect(rangeStyle({ type: 'text' }, one, over(2, 2)).color).toBe('#15171C');
     expect(rangeStyle(box, one, over(4, 5))).toMatchObject({ bold: true, fontSize: 60 });
   });
   it('formats a range, and leaves off what the box has already', () => {
-    const bold = styleRange(box, one, over(1, 7), { bold: true });
+    const bold = styleRange(box, one, over(1, 7), () => ({ bold: true }));
     expect(bold).toEqual([{ runs: [{ text: 'a' }, { text: 'b', bold: true }, { text: 'cd', bold: true, fontSize: 60 }] }, { runs: [{ text: 'ef', bold: true }] }]);
-    expect(styleRange(box, bold, over(1, 2), { bold: false })[0].runs[0]).toEqual({ text: 'ab' });
-    expect(styleRange({ ...box, bold: true }, one, over(0, 1), { bold: false })[0].runs[0]).toEqual({ text: 'a', bold: false });
+    expect(styleRange(box, bold, over(1, 2), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'ab' });
+    expect(styleRange({ ...box, bold: true }, one, over(0, 1), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'a', bold: false });
   });
   it('changes each run from its own', () => {
     const larger = styleRange(box, one, over(0, 4), ({ fontSize }) => ({ fontSize: fontSize + 2 }));

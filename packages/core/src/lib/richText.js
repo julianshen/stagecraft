@@ -10,7 +10,10 @@
 // A position is { p, o }: a paragraph, and an offset in its text (UTF-16, as a string's). A range is
 // { start, end }, in either order. An operation gives back new paragraphs and leaves those it was given alone.
 import { isHexColor } from './color.js';
+import { INK } from './elements.js';
 import { jsonEqual } from './jsonEqual.js';
+
+const FONT_SIZE = 48; // a text box's with none of its own
 
 const isBool = (v) => typeof v === 'boolean';
 const isPositive = (v) => Number.isFinite(v) && v > 0;
@@ -198,7 +201,7 @@ export function textParagraphs(el) {
   const { paragraphs: _, content, x, y, w, h, ...box } = el;
   const labels = bulletLabels(paragraphs);
   return paragraphs.map((p, i) => {
-    const sizes = p.runs.map((r) => r.fontSize ?? box.fontSize ?? 48);
+    const sizes = p.runs.map((r) => r.fontSize ?? box.fontSize ?? FONT_SIZE);
     const runs = p.runs.map((r, k) => ({
       ...box, ...r, fontSize: sizes[k] * (r.baseline ? SCRIPT_SIZE : 1), raise: r.baseline ? RAISE[r.baseline] * sizes[k] : 0,
     }));
@@ -338,7 +341,7 @@ export function applyRunStyle(paragraphs, range, patch) {
 }
 
 // The type of a text element's run, as far as the format bar goes: the element's own, or the usual, under the run's.
-const USUAL = { bold: false, italic: false, underline: false, fontSize: 48, color: undefined };
+const USUAL = { bold: false, italic: false, underline: false, fontSize: FONT_SIZE, color: INK };
 const typeIn = (el, run) => Object.fromEntries(Object.entries(USUAL).map(([k, usual]) => [k, run[k] ?? el[k] ?? usual]));
 
 /**
@@ -353,12 +356,12 @@ export function rangeStyle(el, paragraphs, range) {
   return Object.fromEntries(Object.entries(first).map(([k, v]) => [k, others.every((r) => r[k] === v) ? v : undefined]));
 }
 
-/** Formats a range of an element's text: `change` is a patch of the above, or gives a run's from what it has. What the element has already is left to it. */
+/** Formats a range of an element's text: `change` gives a patch of the above from what a run has. What the element has already is left to it. */
 export function styleRange(el, paragraphs, range, change) {
   const usual = typeIn(el, {});
   return applyRunStyle(paragraphs, range, (r) => {
-    const patch = typeof change === 'function' ? change(typeIn(el, r)) : change;
-    return Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === usual[k] ? undefined : v]));
+    const patch = Object.entries(change(typeIn(el, r)));
+    return Object.fromEntries(patch.map(([k, v]) => [k, v === usual[k] ? undefined : v]));
   });
 }
 

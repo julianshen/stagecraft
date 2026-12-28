@@ -16,10 +16,11 @@ import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
-import { IS_MAC, commandById, dispatchKey, matchesCombo, tooltip } from '../../lib/commands.js';
+import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
 import { characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import { ScopedPortal } from '../../ui/portal.jsx';
 import FormatBar from './FormatBar.jsx';
+import { TOGGLES } from './StyleToggles.jsx';
 import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
 const CARET_PX = 1.5;
@@ -28,9 +29,6 @@ const MENU_PX = 20; // the textarea's sides under a right press
 const BLINK = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
 const MAX_PIXELS = 16_000_000; // what a phone or a tablet gives one canvas
 const OVERHANG = 24; // slide px drawn round the lines, for letters that reach out of them
-
-const TITLES = { bold: tooltip('Bold', 'text.bold'), italic: tooltip('Italic', 'text.italic'), underline: tooltip('Underline', 'text.underline') };
-const stopPropagation = (e) => e.stopPropagation();
 
 const rangeIn = (paragraphs, { from, to }) => ({ start: positionAt(paragraphs, from), end: positionAt(paragraphs, to) });
 const headOf = ({ from, to, back }) => (back ? from : to);
@@ -65,9 +63,8 @@ function useTypedHistory() {
       last.current = { kind, at: after.to };
     },
     /** Formatting is a step, and the colours a picker passes are one. */
-    recordFormat(name, before) {
-      const kind = `format:${name}`;
-      if (kind !== 'format:color' || last.current?.kind !== kind) past.current.push(before);
+    recordFormat(kind, before) {
+      if (kind !== 'color' || last.current?.kind !== kind) past.current.push(before);
       future.current = [];
       last.current = { kind };
     },
@@ -95,20 +92,17 @@ function scrollInto(area, box) {
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
  * `frame`, the slide's element in the area that scrolls.
  */
-export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, barRef, toSlide, props }, scale, frame }) {
+export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, toSlide, props, barProps }, scale, frame }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inputRef = props.ref;
   const [paragraphs, setParagraphs] = useState(draft.paragraphs);
   const text = toPlain(paragraphs);
-  // The textarea's selection, `back` when it was made backwards; `x` is what going up and down by lines keeps to. And what an input method is composing in it.
+  // The textarea's selection, `back` when it was made backwards; `x` is what going up and down by lines keeps to, and `style` formatting
+  // chosen at a caret, for what is typed next: like them it goes when the caret does. And what an input method is composing in it.
   const [selection, setSelection] = useState({ from: 0, to: 0, back: false, early: false });
   const [composed, setComposed] = useState(null); // { from, length }
   const { from, to, early } = selection;
-  // Formatting for what is typed next, chosen at a caret: { at, patch }. It goes when the caret does.
-  const [pending, setPending] = useState(null);
-  const pendingAt = (sel) => (sel.from === sel.to && pending?.at === sel.from ? pending.patch : undefined);
-  useEffect(() => { if (pending && !pendingAt(selection)) setPending(null); }, [from, to]);
   const node = useMemo(
     () => elementNode({ ...withParagraphs(edited, paragraphs), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
     [edited, paragraphs],
@@ -167,18 +161,16 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     if (!next) return;
     setTyped(next.paragraphs);
     setParagraphs(next.paragraphs);
-    setPending(null);
     byKeys.current = true;
     select(next.from, next.to);
   }
-  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...pendingAt(sel) });
+  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
     if (composed) return;
     const now = current();
     if (now.from === now.to) {
-      const patch = typeof change === 'function' ? change(styleOf(now)) : change;
-      setPending({ at: now.from, patch: { ...pendingAt(now), ...patch } });
+      setSelection({ ...now, style: { ...now.style, ...change(styleOf(now)) } });
       return;
     }
     history.recordFormat(name, { paragraphs, from: now.from, to: now.to });
@@ -186,7 +178,10 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     setTyped(next, true);
     setParagraphs(next);
   }
-  const toggle = (name) => format(name, { [name]: !styleOf(current())[name] });
+  function toggle(name) {
+    const on = !styleOf(current())[name];
+    format(name, () => ({ [name]: on }));
+  }
   const doneWithBar = () => { history.pause(); inputRef.current.focus({ preventScroll: true }); };
   const editing = useRef(selection); // the selection that the edit about to come is made on
   function onBeforeInput(e) {
@@ -224,12 +219,12 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     const before = { paragraphs, from: editing.current.from, to: editing.current.to, length: text.length };
     let next = props.onChange(e);
     const { value, selectionStart, selectionEnd } = e.target;
-    const patch = pendingAt(before);
-    if (patch && selectionEnd > before.from) {
-      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), patch);
+    const { style: chosen } = editing.current;
+    let style;
+    if (chosen && selectionEnd > before.from) {
+      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
       setTyped(next, true);
-      // A new line has nothing to format yet.
-      setPending(/^\n+$/.test(value.slice(before.from, selectionEnd)) ? { at: selectionEnd, patch } : null);
+      if (/^\n+$/.test(value.slice(before.from, selectionEnd))) style = chosen; // a new line has nothing to format yet
     }
     if (next !== paragraphs) {
       const startsWord = /^\s\S$/.test(value.slice(Math.max(0, selectionEnd - 2), selectionEnd));
@@ -237,7 +232,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     }
     setParagraphs(next);
     byKeys.current = true;
-    setSelection({ from: selectionStart, to: selectionEnd, back: false, early: false });
+    setSelection({ from: selectionStart, to: selectionEnd, back: false, early: false, style });
   }
 
   function onKeyDown(e) {
@@ -248,8 +243,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
       undo(undoes);
       return;
     }
-    if (dispatchKey(e, { scope: 'text', act: { bold: () => toggle('bold'), italic: () => toggle('italic'), underline: () => toggle('underline') } })) return;
-    if (/^(Arrow|Home|End|Page)/.test(e.key)) setPending(null); // the browser tells only where a caret is after several keys
+    if (dispatchKey(e, { scope: 'text', act: Object.fromEntries(TOGGLES.map((name) => [name, () => toggle(name)])) })) return;
+    if (/^(Arrow|Home|End|Page)/.test(e.key)) setSelection((s) => (s.style ? { ...s, style: undefined } : s)); // the browser tells only where a caret is after several keys
     const now = current(), head = headOf(now), line = map.lineAt(head, now.early);
     // ⌘← and ⌘→ are a Mac's Home and End.
     const toEnd = e.metaKey ? key === 'arrowright' : !mod && key === 'end';
@@ -378,10 +373,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
         />
       </div>
       <ScopedPortal>
-        <FormatBar barRef={barRef} anchor={areaRef} style={styleOf(selection)} titles={TITLES} onDone={doneWithBar}
-          onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', { color })}
-          onBlur={(e) => { if (e.relatedTarget) props.onBlur(e); }} // without: the picker opened, or the window was left
-          onPointerDown={stopPropagation} onClick={stopPropagation} onDoubleClick={stopPropagation} onContextMenu={stopPropagation} />
+        <FormatBar {...barProps} anchor={areaRef} style={styleOf(selection)} withKeys onDone={doneWithBar}
+          onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', () => ({ color }))} />
       </ScopedPortal>
     </>
   );

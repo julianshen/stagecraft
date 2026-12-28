@@ -73,6 +73,22 @@ async function typeAt(view, offset) {
   await waitFor(() => expect(field()).toHaveFocus());
   expect(editor()).not.toBeNull();
 }
+// What an input method does with the keys: each of `words` in the place of the last.
+function compose(input, at, words) {
+  fireEvent.compositionStart(input);
+  let length = 0;
+  for (const word of words) {
+    input.setSelectionRange(at, at + length);
+    fireEvent(input, new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText' }));
+    input.setRangeText(word, at, at + length, 'end');
+    length = word.length;
+    fireEvent.input(input);
+  }
+  fireEvent.compositionEnd(input, { data: words.at(-1) });
+}
+// The box as somebody else changes it.
+const changeBox = (view, patch) => act(() => view.live().commit((deck) => (
+  { ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.map((e) => ({ ...e, ...patch })) })) })));
 const leave = (view) => pressAt(view.at(20, 20));
 const sweep = (from, to) => {
   const target = document.elementFromPoint(from.x, from.y), of = ({ x, y }) => ({ clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, isPrimary: true, bubbles: true });
@@ -205,16 +221,7 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     const view = await open(box());
     await typeAt(view, 8);
     const input = field();
-    fireEvent.compositionStart(input);
-    let length = 0;
-    for (const words of ['に', 'にほ', 'にほん', '日本']) {
-      input.setSelectionRange(8, 8 + length);
-      fireEvent(input, new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText' }));
-      input.setRangeText(words, 8, 8 + length, 'end');
-      length = words.length;
-      fireEvent.input(input);
-    }
-    fireEvent.compositionEnd(input, { data: '日本' });
+    compose(input, 8, ['に', 'にほ', 'にほん', '日本']);
     expect(field()).toHaveValue('One bold日本 word\nsecond');
     await press('{Control>}z{/Control}');
     expect(field()).toHaveValue('One bold word\nsecond');
@@ -294,7 +301,7 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     const view = await open(box());
     await typeAt(view, 20);
     await press('!');
-    act(() => view.live().commit((deck) => ({ ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.map((e) => ({ ...e, paragraphs: [{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, paragraphs[1]] })) })) })));
+    changeBox(view, { paragraphs: [{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, paragraphs[1]] });
     await leave(view);
     expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, { ...paragraphs[1], runs: [{ text: 'second!' }] }]);
   });
@@ -488,7 +495,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     await typeAt(view, 0);
     choose(0, 3);
     await userEvent.click(button('Bold'));
-    act(() => view.live().commit((deck) => ({ ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.map((e) => ({ ...e, content: 'Other words' })) })) })));
+    changeBox(view, { content: 'Other words' });
     act(() => screen.getByLabelText('Text color').focus());
     await press('{Escape}');
     expect(field()).toHaveFocus();
@@ -503,14 +510,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     const view = await open(plain());
     await typeAt(view, 3);
     await press('{Control>}b{/Control}');
-    const input = field();
-    fireEvent.compositionStart(input);
-    fireEvent(input, new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText' }));
-    input.setRangeText('にほ', 3, 3, 'end');
-    fireEvent.input(input);
-    input.setRangeText('日本', 3, 5, 'end');
-    fireEvent.input(input);
-    fireEvent.compositionEnd(input, { data: '日本' });
+    compose(field(), 3, ['に', '日本']);
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One' }, { text: '日本', ...B }, { text: ' two three' }]);
   });
