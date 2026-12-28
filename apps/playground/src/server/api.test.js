@@ -333,6 +333,18 @@ describe('MCP tools/call', () => {
     expect(store.deck.sections[1].slides).toContain(r.body.result.id);
   });
 
+  it.each([
+    ['update_slide', () => req('POST', '/api/mcp/tools/call', { name: 'update_slide', arguments: { id: 'a', updates: { title: 'Plan' } } })],
+    ['PUT /api/slides/:id', () => req('PUT', '/api/slides/a', { title: 'Plan' })],
+    ['PUT /api/deck', (deck) => req('PUT', '/api/deck', { ...deck, slides: deck.slides.map((s) => (s.id === 'a' ? { ...s, title: 'Plan' } : s)) })],
+  ])('%s leaves no copy of the words it replaces in the formatting', async (_, request) => {
+    const store = createDeckStore(deck());
+    Object.assign(store.deck.slides.find((s) => s.id === 'a'), { title: 'Secret', fmt: { title: { runs: [{ text: 'Sec', bold: true }, { text: 'ret' }] } } });
+    await handleApiRequest(store, request(structuredClone(store.deck)));
+    expect(store.deck.slides.find((s) => s.id === 'a').title).toBe('Plan');
+    expect(JSON.stringify(store.deck)).not.toContain('Sec');
+  });
+
   it('update_slide merges; missing id → 404', async () => {
     const store = createDeckStore(deck());
     const ok = await handleApiRequest(store, req('POST', '/api/mcp/tools/call', { name: 'update_slide', arguments: { id: 'a', updates: { title: 'A2' } } }));

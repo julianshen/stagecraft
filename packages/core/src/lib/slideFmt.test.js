@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, setFieldFmt, retypeFmt } from './slideFmt.js';
+import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, setFieldFmt, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
 
 // The formattable vocabulary, validated as both a render path (array, indices
 // are numbers — used by the renderer's E()) and a stored key (string, indices
@@ -281,5 +281,97 @@ describe('formatting part of a field (runs)', () => {
     expect(retypeFmt({ fmt: { title: { runs } } }, { title: 'Big news!' }, 'Big news').fmt.title.runs.at(-1).text).toBe('news!');
     const emptied = { title: 'Fresh' };
     expect(retypeFmt({ title: '', fmt: { title: { runs } } }, emptied, '')).toBe(emptied);
+  });
+
+  it('spells what the field shows: nothing for true or false, as the page has it', () => {
+    expect(fmtRuns({ runs: [{ text: 'false', bold: true }] }, false)).toBeUndefined();
+    expect(fmtRuns({ runs: [{ text: '0', bold: true }] }, 0)).toEqual([{ text: '0', bold: true }]);
+  });
+
+  it('follows the edits made in the field one by one, where it is given the runs they left', () => {
+    const slide = { title: 'A B C', fmt: { title: { runs: [{ text: 'A', color: '#ff0000' }, { text: ' B ' }, { text: 'C', color: '#0000ff' }] } } };
+    const typed = [{ text: 'A!', color: '#ff0000' }, { text: ' B ' }, { text: 'C!', color: '#0000ff' }];
+    expect(retypeFmt(slide, { title: 'A! B C!' }, 'A B C', typed).fmt.title.runs).toEqual(typed);
+    // Runs that spell something else are not its.
+    expect(retypeFmt(slide, { title: 'A! B C' }, 'A B C', typed).fmt.title.runs[0]).toEqual({ text: 'A!', color: '#ff0000' });
+  });
+
+  it('does not keep the old words once somebody writes others without knowing of the runs', () => {
+    const before = { title: 'Secret plan', items: [{ t: 'One' }, { t: 'Two' }], fmt: { title: { italic: true, runs: [{ text: 'Secret ' }, { text: 'plan', bold: true }] }, 'items.1.t': { runs: [{ text: 'Two', bold: true }] } } };
+    expect(retireRuns(before, { ...before, title: 'Plan' }).fmt).toEqual({ title: { italic: true }, 'items.1.t': before.fmt['items.1.t'] });
+    expect(retireRuns(before, { ...before, items: [{ t: 'One' }] }).fmt).toEqual({ title: before.fmt.title });
+    // The same words, runs that spell the new ones, and a field that shows the layout's words in place of none: as they are.
+    for (const after of [{ ...before, body: 'x' }, { ...before, title: 'New', fmt: { title: { runs: [{ text: 'New', bold: true }] } } }]) expect(retireRuns(before, after)).toBe(after);
+    const shows = { fmt: { title: { runs: [{ text: 'Untitled', bold: true }] } } };
+    expect(retireRuns(shows, { ...shows, body: 'x' }).fmt).toBe(shows.fmt);
+    expect(retireRuns({}, { title: 'x', fmt: 'junk' }).fmt).toBe('junk');
+    expect(retireRuns({}, { title: 'x', fmt: { title: null } }).fmt).toEqual({ title: null });
+  });
+});
+
+describe('typing in a field as it is drawn', () => {
+  const red = { color: '#ff0000' };
+  const slide = { id: 's', title: 'Big  news', items: [{ t: 'One' }, { t: 'Two' }], fmt: { title: { italic: true, runs: [{ text: 'Big  ' }, { text: 'news', ...red }] }, body: { bold: true } } };
+  const typed = (s, open, runs, formatted = false) => typedFieldPatch(s, { ...open, typed: [{ runs }], formatted });
+
+  it('opens with the words as they are shown, formatted as they are', () => {
+    expect(openField(slide, { path: ['title'], words: 'Big news' })).toMatchObject({ path: ['title'], initial: 'Big news', record: { italic: true }, paragraphs: [{ runs: [{ text: 'Big ' }, { text: 'news', ...red }] }] });
+    expect(openField(slide, { path: ['items', 0, 't'], words: 'One' })).toMatchObject({ initial: 'One', record: {}, paragraphs: [{ runs: [{ text: 'One' }] }] });
+    expect(openField(slide, { path: ['subtitle'], words: '' }).paragraphs).toEqual([{ runs: [{ text: '' }] }]);
+    // A field with words of the template's after it has all of its formatting in its runs.
+    expect(openField(slide, { path: ['title'], words: 'Big news', closed: true })).toMatchObject({ record: {}, paragraphs: [{ runs: [{ text: 'Big ', italic: true }, { text: 'news', italic: true, ...red }] }] });
+  });
+
+  it('shows the slide with what is typed in it', () => {
+    const open = openField(slide, { path: ['items', 1, 't'], words: 'Two' });
+    const shown = fieldSlide(slide, open, [{ runs: [{ text: 'Two' }, { text: '!', bold: true }] }]);
+    expect(shown.items).toEqual([{ t: 'One' }, { t: 'Two!' }]);
+    expect(shown.fmt).toEqual({ ...slide.fmt, 'items.1.t': { runs: [{ text: 'Two' }, { text: '!', bold: true }] } });
+    expect(fieldSlide(slide, open, [{ runs: [{ text: 'Plain' }] }]).fmt).toEqual(slide.fmt);
+  });
+
+  it('writes the words and the formatting that changed, and nothing where neither did', () => {
+    const open = openField(slide, { path: ['title'], words: 'Big news' });
+    expect(typed(slide, open, open.paragraphs[0].runs)).toBeNull();
+    expect(typed(slide, open, [{ text: 'Big ' }, { text: 'news!', ...red }])).toEqual({ title: 'Big news!', fmt: { title: { italic: true, runs: [{ text: 'Big ' }, { text: 'news!', ...red }] }, body: { bold: true } } });
+    const item = openField(slide, { path: ['items', 0, 't'], words: 'One' });
+    expect(typed(slide, item, [{ text: 'Uno' }])).toEqual({ items: [{ t: 'Uno' }, { t: 'Two' }] });
+  });
+
+  it('writes the words of runs that were only formatted, unless the field has none of its own', () => {
+    const open = openField(slide, { path: ['title'], words: 'Big news' });
+    expect(typed(slide, open, [{ text: 'Big ', bold: true }, { text: 'news', ...red }], true)).toMatchObject({ title: 'Big news' });
+    const none = openField({ id: 's' }, { path: ['title'], words: 'Untitled' });
+    expect(typed({ id: 's' }, none, [{ text: 'Un', bold: true }, { text: 'titled' }], true)).toEqual({ fmt: { title: { runs: [{ text: 'Un', bold: true }, { text: 'titled' }] } } });
+  });
+
+  it('has formatting that all of the words have as the field\'s own', () => {
+    const open = openField(slide, { path: ['title'], words: 'Big news' });
+    expect(typed(slide, open, [{ text: 'Big ', bold: true, fontSize: 40 }, { text: 'news', bold: true, ...red }], true).fmt.title)
+      .toEqual({ italic: true, bold: true, runs: [{ text: 'Big ', fontSize: 40 }, { text: 'news', ...red }] });
+    expect(typed(slide, open, [{ text: 'Big news', italic: false, ...red }], true).fmt.title).toEqual(red);
+    // Bold taken off is said by the runs: the layout itself may set the field bold.
+    expect(typed(slide, open, [{ text: 'Big news', bold: false }], true).fmt.title).toEqual({ italic: true, runs: [{ text: 'Big news', bold: false }] });
+  });
+
+  it('leaves no runs in an emptied field', () => {
+    const open = openField(slide, { path: ['title'], words: 'Big news' });
+    expect(typed(slide, open, [{ text: '', ...red }])).toEqual({ title: '', fmt: { title: { italic: true }, body: { bold: true } } });
+    const only = { title: 'x', fmt: { title: { runs: [{ text: 'x', ...red }] } } };
+    expect(typed(only, openField(only, { path: ['title'], words: 'x' }), [{ text: '', ...red }])).toEqual({ title: '', fmt: {} });
+  });
+
+  it('keeps formatting that changed meanwhile, unless it was changed here too', () => {
+    const open = openField(slide, { path: ['title'], words: 'Big news' });
+    const now = { ...slide, title: 'Big news', fmt: { title: { runs: [{ text: 'Big', bold: true }, { text: ' news' }] } } };
+    expect(typed(now, open, [{ text: 'Big ' }, { text: 'news!', ...red }]).fmt.title.runs).toEqual([{ text: 'Big', bold: true }, { text: ' news!' }]);
+    expect(typed(now, open, [{ text: 'Big ' }, { text: 'news!', ...red }], true).fmt.title).toEqual({ italic: true, runs: [{ text: 'Big ' }, { text: 'news!', ...red }] });
+  });
+
+  it('writes nothing to a slide whose field is not where it was', () => {
+    const open = openField(slide, { path: ['items', 1, 't'], words: 'Two' });
+    for (const now of [{ ...slide, items: [{ t: 'New' }, ...slide.items] }, { ...slide, items: undefined }, { ...slide, layout: 'list' }]) {
+      expect(typed(now, open, [{ text: 'Two!' }])).toBeNull();
+    }
   });
 });

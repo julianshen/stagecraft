@@ -8,6 +8,7 @@
 import { LOCAL_DEFAULT_BASE } from '../lib/llmClient.js';
 import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
 import { withTextEdits } from '@stagecraft/core/lib/richText.js';
+import { retireRuns } from '@stagecraft/core/lib/slideFmt.js';
 import { normalizeDeck, normalizeSlide } from '@stagecraft/core/lib/normalizeDeck.js';
 
 let deckSeq = 0;
@@ -116,10 +117,16 @@ export const MCP_MANIFEST = {
   ],
 };
 
-// A deck written over the stored one, with the words an agent wrote to the plain content of formatted text.
+// A deck written over the stored one, with the words an agent wrote to the plain content of formatted text, and without
+// those it replaced in a field formatted in part.
 function withDeckTextEdits(before, deck) {
-  return Array.isArray(deck?.slides) ? { ...deck, slides: deck.slides.map((s) => withTextEdits(before?.slides, s)) } : deck;
+  if (!Array.isArray(deck?.slides)) return deck;
+  const was = new Map((Array.isArray(before?.slides) ? before.slides : []).filter(Boolean).map((s) => [s.id, s]));
+  return { ...deck, slides: deck.slides.map((s) => { const next = withTextEdits(before?.slides, s); return next && was.has(next.id) ? retireRuns(was.get(next.id), next) : next; }) };
 }
+
+// The slide at a place in the deck with an agent's updates.
+const updated = ({ slides }, idx, updates, id) => retireRuns(slides[idx], { ...slides[idx], ...withTextEdits(slides, updates, id) });
 
 function newSlideId() {
   return `slide-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -232,7 +239,7 @@ function runTool(store, name, args = {}) {
     case 'update_slide': {
       const idx = store.deck.slides.findIndex((s) => s.id === args.id);
       if (idx < 0) return { status: 404, body: { error: 'Not found' } };
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, args.updates, args.id) };
+      store.deck.slides[idx] = updated(store.deck, idx, args.updates, args.id);
       bump(store);
       return { status: 200, body: { result: store.deck.slides[idx] } };
     }
@@ -405,7 +412,7 @@ export async function handleApiRequest(store, req, deps = {}) {
     if (method === 'PUT') {
       const idx = store.deck.slides.findIndex((s) => s.id === id);
       if (idx < 0) return ok({ error: 'Not found' }, 404);
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, body, id) };
+      store.deck.slides[idx] = updated(store.deck, idx, body, id);
       bump(store);
       return ok(store.deck.slides[idx]);
     }

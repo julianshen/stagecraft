@@ -1,4 +1,4 @@
-import { isFormattableKey, isFmtRecord } from './slideFmt.js';
+import { isFormattableKey, isFmtRecord, retireRuns } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
 import { TABLE_KEYS, isTableData } from './tableData.js';
@@ -330,7 +330,7 @@ function mergeSlide(slide, safe) {
       }
     }
   }
-  return merged;
+  return retireRuns(slide, merged);
 }
 
 export function applySlidePatch(deck, curId, patch) {

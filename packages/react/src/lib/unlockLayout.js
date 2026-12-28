@@ -16,7 +16,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { isTableData } from '@stagecraft/core/lib/tableData.js';
 import { toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
-import { shownRuns } from '@stagecraft/core/lib/slideLayouts.js';
+import { shownRuns } from '@stagecraft/core/lib/slideFmt.js';
 
 const LOCKED = new Set(['chart', 'roadmap', 'blank']);
 export const canUnlock = (slide) => Boolean(slide?.layout) && !LOCKED.has(slide.layout);
