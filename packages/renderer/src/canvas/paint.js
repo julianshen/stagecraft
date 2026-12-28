@@ -373,12 +373,13 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
 function drawnLines(node, lines, measure) {
   return lines.flatMap((line, i) => {
     const p = node.paragraphs[line.paragraphIndex];
-    const raiseOf = (seg) => seg.style.script?.raise ?? 0;
-    const drawn = [...new Set(line.segments.map(raiseOf))]
-      .map((raise) => ({
-        ...line, baseline: line.baseline - raise,
-        segments: line.segments.filter((seg) => raiseOf(seg) === raise).map((seg) => ({ ...seg, style: drawnStyle(seg.style) })),
-      }));
+    const rows = new Map(); // by how far they are raised
+    for (const seg of line.segments) {
+      const raise = seg.style.script?.raise ?? 0;
+      if (!rows.has(raise)) rows.set(raise, []);
+      rows.get(raise).push({ ...seg, style: drawnStyle(seg.style) });
+    }
+    const drawn = [...rows].map(([raise, segments]) => ({ ...line, segments, baseline: line.baseline - raise }));
     if (p.label && line.paragraphIndex !== lines[i - 1]?.paragraphIndex) {
       const style = typeStyle(p.runs[0]);
       drawn.push({ ...line, segments: [{

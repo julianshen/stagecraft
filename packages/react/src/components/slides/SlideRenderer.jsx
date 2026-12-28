@@ -177,6 +177,7 @@ function TextParagraphs({ paragraphs }) {
             </span>
           )}
           {p.runs.map((run, k) => <span key={k} style={runCss(run)}>{run.text || <br />}</span>)}
+          {p.runs.at(-1).text.endsWith('\n') && <br />}{/* the line after it, which a page leaves out at the end of a block */}
         </div>
       ))}
     </div>

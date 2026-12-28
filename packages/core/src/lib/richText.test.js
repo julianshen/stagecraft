@@ -280,3 +280,13 @@ describe('the room for a bullet', () => {
     expect(of({ indent: 10, hanging: 30 })).toMatchObject({ left: 30, firstLine: -30 });
   });
 });
+
+it('restarts a numbered list after a blank paragraph that is not one of it', () => {
+  const number = { bullet: { kind: 'number' } };
+  for (const kind of ['none', 'char']) expect(bulletLabels([p('a', number), p('', { bullet: { kind } }), p('b', number)])).toEqual(['1.', null, '1.']);
+  expect(bulletLabels([p('a', number), p('', number), p('', {}), p('b', number)])).toEqual(['1.', null, null, '2.']);
+});
+it('draws a paragraph of any number of runs', () => {
+  const runs = Array.from({ length: 200000 }, (_, i) => run('a', { bold: i % 2 === 0 }));
+  expect(textParagraphs({ type: 'text', fontSize: 40, content: 'a'.repeat(200000), paragraphs: [{ runs }] })[0].size).toBe(40);
+});

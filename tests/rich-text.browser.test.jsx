@@ -71,6 +71,7 @@ describe('the HTML slide and the canvas', () => {
     ['a superscript larger than the text beside it', [{ runs: [H(0), H(1, { baseline: 'super', fontSize: 120 })] }, { runs: [H(2)] }]],
     ['a number wider than its room', [{ runs: [{ text: '-' }, H(0)], bullet: { kind: 'number', scheme: 'romanUcPeriod', startAt: 88 } }, { runs: [{ text: '-' }, H(1)], bullet: { kind: 'number', startAt: 10000 }, align: 'center' }]],
     ['bullets with no indent', [{ runs: [{ text: '-' }, H(0)], bullet: { kind: 'number' }, indent: 0 }]],
+    ['a line break that ends a paragraph', [{ runs: [H(0), { text: '\n' }] }, { runs: [H(1)] }]],
     ['a soft line break', [{ runs: [H(0), { text: '\n' }, H(1)] }]],
   ])('place %s alike', (_, paragraphs) => {
     const el = textBox(paragraphs, { bold: true, fontFamily: 'Arial' }), ink = onCanvas(el), page = onPage(el);

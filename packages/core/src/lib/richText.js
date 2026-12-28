@@ -158,8 +158,11 @@ export function withTextEdits(slides, patch, slideId = patch?.id) {
 export function bulletLabels(paragraphs) {
   const counts = []; // by level: the list being counted there
   return paragraphs.map((p) => {
-    if (!textOf(p)) return null; // PowerPoint neither marks nor counts an empty paragraph
     const level = p.level ?? 0;
+    if (!textOf(p)) { // PowerPoint neither marks nor counts an empty paragraph, but one said not to be numbered ends the list
+      if (p.bullet && p.bullet.kind !== 'number') counts[level] = null;
+      return null;
+    }
     counts.length = Math.min(counts.length, level + 1);
     const { kind, char = '•', scheme = 'arabicPeriod', startAt = 1 } = p.bullet ?? {};
     if (kind !== 'number') { counts[level] = null; return kind === 'char' ? char : null; }
@@ -197,7 +200,7 @@ export function textParagraphs(el) {
     const hanging = p.hanging ?? (bullet ? HANGING[p.bullet.kind] * sizes[0] : 0);
     return {
       runs,
-      size: Math.min(...sizes),
+      size: sizes.reduce((a, b) => Math.min(a, b)),
       align: p.align ?? box.align,
       lineSpacing: p.lineSpacing ?? box.lineSpacing,
       left: Math.max(p.indent ?? (p.level ?? 0) * LEVEL_INDENT + hanging, hanging), // no line, nor its bullet, starts outside the box
