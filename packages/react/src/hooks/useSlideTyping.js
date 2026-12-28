@@ -2,16 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
-import { fieldParagraphs, isRichText, retypeText, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { fieldParagraphs, retypeText, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
 import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { RIGHT_TO_LEFT } from '../lib/words.js';
 import { inputMethodHas } from '../lib/domEvents.js';
 import { createRetyper } from '../lib/retyper.js';
 import { useTouchTyping } from './useTouchTyping.js';
-
-// Text that runs from right to left, which the caret map does not follow.
-const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
@@ -19,9 +17,8 @@ const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FF
  *
  * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
  * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
- * that types in the selected element. `onCanvas` says the surface draws its text on a canvas, so that all of it is typed
- * as it is drawn (SlideTextEditor); without, only formatted text is, which a field of plain words cannot show. Text
- * from right to left has the plain field on both.
+ * that types in the selected element. A text box is typed in as it is drawn
+ * (SlideTextEditor), but for text from right to left, which its caret map does not follow, and by touch: those have a plain field.
  *
  * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
  * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
@@ -29,15 +26,17 @@ const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FF
  * takes them, and `onDoublePress(event, elementAt, typeInSlideText)`, which types in the element `elementAt(event)`
  * or, where there is none to type in, calls `typeInSlideText(event)`.
  */
-export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef, onCanvas = false }) {
+export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef }) {
   const touch = useTouchTyping();
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   // A cell's: { kind: 'cell', slideId, id, initial, row, column, rows, columns }. A text box's: { kind: 'text', slideId, id,
   // initial, paragraphs, drawn, opened, point? }, with the paragraphs it opened with, whether it is typed as it is drawn, a
-  // number of its own, and where it was pressed.
+  // number of its own, and where it was pressed. One that goes on in the plain field has `goesOn`, what was typed so far:
+  // { paragraphs, formatted, from, to }.
   const [fieldEdit, setFieldEdit] = useState(null);
   const fieldRef = useRef(null);
   const areaRef = useRef(null); // what a field is part of, if it is more than the element that takes the keys
+  const barRef = useRef(null); // and its format bar
   // Latest elements for a draft's commit and a double press, which can come after the deck changed.
   const baseElementsRef = useRef(baseElements);
   baseElementsRef.current = baseElements;
@@ -65,6 +64,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // The paragraphs being typed in a text box: its field holds their words alone.
   const typed = useRef(null);
   const [retype] = useState(createRetyper);
+  const formatted = useRef(false); // whether they were formatted, not only typed
   const opened = useRef(0);
   const cellOf = (el, clientX, clientY) => {
     if (!frameRef.current) return null;
@@ -87,7 +87,12 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (!fieldEdit || !fieldRef.current) return;
     fieldRef.current.value = fieldEdit.initial;
     untouched.current = fieldRef.current.value;
-    typed.current = fieldEdit.paragraphs;
+    const { goesOn } = fieldEdit;
+    typed.current = goesOn ? goesOn.paragraphs : fieldEdit.paragraphs;
+    formatted.current = goesOn?.formatted ?? false;
+    if (!goesOn) return;
+    fieldRef.current.focus({ preventScroll: true });
+    fieldRef.current.setSelectionRange(goesOn.from, goesOn.to);
   }, [fieldEdit]);
   const openField = (draft) => {
     flushSync(() => setFieldEdit(draft));
@@ -108,7 +113,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     const paragraphs = fieldParagraphs(el), initial = toPlain(paragraphs);
     openField({
       kind: 'text', slideId: slide.id, id: el.id, initial, paragraphs, point, opened: opened.current += 1,
-      drawn: !touch && !RIGHT_TO_LEFT.test(initial) && (onCanvas || isRichText(el)) && envMetrics(sharedPaintEnv) != null,
+      drawn: !touch && !RIGHT_TO_LEFT.test(initial) && envMetrics(sharedPaintEnv) != null,
     });
     return true;
   }
@@ -127,9 +132,9 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (edit.kind === 'text') {
       const next = retypeText(typed.current, text);
       if (jsonEqual(next, edit.paragraphs)) return;
-      // Formatting that changed meanwhile stays, and takes the words that were typed.
+      // Formatting that changed meanwhile stays, and takes the words that were typed, unless they were formatted too.
       const now = fieldParagraphs(el);
-      const written = jsonEqual(now, edit.paragraphs) ? next : retypeText(now, text);
+      const written = formatted.current || jsonEqual(now, edit.paragraphs) ? next : retypeText(now, text);
       onChangeElement?.(withParagraphs(el, written), { isolated: true });
       return;
     }
@@ -145,9 +150,20 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     commit(fieldEdit, fieldRef.current?.value);
     setFieldEdit(null);
   };
-  // What is typed in a text box: as the field has it after an edit, or as the field is given it (`setTyped`, an undo).
+  // What is typed in a text box: as the field has it after an edit, or as the field is given it (`setTyped`, an undo or
+  // formatting). Its words are written only if they are others: that would end a composition.
   const typeText = (e) => { typed.current = retype(typed.current, e); return typed.current; };
-  const setTyped = (paragraphs) => { typed.current = paragraphs; fieldRef.current.value = toPlain(paragraphs); };
+  const setTyped = (paragraphs, isFormatted) => {
+    typed.current = paragraphs;
+    formatted.current = isFormatted;
+    const text = toPlain(paragraphs);
+    if (fieldRef.current.value !== text) fieldRef.current.value = text;
+  };
+  // Goes on in the plain field, where the one it is typed in as it is drawn cannot.
+  const typePlainly = () => {
+    const { value, selectionStart: from, selectionEnd: to } = fieldRef.current;
+    setFieldEdit({ ...fieldEdit, initial: value, drawn: false, goesOn: { paragraphs: typed.current, formatted: formatted.current, from, to } });
+  };
   const compositionProps = {
     onCompositionStart: () => { composing.current = true; },
     onCompositionEnd: (e) => {
@@ -195,12 +211,23 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     } else if (fieldEdit.kind === 'cell' && e.key === 'Enter') { e.preventDefault(); stepCell('down'); }
     else if (fieldEdit.kind === 'cell' && e.key === 'Tab') { e.preventDefault(); stepCell(e.shiftKey ? 'previous' : 'next'); }
   }
+  // The field's format bar, a part of it that lies elsewhere on the page (its portal): the focus leaving the bar for
+  // neither closes the field, but not to the picker or another window, and what is pressed on it is not a press on the slide.
+  const stopPropagation = (e) => e.stopPropagation();
+  const barProps = {
+    barRef, onBlur: (e) => { if (e.relatedTarget) onBlur(e); },
+    onPointerDown: stopPropagation, onClick: stopPropagation, onDoubleClick: stopPropagation, onContextMenu: stopPropagation,
+  };
   // A press anywhere outside the open field closes it (keeping the typing). Safari on an iPhone leaves the focus
   // in a field when the press lands on something that cannot take focus (the canvas around the slide, a label),
   // so its blur cannot be relied on. Presses on the slide itself are the overlay's (it also holds a press while
   // an input method composes).
-  const inField = (target) => (areaRef.current ?? fieldRef.current)?.contains(target);
+  const inField = (target) => [areaRef.current ?? fieldRef.current, barRef.current].some((part) => part?.contains(target));
   const closeOutside = useRef(null);
+  // The focus going to the field's own bar leaves it open. Safari focuses no button or colour input that is pressed, and
+  // only tells that the field lost it.
+  const pressingBar = useRef(false);
+  const onBlur = (e) => { if (!inField(e.relatedTarget) && !pressingBar.current) close(); };
   closeOutside.current = (target) => {
     const field = fieldRef.current;
     if (!field || inField(target) || frameRef.current?.contains(target)) return;
@@ -209,9 +236,10 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   const fieldOpen = Boolean(fieldEdit);
   useEffect(() => {
     if (!fieldOpen) return undefined;
-    const onPress = (e) => closeOutside.current?.(e.target);
-    document.addEventListener('pointerdown', onPress, true);
-    return () => document.removeEventListener('pointerdown', onPress, true);
+    const listening = new AbortController(), options = { capture: true, signal: listening.signal };
+    document.addEventListener('pointerdown', (e) => { pressingBar.current = Boolean(barRef.current?.contains(e.target)); closeOutside.current?.(e.target); }, options);
+    for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { pressingBar.current = false; }, options);
+    return () => { pressingBar.current = false; listening.abort(); };
   }, [fieldOpen]);
   // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned
   // without its end (its element removed meanwhile) must not hold back the next field's closing.
@@ -244,8 +272,8 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   return {
     edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
     field: {
-      draft: fieldEdit, setTyped, areaRef, toSlide, touch,
-      props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur: close, ...(fieldEdit?.kind === 'text' && { onChange: typeText }), ...compositionProps, ...keepPressInField },
+      draft: fieldEdit, setTyped, formatted, typePlainly, areaRef, barProps, toSlide, touch,
+      props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur, ...(fieldEdit?.kind === 'text' && { onChange: typeText }), ...compositionProps, ...keepPressInField },
     },
   };
 }

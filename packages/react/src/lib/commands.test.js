@@ -120,6 +120,13 @@ describe('findKeyCommand', () => {
     expect(findKeyCommand(key('m', { metaKey: true }), { sel: 0, els: 0, act: {} })).toBeNull();
   });
 
+  it('leaves a Mac its own Ctrl keys in a text (Ctrl+B goes back a character)', () => {
+    const text = { scope: 'text', act: { bold: vi.fn() } };
+    expect(findKeyCommand(key('b', { ctrlKey: true }), text, { mac: true })).toBeNull();
+    expect(findKeyCommand(key('b', { metaKey: true }), text, { mac: true })?.id).toBe('text.bold');
+    expect(findKeyCommand(key('b', { ctrlKey: true }), text, { mac: false })?.id).toBe('text.bold');
+  });
+
   it('only fires commands of the dispatching scope (editor by default)', () => {
     expect(findKeyCommand(key('Enter', { metaKey: true }), ctxWith())).toBeNull(); // app scope
     expect(findKeyCommand(key('b'), ctxWith())).toBeNull(); // presenter scope
@@ -230,7 +237,7 @@ describe('shortcutGroups', () => {
     expect(Object.values(rows).every(Boolean)).toBe(true); // no unbound rows
     expect(rows['Command palette']).toBe('⌘K');
     expect(rows['Search templates']).toBe('⌘F');
-    expect(groups.map((g) => g.g)).toEqual(['Edit', 'Arrange', 'Insert & tools', 'Slides', 'Slide show', 'Search']);
+    expect(groups.map((g) => g.g)).toEqual(['Edit', 'Text', 'Arrange', 'Insert & tools', 'Slides', 'Slide show', 'Search']);
   });
 
   it('spells modifiers out off-Mac', () => {

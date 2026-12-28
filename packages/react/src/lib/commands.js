@@ -6,7 +6,7 @@
 //
 // A command runs against a context its surface builds:
 //   { scope, sel: selected-element count, els: elements on the slide, act: { [name]: fn } }
-// `scope` says which surface is dispatching (editor / app / presenter / home /
+// `scope` says which surface is dispatching (editor / text / app / presenter / home /
 // templates); a command only fires in its own scope. `act` names the action the
 // command invokes. A command applies when its action is wired (a function), its
 // selection rule `need` holds (default: none) and its optional `when(ctx)` holds.
@@ -46,6 +46,10 @@ export const COMMANDS = [
   { id: 'edit.text', label: 'Edit text', icon: 'text', group: 'Edit', scope: 'editor', act: 'editText', need: 'one', when: (ctx) => !ctx.onControl && ['table', 'text'].includes(ctx.selType), keys: ['Enter', 'F2'] },
   { id: 'edit.selectAll', label: 'Select all', icon: 'cursor', group: 'Edit', scope: 'editor', act: 'selectAll', need: 'elements', keys: ['Mod+A'] },
   { id: 'view.palette', label: 'Command palette', icon: 'search', group: 'Edit', scope: 'editor', act: 'palette', palette: false, keys: ['Mod+K'] },
+  // ---- Text (typing in a text box: SlideTextEditor) ----
+  { id: 'text.bold', label: 'Bold', icon: 'bold', group: 'Text', scope: 'text', act: 'bold', keys: ['Mod+B'] },
+  { id: 'text.italic', label: 'Italic', icon: 'italic', group: 'Text', scope: 'text', act: 'italic', keys: ['Mod+I'] },
+  { id: 'text.underline', label: 'Underline', icon: 'underline', group: 'Text', scope: 'text', act: 'underline', keys: ['Mod+U'] },
   // ---- Arrange ----
   { id: 'arrange.front', label: 'Bring to front', icon: 'chevron-up', group: 'Arrange', scope: 'editor', act: 'front', need: 'one', keys: ['Mod+Shift+ArrowUp'] },
   { id: 'arrange.back', label: 'Send to back', icon: 'chevron-down', group: 'Arrange', scope: 'editor', act: 'back', need: 'one', keys: ['Mod+Shift+ArrowDown'] },
@@ -134,7 +138,8 @@ const available = (cmd, ctx, scopes = [ctx.scope || 'editor']) => scopes.include
 export const runCommand = (cmd, ctx, e) => (cmd.run ? cmd.run(ctx, e) : ctx.act[cmd.act](e));
 
 // The command in `ctx.scope` bound to this key event, if one applies now (else null).
-export function findKeyCommand(e, ctx) {
+export function findKeyCommand(e, ctx, { mac = IS_MAC } = {}) {
+  if (mac && ctx.scope === 'text' && !e.metaKey) return null; // a Mac's own keys in a text are Ctrl's: Ctrl+B goes back a character
   return COMMANDS.find((cmd) => cmd.keys && (cmd.repeat || !e.repeat) && available(cmd, ctx)
     && cmd.keys.some((k) => matchesCombo(e, k))) || null;
 }
