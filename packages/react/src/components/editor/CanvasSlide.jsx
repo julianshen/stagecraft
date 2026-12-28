@@ -108,9 +108,12 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
 
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
-      <ScaledSlide size={size}>
-        {renderSlide(liveSlide, deckCtx)}
-      </ScaledSlide>
+      {/* The frame's height comes from its aspect ratio, and WebKit makes a height of 100% of that a few px too tall. */}
+      <div style={{ position: 'absolute', inset: 0 }}>
+        <ScaledSlide size={size}>
+          {renderSlide(liveSlide, deckCtx)}
+        </ScaledSlide>
+      </div>
 
       {/* Interaction overlay — drag empty space to marquee-select, click to deselect.
           With a draw tool active it becomes a drawing surface (crosshair). */}
