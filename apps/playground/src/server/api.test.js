@@ -826,3 +826,29 @@ describe('slide writes return the stored (migrated) slide', () => {
     expect(store.deck.slides.find((s) => s.id === viaRest.body.id)).toEqual(viaRest.body);
   });
 });
+
+describe('words written to the content of formatted text', () => {
+  const paragraphs = [{ runs: [{ text: 'old', bold: true }] }];
+  const text = { id: 't', type: 'text', x: 0, y: 0, w: 100, h: 50, color: '#000000', content: 'old', paragraphs };
+  const deck = () => ({ title: 'D', sections: [{ id: 's', name: 'S', slides: ['a'] }], slides: [{ id: 'a', layout: 'blank', elements: [text] }] });
+  const edited = { elements: [{ ...text, content: 'new' }] };
+  it.each([
+    ['update_slide', req('POST', '/api/mcp/tools/call', { name: 'update_slide', arguments: { id: 'a', updates: edited } })],
+    ['PUT /api/slides/:id', req('PUT', '/api/slides/a', edited)],
+    ['PUT /api/deck', req('PUT', '/api/deck', { ...deck(), slides: [{ ...deck().slides[0], ...edited }] })],
+  ])('are kept, as plain text (%s)', async (_, request) => {
+    const store = createDeckStore(deck());
+    await handleApiRequest(store, request);
+    expect(store.deck.slides[0].elements[0].content).toBe('new');
+    expect(store.deck.slides[0].elements[0]).not.toHaveProperty('paragraphs');
+  });
+  it.each([
+    ['add_slide', req('POST', '/api/mcp/tools/call', { name: 'add_slide', arguments: { layout: 'blank', ...edited } })],
+    ['POST /api/slides', req('POST', '/api/slides', { layout: 'blank', ...edited })],
+  ])('are kept on a copy of the slide too (%s)', async (_, request) => {
+    const store = createDeckStore(deck());
+    await handleApiRequest(store, request);
+    expect(store.deck.slides[1].elements[0]).toMatchObject({ content: 'new' });
+    expect(store.deck.slides[1].elements[0]).not.toHaveProperty('paragraphs');
+  });
+});

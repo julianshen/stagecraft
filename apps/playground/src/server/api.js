@@ -7,6 +7,7 @@
 
 import { LOCAL_DEFAULT_BASE } from '../lib/llmClient.js';
 import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
+import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { normalizeDeck, normalizeSlide } from '@stagecraft/core/lib/normalizeDeck.js';
 
 let deckSeq = 0;
@@ -108,12 +109,17 @@ export const MCP_MANIFEST = {
   tools: [
     { name: 'get_deck', description: 'Get the current presentation deck', inputSchema: {} },
     { name: 'add_slide', description: 'Add a new slide', inputSchema: { type: 'object', properties: { layout: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' } } } },
-    { name: 'update_slide', description: 'Update a slide', inputSchema: { type: 'object', properties: { id: { type: 'string' }, updates: { type: 'object' } } } },
+    { name: 'update_slide', description: 'Update a slide. A text element with "paragraphs" is formatted text: change its words there to keep the formatting; words changed in "content" alone make it plain text.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, updates: { type: 'object' } } } },
     { name: 'delete_slide', description: 'Delete a slide', inputSchema: { type: 'object', properties: { id: { type: 'string' } } } },
     { name: 'reorder_slides', description: 'Reorder slides', inputSchema: { type: 'object', properties: { order: { type: 'array', items: { type: 'string' } } } } },
     { name: 'set_theme', description: 'Change deck theme', inputSchema: { type: 'object', properties: { theme: { type: 'string', enum: ['indigo', 'emerald', 'amber', 'coral', 'magenta', 'slate'] } } } },
   ],
 };
+
+// A deck written over the stored one, with the words an agent wrote to the plain content of formatted text.
+function withDeckTextEdits(before, deck) {
+  return Array.isArray(deck?.slides) ? { ...deck, slides: deck.slides.map((s) => withTextEdits(before?.slides, s)) } : deck;
+}
 
 function newSlideId() {
   return `slide-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -215,7 +221,7 @@ function runTool(store, name, args = {}) {
   switch (name) {
     case 'add_slide': {
       // Normalized here so the slide stored and the slide returned are one object.
-      const s = normalizeSlide({ id: newSlideId(), layout: 'text', title: 'New slide', ...args });
+      const s = normalizeSlide({ id: newSlideId(), layout: 'text', title: 'New slide', ...withTextEdits(store.deck.slides, args) });
       // appendSlide keeps a closing 'thanks' slide last (same rule as the
       // editor toolbar); with no sections the slide joins the pool only.
       if (store.deck.sections?.length) store.deck = appendSlide(store.deck, s);
@@ -226,7 +232,7 @@ function runTool(store, name, args = {}) {
     case 'update_slide': {
       const idx = store.deck.slides.findIndex((s) => s.id === args.id);
       if (idx < 0) return { status: 404, body: { error: 'Not found' } };
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...args.updates };
+      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, args.updates) };
       bump(store);
       return { status: 200, body: { result: store.deck.slides[idx] } };
     }
@@ -373,7 +379,7 @@ export async function handleApiRequest(store, req, deps = {}) {
       // Always report activeId so the client can tag subsequent writes right
       // away — notably after a fresh-store seed that just created the active deck.
       if (forId != null && forId !== store.activeId) return ok({ ok: false, ignored: true, rev: store.rev, activeId: store.activeId });
-      store.deck = body;
+      store.deck = withDeckTextEdits(store.deck, body);
       bump(store);
       return ok({ ok: true, rev: store.rev, activeId: store.activeId });
     }
@@ -383,7 +389,7 @@ export async function handleApiRequest(store, req, deps = {}) {
     if (method === 'GET') return ok(store.deck?.slides || []);
     if (method === 'POST') {
       if (!store.deck) return ok({ error: 'No deck loaded' }, 400);
-      const slide = normalizeSlide({ id: newSlideId(), layout: 'text', title: 'New slide', ...body });
+      const slide = normalizeSlide({ id: newSlideId(), layout: 'text', title: 'New slide', ...withTextEdits(store.deck.slides, body) });
       // Same closer-stays-last rule as MCP add_slide and the editor toolbar.
       if (store.deck.sections?.length) store.deck = appendSlide(store.deck, slide);
       else store.deck.slides.push(slide);
@@ -399,7 +405,7 @@ export async function handleApiRequest(store, req, deps = {}) {
     if (method === 'PUT') {
       const idx = store.deck.slides.findIndex((s) => s.id === id);
       if (idx < 0) return ok({ error: 'Not found' }, 404);
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...body };
+      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, body) };
       bump(store);
       return ok(store.deck.slides[idx]);
     }

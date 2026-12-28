@@ -88,6 +88,7 @@ export default defineConfig({
         'packages/react/src/lib/storedSettings.js',
         'apps/playground/src/lib/aiDeck.js',
         'packages/core/src/lib/normalizeDeck.js',
+        'packages/core/src/lib/richText.js',
         'packages/core/src/lib/imageSize.js',
         'packages/core/src/lib/elements.js',
         'packages/core/src/lib/tableData.js',

@@ -111,6 +111,23 @@ describe('StagecraftEditor', () => {
     expect(queryByText('AI slide 1: Initial')).toBeNull();
   });
 
+  it('takes the words a Co-pilot patch writes to the content of formatted text', () => {
+    const text = { id: 't', type: 'text', x: 0, y: 0, w: 100, h: 50, color: '#000000', content: 'old', paragraphs: [{ runs: [{ text: 'old', bold: true }] }] };
+    const deck = makeDeck();
+    deck.slides[0].elements = [text];
+    const onDeckChange = vi.fn();
+    const { getByText } = render(
+      <StagecraftEditor deck={deck} onDeckChange={onDeckChange} renderAIDrawer={({ slide, onApplyPatch }) => (
+        <button type="button" onClick={() => onApplyPatch({ elements: [{ ...text, content: 'new' }] }, slide.id)}>Apply</button>
+      )} />
+    );
+    fireEvent.click(getByText('Co-pilot'));
+    fireEvent.click(getByText('Apply'));
+    const [el] = onDeckChange.mock.calls[0][0](deck).slides[0].elements;
+    expect(el.content).toBe('new');
+    expect(el).not.toHaveProperty('paragraphs');
+  });
+
   it('scopes keyboard shortcuts to the focused editor when multiple editors are mounted', () => {
     const onChange1 = vi.fn();
     const onChange2 = vi.fn();

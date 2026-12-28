@@ -1,6 +1,7 @@
 import { cloneJson } from '../editor/index.js';
 import { flattenDeck } from '../lib/deckOrder.js';
 import { jsonEqual } from '../lib/jsonEqual.js';
+import { toPlain } from '../lib/richText.js';
 import { invalidateNativeObjectAppearance, invalidateNativeSlideAppearance, nativeTextScript } from '../lib/nativeAppearance.js';
 import { validateChart, chartSchema } from './chart.js';
 export { validateChart, chartSchema } from './chart.js';
@@ -378,8 +379,11 @@ export function toLegacyDeck(document) {
       diagnostics.push(diagnostic('UNSUPPORTED_OBJECT', 'Unsupported shape omitted from legacy projection.', object.id));
       return [];
     }
-    if (object.type === 'text')
-      el.content = (object.text?.paragraphs ?? []).map(p => p.runs.map(r => r.text).join('')).join('\n');
+    if (object.type === 'text') {
+      const content = toPlain(object.text?.paragraphs ?? []);
+      if (content !== el.content) delete el.paragraphs; // the legacy formatting is of words that are gone
+      el.content = content;
+    }
     if (object.children?.length || object.source || object.assetId || object.text?.paragraphs.some(p => p.style || p.runs.some(r => r.style)))
       diagnostics.push(diagnostic('FLATTENED_OBJECT', 'Legacy projection omits canonical formatting, children, asset references or source provenance.', object.id));
     return [el];

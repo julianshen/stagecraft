@@ -607,3 +607,22 @@ it('stores ODP run-local overrides and clears them back to the imported baseline
   e.dispatch('document.setRunFormat', { runId: run.id, format: { bold: null, italic: null, fontSize: null } });
   expect(get()).toEqual(run); e.dispose();
 });
+
+describe('rich text in a legacy deck', () => {
+  const paragraphs = [{ runs: [{ text: 'a', bold: true }, { text: 'b' }] }];
+  const deck = { title: 'D', sections: [{ id: 's', name: 'S', slides: ['one'] }], slides: [{ id: 'one', layout: 'blank', elements: [{ id: 't', type: 'text', x: 0, y: 0, w: 100, h: 50, color: '#000000', content: 'ab', paragraphs }] }] };
+  const roundTrip = (edit) => {
+    const { document } = migrateLegacyDeck(deck);
+    const copy = structuredClone(document);
+    edit(copy.slides[0].objects[0].text.paragraphs[0].runs[0]);
+    return toLegacyDeck(copy).deck.slides[0].elements[0];
+  };
+  it('keeps its formatting while its words are the same', () => {
+    expect(roundTrip(() => {})).toMatchObject({ content: 'ab', paragraphs });
+  });
+  it('is plain once its words were edited as plain text', () => {
+    const el = roundTrip((run) => { run.text = 'new'; });
+    expect(el.content).toBe('new');
+    expect(el).not.toHaveProperty('paragraphs');
+  });
+});

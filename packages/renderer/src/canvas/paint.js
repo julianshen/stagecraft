@@ -237,27 +237,47 @@ function paintImage(ctx, node, env) {
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, w, h);
 }
 
-// K1's text: the plain content as one run per line, laid out by officeview,
-// with its letter spacing (px → pt). The rich-text model (runs, bullets,
-// insets, autofit) comes later — until then a weight paints as
-// regular or bold (officeview's font shorthand has no numeric weight; 600 and
-// up is bold). officeview draws no underline, so paintText does.
-// Each paragraph's end properties carry the box's style too: officeview sizes
+// A run's type as officeview takes it (px → pt). A weight paints as regular or bold (officeview's font shorthand has
+// no numeric weight; 600 and up is bold). What officeview does not draw, or not as a page does, rides along on the
+// style, for drawnLines, bandsOf and rulesOf: `rules` (underline, strike), `band` (a highlight), and `script`, the size
+// and height of a raised or lowered run, which has the size of its paragraph's lines (`lineSize`) while it is laid out,
+// so that, as on a page, it takes no part in their height.
+const typeStyle = (type) => ({
+  fontSizePt: type.fontSize * 0.75, bold: type.bold, italic: type.italic, color: css(type.color), fontFamily: type.fontFamily ?? FONT_SANS,
+  ...(type.letterSpacing ? { characterSpacingPt: type.letterSpacing * 0.75 } : {}),
+});
+const runStyle = (run, lineSize) => ({
+  ...typeStyle(run),
+  ...(run.highlight ? { band: css(run.highlight) } : {}),
+  ...(run.underline || run.strike ? { rules: { underline: run.underline, strike: !!run.strike } } : {}),
+  ...(run.raise ? { fontSizePt: lineSize * 0.75, script: { fontSizePt: run.fontSize * 0.75, raise: run.raise } } : {}),
+});
+// The style a run is painted in.
+const drawnStyle = ({ script, ...style }) => (script ? { ...style, fontSizePt: script.fontSizePt } : style);
+// The room a paragraph's bullet takes: the hanging indent, or all it needs if it is wider.
+const labelRoom = (p, measure) => Math.max(p.hanging, measure(p.label, typeStyle(p.runs[0])).width + p.gap);
+const EMU = 9525; // per px
+const points = (px) => (px ? { kind: 'points', value: px * 0.75 } : undefined);
+
+// A text node's paragraphs as an officeview body. The rest of the text model (insets, autofit) comes later.
+// Each paragraph's end properties carry its type too: officeview sizes
 // an empty paragraph (a blank line) from them, not from its empty run.
-const textBody = (node) => {
-  const style = {
-    fontSizePt: node.fontSize * 0.75, bold: node.bold, italic: node.italic, color: css(node.color), fontFamily: node.fontFamily ?? FONT_SANS,
-    ...(node.letterSpacing ? { characterSpacingPt: node.letterSpacing * 0.75 } : {}),
-  };
+function textBody(node, measure) {
   return {
-    paragraphs: node.content.split('\n').map((text) => ({
-      runs: [{ text, ...style }], endProperties: style,
-      align: node.align, level: 0,
-      lineSpacing: { kind: 'percent', value: node.lineSpacing / 1.2 }, // officeview's 100% is 1.2 em
-    })),
+    paragraphs: node.paragraphs.map((p) => {
+      const runs = p.runs.map((r) => ({ text: r.text, ...runStyle(r, p.size) }));
+      const firstLine = p.label ? labelRoom(p, measure) - p.hanging : p.firstLine;
+      return {
+        runs, endProperties: runs.at(-1),
+        align: p.align, level: 0,
+        ...(p.left ? { marginLeftEmu: p.left * EMU } : {}), ...(firstLine ? { indentEmu: firstLine * EMU } : {}),
+        spaceBefore: points(p.before), spaceAfter: points(p.after),
+        lineSpacing: { kind: 'percent', value: p.lineSpacing / 1.2 }, // officeview's 100% is 1.2 em
+      };
+    }),
     anchor: ANCHOR[node.valign], insetLeftEmu: 0, insetRightEmu: 0, insetTopEmu: 0, insetBottomEmu: 0, wrap: true,
   };
-};
+}
 
 // Drops metrics taken at an older font epoch (with a fallback face), and gives an env a host built by hand (from the
 // public fields alone) the caches it lacks.
@@ -293,7 +313,7 @@ function fontBox(env, ctx, style) {
 function measurerFor(env, ctx) {
   freshMetrics(env);
   const measure = env.measures.measurer(ctx, canvasFont);
-  return (text, style) => ({ ...measure(text, style), ...fontBox(env, ctx, style) });
+  return (text, style) => ({ ...measure(text, drawnStyle(style)), ...fontBox(env, ctx, style) });
 }
 
 // A context to measure on when the caller has none (a 1×1 canvas: measuring needs no pixels).
@@ -326,7 +346,7 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   const fresh = () => {
     if (epoch !== env.fontEpoch) { measure = measurerFor(env, ctx); fonts = new Map(); epoch = env.fontEpoch; }
   };
-  const bodyOf = (el) => textBody(elementNode({ x: 0, y: 0, w: 0, h: 0, ...el, type: 'text' }));
+  const bodyOf = (el) => textBody(elementNode({ x: 0, y: 0, w: 0, h: 0, ...el, type: 'text' }), measure);
   const layout = (el) => { fresh(); return layoutTextBody(bodyOf(el), el.w, Number.MAX_SAFE_INTEGER, measure); };
   return {
     lines: (el) => (el.content ? layout(el).lines.length : 0),
@@ -348,15 +368,53 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   };
 }
 
-// A rule under each line's words, a tenth of an em below the baseline (a canvas cannot read the font's own place for it).
-function underline(ctx, node, lines) {
-  ctx.fillStyle = css(node.color);
-  for (const line of lines) {
-    const words = line.segments.filter((seg) => seg.text.trim());
-    if (!words.length) continue;
-    const last = words.at(-1);
-    ctx.fillRect(words[0].x, line.baseline + node.fontSize * 0.1, last.x + last.width - words[0].x, Math.max(1, node.fontSize * 0.06));
-  }
+// Laid-out lines as they are painted: a bullet stands before its paragraph's first line, in the type of the text there,
+// and raised or lowered runs sit on a line of their own at their height (officeview gives a line one baseline).
+function drawnLines(node, lines, measure) {
+  return lines.flatMap((line, i) => {
+    const p = node.paragraphs[line.paragraphIndex];
+    const raiseOf = (seg) => seg.style.script?.raise ?? 0;
+    const drawn = [...new Set(line.segments.map(raiseOf))]
+      .map((raise) => ({
+        ...line, baseline: line.baseline - raise,
+        segments: line.segments.filter((seg) => raiseOf(seg) === raise).map((seg) => ({ ...seg, style: drawnStyle(seg.style) })),
+      }));
+    if (p.label && line.paragraphIndex !== lines[i - 1]?.paragraphIndex) {
+      const style = typeStyle(p.runs[0]);
+      drawn.push({ ...line, segments: [{
+        text: p.label, x: line.x - labelRoom(p, measure), width: measure(p.label, style).width, style,
+        sourceStart: 0, sourceEnd: 0, runIndex: 0, sourceRuns: [], graphemeBoundaries: [],
+      }] });
+    }
+    return drawn;
+  });
+}
+
+// Highlights, as high as their own type, whatever the line's height.
+const bandsOf = (lines, measure) => lines.flatMap(({ segments, baseline }) => segments.filter((seg) => seg.style.band).map(({ x, width, style }) => {
+  const { ascent, descent } = measure('', style);
+  return { color: style.band, x, y: baseline - ascent, width, height: ascent + descent };
+}));
+
+// The rules under a line's words, a tenth of an em below the baseline (a canvas cannot read the font's own place for
+// it), and through them. Neighbours in one type share one rule, and none hangs over the line's ends.
+const RULE_AT = { underline: 0.1, strike: -0.28 };
+function rulesOf(lines) {
+  return lines.flatMap((line) => {
+    if (!line.segments.some((seg) => seg.style.rules)) return [];
+    const isWord = (seg) => seg.text.trim();
+    const segments = line.segments.slice(line.segments.findIndex(isWord), line.segments.findLastIndex(isWord) + 1);
+    return Object.entries(RULE_AT).flatMap(([kind, at]) => {
+      const rules = [];
+      for (const { style, x, width } of segments) {
+        if (!style.rules?.[kind]) continue;
+        const size = style.fontSizePt / 0.75, last = rules.at(-1);
+        if (last && last.color === style.color && last.size === size && Math.abs(last.x + last.width - x) < 0.01) last.width += width;
+        else rules.push({ color: style.color, size, x, y: line.baseline + size * at, width, height: Math.max(1, size * 0.06) });
+      }
+      return rules;
+    });
+  });
 }
 
 /** The env's own text metrics, shared by every scene built for it; null where the browser has no canvas to measure on. */
@@ -366,12 +424,24 @@ export function envMetrics(env) {
   return env.metrics;
 }
 
+function fillRects(ctx, rects) {
+  for (const { color, x, y, width, height } of rects) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+  }
+}
+
 function paintText(ctx, node, env) {
   if (!node.content) return;
-  const p = prepared(env, node, (n) => ({ body: textBody(n), layout: null, epoch: -1 }));
+  const p = prepared(env, node, () => ({ body: null, layout: null, lines: null, bands: null, rules: null, epoch: -1 }));
   // Laid out once per node, and again only when fonts arrive (measured with the fallback before).
   if (p.epoch !== env.fontEpoch) {
-    p.layout = layoutTextBody(p.body, node.w, node.h, measurerFor(env, ctx));
+    const measure = measurerFor(env, ctx);
+    p.body = textBody(node, measure);
+    p.layout = layoutTextBody(p.body, node.w, node.h, measure);
+    p.lines = drawnLines(node, p.layout.lines, measure);
+    p.bands = bandsOf(p.lines, measure);
+    p.rules = rulesOf(p.lines);
     p.epoch = env.fontEpoch;
   }
   // officeview sets each segment's shadow from its style (clearing it when there
@@ -379,13 +449,14 @@ function paintText(ctx, node, env) {
   // through this paint's transform (a thumbnail and the editor differ).
   if (node.shadow) {
     const textShadow = deviceShadow(ctx, node.shadow);
-    for (const line of p.layout.lines) for (const seg of line.segments) seg.style.textShadow = textShadow;
+    for (const line of p.lines) for (const seg of line.segments) seg.style.textShadow = textShadow;
   }
   // Not clipped to the box: text that overflows spills out, as PowerPoint shows
   // the export (the DOM's overflow: hidden only approximated it). K2's autofit
   // is what keeps text inside its box.
-  paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: p.layout });
-  if (node.underline) underline(ctx, node, p.layout.lines);
+  fillRects(ctx, p.bands);
+  paintTextBody(p.body, ctx, 0, 0, node.w, node.h, canvasFont, undefined, { layout: { lines: p.lines } });
+  fillRects(ctx, p.rules);
 }
 
 // ---- A chart or roadmap (core lib/chartGraphic.js), painted as its SVG draws it ----

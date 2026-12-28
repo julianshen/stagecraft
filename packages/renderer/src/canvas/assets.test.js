@@ -184,3 +184,15 @@ describe('ensureAssets', () => {
     expect(fonts.load).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('rich text fonts', () => {
+  it('asks for each run\'s own face, with its characters', () => {
+    const scene = buildScene({ layout: 'blank', elements: [{ id: 't', type: 'text', x: 0, y: 0, w: 100, h: 50, color: '#111111', content: 'a漢',
+      paragraphs: [{ runs: [{ text: 'a', bold: true }, { text: '漢', fontFamily: 'Georgia', italic: true }] }] }] });
+    const { fonts, text } = sceneAssets(scene);
+    expect(fonts).toHaveLength(2);
+    expect(fonts[0]).toMatch(/^normal bold .*Inter/);
+    expect(fonts[1]).toMatch(/^italic normal .*Georgia/);
+    expect([...text.get(fonts[1])]).toEqual(['漢']);
+  });
+});

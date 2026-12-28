@@ -4,6 +4,7 @@ import { isHexColor } from './color.js';
 import { TABLE_KEYS, isTableData } from './tableData.js';
 import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS, isTextWeight } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
+import { isParagraphs, toPlain, RUN_TYPE, PARAGRAPH_TYPE } from './richText.js';
 
 export function getFlatSlideIds(deck) {
   if (!deck) return [];
@@ -136,7 +137,6 @@ const isFmtMap = (v) => isPlainObject(v)
 // correctly typed (an unknown/wrong-typed field would persist as dead data or
 // feed the renderer a bad value); a non-finite x/y/w/h would break layout/export.
 const isFinite_ = Number.isFinite;
-const isPosFinite = (v) => isFinite_(v) && v > 0; // a size that must render (font px); ≤0 breaks export (negative pt)
 const isNonNeg = (v) => isFinite_(v) && v >= 0;   // a width where 0 means "off" (e.g. no stroke)
 const isStr = (v) => typeof v === 'string';
 const isBool = (v) => typeof v === 'boolean';
@@ -187,7 +187,7 @@ const isGradient = (v) => isPlainObject(v)
 const ELEMENT_FIELD_OK = {
   id: isStr, type: isKnownElementType,
   x: isFinite_, y: isFinite_, w: isFinite_, h: isFinite_,
-  fill: isHexColor, color: isHexColor, content: isStr, src: isDataImage,
+  fill: isHexColor, content: isStr, src: isDataImage,
   // A shape outline: hex colour (canvas border == export line) + a non-negative
   // px width (0 = no outline). Rendered/exported only for box shapes (see
   // `isStrokeableShape`); the gate accepts the fields on any element.
@@ -200,22 +200,22 @@ const ELEMENT_FIELD_OK = {
   // The renderer/export ignore it — selecting/moving a member acts on the group,
   // but each element still exports at its own absolute geometry.
   groupId: isStr,
-  fontSize: isPosFinite, lineSpacing: isPosFinite, rot: isFinite_, opacity: isFinite_,
+  // A text box's type: the fields its runs and paragraphs can have too, so the two cannot disagree. (fontFamily is
+  // open-ended: both surfaces fall back per font, like the browser.)
+  ...RUN_TYPE, ...PARAGRAPH_TYPE,
+  rot: isFinite_, opacity: isFinite_,
   // Mirroring in the element's own frame (before its rotation), as in OOXML.
   flipH: isBool, flipV: isBool,
-  bold: isBool, italic: isBool, underline: isBool,
-  // A text box's weight within its bold/regular choice (textWeightOf) and its letter spacing in slide px.
-  weight: isTextWeight, letterSpacing: isFinite_,
-  // align is an enum the renderer maps to flex/textAlign (anything else falls
-  // back to left); constrain it so canvas and export agree. fontFamily is
-  // open-ended (both surfaces fall back per-font, like the browser).
-  align: (v) => v === 'left' || v === 'center' || v === 'right', fontFamily: isStr,
+  // A text box's weight within its bold/regular choice (textWeightOf).
+  weight: isTextWeight,
   // Vertical text anchor (PowerPoint's top/middle/bottom); absent = middle.
   valign: (v) => TEXT_VALIGNS.includes(v),
   // An image's fit mode (absent = cover).
   fit: (v) => IMAGE_FITS.includes(v),
   // A table's cells. A field check sees one key at a time; isValidTable checks the two together.
   columns: Array.isArray, rows: Array.isArray,
+  // A text box's formatted text (lib/richText.js); isValidElement holds it to the content.
+  paragraphs: isParagraphs,
 };
 const isValidTable = (el) => isTableData(el) && el.w > 0 && el.h > 0
   && Object.keys(el).every((k) => TABLE_KEYS.includes(k));
@@ -241,7 +241,8 @@ export const isValidElement = (el) => isPlainObject(el)
   && (el.type !== 'text' || (isStr(el.content) && el.content.length > 0)) // a text element needs visible content
   && (el.type !== 'path' || (isPoints(el.points) && isHexColor(el.stroke))) // a path needs a valid polyline + a stroke colour (its only colour; canvas == export)
   && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined) // cells belong to a table, and a table is whole
-  && Object.entries(el).every(([k, v]) => ownFieldOk(k, v));      // every key known (own) + correctly typed
+  && Object.entries(el).every(([k, v]) => ownFieldOk(k, v))       // every key known (own) + correctly typed
+  && (el.paragraphs === undefined || (el.type === 'text' && toPlain(el.paragraphs) === el.content)); // formatted text is a text box's, and holds the same words
 
 // Accept a patch field only if its value matches the slide schema's shape for
 // the target layout — a value of the wrong shape (e.g. `title: { text }`, a

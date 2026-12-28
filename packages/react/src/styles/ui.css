@@ -1127,6 +1127,9 @@
 .stagecraft-editor .inline, .stagecraft-presentation .inline {
     display: inline;
   }
+.stagecraft-editor .inline-block, .stagecraft-presentation .inline-block {
+    display: inline-block;
+  }
 .stagecraft-editor .inline-flex, .stagecraft-presentation .inline-flex {
     display: inline-flex;
   }
@@ -1950,6 +1953,9 @@
 .stagecraft-editor .tabular-nums, .stagecraft-presentation .tabular-nums {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+.stagecraft-editor .line-through, .stagecraft-presentation .line-through {
+    text-decoration-line: line-through;
   }
 .stagecraft-editor .underline, .stagecraft-presentation .underline {
     text-decoration-line: underline;

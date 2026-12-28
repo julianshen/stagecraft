@@ -162,10 +162,13 @@ type Element = {
       | 'table';        // carries `columns` + `rows` (below) and only its box: no rot/opacity/fill/shadow
   x, y, w, h: number;   // 1920×1080 coordinate space
   content?: string;     // text elements
+  paragraphs?: Paragraph[]; // text elements with formatted text (below); `content` is then written from it
   columns?: string[];   // table elements: the first row (the header), 1–10 cells
   rows?: string[][];    // table elements: the other rows (0–20), each as long as `columns`
 };
 ```
+**Formatted text** (`core/lib/richText.js`, F-TXT-3) is `paragraphs: { runs: Run[], align?, level?: 0–8, bullet?: { kind: 'none' | 'char' | 'number', char?, scheme?, startAt? }, indent?, hanging?, spaceBefore?, spaceAfter?, lineSpacing? }[]`, a `Run` being `{ text, bold?, italic?, underline?, strike?, color?, highlight?, fontSize?, fontFamily?, letterSpacing?, baseline?: 'super' | 'sub' }`. The element's own type fields are the defaults. A box with nothing formatted has no `paragraphs`. 🟡 The slide draws it (HTML and canvas) and the Properties type fields set the whole box; its words can't be edited yet, no control formats a part of a text, and the PowerPoint export and import still carry only the plain words.
+
 Elements live on `slide.elements?: Element[]` and render in `ElementsLayer` over the layout template. The editor tracks a **selection set** of element ids (`Editor.selElIds`); geometry helpers are in `lib/elements.js`. See §9. (Multi-select, rotate, rotate-aware resize, opacity, and shift-add-to-marquee are all wired.)
 
 ---
