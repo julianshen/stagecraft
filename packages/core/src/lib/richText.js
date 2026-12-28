@@ -135,14 +135,18 @@ export function setBoxStyle(el, patch) {
  * A slide patch with the words that were written to the `content` of formatted text alone. `content` is written from
  * the paragraphs, so a caller that does not know them (an agent, an older client) and sends them back as they were would
  * have its new words undone: such an element is plain text from here on. `slides` are the deck's before the patch, which
- * may be to a copy of one of them.
+ * may be to a copy of one of them; `slideId` is the slide it is to. An element is held to the one it was: that of its id on
+ * its slide, or else on any slide, or else, without its id, to every one there is.
  */
-export function withTextEdits(slides, patch) {
+export function withTextEdits(slides, patch, slideId = patch?.id) {
   if (!Array.isArray(patch?.elements) || !Array.isArray(slides)) return patch;
-  const isStored = (paragraphs) => slides.some((s) => Array.isArray(s?.elements) && s.elements.some((e) => jsonEqual(e?.paragraphs, paragraphs)));
+  const elementsOf = (s) => (Array.isArray(s?.elements) ? s.elements.filter(Boolean) : []);
+  const stored = slides.flatMap(elementsOf), own = slides.filter((s) => s?.id === slideId).flatMap(elementsOf);
   const elements = patch.elements.map((el) => {
     if (!isRichText(el) || !isStr(el.content) || el.content === toPlain(el.paragraphs)) return el;
-    if (!isStored(el.paragraphs)) return el; // their words were changed
+    const before = [own, stored].map((list) => list.filter((e) => e.id === el.id)).find((list) => list.length) ?? stored;
+    // Its paragraphs are as they were, and its content is not.
+    if (!before.some((e) => jsonEqual(e.paragraphs, el.paragraphs)) || before.some((e) => e.content === el.content)) return el;
     const { paragraphs, ...plain } = el;
     return plain;
   });

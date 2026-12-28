@@ -123,7 +123,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // Prepare the patch (mint element ids → validate → clamp; see prepareAIPatch)
     // outside the reducer so id-minting is StrictMode-safe, then apply it against
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
-    const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch), target.layout, genElId, { bounds: slideDims(deckRef.current) });
+    const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch, targetId), target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
       onDeckChange(prev => applyPreparedPatch(prev, targetId, p));
     }

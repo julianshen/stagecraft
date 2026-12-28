@@ -232,7 +232,7 @@ function runTool(store, name, args = {}) {
     case 'update_slide': {
       const idx = store.deck.slides.findIndex((s) => s.id === args.id);
       if (idx < 0) return { status: 404, body: { error: 'Not found' } };
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, args.updates) };
+      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, args.updates, args.id) };
       bump(store);
       return { status: 200, body: { result: store.deck.slides[idx] } };
     }
@@ -405,7 +405,7 @@ export async function handleApiRequest(store, req, deps = {}) {
     if (method === 'PUT') {
       const idx = store.deck.slides.findIndex((s) => s.id === id);
       if (idx < 0) return ok({ error: 'Not found' }, 404);
-      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, body) };
+      store.deck.slides[idx] = { ...store.deck.slides[idx], ...withTextEdits(store.deck.slides, body, id) };
       bump(store);
       return ok(store.deck.slides[idx]);
     }

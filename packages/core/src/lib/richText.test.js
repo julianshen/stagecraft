@@ -254,6 +254,16 @@ describe('withTextEdits', () => {
     const derived = patch({ id: 't', type: 'text', paragraphs }); // no content given: none was written
     expect(withTextEdits([slide], derived)).toBe(derived);
   });
+  it('keeps paragraphs changed to words that another element has', () => {
+    const other = [p(run('new', B))];
+    const el = (id, words, own) => ({ id, type: 'text', content: words, paragraphs: own });
+    const slides = [{ id: 's', elements: [el('t', 'old', paragraphs), el('u', 'new', other)] }, { id: 'copy', elements: [el('t', 'new', other)] }];
+    for (const [change, id] of [[patch(el('t', 'old', other)), 's'], [{ ...patch(el('t', 'old', other)), id: 's' }], [patch(el(undefined, 'old', other))], [patch(el('t', 'old', other))]]) {
+      expect(withTextEdits(slides, change, id)).toBe(change);
+    }
+    // Words written to `content` that another element has are taken too.
+    expect(withTextEdits(slides, patch(el('t', 'new', paragraphs)), 's').elements[0]).not.toHaveProperty('paragraphs');
+  });
   it('passes on what has no elements to compare', () => {
     for (const value of [null, { title: 'T' }, { elements: 'x' }, patch(null)]) expect(withTextEdits([slide], value)).toBe(value);
     const first = patch(slide.elements[0]);
