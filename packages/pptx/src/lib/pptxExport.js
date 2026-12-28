@@ -17,6 +17,7 @@ import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
 import { PX_PER_IN, PT } from './units.js';
 import { writable } from './ooxml.js';
 import { postProcess, planFor, slideObjectNames } from './pptxPost.js';
+import { isRichText, textParagraphs } from '@stagecraft/core/lib/richText.js';
 
 // ---- deck theme accent (fallback to indigo) ----
 // The deck theme only tints a layout's accents (eyebrows, dots, an accent background); its other colours are the
@@ -170,8 +171,9 @@ function addElement(pptx, sld, el, objectName) {
     angle: keepZero(Math.round(shadowAngle(el))),
   } } : {};
   if (el.type === 'text') {
-    sld.addText(writable(el.content || ''), {
-      ...geo, ...textStyle(el), underline: !!el.underline, align: el.align || 'left', valign: valignOf(el),
+    const rich = el.asRuns && isRichText(el);
+    sld.addText(rich ? runsOf(el) : writable(el.content || ''), {
+      ...geo, ...(rich ? boxOfRuns(el) : { ...textStyle(el), underline: !!el.underline }), align: el.align || 'left', valign: valignOf(el),
       // The canvas sets text to the box's edges, and PowerPoint's single line (100 %) is the canvas's 1.2 em.
       margin: 0, lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE,
       ...(el.nowrap && { wrap: false }), // a compiled box as wide as its words
@@ -239,14 +241,24 @@ function addElement(pptx, sld, el, objectName) {
 // The layouts' monospace face, which few machines have; Courier New is everywhere, with the same advance.
 const faceOf = (el) => (el.fontFamily ? { ...el, fontFamily: 'Courier New' } : el);
 
+// Whether any of it is written as runs, which the post-processor then tidies.
 function addLayout(pptx, sld, slide, context, metrics) {
-  for (const el of layoutElements(slide, { ...context, native: true }, metrics)) {
+  const elements = layoutElements(slide, { ...context, native: true }, metrics);
+  for (const el of elements) {
     if (el.type === 'grid') addGrid(sld, el);
-    else if (el.type !== 'graphic') addElement(pptx, sld, faceOf(el));
+    else if (el.type !== 'graphic') addElement(pptx, sld, el.type === 'text' ? { ...faceOf(el), asRuns: true } : el);
     else if (slide.layout === 'chart') addChart(sld, el, slide);
     else addGraphic(pptx, sld, el, metrics);
   }
+  return elements.some((el) => isRichText(el) || el.rows?.some(({ cells }) => cells.some(isRichText)));
 }
+
+// A layout's text formatted in part (one paragraph) as pptxgenjs runs, each with all of its type, so that it needs no
+// XML runtime. pptxgenjs writes underline here and in a table only as an object, and gives a run what is falsy in it
+// from the box: `boxOfRuns` has nothing that a run may be without.
+const cellStyle = (el) => ({ ...textStyle(faceOf(el)), ...(el.underline && { underline: { style: 'sng' } }) });
+const runsOf = (el) => textParagraphs(el)[0].runs.map((run) => ({ text: writable(run.text), options: cellStyle(run) }));
+const boxOfRuns = (el) => textStyle(faceOf({ ...el, bold: false, italic: false }));
 
 // The Table layout's grid as one native table: rules between rows and round the outside, text inset at the two ends.
 function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
@@ -257,10 +269,9 @@ function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
     return cells.map((el, i) => {
       const [first, last] = [i === 0, i === cells.length - 1];
       return {
-        text: el?.content ?? '',
+        text: el && isRichText(el) ? runsOf(el) : el?.content ?? '',
         options: {
-          // pptxgenjs writes a table cell's underline only when it is an object.
-          ...(el && { ...textStyle(faceOf(el)), lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE, ...(el.underline && { underline: { style: 'sng' } }) }),
+          ...(el && { ...(isRichText(el) ? boxOfRuns(el) : cellStyle(el)), lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE }),
           fill: { color: pptxHex(fill) }, valign: head ? 'top' : 'middle', align: 'left',
           margin: [inches(top), last ? inches(pad) : 0, inches(bottom), first ? inches(pad) : 0],
           border: [padTop ? line : none, last ? line : none, padBottom ? line : none, first ? line : none],
@@ -419,13 +430,14 @@ export async function writePptx(deck, { includeNotes = true, range = null, xml, 
     const sld = pptx.addSlide({ sectionTitle: sectionTitles.get(slide.sectionId) });
     // A blank slide is its own hex bgColor (white fallback, like the canvas), with no template to draw.
     sld.background = { color: pptxHex(slide.layout !== 'blank' ? layoutBackground(slide, accent) : isHexColor(slide.bgColor) ? slide.bgColor : '#ffffff') };
+    const objectNames = slideObjectNames(slide);
+    const plan = planFor(slide, objectNames);
     if (COMPILED_LAYOUTS.has(slide.layout)) {
-      addLayout(pptx, sld, slide, { deck, accent, sectionName: slide.sectionName, num: start + index + 1, total: flat.length }, textMetrics);
+      plan.runs = addLayout(pptx, sld, slide, { deck, accent, sectionName: slide.sectionName, num: start + index + 1, total: flat.length }, textMetrics);
     } else if (slide.layout !== 'blank') addGenericSlide(sld, slide, resolveHeadingScale(deck));
     // Overlay the free-form elements layer (any layout may carry it).
-    const objectNames = slideObjectNames(slide);
     addElements(pptx, sld, slide, objectNames);
-    plans.push(planFor(slide, objectNames));
+    plans.push(plan);
     if (includeNotes) {
       const n = resolveNotes(slide);
       if (n) sld.addNotes(n);

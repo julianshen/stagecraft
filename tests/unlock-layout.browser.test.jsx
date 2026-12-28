@@ -47,9 +47,11 @@ function clippedRuns(root) {
 }
 
 const unlockable = SAMPLE_DECK.slides.filter(canUnlock);
-// A Closing slide whose title carries its own size and colour: the title is a styled run inside the heading, and
-// the full stop after it takes the heading's style.
+// A Closing slide whose title carries its own size and colour; the full stop after it takes the heading's style.
 const formattedThanks = { ...SAMPLE_DECK.slides.find((s) => s.layout === 'thanks'), id: 'thanks-fmt', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } };
+
+const RUNS = [{ text: 'Say ' }, { text: 'it', fontSize: 120, color: '#ff0000', underline: true }, { text: ' louder', bold: false, italic: true }];
+const runsIn = (layout, fmt = {}) => ({ ...SAMPLE_DECK.slides.find((s) => s.layout === layout), id: `${layout}-runs`, title: 'Say it louder', fmt: { title: { ...fmt, runs: RUNS } } });
 
 describe('unlocking a layout', () => {
   it('is offered for the layouts made of text and shapes, not for Chart, Roadmap or Blank', () => {
@@ -61,7 +63,7 @@ describe('unlocking a layout', () => {
     expect(canUnlock({ layout: 'blank' })).toBe(false);
   });
 
-  it.each([...unlockable, formattedThanks].map((s) => [s.layout, s.id, s]))('turns %s (%s) into a Blank slide of valid elements that draws its text in the same places', (_, __, slide) => {
+  it.each([...unlockable, formattedThanks, runsIn('text'), runsIn('thanks')].map((s) => [s.layout, s.id, s]))('turns %s (%s) into a Blank slide of valid elements that draws its text in the same places', (_, __, slide) => {
     const before = textRuns(draw(slide));
     const unlocked = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
     cleanup();
@@ -96,6 +98,15 @@ describe('unlocking a layout', () => {
       expect(got.size, `${run.text} size`).toBe(run.size);
       expect(got.weight, `${run.text} weight`).toBe(run.weight);
     });
+  });
+
+  it('keeps a title formatted in part as one text box', () => {
+    const slide = runsIn('text', { color: '#00aa00' });
+    draw(slide);
+    const { elements } = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
+    const title = elements.find((el) => el.content === 'Say it louder');
+    expect(title).toMatchObject({ fontSize: 84, bold: true, color: '#00aa00', lineSpacing: 1 });
+    expect(title.paragraphs).toEqual([{ runs: RUNS }]);
   });
 
   it('turns the Table layout\'s grid into one table element with its cells, in the grid\'s box', () => {
@@ -154,16 +165,12 @@ describe('unlocking a layout', () => {
     expect(unlocked.elements.slice(-3)).toEqual(kept);
   });
 
-  it('keeps a styled run and the text after it as they are drawn: its own size and colour, and the full stop in the heading\'s', () => {
+  it('keeps a formatted Thanks title and its full stop, in the heading\'s style, as one text box', () => {
     const root = draw(formattedThanks);
-    const span = [...root.querySelectorAll('h1 span')].find((node) => node.textContent === 'Hi');
-    const h1 = span.closest('h1');
-    const unlocked = unlockSlide(root.querySelector('.slide'), formattedThanks);
-    const hi = unlocked.elements.find((el) => el.type === 'text' && el.content === 'Hi');
-    const stop = unlocked.elements.find((el) => el.type === 'text' && el.content === '.');
-    expect(hi).toMatchObject({ color: '#ff0000', fontSize: parseFloat(getComputedStyle(span).fontSize) });
-    expect(stop).toMatchObject({ fontSize: parseFloat(getComputedStyle(h1).fontSize) });
-    expect(stop.color).not.toBe('#ff0000');
+    const { elements } = unlockSlide(root.querySelector('.slide'), formattedThanks);
+    const title = elements.find((el) => el.content === 'Hi.');
+    expect(title).toMatchObject({ fontSize: parseFloat(getComputedStyle(root.querySelector('h1')).fontSize) });
+    expect(title.paragraphs).toEqual([{ runs: [{ text: 'Hi', color: '#ff0000', fontSize: 58 }, { text: '.' }] }]);
   });
 
   it('measures the slide at the deck\'s size, as slideDims gives it', () => {

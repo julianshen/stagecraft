@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord } from './slideFmt.js';
+import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, setFieldFmt, retypeFmt } from './slideFmt.js';
 
 // The formattable vocabulary, validated as both a render path (array, indices
 // are numbers — used by the renderer's E()) and a stored key (string, indices
@@ -219,4 +219,67 @@ describe('remapTableFmt', () => {
 
 it('fmtStyle ignores a format that is not an object (a string has a `bold` method)', () => {
   expect(fmtStyle('bold')).toEqual({});
+});
+
+describe('formatting part of a field (runs)', () => {
+  const runs = [{ text: 'Big ' }, { text: 'news', color: '#ff0000' }];
+
+  it('is part of a formatting record, with the field\'s own five properties', () => {
+    expect(isFmtRecord({ bold: true, runs })).toBe(true);
+    expect(isFmtRecord({ runs: [{ text: 'a', bold: false, italic: true, underline: true, fontSize: 12, color: '#fff' }] })).toBe(true);
+    for (const bad of [[], 'x', [{}], [{ text: 1 }], [{ text: 'a', highlight: '#ff0000' }], [{ text: 'a', color: 'red' }], [{ text: 'a', fontSize: 0 }], [null]]) {
+      expect(isFmtRecord({ runs: bad })).toBe(false);
+    }
+  });
+
+  it('counts only while it spells the words the field shows', () => {
+    expect(fmtRuns({ runs }, 'Big news')).toBe(runs);
+    expect(fmtRuns({ runs: [{ text: '42', bold: true }] }, 42)).toEqual([{ text: '42', bold: true }]);
+    expect(fmtRuns({ runs }, 'Other news')).toBeUndefined();
+    for (const record of [undefined, 'bold', { bold: true }, { runs: 'x' }, { runs: [{ text: 'Big news', size: 3 }] }]) expect(fmtRuns(record, 'Big news')).toBeUndefined();
+    expect(fmtRuns({ runs: [{ text: '' }] }, undefined)).toEqual([{ text: '' }]);
+  });
+
+  it('is kept joined up, and not at all when nothing in it is formatted', () => {
+    expect(withFmtRuns({ bold: true, runs }, [{ text: 'a' }, { text: 'b' }])).toEqual({ bold: true });
+    expect(withFmtRuns(undefined, [{ text: 'a', bold: true }, { text: 'b', bold: true }])).toEqual({ runs: [{ text: 'ab', bold: true }] });
+  });
+
+  it('gives way to what is set for the whole field', () => {
+    const fmt = { title: { bold: true, runs }, body: { italic: true } };
+    expect(setFieldFmt(fmt, 'title', 'italic', true)).toEqual({ title: { bold: true, italic: true, runs }, body: { italic: true } });
+    expect(setFieldFmt(fmt, 'title', 'color', '#00ff00')).toEqual({ title: { bold: true, color: '#00ff00' }, body: { italic: true } });
+    expect(setFieldFmt(undefined, 'title', 'bold', true)).toEqual({ title: { bold: true } });
+  });
+
+  it('follows an edit of the words it formats', () => {
+    const slide = { title: 'Big news', items: [{ t: 'One two' }], fmt: { title: { runs }, 'items.0.t': { runs: [{ text: 'One ' }, { text: 'two', bold: true }] } } };
+    expect(retypeFmt(slide, { title: 'Big good news' }).fmt.title.runs).toEqual([{ text: 'Big good ' }, { text: 'news', color: '#ff0000' }]);
+    const items = retypeFmt(slide, { items: [{ t: 'One twos' }] });
+    expect(items.fmt['items.0.t'].runs.at(-1)).toEqual({ text: 'twos', bold: true });
+    expect(items.fmt.title).toBe(slide.fmt.title);
+    // A line typed in a field is part of its words.
+    const lines = retypeFmt(slide, { title: 'Big\nold news' });
+    expect(fmtRuns(lines.fmt.title, 'Big\nold news').at(-1)).toEqual({ text: 'news', color: '#ff0000' });
+    // A number is words too, 0 as well.
+    const cell = { rows: [['x', 0]], fmt: { 'rows.0.1': { runs: [{ text: '0', bold: true }] } } };
+    expect(retypeFmt(cell, { rows: [['x', '05']] }).fmt['rows.0.1'].runs).toEqual([{ text: '05', bold: true }]);
+    // The gate refuses a whole map for one bad entry, so none goes back to it.
+    const junk = retypeFmt({ ...slide, fmt: { ...slide.fmt, body: { align: 'left' }, nowhere: { bold: true } } }, { title: 'Big good news' });
+    expect(Object.keys(junk.fmt)).toEqual(['title', 'items.0.t']);
+    // Words that take the formatted ones away take the formatting with them.
+    expect(retypeFmt(slide, { title: 'Big ' })).toEqual({ title: 'Big ', fmt: { 'items.0.t': slide.fmt['items.0.t'] } });
+  });
+
+  it('is left alone by a patch that does not touch it, brings its own, or finds it stale', () => {
+    const slide = { title: 'Big news', fmt: { title: { runs } } };
+    for (const patch of [{ body: 'x' }, { title: 'Big news' }, { title: 'New', fmt: {} }, { title: 7 }, null]) expect(retypeFmt(slide, patch)).toBe(patch);
+    const stale = { title: 'Else', fmt: { title: { runs } } }, patch = { title: 'Elsewhere' };
+    expect(retypeFmt(stale, patch)).toBe(patch);
+    expect(retypeFmt({ title: 'x' }, patch)).toBe(patch);
+    // A field that shows a word of the deck's or the layout's in place of none of its own.
+    expect(retypeFmt({ fmt: { title: { runs } } }, { title: 'Big news!' }, 'Big news').fmt.title.runs.at(-1).text).toBe('news!');
+    const emptied = { title: 'Fresh' };
+    expect(retypeFmt({ title: '', fmt: { title: { runs } } }, emptied, '')).toBe(emptied);
+  });
 });

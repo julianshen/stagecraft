@@ -61,6 +61,16 @@ describe.each(SURFACES)('%s', (_, given) => {
   useSurface(given);
   beforeAll(() => { surface = given; });
 
+
+  it('leaves a title formatted in part when Enter writes it', async () => {
+    const runs = [{ text: 'Big ' }, { text: 'news', color: '#ff0000' }];
+    const view = await open(deckOf([{ ...cover, title: 'Big news', fmt: { title: { runs } } }]));
+    await openTitle(view);
+    await userEvent.keyboard('!{Enter}');
+    await waitFor(() => expect(view.live().deck.slides[0].title).not.toBe('Big news'));
+    expect(document.activeElement?.closest('.slide-frame h1') ?? null).toBeNull(); // (the stage takes the field away)
+    expect(view.live().deck.slides[0].fmt.title.runs.some((r) => r.color === '#ff0000')).toBe(true);
+  });
   describe('the slide changing under a draft', () => {
     it.each([
       ['a table cell', async (view) => { await openCell(view, 2, 1); }],

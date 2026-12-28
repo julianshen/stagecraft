@@ -6,14 +6,14 @@ import { chartGraphic, roadmapGraphic, sectorPath } from '@stagecraft/core/lib/c
 import { renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from '@stagecraft/core/lib/roadmapSpec.js';
 import { SEVERITY_OKLCH } from '@stagecraft/core/lib/riskSpec.js';
 import EditableText from '../ui/EditableText.jsx';
-import { fmtKey, fmtStyle, isFormattablePath } from '@stagecraft/core/lib/slideFmt.js';
+import { fmtKey, fmtRuns, fmtStyle, isFormattablePath } from '@stagecraft/core/lib/slideFmt.js';
 import { CANVAS_BASELINE_PX } from '@stagecraft/core/lib/fontBaselines.js';
 import { headingPx } from '@stagecraft/core/lib/headingScale.js';
 import { shapeDef, hasVisibleStroke, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import TableElement from './TableElement.jsx';
-import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle, lineSpacingOf } from '@stagecraft/core/lib/elements.js';
+import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle, textWeightOf, lineSpacingOf } from '@stagecraft/core/lib/elements.js';
 import { isRichText, textParagraphs } from '@stagecraft/core/lib/richText.js';
 
 // The deck fields the slide render tree reads (chrome + cover/divider fallbacks,
@@ -164,6 +164,13 @@ const runCss = (run) => ({
   ...(run.highlight && { background: run.highlight }),
   ...(run.raise && { position: 'relative', top: -run.raise }), // (vertical-align could make the line higher)
 });
+// A run of a template field formatted in part, in the field's `style`.
+const fieldRunCss = (run, fmt, { fontWeight = 400, lineHeight = 'normal' } = {}) => ({
+  ...fmtStyle(run), lineHeight,
+  textDecoration: run.underline ?? fmt.underline ? 'underline' : undefined,
+  ...(run.italic === false && { fontStyle: 'normal' }),
+  ...(run.bold != null && { fontWeight: textWeightOf({ weight: fontWeight, bold: run.bold }) }),
+});
 // Formatted text (core lib/richText.js). A paragraph's own font size is its smallest run's, so that its lines are as
 // high as the type on them; its bullet stands in the room before the first line and takes none from it.
 function TextParagraphs({ paragraphs }) {
@@ -298,8 +305,9 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
   // pure view that only knows its own field paths).
   // onCommit returns false only when the Editor reports the edit was rejected
   // (an empty applied-keys array), so EditableText can revert the field.
-  const commit = (path, v) => {
-    const applied = onEditField?.(path, v);
+  // `shown` is what the field showed, which may not be its own words (a default title).
+  const commit = (path, v, shown) => {
+    const applied = onEditField?.(path, v, shown);
     return !Array.isArray(applied) || applied.length > 0;
   };
   // Commit a full multi-field patch (e.g. the roadmap's materialized
@@ -328,10 +336,14 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
     const key = formattable && (slide.fmt || editable) ? fmtKey(path) : undefined;
     const fmt = key ? slide.fmt?.[key] : undefined;
     const style = fmt ? { ...props.style, ...fmtStyle(fmt) } : props.style;
+    // (A field with no words to show keeps its own line, to be found and typed in.)
+    const runs = fmt && /\S/.test(value ?? '') ? fmtRuns(fmt, value) : undefined;
+    // The runs alone make a line as high as it is (a line of none but small ones is lower), and are underlined each on its own.
+    const type = runs && { style: { ...style, lineHeight: 0, textDecoration: undefined }, runs: runs.map((run) => ({ text: run.text, style: fieldRunCss(run, fmt, style) })) };
     return (
       <EditableText
-        {...props} style={style} editable={editable} value={value}
-        fmtKey={editable ? key : undefined} onCommit={(v) => commit(path, v)}
+        {...props} style={style} {...type} editable={editable} value={value}
+        fmtKey={editable ? key : undefined} onCommit={(v) => commit(path, v, value)}
       />
     );
   };
@@ -579,13 +591,15 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
       // export). A non-hex bgColor (gate-bypassing write) keeps the CSS white,
       // matching the export's fallback.
       return <div className="slide" style={isHexColor(slide.bgColor) ? { background: slide.bgColor } : undefined} />;
-    case 'thanks':
+    case 'thanks': {
+      const formatted = Boolean(slide.fmt?.title);
       return (
         <div className={`slide ${slideBgClass(slide)}`}>
           <div style={{ position:'absolute', left:80, top:'50%', transform:'translateY(-50%)' }}>
             {E(['eyebrow'], slide.eyebrow || 'END OF REVIEW', { as: 'div', style: { fontFamily:'var(--f-mono)', fontSize:20, letterSpacing:'0.2em', opacity:0.5, marginBottom:40 } })}
-            <h1 style={{ fontSize:h1, fontWeight:600, letterSpacing:'-0.05em', margin:0, lineHeight:0.9 }}>
-              {E(['title'], slide.title || 'Thanks', { as: 'span' })}.
+            {/* A formatted title's lines are as high as the type on them: its own, and the heading's full stop. */}
+            <h1 style={{ fontSize:h1, fontWeight:600, letterSpacing:'-0.05em', margin:0, lineHeight: formatted ? 0 : 0.9 }} data-runs={formatted ? '' : undefined}>
+              {E(['title'], slide.title || 'Thanks', { as: 'span', style: { fontWeight:600, lineHeight:0.9 } })}{formatted ? <span style={{ lineHeight:0.9 }}>.</span> : '.'}
             </h1>
             {E(['subtitle'], slide.subtitle, { as: 'div', style: { fontSize:CANVAS_BASELINE_PX.thanks.subtitle, opacity:0.7, marginTop:40 } })}
           </div>
@@ -593,6 +607,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
           <div style={{ position:'absolute', right:200, top:200, width:120, height:120, background:'oklch(0.62 0.17 265)', borderRadius:'50%' }}/>
         </div>
       );
+    }
     default:
       return (
         <div className="slide">

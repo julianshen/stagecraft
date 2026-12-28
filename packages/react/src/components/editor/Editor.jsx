@@ -8,6 +8,7 @@ import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
+import { retypeFmt, setFieldFmt } from '@stagecraft/core/lib/slideFmt.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
@@ -116,7 +117,9 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // slide (deckRef) — its current layout decides which fields survive, and a
   // slide deleted mid-request yields [] (no false success). The apply is
   // re-guarded inside the updater against `prev` so a removed slide is a no-op.
-  function applyAIPatch(patch, targetId = curId) {
+  // `typed` is a patch from someone typing in the slide's fields, whose formatting follows (retypeFmt): { shown }, what
+  // the field showed.
+  function applyAIPatch(patch, targetId = curId, { typed } = {}) {
     if (!targetId || !patch) return [];
     const target = (deckRef.current?.slides || []).find(s => s.id === targetId);
     if (!target) return [];
@@ -125,7 +128,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
     const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch, targetId), target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
-      onDeckChange(prev => applyPreparedPatch(prev, targetId, p));
+      const written = typed ? retypeFmt(target, p, typed.shown) : p; // words that were refused are not in `p`
+      onDeckChange(prev => applyPreparedPatch(prev, targetId, written));
     }
     return applied;
   }
@@ -142,12 +146,12 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   const selectedElement = selectedElements.length === 1 ? selectedElements[0] : null;
 
   // Format a template text field on the current slide: set one fmt prop for the
-  // field's path-key. Routes through the validated patch path (fieldPatch builds
-  // the rebuilt `fmt` map; applyAIPatch sanitizes + merges it) so formatting
+  // field's path-key. Routes through the validated patch path (setFieldFmt builds
+  // the new `fmt` map; applyAIPatch sanitizes + merges it) so formatting
   // shares the same gate as inline edits and Co-pilot patches.
   function formatField(fmtKey, prop, value) {
     if (!currentSlide) return;
-    applyAIPatch(fieldPatch(currentSlide, ['fmt', fmtKey, prop], value), currentSlide.id);
+    applyAIPatch({ fmt: setFieldFmt(currentSlide.fmt, fmtKey, prop, value) }, currentSlide.id);
   }
 
   // Drop ids whose elements vanished (e.g. removed by a live edit).
@@ -329,7 +333,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   const renderCanvasSlide = (slide, ctx) => (
     <Slide
       slide={slide} deck={ctx.deck} sectionName={ctx.sectionName} num={ctx.num} total={ctx.total}
-      editable onEditField={(path, value) => applyAIPatch(fieldPatch(slide, path, value), slide.id)}
+      editable onEditField={(path, value, shown) => applyAIPatch(fieldPatch(slide, path, value), slide.id, { typed: { shown } })}
       onApplyPatch={(patch) => applyAIPatch(patch, slide.id)}
     />
   );

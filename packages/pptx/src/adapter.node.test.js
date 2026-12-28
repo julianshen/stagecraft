@@ -61,6 +61,16 @@ describe('Node PPTX adapter', () => {
       expect((await importPptx(untitled, { xml, fileName: 'Board.pptx' })).deck.title).toBe('Board');
     } finally { window.close(); }
   });
+  it('needs none for a template field formatted in part, in text or in a table', async () => {
+    const runs = [{ text: 'H' }, { text: 'i', color: '#ff0000' }];
+    const slides = [{ id: 'a', layout: 'thanks', title: 'Hi', fmt: { title: { runs } } }, { id: 'b', layout: 'table', title: 'T', columns: ['Hi'], rows: [['x']], fmt: { 'columns.0': { runs } } }];
+    const zip = await JSZip.loadAsync(await writePptx({ title: 'D', theme: 'indigo', sections: [{ id: 's', name: 'S', slides: ['a', 'b'] }], slides }));
+    for (const n of [1, 2]) {
+      const part = await zip.file(`ppt/slides/slide${n}.xml`).async('string');
+      expect(part).toContain('FF0000');
+      expect(part).not.toMatch(/<\/a:r><a:pPr/);
+    }
+  });
   it('reports a missing XML runtime instead of silently dropping postprocessing', async () => {
     await expect(writePptx(deck)).rejects.toThrow('XML runtime');
   });

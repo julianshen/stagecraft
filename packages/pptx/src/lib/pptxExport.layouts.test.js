@@ -44,7 +44,8 @@ const near = (got, want, tol, what) => expect(Math.abs(got - want), `${what}: ${
 function expectFrame(got, want) {
   for (const k of ['x', 'y', 'w', 'h']) near(got[k], want[k], 0.03, `${got.text || got.preset} ${k}`);
 }
-function expectText(got, el) {
+function expectText(got, box) {
+  const el = { ...box, ...box.paragraphs?.[0].runs[0] }; // `got` has the type of its first run
   expect(got.text).toBe(el.content);
   near(got.size, el.fontSize * 37.5, 1, `${el.content} size`); // hundredths of a point, at 0.375 pt to the px
   expect(got).toMatchObject({ bold: el.bold, italic: !!el.italic, underline: !!el.underline, ink: pptxHex(el.color), face: el.fontFamily ? 'Courier New' : 'Inter' });
@@ -139,6 +140,40 @@ it('numbers the slides of a fractional range by the slides it exports', async ()
   const docs = await exportSlides(deck, { range: { from: 2.5, to: 2.5 } });
   expect(docs).toHaveLength(1);
   expect(objects(docs[0]).map((o) => o.text)).toContain('02 / 03');
+});
+
+describe('a field formatted in part', () => {
+  const runsOf = (parent) => all(parent, A, 'r').map((r) => {
+    const rPr = first(r, A, 'rPr');
+    return [first(r, A, 't').textContent, attr(rPr, 'sz') / 37.5, attr(rPr, 'b') === 1, colorOf(rPr), first(rPr, A, 'latin').getAttribute('typeface')];
+  });
+  const fields = { title: 'Big news', eyebrow: 'Now on', fmt: { title: { runs: [{ text: 'Big ' }, { text: 'news', color: '#ff0000', fontSize: 40, bold: false }] }, eyebrow: { runs: [{ text: 'Now ', bold: true }, { text: 'on' }] } } };
+
+  it('goes out as the runs it is drawn with, whatever the slide\'s own elements are called', async () => {
+    const slide = { ...sample('list'), id: 's1', ...fields, elements: [{ id: 's1-layout-4', type: 'text', x: 0, y: 0, w: 100, h: 50, content: 'Mine', color: '#000000' }] };
+    const doc = await exportOne(slide);
+    const bodies = all(doc, P, 'sp').map(runsOf);
+    expect(bodies).toContainEqual([['Big ', 84, true, '0A0A0B', 'Inter'], ['news', 40, false, 'FF0000', 'Inter']]);
+    expect(bodies.find((runs) => runs[0]?.[0] === 'NOW ')).toEqual([['NOW ', 18, true, expect.any(String), 'Courier New'], ['ON', 18, false, expect.any(String), 'Courier New']]);
+    expect(bodies.at(-1).map(([text]) => text)).toEqual(['Mine']);
+    const names = all(doc, P, 'cNvPr').map((n) => n.getAttribute('name'));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('does not give a cell\'s own style to a run without it', async () => {
+    const doc = await exportOne({ ...sample('table'), id: 't', columns: ['A'], rows: [['one two']], fmt: { 'rows.0.0': { italic: true, runs: [{ text: 'one ', bold: false, italic: false }, { text: 'two' }] } } });
+    const styles = all(all(doc, A, 'tc').at(-1), A, 'rPr').map((rPr) => [attr(rPr, 'b') === 1, attr(rPr, 'i') === 1]);
+    expect(styles).toEqual([[false, false], [true, true]]);
+  });
+
+  it('does in a table\'s cell too', async () => {
+    const doc = await exportOne({ ...sample('table'), id: 't', columns: ['A', 'B'], rows: [['x', 'c d']], fmt: { 'rows.0.1': { underline: true, runs: [{ text: 'c ', underline: false }, { text: 'd', color: '#ff0000', fontSize: 40 }] } } });
+    const cell = all(doc, A, 'tc').at(-1);
+    expect(runsOf(cell)).toEqual([['c ', 26, false, '0A0A0B', 'Courier New'], ['d', 40, false, 'FF0000', 'Courier New']]);
+    expect(all(cell, A, 'rPr').map((rPr) => rPr.getAttribute('u') === 'sng')).toEqual([false, true]);
+    expect(all(cell, A, 'p')).toHaveLength(1);
+    expect(all(cell, A, 'pPr')).toHaveLength(1);
+  });
 });
 
 describe('the Table layout', () => {

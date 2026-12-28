@@ -185,7 +185,7 @@ export default function SlideEditor(props) {
   // The editors emit gate-valid payloads, so a dropped field means the editor
   // and the schema gate have drifted — warn loudly.
   const applyPatchToCurrent = !callbacks.onApplyAIPatch ? undefined : (patch) => {
-    const applied = callbacks.onApplyAIPatch(patch, cur?.id);
+    const applied = callbacks.onApplyAIPatch(patch, cur?.id, { typed: {} });
     if (applied) {
       const dropped = Object.keys(patch).filter((k) => !applied.includes(k));
       if (dropped.length) console.warn('Inspector patch fields not applied (schema-gate drift, or the slide was removed):', dropped);

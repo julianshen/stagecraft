@@ -40,12 +40,19 @@ const SLIDES = [
   { ...sample('thanks'), id: 'thanks-fmt', title: 'Hi', fmt: { title: { fontSize: 58, color: '#ff0000' } } },
   // A formatted title of only spaces shows just the full stop; a long one wraps, and the stop follows its last line.
   { ...sample('thanks'), id: 'thanks-fmt-blank', title: '   ', fmt: { title: { color: '#ff0000' } } },
-  // (Bold, so both sides measure the run at 700: the canvas sets 500 and 600 as regular and bold until officeview's
-  // font shorthand takes a numeric weight, which moves a 220 px line by a few px.)
-  { ...sample('thanks'), id: 'thanks-fmt-wrap', title: 'Thank you all so much', fmt: { title: { color: '#ff0000', bold: true } } },
+  { ...sample('thanks'), id: 'thanks-fmt-wrap', title: 'Thank you all so much', fmt: { title: { color: '#ff0000' } } },
   // A formatted size moves what depends on it: a smaller item meets its number's baseline, a bigger body its margin.
   { ...sample('list'), id: 'list-small-item', fmt: { 'items.0': { fontSize: 18 } } },
   { ...sample('text'), id: 'text-big-body', fmt: { body: { fontSize: 72 } } },
+  // Fields formatted in part: larger and smaller words, on a line that wraps, in capitals, in a row and in a cell.
+  { ...sample('text'), id: 'text-runs', title: LONG, body: `${LONG}. ${LONG}.`, fmt: {
+    title: { underline: true, runs: [{ text: LONG.slice(0, 8) }, { text: LONG.slice(8, 20), color: '#ff0000', fontSize: 120, underline: false }, { text: LONG.slice(20) }] },
+    body: { runs: [{ text: LONG.slice(0, 30), italic: true }, { text: `${LONG.slice(30)}. ` }, { text: `${LONG}.`, fontSize: 20 }] } } },
+  { ...sample('list'), id: 'list-runs', eyebrow: 'Out  look', items: ['One two'], fmt: { eyebrow: { runs: [{ text: 'Out ' }, { text: ' look', color: '#ff0000' }] }, 'items.0': { runs: [{ text: 'One ', fontSize: 20 }, { text: 'two', fontSize: 60 }] } } },
+  { ...sample('list'), id: 'list-runs-end', items: ['Big small', 'Plain'], fmt: { 'items.0': { runs: [{ text: 'Big ' }, { text: 'small', fontSize: 20 }] } } },
+  { ...sample('kpi'), id: 'kpi-runs', kpis: [{ label: 'Bad', val: '-3 pt', delta: 'down', good: false }], fmt: { 'kpis.0.val': { runs: [{ text: '-3' }, { text: ' pt', fontSize: 24 }] } } },
+  { ...sample('table'), id: 'table-runs', columns: ['One', 'Two'], rows: [['a b', 'c d']], fmt: { 'columns.0': { runs: [{ text: 'O', color: '#ff0000' }, { text: 'ne' }] }, 'rows.0.1': { runs: [{ text: 'c ' }, { text: 'd', fontSize: 40 }] } } },
+  { ...sample('thanks'), id: 'thanks-runs', title: 'Thank you', fmt: { title: { runs: [{ text: 'Thank ' }, { text: 'you', color: '#ff0000', fontSize: 120 }] } } },
   // An empty title is an empty heading, whose margins collapse with the eyebrow's.
   { ...sample('list'), id: 'list-no-title', title: '' },
   { ...sample('text'), id: 'text-no-title', title: '' },

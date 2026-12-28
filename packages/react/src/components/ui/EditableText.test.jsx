@@ -94,4 +94,71 @@ describe('EditableText', () => {
     expect(prevented).toBe(true);    // default (newline) prevented
     expect(onCommit).toHaveBeenCalledWith('C'); // Enter blurred → committed
   });
+
+  describe('formatted in part', () => {
+    const RUNS = [{ text: 'Big ' }, { text: 'news', style: { color: 'rgb(255, 0, 0)', fontSize: 40 } }];
+    const field = (container) => container.querySelector('[contenteditable]');
+    const spans = (el) => [...el.children].map((span) => [span.textContent, span.style.color, span.style.fontSize]);
+    const DRAWN = [['Big ', '', ''], ['news', 'rgb(255, 0, 0)', '40px']];
+
+    it('shows its runs, to read and to type in', () => {
+      const { container, rerender } = render(<EditableText value="Big news" runs={RUNS} />);
+      expect(spans(container.firstChild)).toEqual(DRAWN);
+      rerender(<EditableText editable value="Big news" runs={RUNS} />);
+      expect(spans(field(container))).toEqual(DRAWN);
+      rerender(<EditableText editable value="Big news" />);
+      expect([field(container).children.length, field(container).textContent]).toEqual([0, 'Big news']);
+    });
+
+    it('has them back after an edit is given up or refused', () => {
+      const { container } = render(<EditableText editable value="Big news" runs={RUNS} onCommit={() => false} />);
+      for (const leave of [(el) => fireEvent.keyDown(el, { key: 'Escape' }), (el) => fireEvent.blur(el)]) {
+        field(container).textContent = 'Other';
+        leave(field(container));
+        expect(spans(field(container))).toEqual(DRAWN);
+      }
+    });
+
+    it('has a line of the runs\' height for words typed once the runs are gone', () => {
+      const { container } = render(<EditableText editable value="Big" runs={[{ text: 'Big', style: { lineHeight: 0.9, fontWeight: 700 } }]} style={{ lineHeight: 0 }} />);
+      const el = field(container);
+      fireEvent.input(el);
+      expect(el.style.lineHeight).toBe('0');
+      el.textContent = 'x';
+      fireEvent.input(el);
+      expect(el.style.lineHeight).toBe('0.9');
+      fireEvent.keyDown(el, { key: 'Escape' });
+      expect([el.style.lineHeight, el.firstChild.style.fontWeight]).toEqual(['0', '700']);
+    });
+
+    it('keeps the caret, and words not yet written, when the formatting changes', () => {
+      const { container, rerender } = render(<EditableText editable value="Big news" runs={RUNS} />);
+      const el = field(container);
+      el.focus();
+      document.getSelection().setBaseAndExtent(el.children[1].firstChild, 1, el.children[1].firstChild, 3);
+      rerender(<EditableText editable value="Big news" runs={[{ text: 'Big news', style: { color: 'rgb(0, 0, 255)' } }]} />);
+      const { anchorNode, anchorOffset, focusOffset } = document.getSelection();
+      expect([anchorNode.data, anchorOffset, focusOffset]).toEqual(['Big news', 5, 7]);
+      el.firstChild.firstChild.data = 'Big good news';
+      rerender(<EditableText editable value="Big news" runs={RUNS} />);
+      expect(el.textContent).toBe('Big good news');
+    });
+  });
+
+  it('shows new formatting on words not yet written, and what is written when nothing is', () => {
+    const red = (text) => ({ text, style: { color: 'rgb(255, 0, 0)' } });
+    const { container, rerender } = render(<EditableText editable value="Big news" runs={[{ text: 'Big ', style: {} }, red('news')]} />);
+    const el = container.querySelector('[contenteditable]');
+    const type = (words) => { el.lastChild.textContent = words; fireEvent.input(el); };
+    type('newsy');
+    rerender(<EditableText editable value="Big news" runs={[red('Big '), { text: 'news', style: {} }]} />);
+    expect([...el.children].map((s) => [s.textContent, s.style.color])).toEqual([['Big ', 'rgb(255, 0, 0)'], ['newsy', '']]);
+    rerender(<EditableText editable value="Big news" />);
+    expect([el.textContent, el.children.length]).toEqual(['Big newsy', 0]);
+    rerender(<EditableText editable value="Big news" runs={[{ text: 'Big ', style: {} }, red('news')]} />);
+    el.textContent = 'Big news';
+    fireEvent.input(el);
+    fireEvent.blur(el);
+    expect(el.children).toHaveLength(2);
+  });
 });

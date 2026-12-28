@@ -338,7 +338,7 @@ function normalLine({ fontSize, fontFamily, weight, italic }) {
 
 /**
  * Text metrics for the layout compilers (core lib/slideLayouts.js), taken as the painter takes them: a text element's
- * lines and its last line's advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
+ * lines, the largest type on each and its last line's advance come from officeview's layout and measurer, through the env's measure cache — pass the env the
  * scene will be painted with, and painting finds the words already measured. `font` is the font's ascent and
  * descent in whole px, as the browser rounds them, and the height of its `line-height: normal` line (gap included).
  */
@@ -351,6 +351,7 @@ export function textMetrics(env = createPaintEnv(), ctx = measuringContext()) {
   const layout = (el) => { fresh(); return layoutTextBody(bodyOf(el), el.w, Number.MAX_SAFE_INTEGER, measure); };
   return {
     lines: (el) => (el.content ? layout(el).lines.length : 0),
+    lineSizes: (el) => layout(el).lines.map(({ segments }) => (segments.length ? Math.max(...segments.map((seg) => seg.style.fontSizePt / 0.75)) : el.fontSize)),
     font(el) {
       fresh();
       const weight = el.weight ?? (el.bold ? 700 : 400);

@@ -41,3 +41,31 @@ export function typeInTextAt(clientX, clientY) {
   }
   return field;
 }
+
+/** The selection in a field, as offsets in its text { anchor, focus }, or null where it is elsewhere. */
+export function selectionIn(field) {
+  const selection = document.getSelection?.();
+  if (!selection?.anchorNode || !field.contains(selection.anchorNode) || !field.contains(selection.focusNode)) return null;
+  const offsetOf = (node, offset) => {
+    const range = document.createRange();
+    range.setStart(field, 0);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  };
+  return { anchor: offsetOf(selection.anchorNode, selection.anchorOffset), focus: offsetOf(selection.focusNode, selection.focusOffset) };
+}
+
+/** Puts it back, in whatever nodes hold the text now. */
+export function selectIn(field, { anchor, focus }) {
+  const placeOf = (offset) => {
+    const texts = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    let left = offset, last = null;
+    while (texts.nextNode()) {
+      last = texts.currentNode;
+      if (left <= last.length) return [last, left];
+      left -= last.length;
+    }
+    return last ? [last, last.length] : [field, 0];
+  };
+  document.getSelection().setBaseAndExtent(...placeOf(anchor), ...placeOf(focus));
+}

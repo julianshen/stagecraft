@@ -7,19 +7,21 @@
 // Pure: text measurement comes in as `metrics` (canvas/paint.js `textMetrics`), so the compilers run anywhere and
 // re-run when fonts arrive (a title's line count moves everything under it).
 //   metrics.lines(el)  — how many lines a text element's content wraps to at its width
+//   metrics.lineSizes(el) — the size of the largest type on each of those lines (without it, the largest on any)
 //   metrics.font(el)   — { ascent, descent, normal } of its font, px: `normal` is the height of a CSS
 //                        `line-height: normal` line (ascent + descent + line gap; their sum when absent)
 //   metrics.lastLineWidth(el) — the advance of the last line its content wraps to at its width, px
 import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 import { headingPx } from './headingScale.js';
-import { fmtKey } from './slideFmt.js';
+import { fmtKey, fmtRuns } from './slideFmt.js';
+import { sliceRuns, toPlain, withParagraphs } from './richText.js';
 import { isHexColor, cssHex, hexToRgb } from './color.js';
 import { SLIDE_H } from './elements.js';
 import { SEVERITY_HEX } from './riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
 import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
-import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
+import { chartGraphic, roadmapGraphic, shown, collapse, squeeze } from './chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -57,6 +59,27 @@ const round = (v) => Math.round(v * 100) / 100;
 const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
+// What a formatting record says of a field, as far as it can be drawn.
+const PLAIN = Object.freeze({});
+const typeOf = (f) => (!f ? PLAIN : {
+  ...(Number.isFinite(f?.fontSize) && f.fontSize > 0 && { fontSize: f.fontSize }),
+  ...(isHexColor(f?.color) && { color: f.color }),
+  ...Object.fromEntries(['bold', 'italic', 'underline'].filter((k) => f?.[k]).map((k) => [k, true])),
+});
+
+/** Runs as a block shows their words (`collapse`), and in capitals if `upper`. */
+export function shownRuns(runs, upper) {
+  let open = true; // at the start, or after a space: another one is not shown
+  const out = runs.map((r) => {
+    let text = squeeze(r.text);
+    if (open) text = text.replace(/^ /, '');
+    if (text) open = text.endsWith(' ');
+    return { ...r, text: upper ? text.toUpperCase() : text };
+  }).filter((r) => r.text);
+  if (out.length && open) out[out.length - 1] = { ...out.at(-1), text: out.at(-1).text.slice(0, -1) };
+  return out.filter((r) => r.text);
+}
+
 function compiler(slide, metrics, height, accent, native) {
   const elements = [];
   const fmtOf = (path) => {
@@ -64,40 +87,54 @@ function compiler(slide, metrics, height, accent, native) {
     return f && typeof f === 'object' ? f : undefined;
   };
 
-  // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang }, where h
-  // is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height: 'normal'
-  // or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred on its
-  // lines, as Unlock does, so the box holds the glyphs it draws.
-  // `breakLast` starts the last word on a line of its own.
-  function block(content, { x, w, size, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, breakLast }) {
-    let value = collapse(content);
+  // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang, line, size },
+  // where h is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height:
+  // 'normal' or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred
+  // on its lines, as Unlock does, so the box holds the glyphs it draws. A line is as high as the largest type on it
+  // makes it: `size` is that of the first, and `line`, `ascent` and `descent` are of it.
+  // `floor` is the least a line of it takes. `part` is a stretch { from, to } of the field's words, to measure.
+  // `after` is the template's own text after a field's, in the block's style whatever the field's is.
+  function block(content, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
+    const record = fmtOf(path), field = typeOf(record), f = after ? PLAIN : field;
+    const all = fmtRuns(record, content), given = all && part ? sliceRuns(shownRuns(all), part.from, part.to) : all;
+    const own = after && record ? [...(given ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : given;
+    const runs = own && shownRuns(own, upper);
+    const words = collapse(after ? shown(content) + after : content).slice(part?.from, part?.to);
+    const value = runs ? toPlain([{ runs }]) : upper ? words.toUpperCase() : words;
     if (!value) return { h: 0 };
-    if (breakLast) value = value.replace(/ (?=\S+$)/, '\n');
-    const f = fmtOf(path);
-    const fontSize = Number.isFinite(f?.fontSize) && f.fontSize > 0 ? f.fontSize : size;
+    const fontSize = f.fontSize ?? usual;
     const el = {
       type: 'text', x: round(x), y: 0, w: round(w), h: 0,
-      content: upper ? value.toUpperCase() : value,
-      color: isHexColor(f?.color) ? f.color : color,
-      fontSize, weight: f?.bold ? 700 : weight,
+      content: value,
+      color: f.color ?? color,
+      fontSize, weight: f.bold ? 700 : weight,
     };
     el.bold = el.weight >= 600;
     if (mono) el.fontFamily = MONO;
-    if (f?.italic) el.italic = true;
-    if (f?.underline) el.underline = true;
+    if (f.italic) el.italic = true;
+    if (f.underline) el.underline = true;
     // `ls` is in em of the text's own size; `lsPx` an absolute spacing (a run inherits its parent's, resolved).
     const spacing = lsPx ?? ls * fontSize;
     if (spacing) el.letterSpacing = round(spacing);
     if (align && align !== 'left') el.align = align;
     if (opacity != null && opacity < 1) el.opacity = opacity * 100; // an element's opacity is a percentage
-    const { ascent, descent, normal = ascent + descent } = metrics.font(el);
     // A normal line is the font's own height, line gap included; the glyphs sit centred in any line.
-    const line = lh === 'normal' ? normal : lh * fontSize;
-    el.lineSpacing = Math.round((line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
-    const h = line * metrics.lines(el);
-    const overhang = Math.max(0, (ascent + descent - line) / 2);
+    const plain = { ...el }; // a font is the field's at a size, whatever its runs are
+    const lineOf = (size) => {
+      const { ascent, descent, normal = ascent + descent } = metrics.font({ ...plain, fontSize: size });
+      const line = lh === 'normal' ? normal : lh * size;
+      return { size, ascent, descent, line, overhang: Math.max(0, (ascent + descent - line) / 2) };
+    };
+    const usualLine = lineOf(fontSize);
+    el.lineSpacing = Math.round((usualLine.line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
+    if (runs) Object.assign(el, withParagraphs(el, [{ runs }]));
+    const sizes = el.paragraphs?.[0].runs.map((r) => r.fontSize ?? fontSize) ?? [fontSize];
+    const sizeOfLines = (el.paragraphs && metrics.lineSizes?.(el)) ?? Array(metrics.lines(el)).fill(Math.max(...sizes));
+    const lines = sizeOfLines.map((size) => (size === fontSize ? usualLine : lineOf(size)));
+    const h = lines.reduce((sum, l) => sum + Math.max(l.line, floor), 0);
+    const overhang = Math.max(lines[0].overhang, lines.at(-1).overhang);
     Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
-    return { h, el, ascent, descent, overhang, line };
+    return { ...lines[0], h, el, overhang, tallest: lines.reduce((a, b) => (b.line > a.line ? b : a)) };
   }
   // A block placed with its lines' top at y; returns the height they take.
   const place = (b, y) => {
@@ -105,10 +142,8 @@ function compiler(slide, metrics, height, accent, native) {
     return b.h;
   };
   const text = (content, spec) => place(block(content, spec), spec.y);
-  // A block's first baseline below its top (CSS centres the glyphs in each line: half-leading), and a one-line
-  // block placed with its baseline at y.
+  // A block's first baseline below its top (CSS centres the glyphs in each line: half-leading).
   const lineBaseline = (b) => (b.line - b.ascent - b.descent) / 2 + b.ascent;
-  const sit = (b, y) => place(b, y - lineBaseline(b));
   // Blocks flowed down from `y`, as CSS stacks block boxes: each block's margins collapse with its neighbours' (the
   // larger wins), through any block with nothing to show. `y` is where the next block would start.
   function stack(y) {
@@ -160,10 +195,12 @@ function compiler(slide, metrics, height, accent, native) {
     const parts = [...struts.map(strutOf), ...(b.el ? [b] : [])];
     const above = Math.max(...parts.map(lineBaseline));
     const line = above + Math.max(...parts.map((p) => p.line - lineBaseline(p)));
-    if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.el.fontSize });
+    // Every line is at least so high. A text has one spacing for all of its lines, set by the tallest: lines of
+    // smaller type alone are drawn closer together than the layout has them.
+    if (b.el && line !== b.line) b = block(content, { ...spec, floor: line, lh: Math.max(line, b.tallest.line) / b.tallest.size });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, accent, elements, fmtOf, hug, push, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lines: metrics.lines, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, accent, elements, hug, push, block, place, text, stack, lineBaseline, circle, graphic, rule, box, inline, strutOf, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -172,13 +209,21 @@ function compiler(slide, metrics, height, accent, native) {
 // the left one at x and the right one ending at x + w (or after the left one, if they cannot both fit), each with its
 // box's `x` and `w`; both set their lines left in their boxes, as the spans do.
 function flexRow(c, x, w, left, right) {
-  const natural = (spec, text = spec.text) => {
-    const { el } = c.block(text, { ...spec, x, w: 1e6 });
+  const natural = (spec, part) => {
+    const { el } = c.block(spec.text, { ...spec, x, w: 1e6, part });
     return (el ? c.lastLineWidth(el) : 0) + 2 * (spec.padX ?? 0);
   };
   // CSS may break at a space, after a hyphen, and on either side of an ideograph (text with no spaces, as Chinese or
   // Japanese is set). The canvas wraps only at spaces, and splits a word wider than its line, so the box matches.
-  const longest = (spec) => Math.max(...collapse(spec.text).split(/ |(?<=-)|(?<=\p{Ideographic})|(?=\p{Ideographic})/u).map((word) => natural(spec, word)));
+  const longest = (spec) => {
+    const text = collapse(spec.text);
+    let to = 0;
+    return Math.max(...text.split(/ |(?<=-)|(?<=\p{Ideographic})|(?=\p{Ideographic})/u).map((word) => {
+      const from = text.indexOf(word, to);
+      to = from + word.length;
+      return natural(spec, { from, to });
+    }));
+  };
   const [nl, nr] = [natural(left), natural(right)];
   let [wl, wr] = [nl, nr];
   if (nl + nr > w) { // shrink, each in proportion to its width, but not below its longest word
@@ -565,41 +610,12 @@ const COMPILERS = {
     // Eyebrow, title and subtitle as one block centred on the slide's middle; it has no right edge, so each may run
     // to the slide's (1840 px from its left at 80).
     const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
-    const size = headingPx('thanks', deck);
-    const title = slide.title || 'Thanks';
-    const heading = { x: 80, w: 1840, size, weight: 600, ls: -0.05, lh: 0.9, color: ink };
-    // A formatted title is a run of its own inside the heading (inheriting the heading's spacing, resolved at the
-    // heading's size); the full stop after it keeps the heading's style and follows the run's last line. Until text
-    // elements carry runs, the two are separate boxes, the stop on the run's last baseline. (A run wrapped at a smaller
-    // size than the heading keeps its own line height here, where the heading's line sets it in the layout.)
-    const runSpec = { ...heading, lsPx: -0.05 * size, path: ['title'] };
-    let run = c.fmtOf(['title']) ? c.block(title, runSpec) : { h: 0 };
-    let breakLast = false;
-    const stop = c.block(run.el ? '.' : `${title}.`, heading);
-    // The stop cannot be parted from the run's last word: one that would pass the edge takes the word to a new line
-    // with it (unless the word is alone on its line, where both overflow, as in the layout).
-    if (run.el && c.lastLineWidth(run.el) + c.lastLineWidth(stop.el) > run.el.w) {
-      const broken = c.block(title, { ...runSpec, breakLast: true });
-      if (broken.el && c.lines(broken.el) > c.lines(run.el)) [run, breakLast] = [broken, true];
-    }
-    const lines = run.el ? Math.max(1, Math.round(run.h / (run.el.lineSpacing * run.el.fontSize))) : 1;
-    const lineH = Math.max(stop.h, run.el ? run.h / lines : 0);
-    // Every line of the run is set at the heading's line, which the stop's larger font can make taller than its own.
-    if (run.el && lineH > run.h / lines) run = c.block(title, { ...runSpec, breakLast, lh: lineH / run.el.fontSize });
-    const titleH = run.el ? lineH * lines : stop.h;
+    const heading = c.block(slide.title || 'Thanks', { x: 80, w: 1840, size: headingPx('thanks', deck), weight: 600, ls: -0.05, lh: 0.9, color: ink, path: ['title'], after: '.' });
     const subtitle = c.block(slide.subtitle, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
-    const top = c.h / 2 - (eyebrow.h + 40 + titleH + 40 + subtitle.h) / 2;
+    const top = c.h / 2 - (eyebrow.h + 40 + heading.h + 40 + subtitle.h) / 2;
     c.place(eyebrow, top);
-    const titleTop = top + eyebrow.h + 40;
-    if (run.el) {
-      // Each line of the heading is as tall as its taller box; both sit on the last line's baseline.
-      const first = { ...run, h: run.h / lines }; // its first line, by which it is seated
-      const baseline = titleTop + (lines - 1) * lineH + Math.max(c.lineBaseline(first), c.lineBaseline(stop));
-      c.sit(first, baseline - (lines - 1) * lineH);
-      stop.el.x = round(run.el.x + c.lastLineWidth(run.el));
-      c.sit(stop, baseline);
-    } else c.place(stop, titleTop);
-    c.place(subtitle, titleTop + titleH + 40);
+    c.place(heading, top + eyebrow.h + 40);
+    c.place(subtitle, top + eyebrow.h + 40 + heading.h + 40);
     c.circle(1600, 200, 120, { fill: c.accent });
   },
 };
