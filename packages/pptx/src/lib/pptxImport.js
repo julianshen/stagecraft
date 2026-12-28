@@ -439,7 +439,7 @@ function runStyle(rPr, { local, master }, { ctx, inh, fontScale }) {
   // style names one.
   const face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'))
     ?? { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
-  const highlight = colorIn(kid(rPr, 'highlight'), ctx);
+  const highlight = firstOf([rPr, ...chain.map(defRPr)], (el) => colorIn(kid(el, 'highlight'), ctx));
   const baseline = Number(runAttr('baseline')) || 0;
   return {
     alpha: color.alpha,

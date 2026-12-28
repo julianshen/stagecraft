@@ -51,6 +51,15 @@ describe('importing formatted text', () => {
     ]);
   });
 
+  it('inherits a highlight, a strike and a superscript from the list style', async () => {
+    const mark = (hex) => `<a:highlight><a:srgbClr val="${hex}"/></a:highlight>`;
+    const { el } = await read(`<a:lstStyle><a:lvl1pPr><a:defRPr strike="sngStrike" baseline="30000">${mark('FFFF00')}</a:defRPr></a:lvl1pPr></a:lstStyle>`
+      + p(run('a') + run('b', '', mark('00FF00'))));
+    expect(el.paragraphs[0].runs).toEqual([
+      { text: 'a', strike: true, baseline: 'super', highlight: '#FFFF00' }, { text: 'b', strike: true, baseline: 'super', highlight: '#00FF00' },
+    ]);
+  });
+
   it('stays plain where its runs and paragraphs are all alike', async () => {
     const { el } = await read(p(run('One ', ' lang="en-US" b="1"') + run('word', ' lang="de-DE" b="1"'), '<a:pPr marL="0" indent="0"><a:spcBef><a:spcPts val="1000"/></a:spcBef><a:buNone/></a:pPr>'));
     expect(el).toMatchObject({ content: 'One word', bold: true });
