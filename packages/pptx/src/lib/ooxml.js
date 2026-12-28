@@ -60,3 +60,13 @@ export function xfrmBox(xfrm, groupT) {
   };
   return groupT ? groupT(box) : box;
 }
+
+// The namespaces, and a node to patch into a part.
+export const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+export const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+export function node(doc, ns, tag, attrs = {}, children = []) {
+  const n = doc.createElementNS(ns, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, String(v));
+  for (const c of children) if (c) n.appendChild(c);
+  return n;
+}

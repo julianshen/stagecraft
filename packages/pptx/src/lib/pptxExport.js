@@ -14,6 +14,8 @@ import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@sta
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { SCHEME_COLORS } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
+import { PX_PER_IN, PT } from './units.js';
+import { writable } from './pptxText.js';
 import { postProcess, planFor, slideObjectNames } from './pptxPost.js';
 
 // ---- deck theme accent (fallback to indigo) ----
@@ -29,10 +31,7 @@ const accentOf = (deck) => (Object.hasOwn(THEME_ACCENT, deck.theme) ? THEME_ACCE
 // wide, so both axes scale by the same px/in (derive it from SLIDE_W rather than
 // hardcode, so a change to the authoring width rescales the export too). Fonts:
 // 72 pt/in.
-const SLIDE_IN_W = 10; // LAYOUT_16x9 width in inches
-const PX_PER_IN = SLIDE_W / SLIDE_IN_W;
 const IN = (px) => +(px / PX_PER_IN).toFixed(4);
-const PT = (px) => +((px * 72) / PX_PER_IN).toFixed(2);
 const inches = (px) => px / PX_PER_IN; // unrounded, for a table: its tracks must add up to its frame
 const cssToPptx = (css) => pptxHex(cssHex(css)); // the slide graphics' colours, oklch included
 const clampPct = (v) => Math.max(0, Math.min(100, v));
@@ -171,7 +170,7 @@ function addElement(pptx, sld, el, objectName) {
     angle: keepZero(Math.round(shadowAngle(el))),
   } } : {};
   if (el.type === 'text') {
-    sld.addText(el.content || '', {
+    sld.addText(writable(el.content || ''), {
       ...geo, ...textStyle(el), underline: !!el.underline, align: el.align || 'left', valign: valignOf(el),
       // The canvas sets text to the box's edges, and PowerPoint's single line (100 %) is the canvas's 1.2 em.
       margin: 0, lineSpacingMultiple: lineSpacingOf(el) / 1.2,

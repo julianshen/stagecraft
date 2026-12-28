@@ -91,6 +91,8 @@ Every slide is authored in a **1920×1080 coordinate space** (absolute px, no vi
 ### PPTX export / import
 `lib/pptxExport.js` builds a `pptxgenjs` deck entirely client-side. A template layout exports what the canvas compiles it to (`core/lib/slideLayouts.js`), element for element, so layout positions, sizes and colours have one source; the deck theme only supplies the accent. The Table layout and charts export as PowerPoint's own table and chart, and a roadmap as native shapes from `chartGraphic.js`. The export loop creates each slide (section + background) and `addLayout` only draws; backgrounds come from `lib/slideScheme.js` — a new dark layout goes there. `writePptx` takes `textMetrics` (the app passes `react/lib/layoutTextMetrics.js`); without it, as in Node, `core/lib/estimatedMetrics.js` estimates from font widths. `pptxExport.layouts.test.js` holds the written XML to the compiled layouts.
 
+Formatted text (`el.paragraphs`) goes out as its plain words, and the post-processor (`pptxPost.js`) puts the paragraphs `lib/pptxText.js` writes in their place; `pptxText.test.js` holds export and import together.
+
 `lib/pptxImport.js` is the inbound half: it parses a `.pptx` (JSZip + DOMParser) into a deck whose slides are all `blank` + `elements`, and returns `warnings` for anything it can't represent. Tests build packages with `tests/helpers/pptxFixture.js`. PowerPoint parity status and roadmap: `docs/POWERPOINT-PARITY.md`.
 
 ## Conventions & gotchas

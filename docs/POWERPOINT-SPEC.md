@@ -196,7 +196,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
   - Its fill and text are both editable.
   - Round-trip keeps the insets.
 
-**F-TXT-3 · Rich text (paragraphs → runs).** This is the biggest fidelity item. *Status: the model and drawing it on both surfaces are done (K6.1, `core/lib/richText.js`, without `caps` and run links); PPTX and the editing are not.*
+**F-TXT-3 · Rich text (paragraphs → runs).** This is the biggest fidelity item. *Status: the model and drawing it on both surfaces are done (K6.1, `core/lib/richText.js`, without `caps` and run links), and so are PPTX export and import (K6.2); the editing is not.*
 - **Model:** `paragraphs: Paragraph[]` alongside the plain `content`. `content` is derived, kept for search, AI and back-compat, and written by the gate.
   - `Paragraph`:
     - `runs: Run[]`
@@ -237,7 +237,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
     - clear formatting.
   - Template fields' `slide.fmt` stays per field. Rich runs are scoped to elements, and template fields can adopt them later.
 - **Canvas:** laid out and painted by the Phase K text engine (officeview `layoutTextBody`) and edited on canvas (K6, [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md) §7). Bullets/numbers use the PowerPoint auto-number schemes, with the counter logic shared with the importer's `autoNumber`.
-- **Export:** pptxgenjs `addText([{text, options}])` per run, with `bullet`, `indentLevel`, `paraSpaceBefore`/`After`, `hyperlink`, `superscript`/`subscript`, `strike`, `highlight`, `charSpacing`.
+- **Export:** the post-processor writes the paragraphs itself (`pptx/lib/pptxText.js`): pptxgenjs `addText([{text, options}])` has one bullet indent for all levels, takes only four-digit bullet codes and starts a paragraph at a line break. Links (`hyperlink`) are still to come.
 - **Import:** keep runs and paragraph props instead of flattening, and remove the "first run" approximation. Bullets become real bullet props instead of text glyphs.
 - **Acceptance criteria:**
   - Bold one word in a sentence on the canvas → the exported PowerPoint shows exactly that word bold.

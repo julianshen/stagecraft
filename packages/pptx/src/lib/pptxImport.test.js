@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import JSZip from 'jszip';
+import { bulletLabels, paragraphsOf, toPlain } from '@stagecraft/core/lib/richText.js';
 import { importPptx } from './pptxImport.js';
 import { sanitizeSlidePatch } from '@stagecraft/core/lib/deckUtils.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
@@ -18,6 +19,9 @@ const els = (slide, type) => slide.elements.filter((e) => e.type === type);
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
 
 const NO_INSETS = '<a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/>'; // its text is set to the box's edges
+
+// A text's lines with the bullets and numbers they are shown with.
+const listed = (el) => bulletLabels(paragraphsOf(el)).map((label, i) => (label ? `${label} ` : '') + toPlain([paragraphsOf(el)[i]]));
 
 describe('importPptx — package handling', () => {
   it('rejects a non-zip input with a readable error', async () => {
@@ -186,7 +190,8 @@ describe('importPptx — text', () => {
     const { slide } = await one(title + body);
     const [t, b] = slide.elements;
     expect(t).toMatchObject({ fontSize: 88, fontFamily: 'Georgia' });
-    expect(b.content).toBe('• Top\n  – Nested\nNo bullet');
+    expect(listed(b)).toEqual(['• Top', '– Nested', 'No bullet']);
+    expect(b.paragraphs.map((p) => p.level)).toEqual([undefined, 1, undefined]);
     expect(b).toMatchObject({ fontSize: 56, fontFamily: 'Arial' });
   });
 
@@ -513,7 +518,8 @@ describe('importPptx — OOXML edge cases', () => {
       <a:p><a:r><a:t> </a:t></a:r></a:p>
       <a:p><a:pPr><a:buChar/></a:pPr><a:r><a:rPr><a:latin typeface="+mn-lt"/></a:rPr><a:t>Item</a:t></a:r><a:r><a:t/></a:r></a:p>`;
     const { slide } = await one(textBox(2, 0, 0, 100, 100, body));
-    expect(slide.elements[0]).toMatchObject({ content: '1. 7\n \n• Item', align: 'right', bold: true, valign: 'top' });
+    expect(slide.elements[0]).toMatchObject({ content: '7\n \nItem', align: 'right', bold: true, valign: 'top' });
+    expect(listed(slide.elements[0])).toEqual(['1. 7', ' ', '• Item']);
     expect(slide.elements[0].underline).toBeUndefined();
     expect(slide.elements[0].fontFamily).toBeUndefined(); // the element takes its first run's (the field's) font — none
   });
@@ -961,13 +967,13 @@ describe('importPptx — Codex review fixes (round 11)', () => {
     expect(slide.elements.find((e) => e.type === 'text').fontFamily).toBe('Georgia');
   });
 
-  it('materializes auto-numbered lists (type + startAt), restarting after an interruption', async () => {
+  it('numbers auto-numbered lists (type + startAt), restarting after an interruption', async () => {
     const num = (t, type = 'arabicPeriod', extra = '') => para(t, { pPr: `<a:pPr><a:buAutoNum type="${type}"${extra}/></a:pPr>` });
     const body = num('One') + num('Two') + para('Break', { pPr: '<a:pPr><a:buNone/></a:pPr>' })
       + num('Alpha', 'alphaLcParenR') + num('Beta', 'alphaLcParenR')
       + num('Ten', 'arabicPeriod', ' startAt="10"') + num('Roman', 'romanUcPeriod', ' startAt="4"');
     const { slide } = await one(textBox(2, 0, 0, 100, 100, body));
-    expect(slide.elements[0].content).toBe('1. One\n2. Two\nBreak\na) Alpha\nb) Beta\n10. Ten\nIV. Roman');
+    expect(listed(slide.elements[0])).toEqual(['1. One', '2. Two', 'Break', 'a) Alpha', 'b) Beta', '10. Ten', 'IV. Roman']);
   });
 });
 
@@ -983,7 +989,7 @@ describe('importPptx — Codex review fixes (round 12)', () => {
   it('continues numbering across items that repeat the list\'s startAt, and restarts when startAt changes', async () => {
     const num = (t, start) => para(t, { pPr: `<a:pPr><a:buAutoNum type="arabicPeriod"${start ? ` startAt="${start}"` : ''}/></a:pPr>` });
     const { slide } = await one(textBox(2, 0, 0, 100, 100, num('A', 5) + num('B', 5) + num('C', 1) + num('D', 1)));
-    expect(slide.elements[0].content).toBe('5. A\n6. B\n1. C\n2. D');
+    expect(listed(slide.elements[0])).toEqual(['5. A', '6. B', '1. C', '2. D']);
   });
 });
 
@@ -991,7 +997,7 @@ describe('importPptx — Codex review fixes (round 13)', () => {
   it('restarts numbering after an empty buNone separator paragraph', async () => {
     const num = (t) => para(t, { pPr: '<a:pPr><a:buAutoNum type="arabicPeriod"/></a:pPr>' });
     const body = num('A') + num('B') + '<a:p><a:pPr><a:buNone/></a:pPr></a:p>' + num('C');
-    expect((await one(textBox(2, 0, 0, 100, 100, body))).slide.elements[0].content).toBe('1. A\n2. B\n\n1. C');
+    expect(listed((await one(textBox(2, 0, 0, 100, 100, body))).slide.elements[0])).toEqual(['1. A', '2. B', '', '1. C']);
   });
 
   it('warns when a video/audio picture is reduced to its poster image', async () => {

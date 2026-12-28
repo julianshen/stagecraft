@@ -20,7 +20,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Every key known (and its own, so a parsed `__proto__` is refused) and of its type.
 const fits = (record, fields) => isRecord(record) && Object.entries(record).every(([k, v]) => has(fields, k) && fields[k](v));
 
-const MAX_LEVEL = 8;
+export const MAX_LEVEL = 8;
 
 // ---- Bullets ----
 const letters = (n) => {
@@ -34,22 +34,21 @@ const roman = (n) => {
   for (const [sign, value] of ROMAN) while (left >= value) { s += sign; left -= value; }
   return s;
 };
-// The number schemes, by their PowerPoint names.
-const SCHEMES = {
-  arabicPeriod: (n) => `${n}.`,
-  arabicParenR: (n) => `${n})`,
-  alphaLcPeriod: (n) => `${letters(n)}.`,
-  alphaLcParenR: (n) => `${letters(n)})`,
-  alphaUcPeriod: (n) => `${letters(n).toUpperCase()}.`,
-  alphaUcParenR: (n) => `${letters(n).toUpperCase()})`,
-  romanLcPeriod: (n) => `${roman(n)}.`,
-  romanUcPeriod: (n) => `${roman(n).toUpperCase()}.`,
-};
+// The number schemes, by their PowerPoint names: a way of counting, and what stands round the number.
+const upper = (count) => (n) => count(n).toUpperCase();
+const COUNTS = { arabic: String, alphaLc: letters, alphaUc: upper(letters), romanLc: roman, romanUc: upper(roman) };
+const AROUND = { Period: (s) => `${s}.`, ParenR: (s) => `${s})`, ParenBoth: (s) => `(${s})` };
+const SCHEMES = { arabicPlain: String, ...Object.fromEntries(Object.entries(COUNTS).flatMap(([name, count]) => (
+  Object.entries(AROUND).map(([end, around]) => [name + end, (n) => around(count(n))])))) };
+/** Whether numbers can be counted this way. */
+export const isNumberScheme = (v) => typeof v === 'string' && has(SCHEMES, v);
+/** Whether a numbered list can start at this. */
+export const isListStart = (v) => Number.isInteger(v) && v >= 1 && v <= 32767;
 const BULLET_FIELDS = {
   kind: (v) => v === 'none' || v === 'char' || v === 'number',
   char: (v) => typeof v === 'string' && v.length > 0,
-  scheme: (v) => typeof v === 'string' && has(SCHEMES, v),
-  startAt: (v) => Number.isInteger(v) && v >= 1 && v <= 32767,
+  scheme: isNumberScheme,
+  startAt: isListStart,
 };
 const hasBullet = (paragraph) => paragraph.bullet !== undefined && paragraph.bullet.kind !== 'none';
 

@@ -167,6 +167,13 @@ describe('editing', () => {
 });
 
 describe('bulletLabels', () => {
+  it.each([
+    ['arabicPlain', '4'], ['arabicPeriod', '4.'], ['arabicParenBoth', '(4)'], ['alphaLcParenBoth', '(d)'], ['alphaUcParenR', 'D)'],
+    ['romanLcParenR', 'iv)'], ['romanUcParenBoth', '(IV)'],
+  ])('counts in PowerPoint\'s %s', (scheme, label) => {
+    expect(bulletLabels([p('a', { bullet: { kind: 'number', scheme, startAt: 4 } })])).toEqual([label]);
+  });
+
   const number = (props = {}, level) => ({ bullet: { kind: 'number', ...props }, ...(level && { level }) });
   it('gives the character, or the usual one', () => {
     expect(bulletLabels([p('a', { bullet: { kind: 'char' } }), p('b', { bullet: { kind: 'char', char: '–' } }), p('c'), p('d', { bullet: { kind: 'none' } })])).toEqual(['•', '–', null, null]);
