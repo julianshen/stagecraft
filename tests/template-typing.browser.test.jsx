@@ -232,6 +232,43 @@ describe('typing in a template\'s text on the canvas stage', () => {
     expect(field()).toBeNull();
     expect(html()).not.toBeNull();
   });
+
+  it('gives up what was typed before the text turned right to left, too', async () => {
+    const view = await open(cover);
+    await typeAt(view, 'title', 0);
+    const input = field();
+    act(() => { input.setRangeText('של', 0, 0, 'end'); fireEvent.input(input); });
+    await waitFor(() => expect(html()).not.toBeNull());
+    await press('{Escape}');
+    expect(view.now().title).toBe('Quarterly review');
+    expect(view.live().canUndo).toBe(false);
+    expect(view.container.querySelector('.stagecraft-editor')).toHaveFocus();
+  });
+});
+
+describe.each(SURFACES)('a template\'s text from the keyboard, %s', (_, surface) => {
+  useSurface(surface);
+
+  it('leaves Enter to an open menu', async () => {
+    const view = await open(agenda, surface);
+    const { x, y } = view.at(1700, 900);
+    fireEvent.contextMenu(document.elementFromPoint(x, y), { clientX: x, clientY: y, button: 2 });
+    await waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+    await press('{ArrowDown}{Enter}');
+    expect(document.querySelector('[role="menu"]')).toHaveAccessibleName('Change layout'); // the first item's own menu
+    expect(field() ?? html()?.matches(':focus') ?? null).toBeFalsy();
+  });
+
+  it.each(['{Enter}', '{Escape}'])('gives the focus back to the editor on %s', async (key) => {
+    const view = await open({ ...agenda, eyebrow: 'שלום' }, surface);
+    const root = view.container.querySelector('.stagecraft-editor');
+    act(() => root.focus());
+    await press('{Enter}');
+    expect(html()).toHaveFocus();
+    await press(`x${key}`);
+    expect(root).toHaveFocus();
+    expect(view.now().eyebrow).toBe(key === '{Enter}' ? 'x' : 'שלום');
+  });
 });
 
 describe('a template\'s text on the HTML surface', () => {
@@ -253,5 +290,15 @@ describe('a template\'s text on the HTML surface', () => {
     await press('{Enter}');
     expect(document.activeElement).toHaveTextContent('Today');
     expect(getSelection().toString().toLowerCase()).toBe('today'); // (shown in capitals)
+  });
+
+  it('lets the mouse into a field that was opened with Enter', async () => {
+    const view = await open({ ...agenda, eyebrow: 'Today' }, SURFACES[0][1]);
+    act(() => view.container.querySelector('.stagecraft-editor').focus());
+    await press('{Enter}');
+    const under = () => { const r = html().getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + r.height / 2); };
+    expect(under()).toBe(html());
+    await press('{Escape}');
+    expect(under().closest('.elements-overlay')).not.toBeNull();
   });
 });

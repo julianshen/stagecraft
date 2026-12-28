@@ -218,7 +218,7 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
     if (!typeInField(pressed, e)) openHtml(() => typeInTextAt(e.clientX, e.clientY));
   }
   // The field with a key, or the first, in the HTML slide.
-  function typeInHtml(key, selection) { openHtml(() => typeInText(frameRef.current, key, selection)); }
+  function typeInHtml(key, options) { openHtml(() => typeInText(frameRef.current, key, options)); }
   // `find` focuses the field to type in, if there is one.
   function openHtml(find) {
     if (slide.layout === 'blank') return; // it has none

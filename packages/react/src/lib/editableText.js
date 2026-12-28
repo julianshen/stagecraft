@@ -70,11 +70,24 @@ export function selectIn(field, { anchor, focus }) {
   document.getSelection().setBaseAndExtent(...placeOf(anchor), ...placeOf(focus));
 }
 
-/** Focuses a text field of a slide in `root`: the one with this key (its `data-fmt-key`), or the first; all of it selected, or as given. */
-export function typeInText(root, key, selection) {
+/**
+ * Focuses a text field of a slide in `root`: the one with this key (its `data-fmt-key`), or the first; all of it selected,
+ * or as given. `words` are typed in it. `onDone` is called when Enter or Escape has ended the typing.
+ */
+export function typeInText(root, key, { selection, words, onDone } = {}) {
   const field = root.querySelector(key == null ? '[contenteditable="true"]' : `[contenteditable="true"][data-fmt-key="${key}"]`);
   if (!field) return null;
   field.focus({ preventScroll: true });
+  if (words != null) {
+    field.textContent = words;
+    field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  }
+  let last = null;
+  field.addEventListener('keydown', (e) => { last = e.key; });
+  // (Once the blur is over, and only if nothing else took the focus.)
+  field.addEventListener('blur', () => queueMicrotask(() => {
+    if ((last === 'Enter' || last === 'Escape') && document.activeElement === document.body) onDone?.();
+  }), { once: true });
   selectIn(field, selection ?? { anchor: 0, focus: field.textContent.length });
   return field;
 }

@@ -336,8 +336,8 @@ export default function SlideEditor(props) {
     if (!target) return undefined;
     const onKey = (e) => {
       if (e.defaultPrevented) return;
-      // Enter on a button or tab is the control's own; it does not open the selected element for typing.
-      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]'));
+      // Enter on a button, a tab or an open menu is the control's own; it does not open the selected element for typing.
+      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="menu"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="dialog"]'));
       const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, { ...cmdCtxRef.current, onControl }))
         || (keyboardScope === 'focus' && dispatchKey(e, {
           ...cmdCtxRef.current, scope: 'app', textEditing: isTextEditingTarget(e.target),

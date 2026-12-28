@@ -23,7 +23,7 @@ import { useTouchTyping } from './useTouchTyping.js';
  *
  * A template's text is typed here only on a surface that draws it (the stage), which gives `fieldsRef`, the fields of the
  * layout as it drew them (core compileLayout), and `onTypeField(slideId, edit)`, which writes one (typedFieldPatch's edit).
- * `typeInHtml(key, selection)` types in a template's text in the HTML slide: the field with that key, or the first.
+ * `typeInHtml(key, options)` types in a template's text in the HTML slide: the field with that key, or the first (typeInText).
  *
  * Returns `beginTyping(el, point)`; `typeInField(field, point)`, the same for a template's field, false if it is not to be
  * typed in here; `typedField`, the field being typed in, or null: its `key`, and the `slide` with what is typed in it; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
@@ -140,7 +140,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     return true;
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
-  const editSelected = () => { if (single) beginTyping(single); else if (!typeInField(fieldsRef?.current[0])) typeInHtml?.(); };
+  const editSelected = () => { if (single) beginTyping(single); else if (!typeInField(fieldsRef?.current[0])) typeInHtml?.(undefined, { onDone: onKeyboardDone }); };
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;
@@ -204,10 +204,12 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   const typePlainly = () => {
     const { value, selectionStart: from, selectionEnd: to } = fieldRef.current;
     if (inTemplate) {
-      commit(fieldEdit, value);
+      // The HTML field knows nothing of what was formatted meanwhile: that is written first, and the words alone go on as a draft.
+      if (formatted.current) commit(fieldEdit, value);
       setFieldEdit(null);
+      const selection = { anchor: from, focus: to };
       // (Once React is done with the change that brought us here.)
-      queueMicrotask(() => typeInHtml(fieldEdit.id, { anchor: from, focus: to }));
+      queueMicrotask(() => typeInHtml(fieldEdit.id, { selection, ...(!formatted.current && { words: value }), onDone: onKeyboardDone }));
       return;
     }
     setFieldEdit({ ...fieldEdit, initial: value, drawn: false, goesOn: { paragraphs: typed.current, formatted: formatted.current, from, to } });
@@ -257,7 +259,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     const next = at < 0 ? undefined : fields[at + by];
     if (typeInField(next)) return;
     setFieldEdit(null);
-    if (next) typeInHtml(next.key); else doneFromKeyboard();
+    if (next) typeInHtml(next.key, { onDone: onKeyboardDone }); else doneFromKeyboard();
   };
   function onFieldKeyDown(e) {
     if (inputMethodHas(e)) return;

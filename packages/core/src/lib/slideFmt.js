@@ -171,13 +171,15 @@ export function retypeFmt(slide, patch, before, typed) {
 
 /**
  * A slide after a write, without the runs of words the write replaced: whoever did not know of them left the old words
- * there to be read. `before` is the slide it was; the same slide if there are none.
+ * there to be read. Runs that came with a field left empty may spell what it shows in place of none (an undo brings them
+ * back), and stay. `before` is the slide it was; the same slide if there are none.
  */
 export function retireRuns(before, after) {
   if (!isPlainObject(after.fmt)) return after;
   const stale = Object.entries(after.fmt).filter(([key, record]) => {
     const now = wordsAt(after, key);
-    return isPlainObject(record) && 'runs' in record && now !== wordsAt(before, key) && !fmtRuns(record, now);
+    return isPlainObject(record) && 'runs' in record && now !== wordsAt(before, key) && !fmtRuns(record, now)
+      && (shown(now) !== '' || jsonEqual(record, before.fmt?.[key]));
   });
   if (!stale.length) return after;
   return { ...after, fmt: stale.reduce((fmt, [key, { runs, ...whole }]) => withRecord(fmt, key, whole), after.fmt) };
@@ -200,11 +202,19 @@ export function openField(slide, { path, words, closed }) {
   const spelled = shownRuns(fmtRuns(slide.fmt?.[fmtKey(path)], own || words) ?? [{ text: words }]);
   const runs = spelled.length ? spelled : [{ text: '' }];
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...whole, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), layout: slide.layout, place: placeIn(slide, path) };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), layout: slide.layout, place: placeIn(slide, path), own: wordsAt(slide, fmtKey(path)), beside: besideIn(slide, path) };
 }
 
-/** Whether the field that typing was opened on is still there. */
-export const hasField = (slide, open) => slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place);
+// What is beside a field in its item of a list, or its row: null for one that is an item itself, or has nothing beside it.
+function besideIn(slide, [root, i, leaf]) {
+  const item = leaf === undefined ? null : wordsAt(slide, `${root}.${i}`);
+  const others = Object.entries(item ?? {}).filter(([k]) => k !== String(leaf));
+  return others.some(([, v]) => shown(v)) ? others : null;
+}
+
+/** Whether the field that typing was opened on is still there: in a list, its item is the one it was if its words are, or what is beside them. */
+export const hasField = (slide, open) => slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place)
+  && (open.path.length === 1 || jsonEqual(wordsAt(slide, fmtKey(open.path)), open.own) || (open.beside !== null && jsonEqual(besideIn(slide, open.path), open.beside)));
 
 /** The slide with what is typed in an open field in it, to be drawn. */
 export function fieldSlide(slide, { path, record }, typed) {

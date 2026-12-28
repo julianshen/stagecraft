@@ -73,7 +73,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   });
   const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
-    typeInHtml: (key, selection) => typeInText(frameRef.current, key, selection),
+    typeInHtml: (key, options) => openText(() => typeInText(frameRef.current, key, options)),
   });
   const liveSlide = live || hiddenId
     ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '', paragraphs: undefined } : e)) : elements }
@@ -94,13 +94,15 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // overlay, and keep the overlay out of the way until the field blurs, so the pointer reaches the text (placing the
   // caret, drag-selecting). The restore is in `finally` so a throwing DOM call can't leave the overlay disabled,
   // which would kill all drag/marquee interaction.
-  function typeInSlideText({ clientX, clientY }) {
+  function typeInSlideText({ clientX, clientY }) { openText(() => typeInTextAt(clientX, clientY)); }
+  // `find` focuses the field, if there is one.
+  function openText(find) {
     const { style } = overlayRef.current;
     const prev = style.pointerEvents;
     let text = null;
     style.pointerEvents = 'none';
     try {
-      text = typeInTextAt(clientX, clientY);
+      text = find();
     } finally {
       if (!text) style.pointerEvents = prev;
     }

@@ -304,6 +304,10 @@ describe('formatting part of a field (runs)', () => {
     for (const after of [{ ...before, body: 'x' }, { ...before, title: 'New', fmt: { title: { runs: [{ text: 'New', bold: true }] } } }]) expect(retireRuns(before, after)).toBe(after);
     const shows = { fmt: { title: { runs: [{ text: 'Untitled', bold: true }] } } };
     expect(retireRuns(shows, { ...shows, body: 'x' }).fmt).toBe(shows.fmt);
+    // An undo brings back runs of the words shown in place of none; one who empties a field without knowing of its runs does not.
+    const back = { fmt: { title: { runs: [{ text: 'De', bold: true }, { text: 'ck' }] } } };
+    expect(retireRuns({ title: 'Decks', fmt: { title: { runs: [{ text: 'De', bold: true }, { text: 'cks' }] } } }, back)).toBe(back);
+    expect(retireRuns(before, { ...before, title: '' }).fmt.title).toEqual({ italic: true });
     expect(retireRuns({}, { title: 'x', fmt: 'junk' }).fmt).toBe('junk');
     expect(retireRuns({}, { title: 'x', fmt: { title: null } }).fmt).toEqual({ title: null });
   });
@@ -373,5 +377,18 @@ describe('typing in a field as it is drawn', () => {
     for (const now of [{ ...slide, items: [{ t: 'New' }, ...slide.items] }, { ...slide, items: undefined }, { ...slide, layout: 'list' }]) {
       expect(typed(now, open, [{ text: 'Two!' }])).toBeNull();
     }
+  });
+
+  it('writes nothing where another item has taken the place, and to the same one that was changed beside it', () => {
+    const open = openField(slide, { path: ['items', 0, 't'], words: 'One' });
+    expect(typed({ ...slide, items: [slide.items[1], slide.items[0]] }, open, [{ text: 'One!' }])).toBeNull();
+    const agenda = { ...slide, items: [{ n: '1', t: 'One' }, { n: '2', t: 'Two' }] }, item = openField(agenda, { path: ['items', 0, 't'], words: 'One' });
+    expect(typed({ ...agenda, items: [{ n: '1', t: 'Uno' }, agenda.items[1]] }, item, [{ text: 'One!' }]).items[0]).toEqual({ n: '1', t: 'One!' });
+    expect(typed({ ...agenda, items: [{ n: '01', t: 'One' }, agenda.items[1]] }, item, [{ text: 'One!' }]).items[0]).toEqual({ n: '01', t: 'One!' });
+    const table = { rows: [['a', 'b'], ['c', 'd']] }, cell = openField(table, { path: ['rows', 0, 1], words: 'b' });
+    expect(typed({ rows: [table.rows[1], table.rows[0]] }, cell, [{ text: 'x' }])).toBeNull();
+    expect(typed({ rows: [['a', 'z'], ['c', 'd']] }, cell, [{ text: 'x' }]).rows[0]).toEqual(['a', 'x']);
+    const list = { layout: 'list', items: ['a', 'b'] };
+    expect(typed({ ...list, items: ['b', 'a'] }, openField(list, { path: ['items', 0], words: 'a' }), [{ text: 'x' }])).toBeNull();
   });
 });
