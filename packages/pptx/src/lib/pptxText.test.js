@@ -118,6 +118,21 @@ describe('importing formatted text', () => {
     ]);
   });
 
+  it('keeps the size of a blank line made with line breaks', async () => {
+    const br = (sz) => `<a:br><a:rPr sz="${sz}"/></a:br>`;
+    const { el } = await read(p(run('A', ' sz="2400"') + br(800) + br(800) + run('B', ' sz="2400"')));
+    expect(el.paragraphs).toEqual([{ runs: [{ text: 'A\n' }, { text: '\n', fontSize: 16 }, { text: 'B' }] }]);
+    // Elsewhere a break has nothing to show for its own style.
+    expect((await read(p(run('A', ' sz="2400"') + br(800) + run('B', ' sz="2400"')))).el.paragraphs).toBeUndefined();
+  });
+
+  it.each([
+    ['a size past any number', p(run('a') + run('b', ' sz="1e309"'))],
+    ['line spacing too small to keep', p(run('a')) + p(run('b'), '<a:pPr><a:lnSpc><a:spcPct val="1"/></a:lnSpc></a:pPr>')],
+  ])('keeps a text with %s', async (_, body) => {
+    expect((await read(body)).el.content.replace('\n', '')).toBe('ab');
+  });
+
   it('scales every run by the box\'s autofit', async () => {
     const { el } = await read(p(run('A', ' sz="4000"') + run('b', ' sz="2000"')), {}, { bodyPr: '<a:bodyPr><a:normAutofit fontScale="50000"/></a:bodyPr>' });
     expect(el.fontSize).toBe(40);
@@ -205,6 +220,11 @@ describe('exporting formatted text', () => {
 });
 
 describe('formatted text, out and back', () => {
+  it('writes line spacing past any number as the most PowerPoint takes', async () => {
+    const [first] = await paragraphsIn(rich([{ lineSpacing: 1e308, runs: [{ text: 'a', bold: true }] }]));
+    expect(all(first, 'a:spcPct')[0].getAttribute('val')).toBe('13200000');
+  });
+
   it('comes back as it was', async () => {
     const paragraphs = [
       { runs: [{ text: 'The box\'s own style' }] },

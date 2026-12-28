@@ -424,6 +424,7 @@ const defRPr = (level) => kid(level, 'defRPr');
 function runStyle(rPr, { local, master }, { ctx, inh, fontScale }) {
   const chain = [...local, master];
   const runAttr = (name) => attr(rPr, name) ?? firstOf(chain, (el) => attr(defRPr(el), name));
+  const runNum = (name) => numAttr(rPr, name) ?? firstOf(chain, (el) => numAttr(defRPr(el), name)) ?? 0;
   const isOn = (name) => ['1', 'true'].includes(runAttr(name));
   const isSet = (name, none) => ![null, none].includes(runAttr(name));
   const fillOfLvl = (el) => colorIn(kid(defRPr(el), 'solidFill'), ctx);
@@ -440,14 +441,14 @@ function runStyle(rPr, { local, master }, { ctx, inh, fontScale }) {
   const face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'))
     ?? { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
   const highlight = firstOf([rPr, ...chain.map(defRPr)], (el) => colorIn(kid(el, 'highlight'), ctx));
-  const baseline = Number(runAttr('baseline')) || 0;
+  const baseline = runNum('baseline');
   return {
     alpha: color.alpha,
     type: {
-      fontSize: Math.max(1, hundredthsPx((Number(runAttr('sz')) || 1800) * fontScale, ctx)),
+      fontSize: Math.max(1, hundredthsPx((runNum('sz') || 1800) * fontScale, ctx)),
       color: color.hex,
       bold: isOn('b'), italic: isOn('i'), underline: isSet('u', 'none'),
-      letterSpacing: hundredthsPx(Number(runAttr('spc')) || 0, ctx),
+      letterSpacing: hundredthsPx(runNum('spc'), ctx),
       fontFamily: ({ '+mj-lt': ctx.fonts.major, '+mn-lt': ctx.fonts.minor }[face] ?? face) || undefined,
     },
     only: {
@@ -509,7 +510,9 @@ function readParagraph(p, env) {
       const text = kid(c, 't')?.textContent;
       if (text) add(text, kid(c, 'rPr'));
     } else if (c.localName === 'br') {
-      if (runs.length) runs[runs.length - 1].text += '\n';
+      // A break's own style is the height of the blank line it ends; after a text there is nothing to see of it.
+      const last = runs.at(-1);
+      if (last && !(last.text.endsWith('\n') && kid(c, 'rPr'))) last.text += '\n';
       else add('\n', kid(c, 'rPr'));
     }
   }
@@ -532,7 +535,7 @@ function readParagraph(p, env) {
     },
     before: space('spcBef'), after: space('spcAft'),
     align: ALIGN[firstOf(chain, (el) => attr(el, 'algn'))] || 'left',
-    lineSpacing: spcPct > 0 ? round2((spcPct / 100000) * SINGLE_LINE) : undefined,
+    lineSpacing: spcPct > 0 ? Math.max(0.01, round2((spcPct / 100000) * SINGLE_LINE)) : undefined,
   };
 }
 

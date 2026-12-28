@@ -9,7 +9,7 @@ import { PT, EMU } from './units.js';
 const ALGN = { left: 'l', center: 'ctr', right: 'r' };
 const BASELINE = { super: 30000, sub: -25000 }; // PowerPoint's own
 // PowerPoint refuses a file with a length past the format's limits: a type size of 1–4000 pt, tracking of 4000 pt either
-// way, a space of 1584 pt, a margin of 56 in.
+// way, a space of 1584 pt or 132 lines, a margin of 56 in.
 const within = (v, min, max) => Math.max(min, Math.min(max, v));
 const hundredths = (px, min, max) => within(Math.round(PT(px) * 100), min, max);
 const margin = (px) => within(EMU(px), 0, 51206400);
@@ -45,7 +45,7 @@ export function writeParagraphs(doc, txBody, el) {
     const empty = runs.every((r) => !r.text);
     return a('p', {}, [
       a('pPr', { algn: ALGN[drawn.align] ?? 'l', lvl: level || null, marL: margin(drawn.left), indent: -margin(drawn.hanging) }, [
-        a('lnSpc', {}, [a('spcPct', { val: Math.round((lineSpacingOf(drawn) / SINGLE_LINE) * 100000) })]),
+        a('lnSpc', {}, [a('spcPct', { val: within(Math.round((lineSpacingOf(drawn) / SINGLE_LINE) * 100000), 0, 13200000) })]),
         space('spcBef', drawn.before), space('spcAft', drawn.after),
         // An empty paragraph said to have no bullet ends a numbered list, so one that says nothing has to stay silent.
         own ? bullet(own) : !empty && a('buNone'),
