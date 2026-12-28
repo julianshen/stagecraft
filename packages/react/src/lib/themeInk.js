@@ -7,7 +7,7 @@ let context;
 export function themeInk(element) {
   const css = getComputedStyle(element).getPropertyValue('--ink').trim() || INK;
   if (!known.has(css)) {
-    context ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    context ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     context.fillStyle = INK; // stays, if the next is no colour
     context.fillStyle = css;
     context.fillRect(0, 0, 1, 1);
