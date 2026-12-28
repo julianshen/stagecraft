@@ -14,7 +14,7 @@
 // K3 compiles template layouts' own content to elements (core lib/slideLayouts.js);
 // a layout not compiled yet is flagged `template: true`.
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { COMPILED_LAYOUTS, layoutElements, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
+import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
@@ -136,17 +136,19 @@ export const canvasDraws = (slide) => slide?.layout === 'blank' || COMPILED_LAYO
  * content (as elements, under the slide's own) on its layout background, given
  * `layout`: the slide's context ({ deck, sectionName, num, total }) and the
  * text `metrics` its blocks are stacked with. `template` marks a layout whose
- * content is not drawn (not compiled yet, or no metrics): white plus elements.
+ * content is not drawn (not compiled yet, or no metrics): white plus elements. `fields` are the layout's (compileLayout),
+ * and `layout.typing` is the key of one being typed in.
  */
 export function buildScene(slide, { w, h } = slideDims(), { metrics, ...context } = {}) {
   const blank = slide?.layout === 'blank';
   const compiled = !!metrics && COMPILED_LAYOUTS.has(slide?.layout);
   const elements = Array.isArray(slide?.elements) ? slide.elements : [];
-  const content = compiled ? layoutElements(slide, { ...context, height: h }, metrics) : [];
+  const { elements: content, fields } = compiled ? compileLayout(slide, { ...context, height: h }, metrics) : { elements: [], fields: [] };
   return {
     w, h,
     background: blank && isHexColor(slide.bgColor) ? slide.bgColor : compiled ? layoutBackground(slide) : '#ffffff',
     template: !blank && !compiled,
+    fields,
     nodes: [...content.map(layoutNode), ...elements.map(elementNode)].filter(Boolean),
   };
 }

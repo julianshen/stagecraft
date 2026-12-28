@@ -69,3 +69,12 @@ export function selectIn(field, { anchor, focus }) {
   };
   document.getSelection().setBaseAndExtent(...placeOf(anchor), ...placeOf(focus));
 }
+
+/** Focuses a text field of a slide in `root`: the one with this key (its `data-fmt-key`), or the first; all of it selected, or as given. */
+export function typeInText(root, key, selection) {
+  const field = root.querySelector(key == null ? '[contenteditable="true"]' : `[contenteditable="true"][data-fmt-key="${key}"]`);
+  if (!field) return null;
+  field.focus({ preventScroll: true });
+  selectIn(field, selection ?? { anchor: 0, focus: field.textContent.length });
+  return field;
+}

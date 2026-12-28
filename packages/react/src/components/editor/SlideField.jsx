@@ -7,7 +7,7 @@ import SlideTextEditor from './SlideTextEditor.jsx';
 const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
 
 /**
- * The field that types in `edited`, a text box or a table's cell (`field`, from useSlideTyping), over the slide in
+ * The field that types in `edited`, a text box, a table's cell or the element that draws a template's field (`field`, from useSlideTyping), over the slide in
  * `frame`, at `scale` screen px per slide px. `themed` says that the slide draws text with no colour in the app theme's ink.
  */
 export default function SlideField({ edited, field, scale, frame, themed }) {

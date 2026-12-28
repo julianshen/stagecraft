@@ -93,7 +93,7 @@ export function Slide(props: {
   num?: number;
   total?: number;
   editable?: boolean;
-  onEditField?: (path: readonly (string | number)[], value: unknown) => void;
+  onEditField?: (path: readonly (string | number)[], value: unknown, shown: unknown, runs?: readonly Record<string, unknown>[]) => void;
   onApplyPatch?: (patch: Record<string, unknown>) => void;
 }): ReactElement;
 

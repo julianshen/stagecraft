@@ -101,7 +101,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
     if (!value && (!typed || part)) return { h: 0 };
     const fontSize = f.fontSize ?? usual;
     const el = {
-      type: 'text', x: round(x), y: 0, w: round(w), h: 0,
+      type: 'text', x: round(x), y: 0, w: round(value ? w : Math.max(1, w)), h: 0,
       content: value,
       color: f.color ?? color,
       fontSize, weight: f.bold ? 700 : weight,

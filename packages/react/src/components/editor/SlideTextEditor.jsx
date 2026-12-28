@@ -1,4 +1,4 @@
-// Typing in a text box as it is drawn (docs/CANVAS-EDITOR.md §7, K6). The canvas painter draws the box, formatting and
+// Typing in a text box, or a template's own text, as it is drawn (docs/CANVAS-EDITOR.md §7, K6). The canvas painter draws the box, formatting and
 // all, and the caret and the selection go where its layout has the words (renderer canvas/caretMap.js). The keys go to a
 // textarea at the caret that nobody sees: it holds the plain words, so an input method, the clipboard, spelling and a
 // screen reader find what they expect, and what the browser does to those words is done to the formatted ones
@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { positionAt, rangeStyle, styleRange, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
+import { isFormattablePath } from '@stagecraft/core/lib/slideFmt.js';
 import { centerOf, orientation, rotateVec } from '@stagecraft/core/lib/elements.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode } from '@stagecraft/renderer/canvas/paint.js';
@@ -18,6 +19,7 @@ import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
+import { fieldName } from '../../lib/fieldName.js';
 import { themeInk } from '../../lib/themeInk.js';
 import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import { ScopedPortal } from '../../ui/portal.jsx';
@@ -92,11 +94,14 @@ function scrollInto(area, box) {
 
 /**
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
- * `frame`, the slide's element in the area that scrolls. `themed` is SlideField's.
+ * `frame`, the slide's element in the area that scrolls. `themed` is SlideField's. For a template's field, `edited` is the
+ * element that draws it, with what is typed in it so far.
  */
 export default function SlideTextEditor({ edited, field: { draft, setTyped, formatted, typePlainly, areaRef, toSlide, props, barProps }, scale, frame, themed }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
+  const inTemplate = draft.kind === 'field';
+  const formattable = !inTemplate || isFormattablePath(draft.path);
   const inputRef = props.ref;
   const [paragraphs, setParagraphs] = useState(draft.paragraphs);
   const text = toPlain(paragraphs);
@@ -109,12 +114,12 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   const ink = themed && !edited.color ? themeInk(frame) : undefined;
   const shown = useMemo(() => (ink ? { ...edited, color: ink } : edited), [edited, ink]);
   const node = useMemo(
-    () => elementNode({ ...withParagraphs(shown, paragraphs), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
-    [shown, paragraphs],
+    () => elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
+    [shown, inTemplate ? null : paragraphs],
   );
   const scene = useMemo(() => ({ nodes: [node] }), [node]);
   const assetsRev = useSceneAssets(scene, env, scale);
-  const map = useMemo(() => caretMap(node, env), [node, env, assetsRev]);
+  const map = useMemo(() => caretMap(node, env, text.length), [node, env, assetsRev, text.length]);
   const history = useTypedHistory();
   const byKeys = useRef(false); // whether the caret was moved from the keyboard, so that it has to be in sight
 
@@ -180,7 +185,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
-    if (composed) return;
+    if (composed || !formattable) return;
     const now = current();
     history.recordFormat(name, snapshot(now));
     if (now.from === now.to) {
@@ -370,7 +375,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
         <textarea
           {...props}
           defaultValue={draft.initial}
-          aria-label="Text box"
+          aria-label={inTemplate ? fieldName(draft.path) : 'Text box'}
           wrap="off"
           onPointerDown={undefined} onDoubleClick={undefined} // the editor's
           onChange={onChange}
@@ -386,10 +391,10 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
           }}
         />
       </div>
-      <ScopedPortal>
+      {formattable && <ScopedPortal>
         <FormatBar {...barProps} anchor={areaRef} style={styleOf(selection)} withKeys onDone={doneWithBar}
           onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', () => ({ color }))} />
-      </ScopedPortal>
+      </ScopedPortal>}
     </>
   );
 }

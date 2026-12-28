@@ -306,8 +306,9 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
   // onCommit returns false only when the Editor reports the edit was rejected
   // (an empty applied-keys array), so EditableText can revert the field.
   // `shown` is what the field showed, which may not be its own words (a default title).
-  const commit = (path, v, shown) => {
-    const applied = onEditField?.(path, v, shown);
+  // After it, for a field formatted in part, come its runs as its edits left them.
+  const commit = (path, v, ...typed) => {
+    const applied = onEditField?.(path, v, ...typed);
     return !Array.isArray(applied) || applied.length > 0;
   };
   // Commit a full multi-field patch (e.g. the roadmap's materialized
@@ -331,7 +332,8 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
   // it by position). The dotted key is built only when it could be needed (the
   // slide has formatting, or we're editable), so the high-volume unformatted
   // read-only render skips the join.
-  const E = (path, value, props = {}) => {
+  // `weight` is what the field inherits, if it has none in its style.
+  const E = (path, value, { weight, ...props } = {}) => {
     const formattable = isFormattablePath(path);
     const key = formattable && (slide.fmt || editable) ? fmtKey(path) : undefined;
     const fmt = key ? slide.fmt?.[key] : undefined;
@@ -339,11 +341,11 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
     // (A field with no words to show keeps its own line, to be found and typed in.)
     const runs = fmt && /\S/.test(value ?? '') ? fmtRuns(fmt, value) : undefined;
     // The runs alone make a line as high as it is (a line of none but small ones is lower), and are underlined each on its own.
-    const type = runs && { style: { ...style, lineHeight: 0, textDecoration: undefined }, runs: runs.map((run) => ({ text: run.text, style: fieldRunCss(run, fmt, style) })) };
+    const type = runs && { style: { ...style, lineHeight: 0, textDecoration: undefined }, runs, runStyle: (run) => fieldRunCss(run, fmt, { fontWeight: weight, ...style }) };
     return (
       <EditableText
         {...props} style={style} {...type} editable={editable} value={value}
-        fmtKey={editable ? key : undefined} onCommit={(v) => commit(path, v, value)}
+        fmtKey={editable ? key : undefined} onCommit={(v, ...runs) => commit(path, v, value, ...runs)}
       />
     );
   };
@@ -503,7 +505,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
                     }}>
                       {ci === ncol - 1 && ncol === 6
                         ? <span style={{ fontSize:18, padding:'4px 12px', borderRadius:4, background:'oklch(0.95 0.02 85)', fontFamily:'var(--f-mono)', color:'#555' }}>{E(['rows', i, ci], cell)}</span>
-                        : E(['rows', i, ci], cell)}
+                        : E(['rows', i, ci], cell, { weight: ci === 0 ? 600 : 400 })}
                     </div>
                   ))}
                 </div>

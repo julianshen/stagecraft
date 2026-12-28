@@ -2,6 +2,7 @@
 // against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
 import { describe, it, expect } from 'vitest';
 import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
+import { fieldPatch } from './fieldPatch.js';
 import { SAMPLE_DECK } from '../data/deck.js';
 import { isValidElement } from './deckUtils.js';
 import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
@@ -678,5 +679,27 @@ describe('the fields of a layout', () => {
   it('of true or false shows nothing, whatever runs spell the word', () => {
     const els = compile({ layout: 'table', title: 'T', columns: ['a'], rows: [[false]], fmt: { 'rows.0.0': { runs: [{ text: 'false', bold: true }] } } });
     expect(byContent(els, 'false')).toBeUndefined();
+  });
+
+  it('are all drawn, letter for letter, while they are typed in, with words or without', () => {
+    const slides = [...SAMPLE_DECK.slides, { id: 'k', layout: 'kpi', title: 'T', kpis: [{}] }, { id: 'r', layout: 'risks', items: [{}] }, { id: 'b', layout: 'chart' }, { id: 'e', layout: 'table', columns: ['', ''], rows: [['', '']] }];
+    for (const slide of slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
+      for (const { path } of fieldsOf(slide)) {
+        for (const words of ['', 'A  b ']) {
+          const el = typing({ ...slide, ...fieldPatch(slide, path, words) }, path.join('.'));
+          expect(el?.content.toLowerCase().startsWith(words.toLowerCase()), `${slide.layout} ${path}`).toBe(true);
+          expect(words ? isValidElement(el) : el.w > 0 && el.h > 0, `${slide.layout} ${path} ${JSON.stringify(el)}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('stay where they are when typing in them starts', () => {
+    for (const slide of SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
+      for (const field of fieldsOf(slide).filter((f) => f.el)) {
+        const shown = { ...slide, ...fieldPatch(slide, field.path, field.words) };
+        expect(typing(shown, field.path.join('.')), `${slide.layout} ${field.path}`).toEqual(field.el);
+      }
+    }
   });
 });

@@ -5,7 +5,7 @@ import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { slideScale, useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { useSlideTyping } from '../../hooks/useSlideTyping.js';
-import { typeInTextAt } from '../../lib/editableText.js';
+import { typeInText, typeInTextAt } from '../../lib/editableText.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT, rotStyle } from './slideChrome.js';
 import SlideField from './SlideField.jsx';
@@ -73,6 +73,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   });
   const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
+    typeInFirstText: () => typeInText(frameRef.current),
   });
   const liveSlide = live || hiddenId
     ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '', paragraphs: undefined } : e)) : elements }

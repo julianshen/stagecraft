@@ -293,6 +293,7 @@ export default function SlideEditor(props) {
     sel: selCount,
     selType: selCount === 1 ? selectedElement?.type : undefined,
     els: cur?.elements?.length || 0,
+    slideText: Boolean(cur && renderCanvasSlide && cur.layout !== 'blank'), // a template's own
     act: {
       // App-scope actions, for the palette (their keys are bound by App).
       undo: canUndo ? cb.onUndo : undefined,
@@ -489,6 +490,7 @@ export default function SlideEditor(props) {
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
                 onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
+                onTypeField={callbacks.onTypeField}
                 onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
                 editRef={canvasEditRef}
                 gestureRef={canvasGestureRef}
