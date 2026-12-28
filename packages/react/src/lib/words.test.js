@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lineAround, wordAt } from './words.js';
+import { characterAfter, characterBefore, lineAround, wordAt } from './words.js';
 
 const cases = [
   ['inside a word', 'one two', 5, 'two'], ['at its start', 'one two', 4, 'two'], ['on a space', 'one two', 3, ' '],
@@ -24,4 +24,12 @@ it('finds the line around an offset', () => {
   expect(lineAround('one\ntwo\n', 3)).toEqual([0, 3]);
   expect(lineAround('one\ntwo\n', 5)).toEqual([4, 7]);
   expect(lineAround('one\ntwo\n', 8)).toEqual([8, 8]);
+});
+
+it('finds the whole character beside an offset', () => {
+  const accent = 'e\u0301', family = '👨\u200d👩\u200d👧';
+  expect(characterBefore(`a${accent}`, 3)).toBe(accent);
+  expect(characterAfter(`a${family}b`, 1)).toBe(family);
+  expect(characterBefore('a\n', 2)).toBe('\n');
+  expect([characterBefore('a', 0), characterAfter('a', 1)]).toEqual(['', '']);
 });

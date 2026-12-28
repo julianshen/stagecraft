@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { useState } from 'react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PropsPanel from './PropsPanel.jsx';
 import { DEFAULT_SHADOW, DEFAULT_GRADIENT } from '@stagecraft/core/lib/elements.js';
@@ -305,6 +306,23 @@ describe('PropsPanel — a text box with formatted text', () => {
     fireEvent.change(container.querySelector('textarea'), { target: { value: '' } });
     expect(setSelected.mock.lastCall[0].content).toBe('');
     expect(setSelected.mock.lastCall[0]).not.toHaveProperty('paragraphs');
+  });
+  it('brings formatted words back as they were with the browser\'s undo, but not over formatting changed since', () => {
+    let set;
+    const Held = () => { const [selected, setSelected] = useState(rich); set = setSelected; return <PropsPanel selected={selected} setSelected={setSelected} />; };
+    const { container } = render(<Held />);
+    const area = container.querySelector('textarea');
+    const type = (value, inputType) => fireEvent.input(area, { target: { value }, inputType });
+    let now;
+    const read = () => { act(() => set((el) => { now = el; return el; })); return now; };
+    type('ld', 'deleteContentBackward');
+    expect(read()).not.toHaveProperty('paragraphs');
+    type('Old', 'historyUndo');
+    expect(read()).toEqual(rich);
+    type('ld', 'historyRedo');
+    act(() => set((el) => ({ ...el, paragraphs: [{ runs: [{ text: 'ld', italic: true }] }] })));
+    type('Old', 'historyUndo');
+    expect(read().paragraphs).toEqual([{ runs: [{ text: 'Old', italic: true }] }]);
   });
   it('sets a type field for all of its text', async () => {
     const setSelected = vi.fn();

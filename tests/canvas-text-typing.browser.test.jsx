@@ -299,6 +299,23 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'One bold word', color: '#FF0000' }] }, { ...paragraphs[1], runs: [{ text: 'second!' }] }]);
   });
 
+  it('on a phone brings a deleted word back as it was with the browser\'s undo', async () => {
+    const view = await open(box(), { width: 390, height: 844 });
+    const point = view.at(800, 450);
+    await commands.touchGesture([point]);
+    await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+    await commands.touchGesture([point]);
+    await waitFor(() => expect(field()).toHaveFocus());
+    act(() => field().setSelectionRange(4, 8));
+    await press('{Delete}');
+    expect(field()).toHaveValue('One  word\nsecond');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One bold word\nsecond');
+    await press('{Control>}{End}{/Control}!');
+    await commands.touchGesture([view.at(30, 30)]);
+    expect(view.text().paragraphs).toEqual([paragraphs[0], { ...paragraphs[1], runs: [{ text: 'second!' }] }]);
+  });
+
   it('on a phone is typed in the 16 px field, and keeps its formatting', async () => {
     const view = await open(box(), { width: 390, height: 844 });
     const point = view.at(800, 450);

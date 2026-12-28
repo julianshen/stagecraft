@@ -21,6 +21,15 @@ function inkOf(props, red) {
 }
 
 describe('caretMap', () => {
+  it('has a place beside an emoji whose parts are formatted apart', () => {
+    const map = mapOf(rich({ runs: [{ text: 'a👨' }, { text: '\u200d👩', bold: true }, { text: '\u200d👧b', italic: true }] }));
+    for (let x = 0; x < 200; x += 3) {
+      const { at } = map.placeAt(x, 10);
+      expect([0, 1, 9, 10]).toContain(at);
+      expect([0, 1, 9, 10]).toContain(map.characterAt(x, 10));
+    }
+  });
+
   it('finds the character under a point, not the place nearest to it', () => {
     const map = mapOf({ content: 'hello world\nnext' });
     const right = map.caretAt(5).x - 1, y = 10;

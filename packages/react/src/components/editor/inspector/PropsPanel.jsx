@@ -7,7 +7,8 @@ import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf, canRotate, takesEffects } from '@stagecraft/core/lib/elements.js';
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
-import { fieldParagraphs, retypeText, setBoxStyle, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { fieldParagraphs, setBoxStyle, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { createRetyper } from '../../../lib/retyper.js';
 import TableElementEditor from './TableElementEditor.jsx';
 
 // Line-spacing presets for the dropdown (the field itself is a continuous
@@ -44,6 +45,7 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
 }
 
 export default function PropsPanel({ selected, setSelected, count = 0, slideSize }) {
+  const [retype] = React.useState(createRetyper);
   if (count > 1) return <div className="pane-section text-[12.5px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
   if (!selected) return <div className="pane-section text-[12.5px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
@@ -92,7 +94,7 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
             className={inspectorTextareaClass}
             rows={3}
             value={selected.content ?? ''}
-            onChange={({ target }) => setSelected(withParagraphs(selected, retypeText(fieldParagraphs(selected), target.value, target.selectionEnd)))}
+            onChange={(e) => setSelected(withParagraphs(selected, retype(fieldParagraphs(selected), e)))}
           />
         </div>
       )}

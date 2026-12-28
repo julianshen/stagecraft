@@ -50,13 +50,17 @@ export function caretMap(node, env) {
   const around = (line, x) => {
     const seg = line.segments.find((s) => x <= s.x + s.width) ?? line.segments.at(-1);
     if (!seg) return { at: line.start, early: false, before: line.start };
-    const places = seg.graphemeBoundaries.filter((o) => line.base + o <= line.end), { width } = typeOf(line, seg);
+    const placesOf = (segments) => [...new Set(segments.flatMap((s) => s.graphemeBoundaries))].filter((o) => line.base + o <= line.end);
+    const { width } = typeOf(line, seg);
+    let places = placesOf([seg]), xAt = (o) => xOf(seg, o, width);
+    // A segment that is within a character has no place, or one, of its own: an emoji whose parts are formatted apart.
+    if (places.length < 2) { places = placesOf(line.segments); xAt = (o) => xIn(line, line.base + o); }
     let low = 0, high = places.length - 1;
     while (high - low > 1) {
       const middle = (low + high) >> 1;
-      if (xOf(seg, places[middle], width) <= x) low = middle; else high = middle;
+      if (xAt(places[middle]) <= x) low = middle; else high = middle;
     }
-    const at = line.base + (xOf(seg, places[high], width) - x < x - xOf(seg, places[low], width) ? places[high] : places[low]);
+    const at = line.base + (xAt(places[high]) - x < x - xAt(places[low]) ? places[high] : places[low]);
     return { at, early: line.wraps && at === line.end, before: line.base + places[low] };
   };
 

@@ -7,6 +7,7 @@ import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
 import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { inputMethodHas } from '../lib/domEvents.js';
+import { createRetyper } from '../lib/retyper.js';
 import { useTouchTyping } from './useTouchTyping.js';
 
 // Text that runs from right to left, which the caret map does not follow.
@@ -63,6 +64,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   const untouched = useRef(null);
   // The paragraphs being typed in a text box: its field holds their words alone.
   const typed = useRef(null);
+  const [retype] = useState(createRetyper);
   const opened = useRef(0);
   const cellOf = (el, clientX, clientY) => {
     if (!frameRef.current) return null;
@@ -144,7 +146,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     setFieldEdit(null);
   };
   // What is typed in a text box: as the field has it after an edit, or as the field is given it (`setTyped`, an undo).
-  const typeText = (e) => { typed.current = retypeText(typed.current, e.target.value, e.target.selectionEnd); return typed.current; };
+  const typeText = (e) => { typed.current = retype(typed.current, e); return typed.current; };
   const setTyped = (paragraphs) => { typed.current = paragraphs; fieldRef.current.value = toPlain(paragraphs); };
   const compositionProps = {
     onCompositionStart: () => { composing.current = true; },

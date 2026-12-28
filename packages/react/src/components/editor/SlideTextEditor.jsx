@@ -17,7 +17,7 @@ import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, matchesCombo } from '../../lib/commands.js';
-import { lineAround, wordAt } from '../../lib/words.js';
+import { characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
 const CARET_PX = 1.5;
@@ -163,8 +163,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
       e.preventDefault();
       const { start, end } = map.lineAt(now.from, now.early), back = e.inputType === 'deleteSoftLineBackward';
       // At the line's own end already, it is the character past it that goes.
-      const next = [...text.slice(now.from, now.from + 2)][0]?.length ?? 0, previous = [...text.slice(Math.max(0, now.from - 2), now.from)].at(-1)?.length ?? 0;
-      const [a, b] = back ? [start < now.from ? start : now.from - previous, now.from] : [now.from, end > now.from ? end : now.from + next];
+      const [a, b] = back ? [start < now.from ? start : now.from - characterBefore(text, now.from).length, now.from]
+        : [now.from, end > now.from ? end : now.from + characterAfter(text, now.from).length];
       if (a === b) return;
       inputRef.current.setRangeText('', a, b, 'end');
       inputRef.current.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: e.inputType }));
