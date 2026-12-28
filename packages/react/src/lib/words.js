@@ -26,3 +26,6 @@ export function wordAt(text, offset) {
   const [from, to] = parts(text.slice(start, end), 'word', /[\p{L}\p{N}\p{M}_'’]+|\s+|./gu).find(([, until]) => at < until);
   return [start + from, start + to];
 }
+
+/** Finds text that runs from right to left. */
+export const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;

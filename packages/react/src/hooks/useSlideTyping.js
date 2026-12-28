@@ -6,12 +6,10 @@ import { fieldParagraphs, retypeText, toPlain, withParagraphs } from '@stagecraf
 import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
 import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { RIGHT_TO_LEFT } from '../lib/words.js';
 import { inputMethodHas } from '../lib/domEvents.js';
 import { createRetyper } from '../lib/retyper.js';
 import { useTouchTyping } from './useTouchTyping.js';
-
-// Text that runs from right to left, which the caret map does not follow.
-const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
@@ -20,7 +18,7 @@ const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FF
  * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
  * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
  * that types in the selected element. A text box is typed in as it is drawn
- * (SlideTextEditor), but for text from right to left, and by touch: those have a plain field.
+ * (SlideTextEditor), but for text from right to left, which its caret map does not follow, and by touch: those have a plain field.
  *
  * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
  * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
@@ -33,7 +31,8 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   // A cell's: { kind: 'cell', slideId, id, initial, row, column, rows, columns }. A text box's: { kind: 'text', slideId, id,
   // initial, paragraphs, drawn, opened, point? }, with the paragraphs it opened with, whether it is typed as it is drawn, a
-  // number of its own, and where it was pressed.
+  // number of its own, and where it was pressed. One that goes on in the plain field has `goesOn`, what was typed so far:
+  // { paragraphs, formatted, from, to }.
   const [fieldEdit, setFieldEdit] = useState(null);
   const fieldRef = useRef(null);
   const areaRef = useRef(null); // what a field is part of, if it is more than the element that takes the keys
@@ -88,8 +87,12 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (!fieldEdit || !fieldRef.current) return;
     fieldRef.current.value = fieldEdit.initial;
     untouched.current = fieldRef.current.value;
-    typed.current = fieldEdit.paragraphs;
-    formatted.current = false;
+    const { goesOn } = fieldEdit;
+    typed.current = goesOn ? goesOn.paragraphs : fieldEdit.paragraphs;
+    formatted.current = goesOn?.formatted ?? false;
+    if (!goesOn) return;
+    fieldRef.current.focus({ preventScroll: true });
+    fieldRef.current.setSelectionRange(goesOn.from, goesOn.to);
   }, [fieldEdit]);
   const openField = (draft) => {
     flushSync(() => setFieldEdit(draft));
@@ -150,11 +153,16 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   // What is typed in a text box: as the field has it after an edit, or as the field is given it (`setTyped`, an undo or
   // formatting). Its words are written only if they are others: that would end a composition.
   const typeText = (e) => { typed.current = retype(typed.current, e); return typed.current; };
-  const setTyped = (paragraphs, isFormatted = false) => {
+  const setTyped = (paragraphs, isFormatted) => {
     typed.current = paragraphs;
-    formatted.current ||= isFormatted;
+    formatted.current = isFormatted;
     const text = toPlain(paragraphs);
     if (fieldRef.current.value !== text) fieldRef.current.value = text;
+  };
+  // Goes on in the plain field, where the one it is typed in as it is drawn cannot.
+  const typePlainly = () => {
+    const { value, selectionStart: from, selectionEnd: to } = fieldRef.current;
+    setFieldEdit({ ...fieldEdit, initial: value, drawn: false, goesOn: { paragraphs: typed.current, formatted: formatted.current, from, to } });
   };
   const compositionProps = {
     onCompositionStart: () => { composing.current = true; },
@@ -264,7 +272,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   return {
     edited, hiddenId: edited?.type === 'text' ? edited.id : null, beginTyping, onPressOver, onDoublePress,
     field: {
-      draft: fieldEdit, setTyped, areaRef, barProps, toSlide, touch,
+      draft: fieldEdit, setTyped, formatted, typePlainly, areaRef, barProps, toSlide, touch,
       props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur, ...(fieldEdit?.kind === 'text' && { onChange: typeText }), ...compositionProps, ...keepPressInField },
     },
   };

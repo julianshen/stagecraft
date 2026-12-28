@@ -514,4 +514,69 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One' }, { text: '日本', ...B }, { text: ' two three' }]);
   });
+
+  it('keeps the focus in the text when the bar is pressed between its buttons', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await userEvent.click(bar().querySelector('.fmt-size'));
+    expect(field()).toHaveFocus();
+    await press('{Backspace}');
+    await leave(view);
+    expect(view.text().content).toBe('On two three');
+  });
+
+  it('goes on typing where the text is pressed after the picker was left without a colour', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    act(() => screen.getByLabelText('Text color').focus());
+    await pressAt(view.caretPoint(3));
+    expect(field()).toHaveFocus();
+    await press('x');
+    expect(field()).toHaveValue('Onex two three');
+  });
+
+  it('goes on in the plain field once text from right to left is typed, at the same place and with its formatting', async () => {
+    const view = await open(plain());
+    await typeAt(view, 0);
+    choose(0, 3);
+    await press('{Control>}b{/Control}');
+    choose(7, 7);
+    await press('ש');
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(bar()).toBeNull();
+    expect(field()).toHaveFocus();
+    expect([field().selectionStart, field().selectionEnd]).toEqual([8, 8]);
+    await press('ל');
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One', ...B }, { text: ' twoשל three' }]);
+  });
+
+  it('keeps what somebody else formatted once its own formatting is undone', async () => {
+    const view = await open(plain());
+    await typeAt(view, 0);
+    choose(0, 3);
+    await press('{Control>}b{/Control}{Control>}z{/Control}');
+    changeBox(view, { paragraphs: [{ runs: [{ text: 'One two ' }, { text: 'three', color: '#FF0000' }] }] });
+    choose(0, 0);
+    await press('x');
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'xOne two ' }, { text: 'three', color: '#FF0000' }]);
+  });
+});
+
+describe('a box with no colour of its own', () => {
+  useSurface(SURFACES[0][1]);
+  beforeAll(() => { surface = SURFACES[0][1]; });
+
+  it('is typed in the ink the slide shows it in', async () => {
+    const view = await open(box({ paragraphs: undefined, content: 'Note', color: undefined }));
+    view.container.querySelector('.stagecraft-editor').style.setProperty('--ink', '#ff0000');
+    await typeAt(view, 2);
+    expect(getComputedStyle(caret()).backgroundColor).toBe('rgb(255, 0, 0)');
+    const { width, height } = editor().querySelector('canvas'), { data } = editor().querySelector('canvas').getContext('2d').getImageData(0, 0, width, height);
+    expect(data.some((v, i) => i % 4 === 0 && v > 200 && data[i + 1] < 60 && data[i + 3] > 200)).toBe(true);
+    await press('x');
+    await leave(view);
+    expect(view.text().color).toBeUndefined();
+  });
 });

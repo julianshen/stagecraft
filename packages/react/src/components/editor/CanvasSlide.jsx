@@ -192,7 +192,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
           </svg>
         )}
 
-        {edited && <SlideField edited={edited} field={field} scale={scale} frame={frameRef.current} />}
+        {edited && <SlideField edited={edited} field={field} scale={scale} frame={frameRef.current} themed />}
 
         {marquee && (
           <div

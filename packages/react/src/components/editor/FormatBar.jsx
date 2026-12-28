@@ -55,15 +55,15 @@ export default function FormatBar({ anchor, style, onToggle, onStep, onColor, on
     return () => listening.abort();
   }, [barRef]);
 
-  // Keep the text focused: a mousedown on a button steals focus (which ends the typing and hides this bar) unless we
-  // prevent it. The colour input is exempt: it needs the native focus to open the picker.
-  const keep = (e) => e.preventDefault();
+  // Keep the text focused: a mousedown anywhere on the bar takes the focus from it (which ends the typing, or sends the
+  // keys to the editor) unless we prevent it. The colour input is exempt: it needs the native focus to open the picker.
+  const keepFocus = (e) => { if (e.target !== pickerRef.current) e.preventDefault(); };
   return (
-    <div {...rest} ref={barRef} className="format-toolbar box-border" style={{ position: 'fixed', zIndex: 50 }}>
-      <StyleToggles style={style} onToggle={onToggle} withKeys={withKeys} onMouseDown={keep} />
-      <button aria-label="Decrease size" className="control-reset focus-ring" onMouseDown={keep} onClick={() => onStep(-SIZE_STEP)}><Icon name="minus" size={12} /></button>
+    <div {...rest} ref={barRef} onMouseDown={keepFocus} className="format-toolbar box-border" style={{ position: 'fixed', zIndex: 50 }}>
+      <StyleToggles style={style} onToggle={onToggle} withKeys={withKeys} />
+      <button aria-label="Decrease size" className="control-reset focus-ring" onClick={() => onStep(-SIZE_STEP)}><Icon name="minus" size={12} /></button>
       <span className="fmt-size">{style.fontSize != null ? Math.round(style.fontSize * 10) / 10 : '—'}</span>
-      <button aria-label="Increase size" className="control-reset focus-ring" onMouseDown={keep} onClick={() => onStep(SIZE_STEP)}><Icon name="plus" size={12} /></button>
+      <button aria-label="Increase size" className="control-reset focus-ring" onClick={() => onStep(SIZE_STEP)}><Icon name="plus" size={12} /></button>
       <input ref={pickerRef} type="color" className="control-reset focus-ring" aria-label="Text color" value={toHex(style.color)} onChange={(e) => onColor(e.target.value)} />
     </div>
   );

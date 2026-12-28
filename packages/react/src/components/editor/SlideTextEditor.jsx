@@ -17,7 +17,8 @@ import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
-import { characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
+import { themeInk } from '../../lib/themeInk.js';
+import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import { ScopedPortal } from '../../ui/portal.jsx';
 import FormatBar from './FormatBar.jsx';
 import { TOGGLES } from './StyleToggles.jsx';
@@ -90,9 +91,9 @@ function scrollInto(area, box) {
 
 /**
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
- * `frame`, the slide's element in the area that scrolls.
+ * `frame`, the slide's element in the area that scrolls. `themed` is SlideField's.
  */
-export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, toSlide, props, barProps }, scale, frame }) {
+export default function SlideTextEditor({ edited, field: { draft, setTyped, formatted, typePlainly, areaRef, toSlide, props, barProps }, scale, frame, themed }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inputRef = props.ref;
@@ -103,9 +104,12 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   const [selection, setSelection] = useState({ from: 0, to: 0, back: false, early: false });
   const [composed, setComposed] = useState(null); // { from, length }
   const { from, to, early } = selection;
+  // The box in the colour the slide shows it in.
+  const ink = themed && !edited.color ? themeInk(frame) : undefined;
+  const shown = useMemo(() => (ink ? { ...edited, color: ink } : edited), [edited, ink]);
   const node = useMemo(
-    () => elementNode({ ...withParagraphs(edited, paragraphs), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
-    [edited, paragraphs],
+    () => elementNode({ ...withParagraphs(shown, paragraphs), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
+    [shown, paragraphs],
   );
   const scene = useMemo(() => ({ nodes: [node] }), [node]);
   const assetsRev = useSceneAssets(scene, env, scale);
@@ -145,6 +149,9 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     select(place.at, place.at, place.early);
   }, []);
 
+  // The caret map does not follow text from right to left, which can be typed in a box that had none.
+  useLayoutEffect(() => { if (!composed && RIGHT_TO_LEFT.test(text)) typePlainly(); }, [text, composed]);
+
   // The selection the browser made: with the arrows, a screen reader, or Select all.
   function follow() {
     if (document.activeElement !== inputRef.current || inputRef.current.value !== text) return;
@@ -157,14 +164,14 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   function undo(goesBack) {
     if (composed) return;
     const now = current();
-    const next = history.step(goesBack, { paragraphs, from: now.from, to: now.to });
+    const next = history.step(goesBack, { paragraphs, formatted: formatted.current, from: now.from, to: now.to });
     if (!next) return;
-    setTyped(next.paragraphs);
+    setTyped(next.paragraphs, next.formatted);
     setParagraphs(next.paragraphs);
     byKeys.current = true;
     select(next.from, next.to);
   }
-  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
+  const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
     if (composed) return;
@@ -173,8 +180,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
       setSelection({ ...now, style: { ...now.style, ...change(styleOf(now)) } });
       return;
     }
-    history.recordFormat(name, { paragraphs, from: now.from, to: now.to });
-    const next = styleRange(edited, paragraphs, rangeIn(paragraphs, now), change);
+    history.recordFormat(name, { paragraphs, formatted: formatted.current, from: now.from, to: now.to });
+    const next = styleRange(shown, paragraphs, rangeIn(paragraphs, now), change);
     setTyped(next, true);
     setParagraphs(next);
   }
@@ -216,13 +223,13 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   }, []);
 
   function onChange(e) {
-    const before = { paragraphs, from: editing.current.from, to: editing.current.to, length: text.length };
+    const before = { paragraphs, formatted: formatted.current, from: editing.current.from, to: editing.current.to, length: text.length };
     let next = props.onChange(e);
     const { value, selectionStart, selectionEnd } = e.target;
     const { style: chosen } = editing.current;
     let style;
     if (chosen && selectionEnd > before.from) {
-      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
+      next = styleRange(shown, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
       setTyped(next, true);
       if (/^\n+$/.test(value.slice(before.from, selectionEnd))) style = chosen; // a new line has nothing to format yet
     }
@@ -286,6 +293,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   function onPointerDown(e) {
     e.stopPropagation();
     if (composed) return;
+    inputRef.current.focus({ preventScroll: true }); // the bar's picker can have it
     if (e.button === 2 || (IS_MAC && e.button === 0 && e.ctrlKey)) { offerMenu(e); return; }
     if (e.button !== 0) return;
     const pressed = placeOf(e), start = e.shiftKey ? anchorOf(current()) : pressed.at;

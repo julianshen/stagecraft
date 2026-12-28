@@ -138,7 +138,8 @@ const available = (cmd, ctx, scopes = [ctx.scope || 'editor']) => scopes.include
 export const runCommand = (cmd, ctx, e) => (cmd.run ? cmd.run(ctx, e) : ctx.act[cmd.act](e));
 
 // The command in `ctx.scope` bound to this key event, if one applies now (else null).
-export function findKeyCommand(e, ctx) {
+export function findKeyCommand(e, ctx, { mac = IS_MAC } = {}) {
+  if (mac && ctx.scope === 'text' && !e.metaKey) return null; // a Mac's own keys in a text are Ctrl's: Ctrl+B goes back a character
   return COMMANDS.find((cmd) => cmd.keys && (cmd.repeat || !e.repeat) && available(cmd, ctx)
     && cmd.keys.some((k) => matchesCombo(e, k))) || null;
 }
