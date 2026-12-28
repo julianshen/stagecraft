@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { positionAt, rangeStyle, styleRange, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
 import { centerOf, orientation, rotateVec } from '@stagecraft/core/lib/elements.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode } from '@stagecraft/renderer/canvas/paint.js';
@@ -161,26 +162,31 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
     byKeys.current = true;
     setSelection(now);
   }
+  // What an undo step goes back to.
+  const snapshot = (sel) => ({ paragraphs, formatted: formatted.current, from: sel.from, to: sel.to, style: sel.style });
   function undo(goesBack) {
     if (composed) return;
-    const now = current();
-    const next = history.step(goesBack, { paragraphs, formatted: formatted.current, from: now.from, to: now.to });
+    const now = snapshot(current());
+    let next;
+    // A step that would show nothing is passed over: formatting chosen at a caret that has moved since.
+    do next = history.step(goesBack, now); while (next && next.paragraphs === paragraphs && jsonEqual(next.style, now.style));
     if (!next) return;
     setTyped(next.paragraphs, next.formatted);
     setParagraphs(next.paragraphs);
     byKeys.current = true;
     select(next.from, next.to);
+    if (next.style) setSelection((sel) => ({ ...sel, style: next.style }));
   }
   const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
     if (composed) return;
     const now = current();
+    history.recordFormat(name, snapshot(now));
     if (now.from === now.to) {
       setSelection({ ...now, style: { ...now.style, ...change(styleOf(now)) } });
       return;
     }
-    history.recordFormat(name, { paragraphs, formatted: formatted.current, from: now.from, to: now.to });
     const next = styleRange(shown, paragraphs, rangeIn(paragraphs, now), change);
     setTyped(next, true);
     setParagraphs(next);
@@ -223,7 +229,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   }, []);
 
   function onChange(e) {
-    const before = { paragraphs, formatted: formatted.current, from: editing.current.from, to: editing.current.to, length: text.length };
+    const before = { ...snapshot(editing.current), length: text.length };
     let next = props.onChange(e);
     const { value, selectionStart, selectionEnd } = e.target;
     const { style: chosen } = editing.current;

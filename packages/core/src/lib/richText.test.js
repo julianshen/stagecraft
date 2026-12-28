@@ -362,6 +362,13 @@ describe('formatting part of a text', () => {
   it('finds the positions of offsets in the plain words', () => {
     expect([positionAt(one, 4), positionAt(one, 5), positionAt(one, 7)]).toEqual([{ p: 0, o: 4 }, { p: 1, o: 0 }, { p: 1, o: 2 }]);
   });
+  it('takes a colour for the same however it is written', () => {
+    const el = { type: 'text', color: '#FF0000' }, two = [{ runs: [{ text: 'a' }, { text: 'b', color: '#f00' }, { text: 'c', color: '#00f' }] }];
+    const at = (from, to) => ({ start: positionAt(two, from), end: positionAt(two, to) });
+    expect(rangeStyle(el, two, at(0, 2)).color).toBe('#FF0000');
+    expect(rangeStyle(el, two, at(0, 3)).color).toBeUndefined();
+    expect(styleRange(el, two, at(0, 3), () => ({ color: '#ff0000' }))).toEqual([{ runs: [{ text: 'abc' }] }]);
+  });
   it('tells what a range has in common, with the box\'s own type and the usual one under it', () => {
     expect(rangeStyle(box, one, over(2, 4))).toEqual({ bold: true, italic: false, underline: false, fontSize: 60, color: '#111111' });
     expect(rangeStyle(box, one, over(0, 4))).toEqual({ bold: undefined, italic: false, underline: false, fontSize: undefined, color: '#111111' });

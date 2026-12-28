@@ -11,6 +11,7 @@ import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { elementNode } from '../packages/renderer/src/canvas/scene.js';
 import { sharedPaintEnv } from '../packages/renderer/src/canvas/assets.js';
 import { caretMap } from '../packages/renderer/src/canvas/caretMap.js';
+import { IS_MAC } from '../packages/react/src/lib/commands.js';
 import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
@@ -21,6 +22,7 @@ beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
 afterEach(cleanup);
 
+const MOD = IS_MAC ? 'Meta' : 'Control'; // a Mac's Ctrl keys are its own in a text
 const B = { bold: true };
 const paragraphs = [{ runs: [{ text: 'One ' }, { text: 'bold', ...B }, { text: ' word' }] }, { runs: [{ text: 'second' }], align: 'right' }];
 const box = (props) => {
@@ -424,7 +426,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One ' }, { text: 'two', ...B }, { text: ' three' }]);
     await typeAt(view, 5);
-    await press('{Control>}a{/Control}{Control>}b{/Control}{Control>}b{/Control}');
+    await press(`{Control>}a{/Control}{${MOD}>}b{/${MOD}}{${MOD}>}b{/${MOD}}`);
     await leave(view);
     expect(view.text()).toEqual(plain());
   });
@@ -432,9 +434,9 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
   it('formats what is typed next at a caret, by the keys', async () => {
     const view = await open(plain());
     await typeAt(view, 3);
-    await press('{Control>}b{/Control}');
+    await press(`{${MOD}>}b{/${MOD}}`);
     expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
-    await press('XY{Control>}b{/Control}{Control>}u{/Control}z');
+    await press(`XY{${MOD}>}b{/${MOD}}{${MOD}>}u{/${MOD}}z`);
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One' }, { text: 'XY', ...B }, { text: 'z', underline: true }, { text: ' two three' }]);
   });
@@ -442,9 +444,9 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
   it('forgets what was to be typed when the caret goes elsewhere, and keeps it over a new line', async () => {
     const view = await open(plain());
     await typeAt(view, 3);
-    await press('{Control>}i{/Control}{ArrowLeft}{ArrowRight}a');
+    await press(`{${MOD}>}i{/${MOD}}{ArrowLeft}{ArrowRight}a`);
     expect(button('Italic')).toHaveAttribute('aria-pressed', 'false');
-    await press('{Control>}{End}{/Control}{Control>}i{/Control}{Enter}b');
+    await press(`{Control>}{End}{/Control}{${MOD}>}i{/${MOD}}{Enter}b`);
     await leave(view);
     expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'Onea two three' }] }, { runs: [{ text: 'b', italic: true }] }]);
   });
@@ -472,17 +474,40 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     act(() => { color.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(field()).toHaveFocus();
     await press('{Control>}z{/Control}');
+    expect(color).toHaveValue('#15171c');
     await press('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(color).toHaveValue('#00ff00');
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One', color: '#00ff00' }, { text: ' two three' }]);
     act(() => view.live().undo());
     expect(view.text()).toEqual(plain());
   });
 
+  it('undoes formatting chosen at a caret as a step too, apart from the typing on either side', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    const undo = () => press('{Control>}z{/Control}'), redo = () => press('{Control>}{Shift>}z{/Shift}{/Control}');
+    const bold = () => button('Bold').getAttribute('aria-pressed') === 'true';
+    await press(`b{${MOD}>}b{/${MOD}}`);
+    await undo();
+    expect([field().value, bold()]).toEqual(['Oneb two three', false]);
+    await redo();
+    expect([field().value, bold()]).toEqual(['Oneb two three', true]);
+    await press('c');
+    await undo();
+    expect([field().value, bold()]).toEqual(['Oneb two three', true]);
+    await redo();
+    expect([field().value, bold()]).toEqual(['Onebc two three', true]);
+    await undo();
+    await press('{ArrowLeft}'); // the choice goes with the caret, and leaves nothing to undo
+    await undo();
+    expect(field()).toHaveValue('One two three');
+  });
+
   it('undoes formatting by itself, before the typing it came after', async () => {
     const view = await open(plain());
     await typeAt(view, 3);
-    await press('x{Shift>}{ArrowLeft}{/Shift}{Control>}b{/Control}');
+    await press(`x{Shift>}{ArrowLeft}{/Shift}{${MOD}>}b{/${MOD}}`);
     await press('{Control>}z{/Control}');
     expect(button('Bold')).toHaveAttribute('aria-pressed', 'false');
     expect(field()).toHaveValue('Onex two three');
@@ -509,7 +534,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
   it('formats what an input method composes', async () => {
     const view = await open(plain());
     await typeAt(view, 3);
-    await press('{Control>}b{/Control}');
+    await press(`{${MOD}>}b{/${MOD}}`);
     compose(field(), 3, ['に', '日本']);
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'One' }, { text: '日本', ...B }, { text: ' two three' }]);
@@ -539,7 +564,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     const view = await open(plain());
     await typeAt(view, 0);
     choose(0, 3);
-    await press('{Control>}b{/Control}');
+    await press(`{${MOD}>}b{/${MOD}}`);
     choose(7, 7);
     await press('ש');
     await waitFor(() => expect(editor()).toBeNull());
@@ -555,7 +580,7 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     const view = await open(plain());
     await typeAt(view, 0);
     choose(0, 3);
-    await press('{Control>}b{/Control}{Control>}z{/Control}');
+    await press(`{${MOD}>}b{/${MOD}}{Control>}z{/Control}`);
     changeBox(view, { paragraphs: [{ runs: [{ text: 'One two ' }, { text: 'three', color: '#FF0000' }] }] });
     choose(0, 0);
     await press('x');

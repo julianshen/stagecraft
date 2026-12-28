@@ -9,7 +9,7 @@
 //
 // A position is { p, o }: a paragraph, and an offset in its text (UTF-16, as a string's). A range is
 // { start, end }, in either order. An operation gives back new paragraphs and leaves those it was given alone.
-import { isHexColor } from './color.js';
+import { isHexColor, toHex } from './color.js';
 import { INK } from './elements.js';
 import { jsonEqual } from './jsonEqual.js';
 
@@ -343,6 +343,8 @@ export function applyRunStyle(paragraphs, range, patch) {
 // The type of a text element's run, as far as the format bar goes: the element's own, or the usual, under the run's.
 const USUAL = { bold: false, italic: false, underline: false, fontSize: FONT_SIZE, color: INK };
 const typeIn = (el, run) => Object.fromEntries(Object.entries(USUAL).map(([k, usual]) => [k, run[k] ?? el[k] ?? usual]));
+// Whether two values of a style are one: a colour can be written in several ways.
+const sameValue = (a, b) => a === b || (isHexColor(a) && isHexColor(b) && toHex(a) === toHex(b));
 
 /**
  * What a range of an element's text has in common: { bold, italic, underline, fontSize, color }, each undefined where the
@@ -353,7 +355,7 @@ export function rangeStyle(el, paragraphs, range) {
   const runs = paragraphs.slice(start.p, end.p + 1).flatMap((paragraph, i, all) => (
     sliceRuns(paragraph.runs, i === 0 ? start.o : 0, i === all.length - 1 ? end.o : Infinity)));
   const [first, ...others] = (runs.length ? runs : [styleAt(paragraphs[start.p], start.o)]).map((r) => typeIn(el, r));
-  return Object.fromEntries(Object.entries(first).map(([k, v]) => [k, others.every((r) => r[k] === v) ? v : undefined]));
+  return Object.fromEntries(Object.entries(first).map(([k, v]) => [k, others.every((r) => sameValue(r[k], v)) ? v : undefined]));
 }
 
 /** Formats a range of an element's text: `change` gives a patch of the above from what a run has. What the element has already is left to it. */
@@ -361,7 +363,7 @@ export function styleRange(el, paragraphs, range, change) {
   const usual = typeIn(el, {});
   return applyRunStyle(paragraphs, range, (r) => {
     const patch = Object.entries(change(typeIn(el, r)));
-    return Object.fromEntries(patch.map(([k, v]) => [k, v === usual[k] ? undefined : v]));
+    return Object.fromEntries(patch.map(([k, v]) => [k, sameValue(v, usual[k]) ? undefined : v]));
   });
 }
 

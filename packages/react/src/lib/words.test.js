@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { characterAfter, characterBefore, lineAround, wordAt } from './words.js';
+import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from './words.js';
 
 const cases = [
   ['inside a word', 'one two', 5, 'two'], ['at its start', 'one two', 4, 'two'], ['on a space', 'one two', 3, ' '],
@@ -32,4 +32,10 @@ it('finds the whole character beside an offset', () => {
   expect(characterAfter(`a${family}b`, 1)).toBe(family);
   expect(characterBefore('a\n', 2)).toBe('\n');
   expect([characterBefore('a', 0), characterAfter('a', 1)]).toEqual(['', '']);
+});
+
+it.each([
+  ['One, 2 – é 日本', false], ['', false], ['a שלום', true], ['مرحبا', true], ['\u{1E900}', true], ['😀', false],
+])('tells whether %j has text from right to left', (text, has) => {
+  expect([RIGHT_TO_LEFT.test(text), RIGHT_TO_LEFT.test(text)]).toEqual([has, has]);
 });
