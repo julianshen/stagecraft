@@ -641,7 +641,7 @@ describe('Slide inline editing (editable)', () => {
   it('emits the field path + value for a scalar field (text title)', () => {
     const { container, onEditField } = renderEditable({ id: 't', layout: 'text', title: 'Old', body: 'B' });
     editFirst(container, 'h1[contenteditable="true"]', 'New');
-    expect(onEditField).toHaveBeenCalledWith(['title'], 'New');
+    expect(onEditField).toHaveBeenCalledWith(['title'], 'New', expect.anything());
   });
 
   it('emits the nested path for an agenda item (Editor turns it into a patch)', () => {
@@ -650,7 +650,7 @@ describe('Slide inline editing (editable)', () => {
     const target = [...container.querySelectorAll('[contenteditable="true"]')].find((n) => n.textContent === 'Two');
     target.textContent = 'Two!';
     fireEvent.blur(target);
-    expect(onEditField).toHaveBeenCalledWith(['items', 1, 't'], 'Two!');
+    expect(onEditField).toHaveBeenCalledWith(['items', 1, 't'], 'Two!', expect.anything());
   });
 
   // The three roadmap labels each commit the FULL materialized { months, lanes,
@@ -799,7 +799,7 @@ describe('Slide inline editing (editable)', () => {
     const target = [...container.querySelectorAll('[contenteditable="true"]')].find((n) => n.textContent === findText);
     target.textContent = newVal;
     fireEvent.blur(target);
-    expect(onEditField).toHaveBeenCalledWith(path, newVal);
+    expect(onEditField).toHaveBeenCalledWith(path, newVal, expect.anything());
   });
 
   it('uses the ORIGINAL array index when a falsy item precedes the edited one', () => {
@@ -810,7 +810,7 @@ describe('Slide inline editing (editable)', () => {
     const target = [...container.querySelectorAll('[contenteditable="true"]')].find((n) => n.textContent === 'Three');
     target.textContent = 'Three!';
     fireEvent.blur(target);
-    expect(onEditField).toHaveBeenCalledWith(['items', 2, 't'], 'Three!'); // index 2, not 1
+    expect(onEditField).toHaveBeenCalledWith(['items', 2, 't'], 'Three!', expect.anything()); // index 2, not 1
   });
 
   it('emits the 2-D path for a table cell', () => {
@@ -819,7 +819,7 @@ describe('Slide inline editing (editable)', () => {
     const target = [...container.querySelectorAll('[contenteditable="true"]')].find((n) => n.textContent === '4');
     target.textContent = '40';
     fireEvent.blur(target);
-    expect(onEditField).toHaveBeenCalledWith(['rows', 1, 1], '40');
+    expect(onEditField).toHaveBeenCalledWith(['rows', 1, 1], '40', expect.anything());
   });
 });
 

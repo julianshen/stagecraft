@@ -258,6 +258,9 @@ describe('formatting part of a field (runs)', () => {
     const items = retypeFmt(slide, { items: [{ t: 'One twos' }] });
     expect(items.fmt['items.0.t'].runs.at(-1)).toEqual({ text: 'twos', bold: true });
     expect(items.fmt.title).toBe(slide.fmt.title);
+    // A line typed in a field is part of its words.
+    const lines = retypeFmt(slide, { title: 'Big\nold news' });
+    expect(fmtRuns(lines.fmt.title, 'Big\nold news').at(-1)).toEqual({ text: 'news', color: '#ff0000' });
     // Words that take the formatted ones away take the formatting with them.
     expect(retypeFmt(slide, { title: 'Big ' })).toEqual({ title: 'Big ', fmt: { 'items.0.t': slide.fmt['items.0.t'] } });
   });
@@ -269,6 +272,8 @@ describe('formatting part of a field (runs)', () => {
     expect(retypeFmt(stale, patch)).toBe(patch);
     expect(retypeFmt({ title: 'x' }, patch)).toBe(patch);
     // A field that shows a word of the deck's or the layout's in place of none of its own.
-    expect(retypeFmt({ fmt: { title: { runs } } }, { title: 'Big news!' }).fmt.title.runs.at(-1).text).toBe('news!');
+    expect(retypeFmt({ fmt: { title: { runs } } }, { title: 'Big news!' }, 'Big news').fmt.title.runs.at(-1).text).toBe('news!');
+    const emptied = { title: 'Fresh' };
+    expect(retypeFmt({ title: '', fmt: { title: { runs } } }, emptied, '')).toBe(emptied);
   });
 });

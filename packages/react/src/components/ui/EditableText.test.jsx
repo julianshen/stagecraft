@@ -119,6 +119,18 @@ describe('EditableText', () => {
       }
     });
 
+    it('has a line of the runs\' height for words typed once the runs are gone', () => {
+      const { container } = render(<EditableText editable value="Big" runs={[{ text: 'Big', style: { lineHeight: 0.9, fontWeight: 700 } }]} style={{ lineHeight: 0 }} />);
+      const el = field(container);
+      fireEvent.input(el);
+      expect(el.style.lineHeight).toBe('0');
+      el.textContent = 'x';
+      fireEvent.input(el);
+      expect(el.style.lineHeight).toBe('0.9');
+      fireEvent.keyDown(el, { key: 'Escape' });
+      expect([el.style.lineHeight, el.firstChild.style.fontWeight]).toEqual(['0', '700']);
+    });
+
     it('keeps the caret, and words not yet written, when the formatting changes', () => {
       const { container, rerender } = render(<EditableText editable value="Big news" runs={RUNS} />);
       const el = field(container);

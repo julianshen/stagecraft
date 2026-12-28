@@ -17,6 +17,7 @@ function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKe
   const seeded = useRef(null); // the text it was last given
   const seed = () => {
     seeded.current = text;
+    ref.current.style.lineHeight = style?.lineHeight ?? '';
     if (!runs) { ref.current.textContent = text; return; }
     ref.current.replaceChildren(...runs.map((run) => {
       const span = document.createElement('span');
@@ -53,6 +54,8 @@ function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKe
       contentEditable
       suppressContentEditableWarning
       onBlur={commit}
+      // Words typed after all the runs are gone need a line of their own height, which only the runs had.
+      onInput={runs && ((e) => { if (!e.currentTarget.children.length) e.currentTarget.style.lineHeight = runs[0].style?.lineHeight ?? ''; })}
       onKeyDown={(e) => {
         if (inputMethodHas(e)) return;
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); }

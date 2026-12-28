@@ -15,13 +15,13 @@ import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 import { headingPx } from './headingScale.js';
 import { fmtKey, fmtRuns } from './slideFmt.js';
-import { withParagraphs } from './richText.js';
+import { toPlain, withParagraphs } from './richText.js';
 import { isHexColor, cssHex, hexToRgb } from './color.js';
 import { SLIDE_H } from './elements.js';
 import { SEVERITY_HEX } from './riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
 import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
-import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
+import { chartGraphic, roadmapGraphic, shown, collapse, squeeze } from './chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -59,8 +59,9 @@ const round = (v) => Math.round(v * 100) / 100;
 const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
-// What a formatting record says of a run or a field, as far as it can be drawn.
-const typeOf = (f) => ({
+// What a formatting record says of a field, as far as it can be drawn.
+const PLAIN = Object.freeze({});
+const typeOf = (f) => (!f ? PLAIN : {
   ...(Number.isFinite(f?.fontSize) && f.fontSize > 0 && { fontSize: f.fontSize }),
   ...(isHexColor(f?.color) && { color: f.color }),
   ...Object.fromEntries(['bold', 'italic', 'underline'].filter((k) => f?.[k]).map((k) => [k, true])),
@@ -70,7 +71,7 @@ const typeOf = (f) => ({
 export function shownRuns(runs, upper) {
   let open = true; // at the start, or after a space: another one is not shown
   const out = runs.map((r) => {
-    let text = r.text.replace(/[ \t\n\r\f]+/g, ' ');
+    let text = squeeze(r.text);
     if (open) text = text.replace(/^ /, '');
     if (text) open = text.endsWith(' ');
     return { ...r, text: upper ? text.toUpperCase() : text };
@@ -91,12 +92,14 @@ function compiler(slide, metrics, height, accent, native) {
   // 'normal' or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred
   // on its lines, as Unlock does, so the box holds the glyphs it draws. A line is as high as the largest type on it
   // makes it: `size` is that of the first, and `line`, `ascent` and `descent` are of it.
-  // `runs` are the words in place of `content`, formatted in part (as the field's own runs, slideFmt.js, are).
-  function block(content, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, runs: given }) {
-    const f = typeOf(fmtOf(path));
-    const own = given ?? fmtRuns(fmtOf(path), content);
+  // `after` is the template's own text after a field's, in the block's style whatever the field's is.
+  function block(content, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '' }) {
+    const record = fmtOf(path), field = typeOf(record), f = after ? PLAIN : field;
+    const given = fmtRuns(record, content);
+    const own = after && record ? [...(given ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : given;
     const runs = own && shownRuns(own, upper);
-    const value = runs ? runs.map((r) => r.text).join('') : upper ? collapse(content).toUpperCase() : collapse(content);
+    const words = collapse(after ? shown(content) + after : content);
+    const value = runs ? toPlain([{ runs }]) : upper ? words.toUpperCase() : words;
     if (!value) return { h: 0 };
     const fontSize = f.fontSize ?? usual;
     const el = {
@@ -116,13 +119,14 @@ function compiler(slide, metrics, height, accent, native) {
     if (opacity != null && opacity < 1) el.opacity = opacity * 100; // an element's opacity is a percentage
     if (runs) Object.assign(el, withParagraphs(el, [{ runs }]));
     // A normal line is the font's own height, line gap included; the glyphs sit centred in any line.
-    const { ascent: a, descent: d, normal = a + d } = metrics.font(el);
-    const ratio = lh === 'normal' ? normal / fontSize : lh;
-    el.lineSpacing = Math.round(ratio * 1e4) / 1e4; // fine enough that lines do not drift
-    const lines = (el.paragraphs ? metrics.lineSizes(el) : Array(metrics.lines(el)).fill(fontSize)).map((size) => {
-      const { ascent, descent } = size === fontSize ? { ascent: a, descent: d } : metrics.font({ ...el, fontSize: size });
-      return { size, ascent, descent, line: ratio * size, overhang: Math.max(0, (ascent + descent - ratio * size) / 2) };
-    });
+    const lineOf = (size) => {
+      const { ascent, descent, normal = ascent + descent } = metrics.font({ ...el, fontSize: size });
+      const line = lh === 'normal' ? normal : lh * size;
+      return { size, ascent, descent, line, overhang: Math.max(0, (ascent + descent - line) / 2) };
+    };
+    const usualLine = lineOf(fontSize);
+    el.lineSpacing = Math.round((usualLine.line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
+    const lines = el.paragraphs ? metrics.lineSizes(el).map((size) => (size === fontSize ? usualLine : lineOf(size))) : Array(metrics.lines(el)).fill(usualLine);
     const h = lines.reduce((sum, l) => sum + l.line, 0);
     const overhang = Math.max(lines[0].overhang, lines.at(-1).overhang);
     Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
@@ -134,10 +138,8 @@ function compiler(slide, metrics, height, accent, native) {
     return b.h;
   };
   const text = (content, spec) => place(block(content, spec), spec.y);
-  // A block's first baseline below its top (CSS centres the glyphs in each line: half-leading), and a one-line
-  // block placed with its baseline at y.
+  // A block's first baseline below its top (CSS centres the glyphs in each line: half-leading).
   const lineBaseline = (b) => (b.line - b.ascent - b.descent) / 2 + b.ascent;
-  const sit = (b, y) => place(b, y - lineBaseline(b));
   // Blocks flowed down from `y`, as CSS stacks block boxes: each block's margins collapse with its neighbours' (the
   // larger wins), through any block with nothing to show. `y` is where the next block would start.
   function stack(y) {
@@ -192,7 +194,7 @@ function compiler(slide, metrics, height, accent, native) {
     if (b.el && line !== b.line) b = block(content, { ...spec, lh: line / b.size });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, accent, elements, fmtOf, hug, push, block, place, text, stack, sit, lineBaseline, circle, graphic, rule, box, inline, strutOf, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, accent, elements, hug, push, block, place, text, stack, lineBaseline, circle, graphic, rule, box, inline, strutOf, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -594,11 +596,7 @@ const COMPILERS = {
     // Eyebrow, title and subtitle as one block centred on the slide's middle; it has no right edge, so each may run
     // to the slide's (1840 px from its left at 80).
     const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
-    const title = slide.title || 'Thanks';
-    // The full stop after a formatted title keeps the heading's own style.
-    const fmt = c.fmtOf(['title']), own = typeOf(fmt);
-    const runs = fmt && [...(fmtRuns(fmt, title) ?? [{ text: String(title) }]).map((r) => ({ ...own, ...r })), { text: '.' }];
-    const heading = c.block(`${title}.`, { x: 80, w: 1840, size: headingPx('thanks', deck), weight: 600, ls: -0.05, lh: 0.9, color: ink, runs });
+    const heading = c.block(slide.title || 'Thanks', { x: 80, w: 1840, size: headingPx('thanks', deck), weight: 600, ls: -0.05, lh: 0.9, color: ink, path: ['title'], after: '.' });
     const subtitle = c.block(slide.subtitle, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
     const top = c.h / 2 - (eyebrow.h + 40 + heading.h + 40 + subtitle.h) / 2;
     c.place(eyebrow, top);
