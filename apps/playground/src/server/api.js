@@ -126,7 +126,7 @@ function withDeckTextEdits(before, deck) {
 }
 
 // The slide at a place in the deck with an agent's updates.
-const updated = ({ slides }, idx, updates, id) => retireRuns(slides[idx], { ...slides[idx], ...withTextEdits(slides, updates, id) });
+const updated = ({ slides }, idx, updates) => retireRuns(slides[idx], { ...slides[idx], ...withTextEdits(slides, updates, slides[idx].id) });
 
 function newSlideId() {
   return `slide-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -239,7 +239,7 @@ function runTool(store, name, args = {}) {
     case 'update_slide': {
       const idx = store.deck.slides.findIndex((s) => s.id === args.id);
       if (idx < 0) return { status: 404, body: { error: 'Not found' } };
-      store.deck.slides[idx] = updated(store.deck, idx, args.updates, args.id);
+      store.deck.slides[idx] = updated(store.deck, idx, args.updates);
       bump(store);
       return { status: 200, body: { result: store.deck.slides[idx] } };
     }
@@ -412,7 +412,7 @@ export async function handleApiRequest(store, req, deps = {}) {
     if (method === 'PUT') {
       const idx = store.deck.slides.findIndex((s) => s.id === id);
       if (idx < 0) return ok({ error: 'Not found' }, 404);
-      store.deck.slides[idx] = updated(store.deck, idx, body, id);
+      store.deck.slides[idx] = updated(store.deck, idx, body);
       bump(store);
       return ok(store.deck.slides[idx]);
     }

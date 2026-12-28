@@ -9,7 +9,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { positionAt, rangeStyle, styleRange, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { jsonEqual } from '@stagecraft/core/lib/jsonEqual.js';
-import { isFormattablePath } from '@stagecraft/core/lib/slideFmt.js';
 import { centerOf, orientation, rotateVec } from '@stagecraft/core/lib/elements.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode } from '@stagecraft/renderer/canvas/paint.js';
@@ -101,7 +100,6 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inTemplate = draft.kind === 'field';
-  const formattable = !inTemplate || isFormattablePath(draft.path);
   const inputRef = props.ref;
   const [paragraphs, setParagraphs] = useState(draft.paragraphs);
   const text = toPlain(paragraphs);
@@ -185,7 +183,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
-    if (composed || !formattable) return;
+    if (composed) return;
     const now = current();
     history.recordFormat(name, snapshot(now));
     if (now.from === now.to) {
@@ -391,10 +389,10 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
           }}
         />
       </div>
-      {formattable && <ScopedPortal>
+      <ScopedPortal>
         <FormatBar {...barProps} anchor={areaRef} style={styleOf(selection)} withKeys onDone={doneWithBar}
           onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', () => ({ color }))} />
-      </ScopedPortal>}
+      </ScopedPortal>
     </>
   );
 }

@@ -4,7 +4,6 @@
 import React, { useImperativeHandle } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { userEvent } from 'vitest/browser';
 
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
@@ -16,7 +15,7 @@ import { IS_MAC } from '../packages/react/src/lib/commands.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -54,16 +53,6 @@ const field = () => document.querySelector('.slide-text-editor textarea');
 const box = () => { const s = document.querySelector('.slide-frame').getBoundingClientRect().width / 1920, { style } = document.querySelector('.slide-text-editor'); return Object.fromEntries(['left', 'top', 'width', 'height'].map((k) => [k, parseFloat(style[k]) / s])); };
 const bar = () => document.querySelector('.format-toolbar');
 const html = () => document.querySelector('.slide-frame [contenteditable="true"]');
-async function press(keys) {
-  const was = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  try {
-    await userEvent.keyboard(keys);
-    await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
-  } finally {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = was;
-  }
-}
 async function typeAt(view, key, offset) {
   await pressAt(view.point(key, offset), 2);
   await waitFor(() => expect(field()).toHaveFocus());

@@ -200,7 +200,7 @@ export function openField(slide, { path, words, closed }) {
   const spelled = shownRuns(fmtRuns(slide.fmt?.[fmtKey(path)], own || words) ?? [{ text: words }]);
   const runs = spelled.length ? spelled : [{ text: '' }];
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...whole, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, layout: slide.layout, place: placeIn(slide, path) };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), layout: slide.layout, place: placeIn(slide, path) };
 }
 
 /** Whether the field that typing was opened on is still there. */
@@ -234,7 +234,7 @@ function settled(record, runs) {
 export function typedFieldPatch(slide, { typed, formatted, ...open }) {
   if (jsonEqual(typed, open.paragraphs) || !hasField(slide, open)) return null;
   const { path } = open, key = fmtKey(path), text = toPlain(typed), stored = shown(wordsAt(slide, key));
-  const fmt = soundFmt(slide), now = openField(slide, { path, words: stored || open.initial, closed: !Object.keys(open.record).length });
+  const fmt = soundFmt(slide), now = openField(slide, { path, words: stored || open.initial, closed: open.closed });
   const kept = formatted || (jsonEqual(now.paragraphs, open.paragraphs) && jsonEqual(now.record, open.record));
   const record = kept ? settled(open.record, typed[0].runs) : settled(now.record, retypeRuns(now.paragraphs[0].runs, text));
   const next = withRecord(fmt, key, record);

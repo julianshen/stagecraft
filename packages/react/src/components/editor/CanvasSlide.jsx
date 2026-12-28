@@ -73,7 +73,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   });
   const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
-    typeInFirstText: () => typeInText(frameRef.current),
+    typeInHtml: (key, selection) => typeInText(frameRef.current, key, selection),
   });
   const liveSlide = live || hiddenId
     ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '', paragraphs: undefined } : e)) : elements }

@@ -12,7 +12,6 @@ import { flushSync } from 'react-dom';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox } from '@stagecraft/core/lib/elements.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { fmtKey } from '@stagecraft/core/lib/slideFmt.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode, paintSlide, paintsAs } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
@@ -23,6 +22,7 @@ import { useSlideScene } from '../../../hooks/useSlideScene.js';
 import { useSlideTyping } from '../../../hooks/useSlideTyping.js';
 import { useStageView } from '../../../hooks/useStageView.js';
 import { typeInText, typeInTextAt } from '../../../lib/editableText.js';
+import { keepNodes } from '../../../lib/keepNodes.js';
 import { shallowEqual } from '../../../lib/shallowEqual.js';
 import { useCanvasPixelRatio } from '../../../lib/useDevicePixelRatio.js';
 import { ScaledSlide } from '../../ui/Primitives.jsx';
@@ -129,7 +129,7 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   const fieldsRef = useRef(NONE); // the layout's, as drawn
   const { edited, hiddenId, beginTyping, typeInField, typedField, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
-    fieldsRef, onTypeField, typeInHtml, typeInFirstText: () => { if (!typeInField(fieldsRef.current[0])) typeInHtml(); },
+    fieldsRef, onTypeField, typeInHtml,
   });
   // The slide whose own text is being typed in, while it is the one shown.
   const [textSlideId, setTextSlideId] = useState(null);
@@ -146,8 +146,14 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   const template = useSlideScene(bare, deckCtx, env, typedField?.key);
   fieldsRef.current = template.fields;
   // The element of the field being typed in, which its editor draws over the stage in the place of the background.
-  const typedEl = typedField && template.fields.find((f) => fmtKey(f.path) === typedField.key)?.el;
-  const background = useMemo(() => (typedEl ? { ...template, nodes: template.nodes.filter((node) => node.id !== typedEl.id) } : template), [template, typedEl]);
+  const typedEl = typedField && template.fields.find((f) => f.key === typedField.key)?.el;
+  // Typing compiles the whole layout again: what it did not change is not laid out or painted again.
+  const lastBackground = useRef(null);
+  const background = useMemo(
+    () => keepNodes(lastBackground.current, typedEl ? { ...template, nodes: template.nodes.filter((node) => node.id !== typedEl.id) } : template),
+    [template, typedEl],
+  );
+  useLayoutEffect(() => { lastBackground.current = background; });
   // An element keeps its node, and so its laid-out text, until it changes: a drag lays out what it moves, no more.
   const nodes = useRef(new WeakMap()).current;
   const nodeOf = (el) => {
@@ -165,7 +171,7 @@ export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, mag
   // Not drawn again as the stage scrolls.
   const textSlide = useMemo(() => typingText && renderSlide(bare, deckCtx), [typingText, renderSlide, bare, deckCtx]);
   // The slide as it is stored, not as a gesture shows it.
-  const scene = useMemo(() => ({ ...template, nodes: [...template.nodes, ...baseElements.map(nodeOf).filter(Boolean)] }), [template, slide.elements]);
+  const scene = useMemo(() => ({ ...background, nodes: [...background.nodes, ...baseElements.map(nodeOf).filter(Boolean)] }), [background, slide.elements]);
   const label = useMemo(() => sceneText(scene), [scene]);
   const assetsRev = useSceneAssets(scene, env, view.scale);
 

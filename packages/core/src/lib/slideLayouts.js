@@ -70,11 +70,14 @@ const typeOf = (f) => (!f ? PLAIN : {
 // Words in capitals; `typed` ones in as many letters as they have, so that a caret is where it is in the words.
 const capitals = (text, typed) => (typed ? [...text].map((ch) => (ch.toUpperCase().length === ch.length ? ch.toUpperCase() : ch)).join('') : text.toUpperCase());
 
+// Words as they are typed: a line of them, with every space.
+const spaced = (text) => shown(text).replace(/[\t\n\r\f]/g, ' ');
+
 function compiler(slide, metrics, height, accent, native, typing) {
   const elements = [], fields = new Map();
   const isTyped = (path) => typing != null && path != null && fmtKey(path) === typing;
   // The words of a block: a field's as the page shows them (`content`), and one typed in as it has them, every space of them.
-  const wordsOf = (content, path) => (isTyped(path) ? shown(wordsAt(slide, typing)).replace(/[\t\n\r\f]/g, ' ') : collapse(content));
+  const wordsOf = (content, path) => (isTyped(path) ? spaced(wordsAt(slide, typing)) : collapse(content));
   const fmtOf = (path) => {
     const f = path && slide.fmt?.[fmtKey(path)];
     return f && typeof f === 'object' ? f : undefined;
@@ -90,13 +93,13 @@ function compiler(slide, metrics, height, accent, native, typing) {
   // A field that is typed in has a line however empty it is.
   function block(given, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
     const typed = isTyped(path), content = typed ? wordsAt(slide, typing) : given;
-    if (path && !part) fields.set(fmtKey(path), { path, words: collapse(content), closed: Boolean(after), el: null });
+    if (path && !part) fields.set(fmtKey(path), { key: fmtKey(path), path, words: collapse(content), closed: Boolean(after), el: null });
     const record = fmtOf(path), field = typeOf(record), f = after ? PLAIN : field;
-    const seen = (runs) => (typed ? runs.map((r) => ({ ...r, text: r.text.replace(/[\t\n\r\f]/g, ' ') })) : shownRuns(runs));
+    const seen = (runs) => (typed ? runs.map((r) => ({ ...r, text: spaced(r.text) })) : shownRuns(runs));
     const all = fmtRuns(record, content), stretch = all && part ? sliceRuns(seen(all), part.from, part.to) : all;
     const own = after && record ? [...(stretch ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : stretch;
     const runs = own && seen(own).map((r) => (upper ? { ...r, text: capitals(r.text, typed) } : r));
-    const words = (after && !typed ? collapse(shown(content) + after) : wordsOf(content, path) + after).slice(part?.from, part?.to);
+    const words = (typed ? spaced(content) + after : collapse(shown(content) + after)).slice(part?.from, part?.to);
     const value = runs ? toPlain([{ runs }]) : upper ? capitals(words, typed) : words;
     if (!value && (!typed || part)) return { h: 0 };
     const fontSize = f.fontSize ?? usual;
@@ -126,8 +129,8 @@ function compiler(slide, metrics, height, accent, native, typing) {
     el.lineSpacing = Math.round((usualLine.line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
     if (runs) Object.assign(el, withParagraphs(el, [{ runs }]));
     const sizes = el.paragraphs?.[0].runs.map((r) => r.fontSize ?? fontSize) ?? [fontSize];
-    const sizeOfLines = (el.paragraphs && metrics.lineSizes?.(el)) ?? Array(metrics.lines(el)).fill(Math.max(...sizes));
-    if (!value) sizeOfLines.splice(0, Infinity, Math.max(...sizes));
+    const largest = Math.max(...sizes);
+    const sizeOfLines = !value ? [largest] : (el.paragraphs && metrics.lineSizes?.(el)) ?? Array(metrics.lines(el)).fill(largest);
     const lines = sizeOfLines.map((size) => (size === fontSize ? usualLine : lineOf(size)));
     const h = lines.reduce((sum, l) => sum + Math.max(l.line, floor), 0);
     const overhang = Math.max(lines[0].overhang, lines.at(-1).overhang);
@@ -632,7 +635,7 @@ const COMPILERS = {
 export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;
 
 /**
- * The same with the layout's fields, in the order they are read: { path, words, closed, el }, the words each shows (its own,
+ * The same with the layout's fields, in the order they are read: { key, path, words, closed, el }, the words each shows (its own,
  * or the layout's in place of none), whether the layout has text of its own after them in the same element, and that
  * element, null with nothing to show. `context.typing` is the key (fmtKey) of a field being typed in: it is drawn letter
  * for letter, with every space, so that a place in its words is that place in what is drawn, and has a line even when empty.
