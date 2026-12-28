@@ -115,6 +115,11 @@ describe('importing formatted text', () => {
     expect(el.paragraphs[0].runs[1].fontSize).toBe(20);
   });
 
+  it('takes a malformed level as a whole one', async () => {
+    const { el } = await read(p(run('A')) + p(run('B'), '<a:pPr lvl="1.5"/>') + p(run('C'), '<a:pPr lvl="40"/>'));
+    expect(el.paragraphs.map((q) => q.level)).toEqual([undefined, 1, 8]);
+  });
+
   it('says that a first-line indent was left out', async () => {
     const { warnings } = await read(p(run('A'), `<a:pPr indent="${40 * PX}"/>`));
     expect(warnings.join(' ')).toMatch(/first-line indents/i);
@@ -176,6 +181,17 @@ describe('exporting formatted text', () => {
     const text = 'a\u0001 & <b>';
     const qs = await paragraphsIn(rich([{ runs: [{ text, bold: true }] }]), { ...BOX, id: 'u', content: text });
     expect(qs.map((q) => q.textContent)).toEqual(['a & <b>', 'a & <b>']);
+  });
+
+  it('writes no attribute PowerPoint would refuse', async () => {
+    const [q, r] = await paragraphsIn(rich([
+      { bullet: { kind: 'char', char: '\u0001' }, indent: 1e9, hanging: 1e9, runs: [{ text: 'a', fontSize: 1, fontFamily: 'A\u0001b', letterSpacing: 1e6 }] },
+      { spaceBefore: 1e6, runs: [{ text: 'b', fontSize: 1e5 }] },
+    ]));
+    const value = (n, tag, name) => all(n, tag)[0].getAttribute(name);
+    expect([value(q, 'a:rPr', 'sz'), value(q, 'a:rPr', 'spc'), value(q, 'a:latin', 'typeface'), value(q, 'a:buChar', 'char')]).toEqual(['100', '400000', 'Ab', '•']);
+    expect([value(q, 'a:pPr', 'marL'), value(q, 'a:pPr', 'indent')]).toEqual(['51206400', '-51206400']);
+    expect([value(r, 'a:rPr', 'sz'), value(r, 'a:spcPts', 'val')]).toEqual(['400000', '158400']);
   });
 });
 

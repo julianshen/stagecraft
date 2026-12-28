@@ -70,3 +70,5 @@ export function node(doc, ns, tag, attrs = {}, children = []) {
   for (const c of children) if (c) n.appendChild(c);
   return n;
 }
+/** Text without the characters XML 1.0 has no way to hold, even escaped. */
+export const writable = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');

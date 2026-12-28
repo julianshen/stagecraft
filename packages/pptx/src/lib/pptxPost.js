@@ -25,7 +25,7 @@ import { isRenderableGradient, linAngle } from '@stagecraft/core/lib/elements.js
 import { isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { pptxHex } from '@stagecraft/core/lib/color.js';
 
-const hasWork = ({ gradients, groups, texts = {} }) => Object.keys(gradients).length > 0 || groups.length > 0 || Object.keys(texts).length > 0;
+const hasWork = ({ gradients, groups, texts = {} }) => [gradients, groups, texts].some((work) => Object.keys(work).length > 0);
 
 /**
  * The object name an element exports under, which the patches key on: its id,

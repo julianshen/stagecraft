@@ -17,9 +17,9 @@
 
 import { inspectZip } from '@stagecraft/io/zip';
 import { throwIfAborted } from '@stagecraft/io';
-import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, orientation } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SLIDE_H, MIN_LINE_THICKNESS, SINGLE_LINE, orientation } from '@stagecraft/core/lib/elements.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
-import { withParagraphs, isNumberScheme, isListStart, MAX_LEVEL } from '@stagecraft/core/lib/richText.js';
+import { RUN_TYPE, withParagraphs, isNumberScheme, isListStart, MAX_LEVEL } from '@stagecraft/core/lib/richText.js';
 import { SHAPES, shapeDef, clipPoints } from '@stagecraft/core/lib/shapes.js';
 import { MAX_IMAGE_BYTES } from '@stagecraft/core/lib/imageFile.js';
 import { clearOrientation } from '@stagecraft/core/lib/imageOrientation.js';
@@ -415,9 +415,129 @@ function bulletChar(char, face) {
   return signs || (code >= 0xf000 && code <= 0xf0ff) ? signs?.[code & 0xff] ?? '•' : char || '•';
 }
 
-// The type fields a box and its runs share, compared between them.
-const TYPE_FIELDS = ['fontSize', 'color', 'bold', 'italic', 'underline', 'letterSpacing', 'fontFamily'];
-const DEFAULT_LINE = 1.2; // PowerPoint "single" spacing ≈ 1.2× the font size (the canvas default)
+// A length in hundredths of a point, as text sizes and spaces are written, in slide px.
+const hundredthsPx = (v, ctx) => round2((v / 100) * EMU_PER_PT * ctx.fit.k);
+const defRPr = (level) => kid(level, 'defRPr');
+
+// A run's whole style, from its own properties back through its paragraph's levels (`local`, then `master`). `type` is
+// what a box has too, `only` what a run alone has.
+function runStyle(rPr, { local, master }, { ctx, inh, fontScale }) {
+  const chain = [...local, master];
+  const runAttr = (name) => attr(rPr, name) ?? firstOf(chain, (el) => attr(defRPr(el), name));
+  const isOn = (name) => ['1', 'true'].includes(runAttr(name));
+  const isSet = (name, none) => ![null, none].includes(runAttr(name));
+  const fillOfLvl = (el) => colorIn(kid(defRPr(el), 'solidFill'), ctx);
+  // Colour precedence: run → list styles → the shape style's fontRef → the
+  // master text style → tx1.
+  const color = colorIn(kid(rPr, 'solidFill'), ctx)
+    || firstOf(local, fillOfLvl)
+    || inh.fontRefColor
+    || firstOf([master], fillOfLvl)
+    || schemeColor(ctx, 'tx1')
+    || { hex: '#000000', alpha: 1 };
+  // A shape style's fontRef (major/minor) picks the theme face when no list
+  // style names one.
+  const face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'))
+    ?? { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
+  const highlight = colorIn(kid(rPr, 'highlight'), ctx);
+  const baseline = Number(runAttr('baseline')) || 0;
+  return {
+    alpha: color.alpha,
+    type: {
+      fontSize: Math.max(1, hundredthsPx((Number(runAttr('sz')) || 1800) * fontScale, ctx)),
+      color: color.hex,
+      bold: isOn('b'), italic: isOn('i'), underline: isSet('u', 'none'),
+      letterSpacing: hundredthsPx(Number(runAttr('spc')) || 0, ctx),
+      fontFamily: ({ '+mj-lt': ctx.fonts.major, '+mn-lt': ctx.fonts.minor }[face] ?? face) || undefined,
+    },
+    only: {
+      ...(isSet('strike', 'noStrike') && { strike: true }),
+      ...(highlight && { highlight: highlight.hex }),
+      ...(baseline && { baseline: baseline > 0 ? 'super' : 'sub' }),
+    },
+  };
+}
+
+// A paragraph's bullet: the nearest buNone / buChar / buAutoNum in the chain (its own properties first) decides. An
+// empty one shows none, but if it says itself that it isn't numbered (a separator between two lists) it restarts the
+// numbers; an inherited bullet does not.
+const bulletIn = (level) => kid(level, 'buNone') ?? kid(level, 'buChar') ?? kid(level, 'buAutoNum');
+function readBullet(chain, empty) {
+  const bu = firstOf(chain, bulletIn);
+  if (bu?.localName === 'buAutoNum') {
+    const start = numAttr(bu, 'startAt', 1), scheme = attr(bu, 'type');
+    return { kind: 'number', scheme: isNumberScheme(scheme) ? scheme : 'arabicPeriod', ...(start !== 1 && isListStart(start) && { startAt: start }) };
+  }
+  if (!bu || (empty && !bulletIn(chain[0]))) return undefined;
+  if (bu.localName === 'buChar') return { kind: 'char', char: bulletChar(attr(bu, 'char'), firstOf(chain, (el) => attr(kid(el, 'buFont'), 'typeface'))) };
+  return empty ? { kind: 'none' } : undefined;
+}
+
+// A paragraph's margin and hanging first line, where anything sets them; without, the slide sets them by the level and
+// the bullet.
+function readIndents(chain, { listed, level }, { ctx, warn }) {
+  const emuPx = (emu) => Math.max(0, round2(emu * ctx.fit.k));
+  const marL = firstOf(chain, (el) => numAttr(el, 'marL')), first = firstOf(chain, (el) => numAttr(el, 'indent'));
+  if (first > 0) warn('First-line indents in text were not imported.');
+  const hanging = emuPx(-first);
+  return {
+    ...(marL != null && (marL > 0 || listed || level > 0 || hanging > 0) && { indent: emuPx(marL) }),
+    ...((marL != null || first != null) && (listed || hanging > 0) && { hanging }),
+  };
+}
+
+// A paragraph with everything it inherits; `props` are the ones it has whatever the box has.
+function readParagraph(p, env) {
+  const { txBody, ctx, inh } = env;
+  const pPr = kid(p, 'pPr');
+  const level = Math.max(0, Math.min(MAX_LEVEL, Math.trunc(numAttr(pPr, 'lvl', 0))));
+  const lvlName = `lvl${level + 1}pPr`;
+  // The list-style levels: its own pPr (whose defRPr outranks them), shape →
+  // layout ph → master ph (local), then the master text style by placeholder
+  // category (kept apart: a shape style's fontRef colour ranks between the two).
+  // Each is an a:lvlNpPr.
+  const levels = {
+    local: [pPr, ...[txBody, ...inh.txBodies].map((tb) => path(tb, 'lstStyle', lvlName))],
+    master: kid(inh.txStyle, lvlName),
+  };
+  const chain = [...levels.local, levels.master];
+
+  const runs = [];
+  const add = (text, rPr) => runs.push({ text, ...runStyle(rPr, levels, env) });
+  for (const c of p.children) {
+    if (c.localName === 'r' || c.localName === 'fld') {
+      const text = kid(c, 't')?.textContent;
+      if (text) add(text, kid(c, 'rPr'));
+    } else if (c.localName === 'br') {
+      if (runs.length) runs[runs.length - 1].text += '\n';
+      else add('\n', kid(c, 'rPr'));
+    }
+  }
+  const empty = !runs.length;
+  if (empty) add('', kid(p, 'endParaRPr'));
+
+  const bullet = readBullet(chain, empty);
+  const space = (name) => firstOf(chain, (el) => {
+    const s = kid(el, name), pts = numAttr(kid(s, 'spcPts'), 'val'), pct = numAttr(kid(s, 'spcPct'), 'val');
+    if (pts != null) return hundredthsPx(pts, ctx);
+    return pct != null ? round2((pct / 100000) * SINGLE_LINE * runs[0].type.fontSize) : null;
+  });
+  const spcPct = firstOf(chain, (el) => numAttr(path(el, 'lnSpc', 'spcPct'), 'val'));
+  return {
+    runs,
+    props: {
+      ...(level > 0 && { level }),
+      ...(bullet && { bullet }),
+      ...readIndents(chain, { level, listed: bullet && bullet.kind !== 'none' }, env),
+    },
+    before: space('spcBef'), after: space('spcAft'),
+    align: ALIGN[firstOf(chain, (el) => attr(el, 'algn'))] || 'left',
+    lineSpacing: spcPct > 0 ? round2((spcPct / 100000) * SINGLE_LINE) : undefined,
+  };
+}
+
+// The type fields a box and its runs share, those of a style that pass a test.
+const typeWhere = (type, test) => Object.fromEntries(Object.keys(RUN_TYPE).filter((k) => test(type[k], k)).map((k) => [k, type[k]]));
 
 // A shape's text as element fields: its words, the style of its first run for the whole box, and `paragraphs` for what
 // differs from it (core lib/richText.js); null where it has no words.
@@ -427,104 +547,9 @@ function textOf(sp, ctx, inh, warn) {
   const bodyPrs = [kid(txBody, 'bodyPr'), ...inh.txBodies.map((tb) => kid(tb, 'bodyPr'))];
   // The first body that declares an autofit mode decides: only normAutofit
   // scales (noAutofit / spAutoFit stop an inherited shrink).
-  const fontScale = firstOf(bodyPrs, (bp) => (kid(bp, 'normAutofit') ? numAttr(kid(bp, 'normAutofit'), 'fontScale', 100000)
-    : kid(bp, 'noAutofit') || kid(bp, 'spAutoFit') ? 100000 : null)) ?? 100000;
-  const emuPx = (emu) => round2(emu * ctx.fit.k);
-  const ptPx = (hundredths) => emuPx((hundredths / 100) * EMU_PER_PT);
-  const defRPr = (el) => kid(el, 'defRPr');
-  const fillOfLvl = (el) => colorIn(kid(defRPr(el), 'solidFill'), ctx);
-
-  const read = kids(txBody, 'p').map((p) => {
-    const pPr = kid(p, 'pPr');
-    const level = Math.max(0, Math.min(MAX_LEVEL, numAttr(pPr, 'lvl', 0)));
-    const lvlName = `lvl${level + 1}pPr`;
-    // The list-style levels for the paragraph: its own pPr (whose defRPr outranks
-    // them), shape → layout ph → master ph (local), then the master text style by
-    // placeholder category (kept apart: a shape style's fontRef colour ranks
-    // between the two). Each is an a:lvlNpPr.
-    const local = [pPr, ...[txBody, ...inh.txBodies].map((tb) => path(tb, 'lstStyle', lvlName))];
-    const master = kid(inh.txStyle, lvlName);
-    const chain = [...local, master];
-
-    // A run's whole style, falling back through the chain.
-    const styleOf = (rPr) => {
-      const runAttr = (name) => attr(rPr, name) ?? firstOf(chain, (el) => attr(defRPr(el), name));
-      const isOn = (name) => ['1', 'true'].includes(runAttr(name));
-      const isSet = (name, none) => ![null, none].includes(runAttr(name));
-      // Colour precedence: run → list styles → the shape style's fontRef → the
-      // master text style → tx1.
-      const color = colorIn(kid(rPr, 'solidFill'), ctx)
-        || firstOf(local, fillOfLvl)
-        || inh.fontRefColor
-        || firstOf([master], fillOfLvl)
-        || schemeColor(ctx, 'tx1')
-        || { hex: '#000000', alpha: 1 };
-      // A shape style's fontRef (major/minor) picks the theme face when no list
-      // style names one.
-      const face = attr(kid(rPr, 'latin'), 'typeface') ?? firstOf(chain, (el) => attr(kid(defRPr(el), 'latin'), 'typeface'))
-        ?? { major: '+mj-lt', minor: '+mn-lt' }[inh.fontRefIdx];
-      const highlight = colorIn(kid(rPr, 'highlight'), ctx);
-      const baseline = Number(runAttr('baseline')) || 0;
-      return {
-        fontSize: Math.max(1, ptPx((Number(runAttr('sz')) || 1800) * (fontScale / 100000))),
-        color: color.hex, alpha: color.alpha,
-        bold: isOn('b'), italic: isOn('i'), underline: isSet('u', 'none'),
-        letterSpacing: ptPx(Number(runAttr('spc')) || 0),
-        fontFamily: ({ '+mj-lt': ctx.fonts.major, '+mn-lt': ctx.fonts.minor }[face] ?? face) || undefined,
-        only: { // what a run has and a box has not
-          ...(isSet('strike', 'noStrike') && { strike: true }),
-          ...(highlight && { highlight: highlight.hex }),
-          ...(baseline && { baseline: baseline > 0 ? 'super' : 'sub' }),
-        },
-      };
-    };
-
-    const runs = [];
-    for (const c of p.children) {
-      if (c.localName === 'r' || c.localName === 'fld') {
-        const text = kid(c, 't')?.textContent ?? '';
-        if (text) runs.push({ text, style: styleOf(kid(c, 'rPr')) });
-      } else if (c.localName === 'br') {
-        if (runs.length) runs[runs.length - 1].text += '\n';
-        else runs.push({ text: '\n', style: styleOf(kid(c, 'rPr')) });
-      }
-    }
-    const empty = !runs.length;
-    if (empty) runs.push({ text: '', style: styleOf(kid(p, 'endParaRPr')) });
-
-    // Bullets: the nearest buNone / buChar / buAutoNum in the chain decides. A
-    // blank paragraph shows none, but one that itself says it isn't numbered (a
-    // separator between two lists) restarts the numbers; an inherited bullet
-    // does not.
-    const bulletIn = (el) => kid(el, 'buNone') ?? kid(el, 'buChar') ?? kid(el, 'buAutoNum');
-    const bu = firstOf(chain, bulletIn);
-    const kind = bu && { buNone: 'none', buChar: 'char', buAutoNum: 'number' }[bu.localName];
-    const start = numAttr(bu, 'startAt', 1), scheme = attr(bu, 'type');
-    const bullet = kind === 'number' ? { kind, scheme: isNumberScheme(scheme) ? scheme : 'arabicPeriod', ...(start !== 1 && isListStart(start) && { startAt: start }) }
-      : empty && !bulletIn(pPr) ? undefined
-        : kind === 'char' ? { kind, char: bulletChar(attr(bu, 'char'), firstOf(chain, (el) => attr(kid(el, 'buFont'), 'typeface'))) }
-          : kind && empty ? { kind } : undefined;
-
-    // Its margin and first line, where anything sets them; without, the slide sets them by the level and the bullet.
-    const marL = firstOf(chain, (el) => numAttr(el, 'marL')), first = firstOf(chain, (el) => numAttr(el, 'indent'));
-    if (first > 0) warn('First-line indents in text were not imported.');
-    const hanging = Math.max(0, emuPx(-first)), listed = bullet && bullet.kind !== 'none';
-    const placed = {
-      ...(marL != null && (marL > 0 || listed || level > 0 || hanging > 0) && { indent: Math.max(0, emuPx(marL)) }),
-      ...((marL != null || first != null) && (listed || hanging > 0) && { hanging }),
-    };
-
-    const space = (name) => firstOf(chain, (el) => {
-      const s = kid(el, name), pts = numAttr(kid(s, 'spcPts'), 'val'), pct = numAttr(kid(s, 'spcPct'), 'val');
-      return pts != null ? ptPx(pts) : pct != null ? round2((pct / 100000) * DEFAULT_LINE * runs[0].style.fontSize) : null;
-    });
-    const spcPct = firstOf(chain, (el) => numAttr(path(el, 'lnSpc', 'spcPct'), 'val'));
-    return {
-      runs, level, bullet, placed, before: space('spcBef'), after: space('spcAft'),
-      align: ALIGN[firstOf(chain, (el) => attr(el, 'algn'))] || 'left',
-      lineSpacing: spcPct > 0 ? round2((spcPct / 100000) * DEFAULT_LINE) : undefined,
-    };
-  });
+  const fontScale = (firstOf(bodyPrs, (bp) => (kid(bp, 'normAutofit') ? numAttr(kid(bp, 'normAutofit'), 'fontScale', 100000)
+    : kid(bp, 'noAutofit') || kid(bp, 'spAutoFit') ? 100000 : null)) ?? 100000) / 100000;
+  const read = kids(txBody, 'p').map((p) => readParagraph(p, { txBody, ctx, inh, fontScale, warn }));
 
   // Trim leading/trailing blank paragraphs; keep interior blank lines.
   const isBlank = (p) => !p.runs.some((r) => r.text.trim());
@@ -532,34 +557,24 @@ function textOf(sp, ctx, inh, warn) {
   while (read.length && isBlank(read[read.length - 1])) read.pop();
   if (!read.length) return null;
 
-  const box = read[0], { alpha, ...type } = box.runs.find((r) => r.text.trim()).style;
+  const { align, lineSpacing, runs } = read[0], { type, alpha } = runs.find((r) => r.text.trim());
   const paragraphs = read.map((p, i) => ({
-    ...(p.align !== box.align && { align: p.align }),
-    ...(p.level > 0 && { level: p.level }),
-    ...(p.bullet && { bullet: p.bullet }),
-    ...p.placed,
+    ...p.props,
+    ...(p.align !== align && { align: p.align }),
+    ...(p.lineSpacing !== lineSpacing && { lineSpacing: p.lineSpacing ?? SINGLE_LINE }),
     // The space over the first paragraph and under the last is not set.
     ...(i > 0 && p.before > 0 && { spaceBefore: p.before }),
     ...(i < read.length - 1 && p.after > 0 && { spaceAfter: p.after }),
-    ...(p.lineSpacing !== box.lineSpacing && { lineSpacing: p.lineSpacing ?? DEFAULT_LINE }),
-    runs: p.runs.map(({ text, style }) => ({
-      text, ...style.only,
-      ...Object.fromEntries(TYPE_FIELDS.filter((k) => style[k] !== type[k]).map((k) => [k, style[k] ?? 'Inter'])), // only a face can be missing
-    })),
+    // Only a face can be missing: such a run is in the default one.
+    runs: p.runs.map((r) => ({ text: r.text, ...r.only, ...typeWhere({ ...r.type, fontFamily: r.type.fontFamily ?? 'Inter' }, (v, k) => r.type[k] !== type[k]) })),
   }));
   const anchor = firstOf(bodyPrs, (bp) => attr(bp, 'anchor'));
   return withParagraphs({
-    fontSize: type.fontSize,
-    color: type.color,
+    ...typeWhere(type, Boolean),
     ...opacityOf(alpha),
-    ...(type.bold ? { bold: true } : {}),
-    ...(type.italic ? { italic: true } : {}),
-    ...(type.underline ? { underline: true } : {}),
-    ...(type.letterSpacing ? { letterSpacing: type.letterSpacing } : {}),
-    ...(type.fontFamily ? { fontFamily: type.fontFamily } : {}),
-    align: box.align,
+    align,
     valign: ANCHOR[anchor] || 'top',
-    ...(box.lineSpacing ? { lineSpacing: box.lineSpacing } : {}),
+    ...(lineSpacing && { lineSpacing }),
   }, paragraphs);
 }
 

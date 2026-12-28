@@ -8,14 +8,14 @@ import { resolveNotes } from '@stagecraft/core/data/deck.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
-import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { SCHEME_COLORS } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
 import { PX_PER_IN, PT } from './units.js';
-import { writable } from './pptxText.js';
+import { writable } from './ooxml.js';
 import { postProcess, planFor, slideObjectNames } from './pptxPost.js';
 
 // ---- deck theme accent (fallback to indigo) ----
@@ -173,7 +173,7 @@ function addElement(pptx, sld, el, objectName) {
     sld.addText(writable(el.content || ''), {
       ...geo, ...textStyle(el), underline: !!el.underline, align: el.align || 'left', valign: valignOf(el),
       // The canvas sets text to the box's edges, and PowerPoint's single line (100 %) is the canvas's 1.2 em.
-      margin: 0, lineSpacingMultiple: lineSpacingOf(el) / 1.2,
+      margin: 0, lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE,
       ...(el.nowrap && { wrap: false }), // a compiled box as wide as its words
       ...withOpacity, ...withShadow,
     });
@@ -260,7 +260,7 @@ function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
         text: el?.content ?? '',
         options: {
           // pptxgenjs writes a table cell's underline only when it is an object.
-          ...(el && { ...textStyle(faceOf(el)), lineSpacingMultiple: lineSpacingOf(el) / 1.2, ...(el.underline && { underline: { style: 'sng' } }) }),
+          ...(el && { ...textStyle(faceOf(el)), lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE, ...(el.underline && { underline: { style: 'sng' } }) }),
           fill: { color: pptxHex(fill) }, valign: head ? 'top' : 'middle', align: 'left',
           margin: [inches(top), last ? inches(pad) : 0, inches(bottom), first ? inches(pad) : 0],
           border: [padTop ? line : none, last ? line : none, padBottom ? line : none, first ? line : none],
