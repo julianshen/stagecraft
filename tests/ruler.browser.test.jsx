@@ -153,3 +153,18 @@ describe('the rulers', () => {
     }
   });
 });
+
+describe('the slide frame', () => {
+  // The box the slide is drawn in must be the frame, no more: WebKit made it a few px taller, so a double tap just
+  // under a zoomed slide did not fit it again, and the area scrolled past the slide's end.
+  it('is filled exactly by the box the slide is drawn in, whatever else it holds', async () => {
+    const view = await open();
+    const other = document.createElement('div');
+    other.style.height = '40px';
+    view.frame().prepend(other);
+    const box = view.frame().querySelector('[data-scaled-slide]').parentElement;
+    const { left, top, width, height } = rectOf(view.frame());
+    expect(rectOf(box)).toMatchObject({ left, top, width, height });
+    other.remove();
+  });
+});
