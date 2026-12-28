@@ -332,67 +332,186 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
   });
 });
 
-describe('plain text', () => {
-  const CANVAS = SURFACES[1][1], HTML = SURFACES[0][1];
+describe.each(SURFACES)('plain text %s', (_, given) => {
+  useSurface(given);
+  beforeAll(() => { surface = given; });
   const plain = box({ paragraphs: undefined, content: 'aaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
 
-  describe('on the canvas stage', () => {
-    useSurface(CANVAS);
-    beforeAll(() => { surface = CANVAS; });
-
-    it('is typed on the canvas, by the lines it is drawn in, and stays plain', async () => {
-      const view = await open(plain);
-      await typeAt(view, 5);
-      await press('{ArrowDown}');
-      const down = field().selectionStart;
-      expect(down).toBeGreaterThan(30);
-      await press('{ArrowUp}');
-      expect(field().selectionStart).toBe(5);
-      const top = caret().getBoundingClientRect().top;
-      await press('{End}'); // the line's, not the text's
-      expect(field().selectionStart).toBe(28);
-      await waitFor(() => expect(caret().getBoundingClientRect().top).toBeCloseTo(top, 0));
-      await press('{Home}{Shift>}{ArrowDown}{/Shift}');
-      expect([field().selectionStart, field().selectionEnd]).toEqual([0, 28]);
-      await press('x');
-      await leave(view);
-      expect(view.text().content).toBe(`x${'b'.repeat(30)}`);
-      expect(view.text().paragraphs).toBeUndefined();
-    });
-
-    it('deletes to the end of the line it is drawn in, as a Mac does', async () => {
-      const view = await open(plain);
-      await typeAt(view, 33);
-      const deletes = (inputType) => fireEvent(field(), new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }));
-      expect(deletes('deleteSoftLineBackward')).toBe(false);
-      expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(25)}`);
-      await press('{Control>}z{/Control}');
-      expect(field()).toHaveValue(plain.content);
-      deletes('deleteSoftLineForward');
-      expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(6)}`); // the last of them is drawn on a line of its own
-    });
-
-    it('can be typed into an empty box', async () => {
-      const view = await open(box({ paragraphs: undefined, content: 'x' }));
-      await typeAt(view, 0);
-      await press('{Delete}');
-      expect(caret()).not.toBeNull();
-      await press('new');
-      await leave(view);
-      expect(view.text().content).toBe('new');
-    });
+  it('is typed on the canvas, by the lines it is drawn in, and stays plain', async () => {
+    const view = await open(plain);
+    await typeAt(view, 5);
+    await press('{ArrowDown}');
+    const down = field().selectionStart;
+    expect(down).toBeGreaterThan(30);
+    await press('{ArrowUp}');
+    expect(field().selectionStart).toBe(5);
+    const top = caret().getBoundingClientRect().top;
+    await press('{End}'); // the line's, not the text's
+    expect(field().selectionStart).toBe(28);
+    await waitFor(() => expect(caret().getBoundingClientRect().top).toBeCloseTo(top, 0));
+    await press('{Home}{Shift>}{ArrowDown}{/Shift}');
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 28]);
+    await press('x');
+    await leave(view);
+    expect(view.text().content).toBe(`x${'b'.repeat(30)}`);
+    expect(view.text().paragraphs).toBeUndefined();
   });
 
-  describe('as HTML', () => {
-    useSurface(HTML);
-    beforeAll(() => { surface = HTML; });
+  it('deletes to the end of the line it is drawn in, as a Mac does', async () => {
+    const view = await open(plain);
+    await typeAt(view, 33);
+    const deletes = (inputType) => fireEvent(field(), new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }));
+    expect(deletes('deleteSoftLineBackward')).toBe(false);
+    expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(25)}`);
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue(plain.content);
+    deletes('deleteSoftLineForward');
+    expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(6)}`); // the last of them is drawn on a line of its own
+  });
 
-    it('keeps its own field', async () => {
-      const view = await open(plain);
-      await pressAt(view.caretPoint(1));
-      await pressAt(view.caretPoint(1));
-      await waitFor(() => expect(field()).toHaveFocus());
-      expect(editor()).toBeNull();
-    });
+  it('can be typed into an empty box', async () => {
+    const view = await open(box({ paragraphs: undefined, content: 'x' }));
+    await typeAt(view, 0);
+    await press('{Delete}');
+    expect(caret()).not.toBeNull();
+    await press('new');
+    await leave(view);
+    expect(view.text().content).toBe('new');
+  });
+});
+
+describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
+  useSurface(given);
+  beforeAll(() => { surface = given; });
+  const plain = (props) => box({ paragraphs: undefined, content: 'One two three', ...props });
+  const bar = () => document.querySelector('.format-toolbar');
+  const button = (name) => screen.getByRole('button', { name });
+  const runs = (view) => view.text().paragraphs?.[0].runs;
+  const choose = (from, to) => act(() => { field().setSelectionRange(from, to); document.dispatchEvent(new Event('selectionchange')); });
+
+  it('has the bar over the box while it is typed in, with the formatting of what is selected', async () => {
+    const view = await open(box());
+    expect(bar()).toBeNull();
+    await typeAt(view, 6);
+    const { bottom, left } = bar().getBoundingClientRect(), text = editor().getBoundingClientRect();
+    expect(bottom).toBeLessThanOrEqual(text.top);
+    expect(left).toBeCloseTo(text.left, 0);
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
+    choose(0, 8);
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'false');
+    choose(4, 8);
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
+    await leave(view);
+    expect(bar()).toBeNull();
+  });
+
+  it('formats the words selected in a plain box, keeps them selected, and takes it off again', async () => {
+    const view = await open(plain());
+    await typeAt(view, 0);
+    choose(4, 7);
+    await userEvent.click(button('Bold'));
+    await userEvent.click(button('Italic'));
+    expect(field()).toHaveFocus();
+    expect([field().selectionStart, field().selectionEnd]).toEqual([4, 7]);
+    await userEvent.click(button('Italic'));
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One ' }, { text: 'two', ...B }, { text: ' three' }]);
+    await typeAt(view, 5);
+    await press('{Control>}a{/Control}{Control>}b{/Control}{Control>}b{/Control}');
+    await leave(view);
+    expect(view.text()).toEqual(plain());
+  });
+
+  it('formats what is typed next at a caret, by the keys', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await press('{Control>}b{/Control}');
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
+    await press('XY{Control>}b{/Control}{Control>}u{/Control}z');
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One' }, { text: 'XY', ...B }, { text: 'z', underline: true }, { text: ' two three' }]);
+  });
+
+  it('forgets what was to be typed when the caret goes elsewhere, and keeps it over a new line', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await press('{Control>}i{/Control}{ArrowLeft}{ArrowRight}a');
+    expect(button('Italic')).toHaveAttribute('aria-pressed', 'false');
+    await press('{Control>}{End}{/Control}{Control>}i{/Control}{Enter}b');
+    await leave(view);
+    expect(view.text().paragraphs).toEqual([{ runs: [{ text: 'Onea two three' }] }, { runs: [{ text: 'b', italic: true }] }]);
+  });
+
+  it('steps each size from its own, and tells no size where they differ', async () => {
+    const view = await open(box({ paragraphs: [{ runs: [{ text: 'big', fontSize: 60 }, { text: ' small' }] }] }));
+    await typeAt(view, 1);
+    const size = () => bar().querySelector('.fmt-size').textContent;
+    expect(size()).toBe('60');
+    choose(0, 9);
+    expect(size()).toBe('—');
+    await userEvent.click(button('Increase size'));
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'big', fontSize: 62 }, { text: ' small', fontSize: 50 }]);
+  });
+
+  it('colours the words with the picker, as one step of undo, and goes back to typing', async () => {
+    const view = await open(plain());
+    await typeAt(view, 0);
+    choose(0, 3);
+    const color = screen.getByLabelText('Text color');
+    act(() => color.focus());
+    expect(editor()).not.toBeNull();
+    for (const value of ['#ff0000', '#00ff00']) fireEvent.input(color, { target: { value } });
+    act(() => { color.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(field()).toHaveFocus();
+    await press('{Control>}z{/Control}');
+    await press('{Control>}{Shift>}z{/Shift}{/Control}');
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One', color: '#00ff00' }, { text: ' two three' }]);
+    act(() => view.live().undo());
+    expect(view.text()).toEqual(plain());
+  });
+
+  it('undoes formatting by itself, before the typing it came after', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await press('x{Shift>}{ArrowLeft}{/Shift}{Control>}b{/Control}');
+    await press('{Control>}z{/Control}');
+    expect(button('Bold')).toHaveAttribute('aria-pressed', 'false');
+    expect(field()).toHaveValue('Onex two three');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One two three');
+  });
+
+  it('keeps the formatting when the box changed meanwhile, and the typing when the focus goes on from the bar', async () => {
+    const view = await open(plain());
+    await typeAt(view, 0);
+    choose(0, 3);
+    await userEvent.click(button('Bold'));
+    act(() => view.live().commit((deck) => ({ ...deck, slides: deck.slides.map((s) => ({ ...s, elements: s.elements.map((e) => ({ ...e, content: 'Other words' })) })) })));
+    act(() => screen.getByLabelText('Text color').focus());
+    await press('{Escape}');
+    expect(field()).toHaveFocus();
+    act(() => screen.getByLabelText('Text color').focus());
+    const other = screen.getByTitle(/Zoom in/i);
+    act(() => other.focus());
+    expect(field()).toBeNull();
+    expect(runs(view)).toEqual([{ text: 'One', ...B }, { text: ' two three' }]);
+  });
+
+  it('formats what an input method composes', async () => {
+    const view = await open(plain());
+    await typeAt(view, 3);
+    await press('{Control>}b{/Control}');
+    const input = field();
+    fireEvent.compositionStart(input);
+    fireEvent(input, new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText' }));
+    input.setRangeText('にほ', 3, 3, 'end');
+    fireEvent.input(input);
+    input.setRangeText('日本', 3, 5, 'end');
+    fireEvent.input(input);
+    fireEvent.compositionEnd(input, { data: '日本' });
+    await leave(view);
+    expect(runs(view)).toEqual([{ text: 'One' }, { text: '日本', ...B }, { text: ' two three' }]);
   });
 });

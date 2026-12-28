@@ -7,7 +7,7 @@
 // A place in the text is an offset in its plain words, `early` at the end of a wrapped line (see caretMap).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
+import { positionAt, rangeStyle, styleRange, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { centerOf, orientation, rotateVec } from '@stagecraft/core/lib/elements.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode } from '@stagecraft/renderer/canvas/paint.js';
@@ -16,8 +16,10 @@ import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
-import { IS_MAC, commandById, matchesCombo } from '../../lib/commands.js';
+import { IS_MAC, commandById, dispatchKey, matchesCombo, tooltip } from '../../lib/commands.js';
 import { characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
+import { ScopedPortal } from '../../ui/portal.jsx';
+import FormatBar from './FormatBar.jsx';
 import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
 const CARET_PX = 1.5;
@@ -27,6 +29,10 @@ const BLINK = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset
 const MAX_PIXELS = 16_000_000; // what a phone or a tablet gives one canvas
 const OVERHANG = 24; // slide px drawn round the lines, for letters that reach out of them
 
+const TITLES = { bold: tooltip('Bold', 'text.bold'), italic: tooltip('Italic', 'text.italic'), underline: tooltip('Underline', 'text.underline') };
+const stopPropagation = (e) => e.stopPropagation();
+
+const rangeIn = (paragraphs, { from, to }) => ({ start: positionAt(paragraphs, from), end: positionAt(paragraphs, to) });
 const headOf = ({ from, to, back }) => (back ? from : to);
 const anchorOf = ({ from, to, back }) => (back ? to : from);
 const presses = (e, id) => commandById(id).keys.some((combo) => matchesCombo(e, combo));
@@ -58,6 +64,13 @@ function useTypedHistory() {
       future.current = [];
       last.current = { kind, at: after.to };
     },
+    /** Formatting is a step, and the colours a picker passes are one. */
+    recordFormat(name, before) {
+      const kind = `format:${name}`;
+      if (kind !== 'format:color' || last.current?.kind !== kind) past.current.push(before);
+      future.current = [];
+      last.current = { kind };
+    },
     /** The next edit is a step of its own. */
     pause() { last.current = null; },
     /** What to go back to, or forward, leaving `now`; undefined if there is nothing. */
@@ -82,7 +95,7 @@ function scrollInto(area, box) {
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
  * `frame`, the slide's element in the area that scrolls.
  */
-export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, toSlide, props }, scale, frame }) {
+export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, barRef, toSlide, props }, scale, frame }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inputRef = props.ref;
@@ -92,6 +105,10 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   const [selection, setSelection] = useState({ from: 0, to: 0, back: false, early: false });
   const [composed, setComposed] = useState(null); // { from, length }
   const { from, to, early } = selection;
+  // Formatting for what is typed next, chosen at a caret: { at, patch }. It goes when the caret does.
+  const [pending, setPending] = useState(null);
+  const pendingAt = (sel) => (sel.from === sel.to && pending?.at === sel.from ? pending.patch : undefined);
+  useEffect(() => { if (pending && !pendingAt(selection)) setPending(null); }, [from, to]);
   const node = useMemo(
     () => elementNode({ ...withParagraphs(edited, paragraphs), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
     [edited, paragraphs],
@@ -150,9 +167,27 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     if (!next) return;
     setTyped(next.paragraphs);
     setParagraphs(next.paragraphs);
+    setPending(null);
     byKeys.current = true;
     select(next.from, next.to);
   }
+  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...pendingAt(sel) });
+  // `change` is styleRange's; `name` is what it changes.
+  function format(name, change) {
+    if (composed) return;
+    const now = current();
+    if (now.from === now.to) {
+      const patch = typeof change === 'function' ? change(styleOf(now)) : change;
+      setPending({ at: now.from, patch: { ...pendingAt(now), ...patch } });
+      return;
+    }
+    history.recordFormat(name, { paragraphs, from: now.from, to: now.to });
+    const next = styleRange(edited, paragraphs, rangeIn(paragraphs, now), change);
+    setTyped(next, true);
+    setParagraphs(next);
+  }
+  const toggle = (name) => format(name, { [name]: !styleOf(current())[name] });
+  const doneWithBar = () => { history.pause(); inputRef.current.focus({ preventScroll: true }); };
   const editing = useRef(selection); // the selection that the edit about to come is made on
   function onBeforeInput(e) {
     editing.current = current();
@@ -187,8 +222,15 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
 
   function onChange(e) {
     const before = { paragraphs, from: editing.current.from, to: editing.current.to, length: text.length };
-    const next = props.onChange(e);
+    let next = props.onChange(e);
     const { value, selectionStart, selectionEnd } = e.target;
+    const patch = pendingAt(before);
+    if (patch && selectionEnd > before.from) {
+      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), patch);
+      setTyped(next, true);
+      // A new line has nothing to format yet.
+      setPending(/^\n+$/.test(value.slice(before.from, selectionEnd)) ? { at: selectionEnd, patch } : null);
+    }
     if (next !== paragraphs) {
       const startsWord = /^\s\S$/.test(value.slice(Math.max(0, selectionEnd - 2), selectionEnd));
       history.record(before, { to: selectionEnd, length: value.length, startsWord }, Boolean(composed));
@@ -206,6 +248,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
       undo(undoes);
       return;
     }
+    if (dispatchKey(e, { scope: 'text', act: { bold: () => toggle('bold'), italic: () => toggle('italic'), underline: () => toggle('underline') } })) return;
+    if (/^(Arrow|Home|End|Page)/.test(e.key)) setPending(null); // the browser tells only where a caret is after several keys
     const now = current(), head = headOf(now), line = map.lineAt(head, now.early);
     // ⌘← and ⌘→ are a Mac's Home and End.
     const toEnd = e.metaKey ? key === 'arrowright' : !mod && key === 'end';
@@ -299,38 +343,46 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   });
   const place = (rect) => ({ position: 'absolute', left: rect.x * scale, top: rect.y * scale, width: rect.width * scale, height: rect.height * scale, pointerEvents: 'none' });
   return (
-    <div ref={areaRef} className="slide-text-editor"
-      onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onClick={onClick} onContextMenu={onContextMenu} onMouseDown={(e) => e.preventDefault()} // the focus stays in the textarea
-      style={{
-        position: 'absolute', zIndex: 3, left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
-        ...rotStyle(rot), outline: `2px solid ${SELECTION}`, borderRadius: 2, cursor: 'text', touchAction: 'none',
-      }}>
-      <div style={{ ...place({ x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top }), pointerEvents: 'auto' }} />
-      <canvas ref={canvasRef} aria-hidden="true"
-        style={{ ...place({ x: drawn.x, y: drawn.y, width: Math.ceil(drawn.w * density) / density, height: Math.ceil(drawn.h * density) / density }), maxWidth: 'none' }} />
-      {map.rectsOf(from, to).map((rect) => <div key={rect.y} className="slide-text-swept" style={{ ...place(rect), background: SWEPT_TEXT }} />)}
-      {composed && map.rectsOf(composed.from, composed.from + composed.length).map((rect) => (
-        <div key={rect.y} className="slide-text-composed" style={{ ...place(rect), borderBottom: `${CARET_PX}px solid ${caret.color}` }} />
-      ))}
-      {from === to && <Caret caret={caret} scale={scale} />}
-      <textarea
-        {...props}
-        defaultValue={draft.initial}
-        aria-label="Text box"
-        wrap="off"
-        onPointerDown={undefined} onDoubleClick={undefined} // the editor's
-        onChange={onChange}
-        onKeyDown={onKeyDown}
-        onCompositionStart={(e) => { props.onCompositionStart(e); history.pause(); setComposed({ from: e.target.selectionStart, length: 0 }); }}
-        onCompositionUpdate={(e) => { const { length } = e.data; setComposed((c) => c && { ...c, length }); }}
-        onCompositionEnd={(e) => { setComposed(null); history.pause(); props.onCompositionEnd(e); }}
+    <>
+      <div ref={areaRef} className="slide-text-editor"
+        onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onClick={onClick} onContextMenu={onContextMenu} onMouseDown={(e) => e.preventDefault()} // the focus stays in the textarea
         style={{
-          position: 'absolute', left: caret.x * scale, top: caret.y * scale, width: 2, height: caret.height * scale, minHeight: 0,
-          fontSize: caret.fontSize * scale, lineHeight: `${caret.height * scale}px`, whiteSpace: 'pre', overflow: 'hidden', resize: 'none',
-          opacity: 0, padding: 0, margin: 0, border: 'none', outline: 'none', pointerEvents: 'none',
-          ...(menuAt && { left: menuAt.x * scale - MENU_PX / 2, top: menuAt.y * scale - MENU_PX / 2, width: MENU_PX, height: MENU_PX, zIndex: 1, pointerEvents: 'auto' }),
-        }}
-      />
-    </div>
+          position: 'absolute', zIndex: 3, left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
+          ...rotStyle(rot), outline: `2px solid ${SELECTION}`, borderRadius: 2, cursor: 'text', touchAction: 'none',
+        }}>
+        <div style={{ ...place({ x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top }), pointerEvents: 'auto' }} />
+        <canvas ref={canvasRef} aria-hidden="true"
+          style={{ ...place({ x: drawn.x, y: drawn.y, width: Math.ceil(drawn.w * density) / density, height: Math.ceil(drawn.h * density) / density }), maxWidth: 'none' }} />
+        {map.rectsOf(from, to).map((rect) => <div key={rect.y} className="slide-text-swept" style={{ ...place(rect), background: SWEPT_TEXT }} />)}
+        {composed && map.rectsOf(composed.from, composed.from + composed.length).map((rect) => (
+          <div key={rect.y} className="slide-text-composed" style={{ ...place(rect), borderBottom: `${CARET_PX}px solid ${caret.color}` }} />
+        ))}
+        {from === to && <Caret caret={caret} scale={scale} />}
+        <textarea
+          {...props}
+          defaultValue={draft.initial}
+          aria-label="Text box"
+          wrap="off"
+          onPointerDown={undefined} onDoubleClick={undefined} // the editor's
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          onCompositionStart={(e) => { props.onCompositionStart(e); history.pause(); setComposed({ from: e.target.selectionStart, length: 0 }); }}
+          onCompositionUpdate={(e) => { const { length } = e.data; setComposed((c) => c && { ...c, length }); }}
+          onCompositionEnd={(e) => { setComposed(null); history.pause(); props.onCompositionEnd(e); }}
+          style={{
+            position: 'absolute', left: caret.x * scale, top: caret.y * scale, width: 2, height: caret.height * scale, minHeight: 0,
+            fontSize: caret.fontSize * scale, lineHeight: `${caret.height * scale}px`, whiteSpace: 'pre', overflow: 'hidden', resize: 'none',
+            opacity: 0, padding: 0, margin: 0, border: 'none', outline: 'none', pointerEvents: 'none',
+            ...(menuAt && { left: menuAt.x * scale - MENU_PX / 2, top: menuAt.y * scale - MENU_PX / 2, width: MENU_PX, height: MENU_PX, zIndex: 1, pointerEvents: 'auto' }),
+          }}
+        />
+      </div>
+      <ScopedPortal>
+        <FormatBar barRef={barRef} anchor={areaRef} style={styleOf(selection)} titles={TITLES} onDone={doneWithBar}
+          onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', { color })}
+          onBlur={(e) => { if (e.relatedTarget) props.onBlur(e); }} // without: the picker opened, or the window was left
+          onPointerDown={stopPropagation} onClick={stopPropagation} onDoubleClick={stopPropagation} onContextMenu={stopPropagation} />
+      </ScopedPortal>
+    </>
   );
 }

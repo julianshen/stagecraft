@@ -280,8 +280,8 @@ export function deleteRange(paragraphs, range) {
   return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(like, runs)), at: start };
 }
 
-// A place in the plain words (toPlain), as a position. A break can also stand inside a run.
-function positionAt(paragraphs, offset) {
+/** A place in the plain words (toPlain), as a position. A break can also stand inside a run. */
+export function positionAt(paragraphs, offset) {
   let p = 0, o = offset;
   for (; p < paragraphs.length - 1; p += 1) {
     const { length } = textOf(paragraphs[p]);
@@ -323,17 +323,42 @@ export function retypeText(paragraphs, text, caret = text.length) {
   return words ? insertText(rest, from, words, replaced).paragraphs : rest;
 }
 
-/** Lays a run style over a range's text (undefined takes a property off). A caret has no text to style. */
+/** Lays a run style over a range's text (undefined takes a property off): a patch, or what gives a run's. A caret has no text to style. */
 export function applyRunStyle(paragraphs, range, patch) {
   const [start, end] = ordered(paragraphs, range);
   if (start.p === end.p && start.o === end.o) return paragraphs;
   return paragraphs.map((paragraph, i) => {
     if (i < start.p || i > end.p) return paragraph;
     const { runs } = paragraph;
-    const restyle = (r) => patched(r, patch);
+    const restyle = (r) => patched(r, typeof patch === 'function' ? patch(r) : patch);
     if (!textOf(paragraph)) return withRuns(paragraph, runs.map(restyle));
     const from = i === start.p ? start.o : 0, to = i === end.p ? end.o : Infinity;
     return withRuns(paragraph, [...sliceRuns(runs, 0, from), ...sliceRuns(runs, from, to).map(restyle), ...sliceRuns(runs, to)]);
+  });
+}
+
+// The type of a text element's run, as far as the format bar goes: the element's own, or the usual, under the run's.
+const USUAL = { bold: false, italic: false, underline: false, fontSize: 48, color: undefined };
+const typeIn = (el, run) => Object.fromEntries(Object.entries(USUAL).map(([k, usual]) => [k, run[k] ?? el[k] ?? usual]));
+
+/**
+ * What a range of an element's text has in common: { bold, italic, underline, fontSize, color }, each undefined where the
+ * text differs in it. For a caret, or line breaks alone, what would be typed there.
+ */
+export function rangeStyle(el, paragraphs, range) {
+  const [start, end] = ordered(paragraphs, range);
+  const runs = paragraphs.slice(start.p, end.p + 1).flatMap((paragraph, i, all) => (
+    sliceRuns(paragraph.runs, i === 0 ? start.o : 0, i === all.length - 1 ? end.o : Infinity)));
+  const [first, ...others] = (runs.length ? runs : [styleAt(paragraphs[start.p], start.o)]).map((r) => typeIn(el, r));
+  return Object.fromEntries(Object.entries(first).map(([k, v]) => [k, others.every((r) => r[k] === v) ? v : undefined]));
+}
+
+/** Formats a range of an element's text: `change` is a patch of the above, or gives a run's from what it has. What the element has already is left to it. */
+export function styleRange(el, paragraphs, range, change) {
+  const usual = typeIn(el, {});
+  return applyRunStyle(paragraphs, range, (r) => {
+    const patch = typeof change === 'function' ? change(typeIn(el, r)) : change;
+    return Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === usual[k] ? undefined : v]));
   });
 }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs,
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -351,5 +351,36 @@ describe('retypeText', () => {
   it('gives back the same paragraphs for the same words, and takes the caret for the end without one', () => {
     expect(retypeText(mixed, toPlain(mixed), 3)).toBe(mixed);
     expect(retypeText(mixed, `${toPlain(mixed)}!`)[1].runs).toEqual([{ text: 'four!', ...I }]);
+  });
+});
+
+describe('formatting part of a text', () => {
+  const box = { type: 'text', color: '#111111' };
+  const one = [{ runs: [{ text: 'ab' }, { text: 'cd', bold: true, fontSize: 60 }] }, { runs: [{ text: 'ef' }] }];
+  const over = (from, to) => ({ start: positionAt(one, from), end: positionAt(one, to) });
+
+  it('finds the positions of offsets in the plain words', () => {
+    expect([positionAt(one, 4), positionAt(one, 5), positionAt(one, 7)]).toEqual([{ p: 0, o: 4 }, { p: 1, o: 0 }, { p: 1, o: 2 }]);
+  });
+  it('tells what a range has in common, with the box\'s own type and the usual one under it', () => {
+    expect(rangeStyle(box, one, over(2, 4))).toEqual({ bold: true, italic: false, underline: false, fontSize: 60, color: '#111111' });
+    expect(rangeStyle(box, one, over(0, 4))).toEqual({ bold: undefined, italic: false, underline: false, fontSize: undefined, color: '#111111' });
+    expect(rangeStyle({ ...box, bold: true }, one, over(0, 7)).bold).toBe(true);
+  });
+  it('tells what would be typed at a caret, and over a line break alone', () => {
+    expect(rangeStyle(box, one, over(4, 4))).toMatchObject({ bold: true, fontSize: 60 });
+    expect(rangeStyle(box, one, over(2, 2))).toMatchObject({ bold: false, fontSize: 48 });
+    expect(rangeStyle(box, one, over(4, 5))).toMatchObject({ bold: true, fontSize: 60 });
+  });
+  it('formats a range, and leaves off what the box has already', () => {
+    const bold = styleRange(box, one, over(1, 7), { bold: true });
+    expect(bold).toEqual([{ runs: [{ text: 'a' }, { text: 'b', bold: true }, { text: 'cd', bold: true, fontSize: 60 }] }, { runs: [{ text: 'ef', bold: true }] }]);
+    expect(styleRange(box, bold, over(1, 2), { bold: false })[0].runs[0]).toEqual({ text: 'ab' });
+    expect(styleRange({ ...box, bold: true }, one, over(0, 1), { bold: false })[0].runs[0]).toEqual({ text: 'a', bold: false });
+  });
+  it('changes each run from its own', () => {
+    const larger = styleRange(box, one, over(0, 4), ({ fontSize }) => ({ fontSize: fontSize + 2 }));
+    expect(larger[0].runs.map((r) => r.fontSize)).toEqual([50, 62]);
+    expect(styleRange(box, larger, over(0, 4), ({ fontSize }) => ({ fontSize: fontSize - 2 }))).toEqual(one);
   });
 });

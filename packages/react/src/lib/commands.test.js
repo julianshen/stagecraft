@@ -230,7 +230,7 @@ describe('shortcutGroups', () => {
     expect(Object.values(rows).every(Boolean)).toBe(true); // no unbound rows
     expect(rows['Command palette']).toBe('⌘K');
     expect(rows['Search templates']).toBe('⌘F');
-    expect(groups.map((g) => g.g)).toEqual(['Edit', 'Arrange', 'Insert & tools', 'Slides', 'Slide show', 'Search']);
+    expect(groups.map((g) => g.g)).toEqual(['Edit', 'Text', 'Arrange', 'Insert & tools', 'Slides', 'Slide show', 'Search']);
   });
 
   it('spells modifiers out off-Mac', () => {

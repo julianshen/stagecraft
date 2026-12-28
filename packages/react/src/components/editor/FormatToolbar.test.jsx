@@ -85,6 +85,12 @@ describe('FormatToolbar', () => {
     expect(onFormat).toHaveBeenCalledWith('title', 'fontSize', 50);
   });
 
+  it('rounds the size it shows, as an imported one can be any fraction', () => {
+    const { field, container } = setup({ slide: { id: 's', fmt: { title: { fontSize: 37.33333 } } } });
+    fireEvent.focusIn(field);
+    expect(container.querySelector('.fmt-size').textContent).toBe('37.3');
+  });
+
   it('hides again when focus leaves the field to nowhere', async () => {
     const { field, container } = setup();
     fireEvent.focusIn(field);
