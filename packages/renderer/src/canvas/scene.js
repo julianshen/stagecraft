@@ -18,6 +18,7 @@ import { COMPILED_LAYOUTS, layoutElements, layoutBackground } from '@stagecraft/
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { textParagraphs } from '@stagecraft/core/lib/richText.js';
 import {
   INK, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint,
   lineSpacingOf, valignOf, fitOf, opacityOf, orientation, STROKE_DASHES,
@@ -64,19 +65,27 @@ function pathNode(el) {
 
 const imageNode = (el) => ({ kind: 'image', src: typeof el.src === 'string' && el.src ? el.src : null, fit: fitOf(el) });
 
-const textNode = (el) => ({
-  kind: 'text',
-  content: typeof el.content === 'string' ? el.content : '',
+const typeOf = (el) => ({
   color: colorOf(el.color),
   fontSize: Number.isFinite(el.fontSize) && el.fontSize > 0 ? el.fontSize : 48,
   bold: !!el.bold,
   italic: !!el.italic,
   underline: !!el.underline,
-  align: ALIGNS.includes(el.align) ? el.align : 'left',
-  valign: valignOf(el),
   fontFamily: typeof el.fontFamily === 'string' && el.fontFamily.trim() ? el.fontFamily.trim() : null,
-  lineSpacing: lineSpacingOf(el),
   letterSpacing: Number.isFinite(el.letterSpacing) ? el.letterSpacing : 0,
+});
+const linesOf = (el) => ({ align: ALIGNS.includes(el.align) ? el.align : 'left', lineSpacing: lineSpacingOf(el) });
+
+// `paragraphs` is what is painted (core lib/richText.js); the node's own type is the box's.
+const textNode = (el) => ({
+  kind: 'text',
+  content: typeof el.content === 'string' ? el.content : '',
+  ...typeOf(el), ...linesOf(el),
+  valign: valignOf(el),
+  paragraphs: textParagraphs(el).map((p) => ({
+    ...p, ...linesOf(p),
+    runs: p.runs.map((r) => ({ text: r.text, ...typeOf(r), strike: !!r.strike, highlight: r.highlight ? toHex(r.highlight) : null, raise: r.raise })),
+  })),
 });
 
 // A table's lines of text (header first) and the size of its tracks and text; no lines when its stored data is

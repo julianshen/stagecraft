@@ -3,6 +3,7 @@ import SlideEditor from './SlideEditor.jsx';
 import { Slide } from '../slides/SlideRenderer.jsx';
 import SlidePicture from '../ui/SlidePicture.jsx';
 import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
+import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
@@ -122,7 +123,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // Prepare the patch (mint element ids → validate → clamp; see prepareAIPatch)
     // outside the reducer so id-minting is StrictMode-safe, then apply it against
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
-    const { patch: p, applied } = prepareAIPatch(patch, target.layout, genElId, { bounds: slideDims(deckRef.current) });
+    const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch, targetId), target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
       onDeckChange(prev => applyPreparedPatch(prev, targetId, p));
     }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import Icon from '../../ui/Icon.jsx';
 import { FieldRow, InputGroup, Seg, Select, segClass, segButtonClass, segButtonActiveClass } from '../../ui/Primitives.jsx';
 import { cn } from '../../../ui/utils.js';
@@ -7,6 +7,7 @@ import { toHex } from '@stagecraft/core/lib/color.js';
 import { isStrokeableShape, isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { DEFAULT_SHADOW, DEFAULT_GRADIENT, STROKE_DASHES, INK, borderStyle, valignOf, fitOf, canRotate, takesEffects } from '@stagecraft/core/lib/elements.js';
 import { requiresFill } from '@stagecraft/core/lib/deckUtils.js';
+import { isRichText, setBoxStyle } from '@stagecraft/core/lib/richText.js';
 import TableElementEditor from './TableElementEditor.jsx';
 
 // Line-spacing presets for the dropdown (the field itself is a continuous
@@ -43,6 +44,7 @@ function ColorSection({ title, ariaLabel, value, onChange }) {
 }
 
 export default function PropsPanel({ selected, setSelected, count = 0, slideSize }) {
+  const noteId = useId();
   if (count > 1) return <div className="pane-section text-[12.5px] text-muted-foreground">{count} elements selected — drag to move them together, or align via the toolbar.</div>;
   if (!selected) return <div className="pane-section text-[12.5px] text-muted-foreground">Select an element.</div>;
   // Line-spacing dropdown options: the presets, plus the current value if it's a
@@ -52,6 +54,10 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
   // Like spacing: an imported family (e.g. PowerPoint's Calibri) joins the list.
   const fam = selected.fontFamily ?? 'Inter';
   const famOpts = FONT_FAMILIES.includes(fam) ? FONT_FAMILIES : [...FONT_FAMILIES, fam];
+  const rich = isRichText(selected);
+  // A text box's type fields are for all of its text, formatted runs included. (What is set is merged into the element, so
+  // `paragraphs` has to be named to go.)
+  const setType = (patch) => setSelected({ ...(rich && { paragraphs: undefined }), ...setBoxStyle(selected, patch) });
   return (
     <>
       <div className="pane-section">
@@ -89,8 +95,11 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
             className={inspectorTextareaClass}
             rows={3}
             value={selected.content ?? ''}
+            readOnly={rich}
+            aria-describedby={rich ? noteId : undefined}
             onChange={e => setSelected({ ...selected, content: e.target.value })}
           />
+          {rich && <p id={noteId} className="text-[12.5px] text-muted-foreground">Parts of this text have their own formatting, so its words can’t be edited yet.</p>}
         </div>
       )}
 
@@ -108,7 +117,7 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
           `color`; a shape by its `fill` (a text-box fill is F-TXT-2). */}
       {selected.type === 'text' && (
         <ColorSection title="Text colour" ariaLabel="Text color" value={selected.color || INK}
-          onChange={color => setSelected({ ...selected, color })} />
+          onChange={color => setType({ color })} />
       )}
       {requiresFill(selected.type) && (
         <ColorSection title="Fill" ariaLabel="Fill color" value={selected.fill}
@@ -217,15 +226,15 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
           <h4>Type</h4>
           <FieldRow label="FAMILY">
             <Select ariaLabel="Font family" value={fam} options={famOpts}
-              onChange={v => setSelected({ ...selected, fontFamily: v })} />
+              onChange={v => setType({ fontFamily: v })} />
           </FieldRow>
-          <FieldRow label="SIZE"><InputGroup value={selected.fontSize ?? 48} onChange={v => setSelected({ ...selected, fontSize: Math.max(1, +v || 48) })} unit="px" /></FieldRow>
+          <FieldRow label="SIZE"><InputGroup value={selected.fontSize ?? 48} onChange={v => setType({ fontSize: Math.max(1, +v || 48) })} unit="px" /></FieldRow>
           <FieldRow label="SPACING">
             <Select ariaLabel="Line spacing" value={sp} options={spOpts.map(s => ({ value: s, label: `${s}×` }))}
-              onChange={v => setSelected({ ...selected, lineSpacing: +v })} />
+              onChange={v => setType({ lineSpacing: +v })} />
           </FieldRow>
           <FieldRow label="ALIGN">
-            <Seg value={selected.align ?? 'left'} onChange={a => setSelected({ ...selected, align: a })}
+            <Seg value={selected.align ?? 'left'} onChange={a => setType({ align: a })}
               options={[{ v: 'left', ico: 'align-left', title: 'Align left' }, { v: 'center', ico: 'align-center', title: 'Align center' }, { v: 'right', ico: 'align-right', title: 'Align right' }]} />
           </FieldRow>
           <FieldRow label="ANCHOR">
@@ -235,7 +244,7 @@ export default function PropsPanel({ selected, setSelected, count = 0, slideSize
           <FieldRow label="STYLE">
             <div className={segClass}>
               {[['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline']].map(([k, label]) => (
-                <button key={k} className={cn(segButtonClass, 'focus-ring', selected[k] && segButtonActiveClass)} aria-label={label} onClick={() => setSelected({ ...selected, [k]: !selected[k] })}>
+                <button key={k} className={cn(segButtonClass, 'focus-ring', selected[k] && segButtonActiveClass)} aria-label={label} onClick={() => setType({ [k]: !selected[k] })}>
                   <Icon name={k} size={12} />
                 </button>
               ))}

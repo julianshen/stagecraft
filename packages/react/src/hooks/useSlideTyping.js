@@ -2,7 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
 import { getTableCell, setTableCell } from '@stagecraft/core/lib/tableElement.js';
+import { isRichText } from '@stagecraft/core/lib/richText.js';
 import { inputMethodHas } from '../lib/domEvents.js';
+
+// The field types plain text: in formatted text (core lib/richText.js) it would lose the formatting.
+const isPlainText = (el) => el.type === 'text' && !isRichText(el);
 
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
@@ -27,7 +31,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   baseElementsRef.current = baseElements;
   // The element the open field types in, while it is on this slide and still of its kind.
   const edited = fieldEdit && fieldEdit.slideId === slide.id
-    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? x.type === 'text' : x.type === 'table' && isTableData(x)))
+    ? baseElements.find((x) => x.id === fieldEdit.id && (fieldEdit.kind === 'text' ? isPlainText(x) : x.type === 'table' && isTableData(x)))
     : null;
   // Typing on the slide: in a table's cell (TABLE-EL T2) or a text box. A field opens over the cell or the box
   // with its text, focused in the same event as the press that opens it, which is what lets a phone show its
@@ -84,6 +88,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
       return true;
     }
     if (el?.type !== 'text') return false;
+    if (!isPlainText(el)) return true;
     openField({ kind: 'text', slideId: slide.id, id: el.id, initial: typeof el.content === 'string' ? el.content : '' });
     return true;
   }
@@ -100,7 +105,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     const el = edit && edit.slideId === slideIdRef.current ? baseElementsRef.current.find((x) => x.id === edit.id) : null;
     if (!el || typeof text !== 'string' || text === edit.initial || text === untouched.current) return;
     if (edit.kind === 'text') {
-      if (el.type === 'text') onChangeElement?.({ ...el, content: text }, { isolated: true });
+      if (isPlainText(el)) onChangeElement?.({ ...el, content: text }, { isolated: true });
       return;
     }
     if (!isTableData(el) || tableRowCount(el) !== edit.rows || el.columns.length !== edit.columns) return; // rows or columns moved: its cell is not where it was

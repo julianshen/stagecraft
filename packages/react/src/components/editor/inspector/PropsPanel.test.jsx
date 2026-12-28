@@ -289,3 +289,26 @@ describe('PropsPanel — imported text typography', () => {
     }
   });
 });
+
+describe('PropsPanel — a text box with formatted text', () => {
+  const rich = { ...el, content: 'Old', color: '#000000', paragraphs: [{ runs: [{ text: 'O', bold: true, color: '#ff0000' }, { text: 'ld' }] }] };
+  it('shows the words without letting them be typed over, and says why', () => {
+    render(<PropsPanel selected={rich} setSelected={vi.fn()} />);
+    const area = screen.getByDisplayValue('Old');
+    expect(area).toHaveAttribute('readonly');
+    expect(area).toHaveAccessibleDescription(/formatting/i);
+  });
+  it('leaves a plain box to type in, with no note', () => {
+    render(<PropsPanel selected={el} setSelected={vi.fn()} />);
+    expect(screen.getByDisplayValue('Old')).not.toHaveAttribute('readonly');
+    expect(screen.getByDisplayValue('Old')).not.toHaveAccessibleDescription();
+  });
+  it('sets a type field for all of its text', async () => {
+    const setSelected = vi.fn();
+    render(<PropsPanel selected={rich} setSelected={setSelected} />);
+    fireEvent.change(screen.getByLabelText('Text color'), { target: { value: '#00ff00' } });
+    expect(setSelected).toHaveBeenLastCalledWith({ ...rich, color: '#00ff00', paragraphs: [{ runs: [{ text: 'O', bold: true }, { text: 'ld' }] }] });
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    expect(setSelected.mock.lastCall[0]).toMatchObject({ bold: true, paragraphs: [{ runs: [{ text: 'O', color: '#ff0000' }, { text: 'ld' }] }] });
+  });
+});

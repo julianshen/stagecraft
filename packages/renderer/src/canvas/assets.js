@@ -35,7 +35,10 @@ export function sceneAssets(scene) {
   };
   for (const n of scene.nodes) {
     if (n.kind === 'image' && n.src) images.add(n.src);
-    if (n.kind === 'text') use(fontSpec(n), n.content);
+    if (n.kind === 'text') for (const { runs, label } of n.paragraphs) {
+      if (label) use(fontSpec(runs[0]), label); // a bullet is in the type of the text it stands before
+      for (const r of runs) use(fontSpec(r), r.text);
+    }
     if (n.kind === 'table' && n.lines) {
       const [header, body] = tableFonts(16);
       use(header, ...n.lines[0]);

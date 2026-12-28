@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../vendor/officeview/drawing/geometry.ts', () => ({ resolvePreset: vi.fn(() => ({ commands: [] })) }));
 vi.mock('../vendor/officeview/drawing/paint.ts', () => ({ paintGeometry: vi.fn() }));
-vi.mock('../vendor/officeview/drawing/text-layout.ts', () => ({ layoutTextBody: vi.fn(() => ({ lines: [{ segments: [{ style: {} }] }] })) }));
+vi.mock('../vendor/officeview/drawing/text-layout.ts', () => ({ layoutTextBody: vi.fn(() => ({ lines: [{ paragraphIndex: 0, segments: [{ style: {} }] }] })) }));
 vi.mock('../vendor/officeview/drawing/text-paint.ts', () => ({ paintTextBody: vi.fn(), createTextBodyMeasurer: vi.fn(() => () => ({ width: 10 })), fontShorthand: vi.fn((style) => `${style.fontSizePt}pt x`) }));
 
 import { createPaintEnv, paintNode, paintSlide, touchImage, canvasFont, textMetrics } from './paint.js';
+import { elementNode } from './scene.js';
 import { paintGeometry } from '../vendor/officeview/drawing/paint.ts';
 import { layoutTextBody } from '../vendor/officeview/drawing/text-layout.ts';
 
@@ -71,7 +72,7 @@ describe('canvas painter unit branches', () => {
     const ctx = context(), env = createPaintEnv();
     paintNode(ctx, { ...base('text'), content: '' }, env);
     expect(layoutTextBody).not.toHaveBeenCalled();
-    const node = { ...base('text'), content: 'Hello\nWorld', fontSize: 16, color: '#112233', align: 'center', valign: 'middle', lineSpacing: 1.2, shadow: { color: '#000000', alpha: 0.5, x: 1, y: 2, blur: 3 } };
+    const node = elementNode({ ...base('text'), type: 'text', content: 'Hello\nWorld', fontSize: 16, color: '#112233', align: 'center', shadow: { color: '#000000', x: 1, y: 2, blur: 3 } });
     paintNode(ctx, node, env);
     const count = layoutTextBody.mock.calls.length;
     paintNode(ctx, node, env);

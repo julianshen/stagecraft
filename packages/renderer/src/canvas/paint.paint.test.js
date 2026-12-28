@@ -360,3 +360,103 @@ describe('a table element', () => {
     expect(near(at(box.x + 10, box.y + 10), hexRgb(TABLE_PLACEHOLDER.fill))).toBe(true);
   });
 });
+
+describe('rich text', () => {
+  const at = { id: 't', type: 'text', x: 200, y: 200, w: 1200, h: 400, color: '#000000', fontSize: 100, valign: 'top', lineSpacing: 1.2 };
+  const rich = (paragraphs, extra) => ({ ...at, ...extra, content: paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\n'), paragraphs });
+  // The box of the pixels near `colour` in the slide, in slide px, or null.
+  const inked = (el, colour) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920; canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    paintSlide(ctx, scene([el]), createPaintEnv());
+    const { data } = ctx.getImageData(0, 0, 1920, 1080);
+    let left = Infinity, top = Infinity, right = -1, bottom = -1;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!near([data[i], data[i + 1], data[i + 2]], colour)) continue;
+      const x = (i / 4) % 1920, y = Math.floor(i / 4 / 1920);
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    return right < 0 ? null : { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
+
+  it('paints each run in its own colour and size, side by side on one line', () => {
+    const el = rich([{ runs: [{ text: 'HH', color: '#ff0000' }, { text: 'HH', color: '#0000ff', fontSize: 50 }] }]);
+    const red = inked(el, RED), blue = inked(el, BLUE);
+    expect(blue.left).toBeGreaterThan(red.right);
+    expect(Math.abs(blue.bottom - red.bottom)).toBeLessThanOrEqual(1); // one baseline
+    expect(blue.height / red.height).toBeCloseTo(0.5, 1);
+  });
+
+  it('lays out unstyled paragraphs just as it does plain text', () => {
+    const text = 'Several words that wrap over more than one line of the box\nand another paragraph';
+    const plain = { ...at, content: text, color: '#ff0000' };
+    const styled = rich(text.split('\n').map((line) => ({ runs: [{ text: line }], spaceAfter: 0 })), { color: '#ff0000' });
+    expect(inked(styled, RED)).toEqual(inked(plain, RED));
+  });
+
+  it('aligns each paragraph on its own, and spaces them', () => {
+    const lines = (props) => rich([{ runs: [{ text: 'H', color: '#ff0000' }] }, { runs: [{ text: 'H', color: '#0000ff' }], ...props }]);
+    const red = inked(lines({ align: 'right' }), RED), blue = inked(lines({ align: 'right' }), BLUE);
+    expect(red.left).toBeLessThan(230);
+    expect(blue.right).toBeGreaterThan(1370);
+    expect(blue.top - red.top).toBeCloseTo(120, 0);
+    expect(inked(lines({ spaceBefore: 80 }), BLUE).top - red.top).toBeCloseTo(200, 0);
+    expect(inked(lines({ lineSpacing: 2.4 }), BLUE).top - red.top).toBeCloseTo(180, 0); // half of the 120 more is above it
+  });
+
+  it('underlines and strikes only the runs that say so, in their colour', () => {
+    const word = (style) => rich([{ runs: [{ text: 'xx ' }, { text: '..', color: '#ff0000', ...style }] }]);
+    const dots = inked(word({}), RED), under = inked(word({ underline: true }), RED), struck = inked(word({ strike: true }), RED);
+    expect(under.bottom).toBeGreaterThan(dots.bottom + 4);
+    expect(struck.top).toBeLessThan(dots.top - 10);
+    expect(Math.abs(under.left - dots.left)).toBeLessThan(20);
+    expect(inked(rich([{ runs: [{ text: 'xx', underline: false }, { text: '..', color: '#ff0000' }] }], { underline: true }), RED).bottom).toBe(under.bottom);
+  });
+
+  it('paints a highlight behind its run', () => {
+    const el = rich([{ runs: [{ text: 'a ' }, { text: ' ', highlight: '#ff0000' }, { text: 'b' }] }]);
+    const band = inked(el, RED);
+    expect(band.height).toBeGreaterThan(100);
+    expect(band.left).toBeGreaterThan(250);
+    // As high as its own type, on a line of any height.
+    const small = inked(rich([{ runs: [{ text: 'a', fontSize: 200 }, { text: ' ', highlight: '#ff0000' }, { text: 'b' }], lineSpacing: 2 }]), RED);
+    expect(Math.abs(small.height - band.height)).toBeLessThanOrEqual(1);
+    const raised = inked(rich([{ runs: [{ text: 'a ' }, { text: ' ', highlight: '#ff0000', baseline: 'super' }, { text: 'b' }] }]), RED);
+    expect(raised.height / band.height).toBeCloseTo(2 / 3, 1);
+  });
+
+  it('raises a superscript and lowers a subscript, smaller, without moving the line', () => {
+    const el = (baseline) => rich([{ runs: [{ text: 'H', color: '#ff0000' }, { text: 'H', color: '#0000ff', ...(baseline && { baseline }) }] }]);
+    const flat = inked(el(), BLUE), up = inked(el('super'), BLUE), down = inked(el('sub'), BLUE);
+    expect(up.bottom).toBeLessThan(flat.bottom - 20);
+    expect(down.bottom).toBeGreaterThan(flat.bottom + 10);
+    expect(up.height / flat.height).toBeCloseTo(2 / 3, 1);
+    expect(inked(el('super'), RED)).toEqual(inked(el(), RED));
+  });
+
+  it('sets a bullet before the first line only, in the style of the text after it, with the lines indented', () => {
+    const words = 'HHHH HHHH HHHH HHHH HHHH HHHH';
+    const el = rich([{ runs: [{ text: words, color: '#ff0000' }], bullet: { kind: 'char', char: 'I' }, indent: 300, hanging: 200 }]);
+    const plain = inked(rich([{ runs: [{ text: words, color: '#ff0000' }], indent: 300 }]), RED);
+    const all = inked(el, RED);
+    expect(plain.left).toBeGreaterThanOrEqual(500);
+    expect(all.left).toBeGreaterThanOrEqual(300);
+    expect(all.left).toBeLessThan(330);
+    expect({ ...all, left: 0, width: 0 }).toEqual({ ...plain, left: 0, width: 0 });
+    // Only at the first line's height is there ink left of the text.
+    const env = createPaintEnv(), canvas = document.createElement('canvas');
+    canvas.width = 1920; canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    paintSlide(ctx, scene([el]), env);
+    const { data, width } = ctx.getImageData(200, 320, 290, 280); // beside the second line on
+    expect(width).toBe(290);
+    expect(data.every((v) => v === 255)).toBe(true);
+  });
+
+  it('keeps a bullet beside text that is centred', () => {
+    const el = rich([{ runs: [{ text: 'H', color: '#ff0000' }], bullet: { kind: 'char', char: 'H' }, hanging: 200, indent: 200, align: 'center' }]);
+    expect(inked(el, RED).width).toBeGreaterThan(200);
+    expect(inked(el, RED).width).toBeLessThan(300);
+  });
+});

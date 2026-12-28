@@ -12,11 +12,25 @@
 //   `color` is legacy ink and becomes the `color`. With both, the `fill` is a
 //   box fill, which nothing renders or exports yet (F-TXT-2), so it's dropped —
 //   matching the gate, which rejects a text `fill` until then.
+// - A rich text element's `content` is the words its `paragraphs` hold (F-TXT-3),
+//   whatever was written there, and paragraphs with nothing formatted are plain
+//   text. Paragraphs that can't be read are left for the gate to refuse.
+import { isRichText, withParagraphs } from './richText.js';
 
-export function normalizeElement(el) {
-  if (!el || typeof el !== 'object' || el.type !== 'text' || el.fill === undefined) return el;
+function upgradeInk(el) {
+  if (el.fill === undefined) return el;
   const { fill, ...rest } = el;
   return rest.color === undefined ? { ...rest, color: fill } : rest;
+}
+
+function deriveContent(el) {
+  if (!isRichText(el)) return el;
+  const next = withParagraphs(el, el.paragraphs);
+  return next.paragraphs === el.paragraphs && next.content === el.content ? el : next;
+}
+
+export function normalizeElement(el) {
+  return el && typeof el === 'object' && el.type === 'text' ? deriveContent(upgradeInk(el)) : el;
 }
 
 export function normalizeSlide(slide) {

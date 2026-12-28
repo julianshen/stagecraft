@@ -199,7 +199,8 @@ numeric "x","y","w","h", and a hex colour: "fill" for shapes and lines (e.g.
 "#1a1a2e"), "color" (the text colour) for text — never "fill" on text. Types:
 "text" (with "content", optional "fontSize", "lineSpacing"
 (a line-height multiplier, e.g. 1.5), "bold","italic","underline","align"
-left|center|right,"fontFamily"), and shapes/lines ${shapeList}.
+left|center|right,"fontFamily"; a text element may also have "paragraphs", its
+formatted text: change its words there to keep the formatting), and shapes/lines ${shapeList}.
 Any element may also set: "stroke" (a hex outline colour) with "strokeWidth" (px)
 and optional "strokeDash" ("dashed" or "dotted"); "gradient" ({"from","to" hex,
 "angle" in degrees}) which overrides a shape's "fill" (still set "fill" — it

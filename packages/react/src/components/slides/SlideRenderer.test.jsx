@@ -881,3 +881,34 @@ describe('ElementsLayer — image fit', () => {
     expect(container.querySelector('img').style.objectFit).toBe('cover');
   });
 });
+
+describe('rich text', () => {
+  const show = (paragraphs, extra) => render(<ElementsLayer elements={[{ id: 't', type: 'text', x: 0, y: 0, w: 400, h: 200, color: '#111111', fontSize: 40, content: 'words', paragraphs, ...extra }]} />);
+  it('shows each run in its own type over the box\'s', () => {
+    show([{ runs: [{ text: 'plain ' }, { text: 'loud', bold: true, color: '#ff0000', highlight: '#ffff00', underline: true, strike: true }] }]);
+    expect(screen.getByText('loud')).toHaveStyle({ fontWeight: 700, color: '#ff0000', background: '#ffff00', textDecoration: 'underline line-through', fontSize: '40px' });
+    expect(screen.getByText('plain')).toHaveStyle({ fontWeight: 500, color: '#111111', textDecoration: 'none' });
+    expect(screen.queryByText('words')).toBeNull();
+  });
+  it('leaves the underline of the box to its runs, which can take it off', () => {
+    show([{ runs: [{ text: 'plain', underline: false }, { text: 'under' }] }], { underline: true });
+    expect(screen.getByText('under')).toHaveStyle({ textDecoration: 'underline' });
+    for (let el = screen.getByText('plain'); el; el = el.parentElement) expect(getComputedStyle(el).textDecoration).not.toContain('underline');
+  });
+  it('sets a paragraph\'s bullet, indent, spacing and alignment', () => {
+    show([{ runs: [{ text: 'one' }], bullet: { kind: 'number' }, align: 'center' }, { runs: [{ text: 'two' }], level: 1, spaceBefore: 12, lineSpacing: 2 }]);
+    expect(screen.getByText('1.')).toHaveStyle({ minWidth: '72px', marginLeft: '-72px' });
+    expect(screen.getByText('one').parentElement).toHaveStyle({ textAlign: 'center', paddingLeft: '72px', lineHeight: 1.2 });
+    expect(screen.getByText('two').parentElement).toHaveStyle({ textAlign: 'left', paddingLeft: '60px', paddingTop: '12px', lineHeight: 2 });
+  });
+  it('raises or lowers a run at two thirds of its size', () => {
+    show([{ runs: [{ text: 'x' }, { text: '2', baseline: 'super' }, { text: 'i', baseline: 'sub' }] }]);
+    expect(screen.getByText('2').style.top).toBe('-12px');
+    expect(screen.getByText('i').style.top).toBe('10px');
+    expect(parseFloat(screen.getByText('2').style.fontSize)).toBeCloseTo(26.67, 1);
+  });
+  it('shows the content where the paragraphs cannot be read', () => {
+    show([{ text: 'x' }]);
+    expect(screen.getByText('words')).toBeInTheDocument();
+  });
+});

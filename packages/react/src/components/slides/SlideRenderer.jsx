@@ -1,6 +1,6 @@
 // Renders one slide from the sample deck in 1920×1080 coordinates.
 // Caller should wrap in <ScaledSlide> if displaying inside a smaller container.
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { chartData, renameCategory, renameSeries, chartTypeOf, CHART_TYPE_LABELS } from '@stagecraft/core/lib/chartSpec.js';
 import { chartGraphic, roadmapGraphic, sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
 import { renameLane, renameMonth, relabelMilestone, ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from '@stagecraft/core/lib/roadmapSpec.js';
@@ -13,7 +13,8 @@ import { shapeDef, hasVisibleStroke, clipPoints } from '@stagecraft/core/lib/sha
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import TableElement from './TableElement.jsx';
-import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle } from '@stagecraft/core/lib/elements.js';
+import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle, lineSpacingOf } from '@stagecraft/core/lib/elements.js';
+import { isRichText, textParagraphs } from '@stagecraft/core/lib/richText.js';
 
 // The deck fields the slide render tree reads (chrome + cover/divider fallbacks,
 // plus `headingScale`, which sizes every title via headingPx). This is the memo
@@ -156,7 +157,35 @@ function StrokeSvg({ points, closed = false, style, stroke, strokeWidth, strokeD
 
 const FLEX_FOR_VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' };
 
-function ElementView({ el }) {
+// A run on the page: its type, and what only a run has. A raised or lowered one takes no part in its line's height.
+const runCss = (run) => ({
+  ...textTypeStyle(run), textAlign: undefined, lineHeight: run.raise ? 0 : 'inherit',
+  textDecoration: [run.underline && 'underline', run.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
+  ...(run.highlight && { background: run.highlight }),
+  ...(run.raise && { position: 'relative', top: -run.raise }), // (vertical-align could make the line higher)
+});
+// Formatted text (core lib/richText.js). A paragraph's own font size is its smallest run's, so that its lines are as
+// high as the type on them; its bullet stands in the room before the first line and takes none from it.
+function TextParagraphs({ paragraphs }) {
+  return (
+    <div style={{ width: '100%', minWidth: 0 }}>
+      {paragraphs.map((p, i) => (
+        <div key={i} style={{ fontSize: p.size, textAlign: p.align ?? 'left', lineHeight: lineSpacingOf(p), paddingLeft: p.left, textIndent: p.firstLine, paddingTop: p.before, paddingBottom: p.after }}>
+          {p.label && (
+            <span style={{ ...textTypeStyle(p.runs[0]), textDecoration: 'none', lineHeight: 'inherit', textAlign: 'left', whiteSpace: 'nowrap', display: 'inline-block', boxSizing: 'border-box', minWidth: p.hanging, paddingRight: p.gap, marginLeft: -p.hanging }}>
+              {p.label}
+            </span>
+          )}
+          {p.runs.map((run, k) => <span key={k} style={runCss(run)}>{run.text || <br />}</span>)}
+          {p.runs.at(-1).text.endsWith('\n') && <br />}{/* the line after it, which a page leaves out at the end of a block */}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Memoised: an edit or a drag makes new objects only of the elements it changes.
+const ElementView = memo(function ElementView({ el }) {
   // A table has no rotation, opacity or shadow, so it does not take the shared base style below.
   if (el.type === 'table') return <TableElement el={el} />;
   const base = {
@@ -170,19 +199,20 @@ function ElementView({ el }) {
     ...(isRenderableShadow(el.shadow) ? { filter: dropShadowCss(el.shadow) } : {}),
   };
   if (el.type === 'text') {
-    const align = el.align || 'left';
+    const align = el.align || 'left', rich = isRichText(el);
     return (
       <div style={{
         ...base, display: 'flex',
         alignItems: FLEX_FOR_VALIGN[valignOf(el)],
         justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
         ...textTypeStyle(el),
+        ...(rich && { textDecoration: 'none' }), // its runs have their own, which would only add to the box's
         // Preserve newlines/spaces typed into the Properties Content textarea
         // (HTML collapses them by default).
         whiteSpace: 'pre-wrap',
         overflow: 'hidden',
       }}>
-        {el.content}
+        {rich ? <TextParagraphs paragraphs={textParagraphs(el)} /> : el.content}
       </div>
     );
   }
@@ -231,7 +261,7 @@ function ElementView({ el }) {
     ? { border: `${el.strokeWidth}px ${borderStyle(el.strokeDash)} ${el.stroke}`, boxSizing: 'border-box' }
     : null;
   return <div style={{ ...base, ...fill, ...stroke, borderRadius: def?.round ? '50%' : (def?.radius ?? 8) }} />; // rect / unknown → 8
-}
+});
 
 export function ElementsLayer({ elements }) {
   // Coerce + drop falsy entries (a malformed deck/MCP write could leave a

@@ -164,3 +164,15 @@ describe('elementNode — pen paths, images, text', () => {
     expect(node({ type: 'text', content: 42 }).content).toBe('');
   });
 });
+
+describe('rich text', () => {
+  const el = { id: 't', type: 'text', x: 0, y: 0, w: 100, h: 50, color: '#111111', fontSize: 20, content: 'ab', paragraphs: [{ runs: [{ text: 'a', color: '#ff0000' }, { text: 'b' }], level: 1 }] };
+  const node = (extra) => buildScene({ layout: 'blank', elements: [{ ...el, ...extra }] }).nodes[0];
+  it('gives a text node its paragraphs, each run with the type it is drawn in', () => {
+    expect(node().paragraphs).toMatchObject([{ left: 60, label: null, align: 'left', lineSpacing: 1.2, runs: [{ text: 'a', color: '#ff0000', fontSize: 20 }, { text: 'b', color: '#111111', fontSize: 20 }] }]);
+  });
+  it('shows the plain content where the paragraphs cannot be read', () => {
+    expect(node({ paragraphs: [{}] })).toMatchObject({ content: 'ab' });
+    expect(node({ paragraphs: [{}] }).paragraphs).toMatchObject([{ runs: [{ text: 'ab', color: '#111111' }] }]);
+  });
+});

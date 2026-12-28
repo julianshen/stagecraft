@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFlatSlideIds, reconcileCurId, applySlidePatch, sanitizeSlidePatch } from './deckUtils.js';
+import { getFlatSlideIds, reconcileCurId, applySlidePatch, sanitizeSlidePatch, isValidElement } from './deckUtils.js';
 
 describe('getFlatSlideIds', () => {
   it('returns [] for a null or undefined deck instead of throwing', () => {
@@ -688,5 +688,24 @@ describe('sanitizeSlidePatch — text element valign', () => {
   });
   it('rejects any other value (the whole elements array, like every element field)', () => {
     expect(sanitizeSlidePatch({ elements: [t({ valign: 'center' })] }, 'blank')).toEqual({});
+  });
+});
+
+describe('sanitizeSlidePatch — rich text', () => {
+  const t = (extra) => ({ id: 't', type: 'text', x: 0, y: 0, w: 10, h: 10, color: '#000000', ...extra });
+  const paragraphs = [{ runs: [{ text: 'a', bold: true }] }];
+  it('accepts a text box given as paragraphs, and writes its content', () => {
+    expect(sanitizeSlidePatch({ elements: [t({ paragraphs })] }, 'blank')).toEqual({ elements: [t({ content: 'a', paragraphs })] });
+  });
+  it('refuses paragraphs it cannot read, and paragraphs with no words', () => {
+    expect(sanitizeSlidePatch({ elements: [t({ content: 'a', paragraphs: [{ runs: [{ text: 'a', blink: true }] }] })] }, 'blank')).toEqual({});
+    expect(sanitizeSlidePatch({ elements: [t({ paragraphs: [{ runs: [{ text: '', bold: true }] }] })] }, 'blank')).toEqual({});
+  });
+  it('refuses paragraphs on a shape', () => {
+    expect(sanitizeSlidePatch({ elements: [{ id: 'r', type: 'rect', x: 0, y: 0, w: 10, h: 10, fill: '#000000', paragraphs }] }, 'blank')).toEqual({});
+  });
+  it('refuses paragraphs whose words are not the content', () => {
+    expect(isValidElement(t({ content: 'a', paragraphs }))).toBe(true);
+    expect(isValidElement(t({ content: 'b', paragraphs }))).toBe(false);
   });
 });
