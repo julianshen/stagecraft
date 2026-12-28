@@ -45,10 +45,11 @@ export function caretMap(node, env) {
     const o = at - line.base, seg = line.segments.find((s) => o <= s.sourceEnd);
     return seg ? xOf(seg, o, (words) => typeOf(line, seg).width(words)) : line.x;
   };
-  // The place in a line nearest to an x: halved down to, as each place on the way is measured.
-  const nearest = (line, x) => {
+  const lineAtY = (y) => lines.find((line) => y < line.y + line.height) ?? lines.at(-1);
+  // The places in a line that an x is between, `before` it and `at` the nearer one: halved down to, as each on the way is measured.
+  const around = (line, x) => {
     const seg = line.segments.find((s) => x <= s.x + s.width) ?? line.segments.at(-1);
-    if (!seg) return { at: line.start, early: false };
+    if (!seg) return { at: line.start, early: false, before: line.start };
     const places = seg.graphemeBoundaries.filter((o) => line.base + o <= line.end), { width } = typeOf(line, seg);
     let low = 0, high = places.length - 1;
     while (high - low > 1) {
@@ -56,8 +57,10 @@ export function caretMap(node, env) {
       if (xOf(seg, places[middle], width) <= x) low = middle; else high = middle;
     }
     const at = line.base + (xOf(seg, places[high], width) - x < x - xOf(seg, places[low], width) ? places[high] : places[low]);
-    return { at, early: line.wraps && at === line.end };
+    return { at, early: line.wraps && at === line.end, before: line.base + places[low] };
   };
+
+  const nearest = (line, x) => { const { at, early } = around(line, x); return { at, early }; };
 
   return {
     /** The caret at a place: its `x`, `y` and `height`, and the `fontSize` and `color` of the text it follows. */
@@ -70,7 +73,11 @@ export function caretMap(node, env) {
     },
     /** The place nearest to a point: in the line it is level with, or the first or last. */
     placeAt(x, y) {
-      return nearest(lines.find((line) => y < line.y + line.height) ?? lines.at(-1), x);
+      return nearest(lineAtY(y), x);
+    },
+    /** The offset of the character at a point, or of the one nearest to it in the line it is level with. */
+    characterAt(x, y) {
+      return around(lineAtY(y), x).before;
     },
     /** The place a line up (`by` -1) or down (1), at `x`; past the first or last line, the text's start or end. */
     placeBy(at, early, by, x) {

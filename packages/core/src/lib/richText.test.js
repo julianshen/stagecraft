@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText,
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs,
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -126,6 +126,12 @@ describe('editing', () => {
     expect(deleteRange(ab, range(0, 1, 0, 3))).toEqual({ paragraphs: [p(['a', run('D', B)]), p('ef')], at: at(0, 1) });
     expect(deleteRange(ab, range(0, 3, 1, 1))).toEqual({ paragraphs: [p(['ab', run('C', B), 'f'])], at: at(0, 3) });
     expect(deleteRange([p('a', { align: 'right' }), p('b')], range(0, 1, 1, 0)).paragraphs).toEqual([p('ab', { align: 'right' })]);
+  });
+  it('leaves a paragraph its own properties when what goes is all before it', () => {
+    const item = p('Item', { bullet: { kind: 'char' }, align: 'right' });
+    expect(deleteRange([p(''), item], range(0, 0, 1, 0)).paragraphs).toEqual([item]);
+    expect(deleteRange([p('Head', { align: 'center' }), item], range(0, 0, 1, 2)).paragraphs).toEqual([{ ...item, runs: [run('em')] }]);
+    expect(deleteRange([p('Head', { align: 'center' }), item], range(0, 0, 1, 4)).paragraphs).toEqual([p('', { align: 'center' })]);
   });
   it('keeps the style of the words deleted when none are left', () => {
     expect(deleteRange([p(run('ab', B))], range(0, 0, 0, 2)).paragraphs).toEqual([p(run('', B))]);
@@ -299,6 +305,12 @@ it('draws a paragraph of any number of runs', () => {
 });
 
 describe('retypeText', () => {
+  it('reads each line break of plain text as one, however it is written', () => {
+    const el = { type: 'text', content: 'a\r\nb\rc\nd' };
+    expect(toPlain(paragraphsOf(el))).toBe('a\nb\nc\nd');
+    expect(toPlain(fieldParagraphs(el))).toBe('a\nb\nc\nd');
+    expect(toPlain(fieldParagraphs({ type: 'text', paragraphs: [p('a\r\nb', { align: 'right' })] }))).toBe('a\nb');
+  });
   const B = { bold: true }, I = { italic: true };
   const mixed = [{ runs: [{ text: 'one ' }, { text: 'two', ...B }, { text: ' three' }], align: 'center' }, { runs: [{ text: 'four', ...I }], level: 1 }];
   // `|` in the new words is where the field's caret is after the edit.

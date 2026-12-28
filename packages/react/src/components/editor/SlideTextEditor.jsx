@@ -6,6 +6,7 @@
 //
 // A place in the text is an offset in its plain words, `early` at the end of a wrapped line (see caretMap).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { centerOf, orientation, rotateVec } from '@stagecraft/core/lib/elements.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
@@ -15,11 +16,13 @@ import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
-import { commandById, matchesCombo } from '../../lib/commands.js';
+import { IS_MAC, commandById, matchesCombo } from '../../lib/commands.js';
 import { lineAround, wordAt } from '../../lib/words.js';
 import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
 const CARET_PX = 1.5;
+const ROOM = 8; // screen px kept between the caret and the edge of the area
+const MENU_PX = 20; // the textarea's sides under a right press
 const BLINK = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
 const MAX_PIXELS = 16_000_000; // what a phone or a tablet gives one canvas
 const OVERHANG = 24; // slide px drawn round the lines, for letters that reach out of them
@@ -47,9 +50,10 @@ function useTypedHistory() {
   return {
     /** `before` and `after` an edit: { paragraphs, from, to, length }. */
     record(before, after, composing) {
-      const kind = composing ? 'composed' : after.length < before.length ? 'deleted' : 'typed';
-      const goesOn = last.current?.kind === kind && last.current.at === before.to && before.from === before.to
-        && (kind !== 'typed' || (after.length === before.length + 1 && !after.startsWord));
+      const left = before.length - (before.to - before.from); // without what was selected
+      const kind = composing ? 'composed' : after.length > left ? 'typed' : 'deleted';
+      const goesOn = last.current?.kind === kind && (composing || (last.current.at === before.to && before.from === before.to
+        && (kind !== 'typed' || (after.length === before.length + 1 && !after.startsWord))));
       if (!goesOn) past.current.push(before);
       future.current = [];
       last.current = { kind, at: after.to };
@@ -67,8 +71,18 @@ function useTypedHistory() {
   };
 }
 
-/** `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px. */
-export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, toSlide, props }, scale }) {
+// Scrolls an area as little as shows a box on the screen in it, with a little room.
+function scrollInto(area, box) {
+  const seen = area.getBoundingClientRect();
+  const past = (from, to, start, end) => Math.min(0, from - start - ROOM) || Math.max(0, to - end + ROOM);
+  area.scrollBy(past(box.left, box.right, seen.left, seen.left + area.clientWidth), past(box.top, box.bottom, seen.top, seen.top + area.clientHeight));
+}
+
+/**
+ * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
+ * `frame`, the slide's element in the area that scrolls.
+ */
+export default function SlideTextEditor({ edited, field: { draft, setTyped, areaRef, toSlide, props }, scale, frame }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inputRef = props.ref;
@@ -86,6 +100,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   const assetsRev = useSceneAssets(scene, env, scale);
   const map = useMemo(() => caretMap(node, env), [node, env, assetsRev]);
   const history = useTypedHistory();
+  const byKeys = useRef(false); // whether the caret was moved from the keyboard, so that it has to be in sight
 
   function select(anchor, head, atEnd = false, x) {
     const next = { from: Math.min(anchor, head), to: Math.max(anchor, head), back: head < anchor, early: atEnd, x };
@@ -104,12 +119,13 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     select(extend ? anchorOf(now) : at, at, atEnd, x);
   };
 
-  // The point of a press, in the box's own px.
-  const placeOf = ({ clientX, clientY }) => {
+  // A press, as a point in the box's own px, and the place in the text there.
+  const pointOf = ({ clientX, clientY }) => {
     const point = toSlide(clientX, clientY), [cx, cy] = centerOf(edited);
     const [dx, dy] = rotateVec(point.x - cx, point.y - cy, (-rot * Math.PI) / 180);
-    return map.placeAt(dx + edited.w / 2, dy + edited.h / 2);
+    return [dx + edited.w / 2, dy + edited.h / 2];
   };
+  const placeOf = (e) => map.placeAt(...pointOf(e));
 
   // It opens with the caret where it was pressed; from the keyboard, with all of its text selected.
   useLayoutEffect(() => {
@@ -124,6 +140,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     const now = current();
     if (now === selection) return;
     if (!composed) history.pause();
+    byKeys.current = true;
     setSelection(now);
   }
   function undo(goesBack) {
@@ -133,11 +150,26 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     if (!next) return;
     setTyped(next.paragraphs);
     setParagraphs(next.paragraphs);
+    byKeys.current = true;
     select(next.from, next.to);
   }
   const editing = useRef(selection); // the selection that the edit about to come is made on
   function onBeforeInput(e) {
     editing.current = current();
+    // A Mac's ⌘⌫ deletes to the start of the line, which the textarea takes to be the paragraph's.
+    if (e.inputType === 'deleteSoftLineBackward' || e.inputType === 'deleteSoftLineForward') {
+      const now = current();
+      if (now.from !== now.to) return;
+      e.preventDefault();
+      const { start, end } = map.lineAt(now.from, now.early), back = e.inputType === 'deleteSoftLineBackward';
+      // At the line's own end already, it is the character past it that goes.
+      const next = [...text.slice(now.from, now.from + 2)][0]?.length ?? 0, previous = [...text.slice(Math.max(0, now.from - 2), now.from)].at(-1)?.length ?? 0;
+      const [a, b] = back ? [start < now.from ? start : now.from - previous, now.from] : [now.from, end > now.from ? end : now.from + next];
+      if (a === b) return;
+      inputRef.current.setRangeText('', a, b, 'end');
+      inputRef.current.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: e.inputType }));
+      return;
+    }
     // The browser's own undo (its menu, a shaken phone) would put words back without their formatting.
     if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return;
     e.preventDefault();
@@ -162,6 +194,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
       history.record(before, { to: selectionEnd, length: value.length, startsWord }, Boolean(composed));
     }
     setParagraphs(next);
+    byKeys.current = true;
     setSelection({ from: selectionStart, to: selectionEnd, back: false, early: false });
   }
 
@@ -186,16 +219,36 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
     }
     if (!place) { props.onKeyDown(e); return; }
     e.preventDefault();
+    byKeys.current = true;
     moveTo(place, e.shiftKey, x);
   }
 
   // A press puts the caret, and a sweep selects from there; Shift goes on from where the selection began. While an
   // input method composes, the caret is its own.
+  // The browser's own menu (Cut, Copy, Paste, spelling) is for the element under the pointer, so for as long as it takes
+  // to open, that is the textarea.
+  const [menuAt, setMenuAt] = useState(null);
+  const menuFor = useRef(null); // the selection it is for
+  function offerMenu(e) {
+    const { at } = placeOf(e), now = current();
+    const inside = at >= now.from && at <= now.to && now.from !== now.to;
+    if (!inside) moveTo(placeOf(e));
+    menuFor.current = inside ? [now.from, now.to] : [at, at];
+    const [x, y] = pointOf(e);
+    flushSync(() => setMenuAt({ x, y }));
+  }
+  function onContextMenu() {
+    if (!menuAt) return; // from the keyboard, at the caret
+    inputRef.current.setSelectionRange(...menuFor.current); // a browser may have selected the word it takes to be there
+    setTimeout(() => setMenuAt(null));
+  }
   const stopSweep = useRef(null);
   useEffect(() => () => stopSweep.current?.(), []);
   function onPointerDown(e) {
     e.stopPropagation();
-    if (e.button !== 0 || composed) return;
+    if (composed) return;
+    if (e.button === 2 || (IS_MAC && e.button === 0 && e.ctrlKey)) { offerMenu(e); return; }
+    if (e.button !== 0) return;
     const pressed = placeOf(e), start = e.shiftKey ? anchorOf(current()) : pressed.at;
     moveTo(pressed, e.shiftKey);
     let last = pressed;
@@ -211,7 +264,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   }
   function onDoubleClick(e) {
     e.stopPropagation();
-    if (!composed) select(...wordAt(text, placeOf(e).at));
+    if (!composed) select(...wordAt(text, map.characterAt(...pointOf(e))));
   }
   function onClick(e) {
     if (e.detail !== 3 || composed) return;
@@ -240,10 +293,14 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
   }, []);
 
   const caret = map.caretAt(headOf(selection), early);
+  useLayoutEffect(() => {
+    if (byKeys.current && frame) scrollInto(frame.parentElement, inputRef.current.getBoundingClientRect());
+    byKeys.current = false;
+  });
   const place = (rect) => ({ position: 'absolute', left: rect.x * scale, top: rect.y * scale, width: rect.width * scale, height: rect.height * scale, pointerEvents: 'none' });
   return (
     <div ref={areaRef} className="slide-text-editor"
-      onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onClick={onClick} onMouseDown={(e) => e.preventDefault()} // the focus stays in the textarea
+      onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onClick={onClick} onContextMenu={onContextMenu} onMouseDown={(e) => e.preventDefault()} // the focus stays in the textarea
       style={{
         position: 'absolute', zIndex: 3, left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
         ...rotStyle(rot), outline: `2px solid ${SELECTION}`, borderRadius: 2, cursor: 'text', touchAction: 'none',
@@ -261,6 +318,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
         defaultValue={draft.initial}
         aria-label="Text box"
         wrap="off"
+        onPointerDown={undefined} onDoubleClick={undefined} // the editor's
         onChange={onChange}
         onKeyDown={onKeyDown}
         onCompositionStart={(e) => { props.onCompositionStart(e); history.pause(); setComposed({ from: e.target.selectionStart, length: 0 }); }}
@@ -270,6 +328,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, area
           position: 'absolute', left: caret.x * scale, top: caret.y * scale, width: 2, height: caret.height * scale, minHeight: 0,
           fontSize: caret.fontSize * scale, lineHeight: `${caret.height * scale}px`, whiteSpace: 'pre', overflow: 'hidden', resize: 'none',
           opacity: 0, padding: 0, margin: 0, border: 'none', outline: 'none', pointerEvents: 'none',
+          ...(menuAt && { left: menuAt.x * scale - MENU_PX / 2, top: menuAt.y * scale - MENU_PX / 2, width: MENU_PX, height: MENU_PX, zIndex: 1, pointerEvents: 'auto' }),
         }}
       />
     </div>

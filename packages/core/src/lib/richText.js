@@ -85,7 +85,7 @@ export const isRichText = (el) => el?.type === 'text' && isParagraphs(el.paragra
 const textOf = (paragraph) => paragraph.runs.map((r) => r.text).join('');
 
 /** A text element's paragraphs: its own, or its plain content's lines as unformatted ones. */
-export const paragraphsOf = (el) => (isRichText(el) ? el.paragraphs : (isStr(el.content) ? el.content : '').split('\n').map((text) => ({ runs: [{ text }] })));
+export const paragraphsOf = (el) => (isRichText(el) ? el.paragraphs : (isStr(el.content) ? el.content : '').split(/\r\n?|\n/).map((text) => ({ runs: [{ text }] })));
 
 /** The same with every line break as a text field has it, so that a place in one is the same place in the other (retypeText). */
 export const fieldParagraphs = (el) => paragraphsOf(el).map((p) => (
@@ -267,16 +267,17 @@ export function insertText(paragraphs, position, text, style) {
 /** Starts a new paragraph at a position, like the one it was in. */
 export const splitParagraph = (paragraphs, position) => insertText(paragraphs, position, '\n');
 
-/** Deletes a range, joining the paragraphs at its ends into one like the first. Gives { paragraphs, at }. */
+/** Deletes a range, joining the paragraphs at its ends into one like the first, or like the last if that alone has text left. Gives { paragraphs, at }. */
 export function deleteRange(paragraphs, range) {
   const [start, end] = ordered(paragraphs, range);
-  const first = paragraphs[start.p];
+  const first = paragraphs[start.p], last = paragraphs[end.p];
   const runs = [
     ...sliceRuns(first.runs, 0, start.o),
     { ...styleAt(first, start.o), text: '' }, // what is typed in the paragraph if no text is left
-    ...sliceRuns(paragraphs[end.p].runs, end.o),
+    ...sliceRuns(last.runs, end.o),
   ];
-  return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(first, runs)), at: start };
+  const like = start.o === 0 && end.o < textOf(last).length ? last : first;
+  return { paragraphs: splice(paragraphs, start.p, end.p - start.p + 1, withRuns(like, runs)), at: start };
 }
 
 // A place in the plain words (toPlain), as a position. A break can also stand inside a run.

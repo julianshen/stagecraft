@@ -201,6 +201,83 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     expect(view.text().paragraphs[0].runs).toEqual([{ text: 'One ' }, { text: 'bold日本', ...B }, { text: ' word' }]);
   });
 
+  it('undoes a whole composition at once, and words typed over others with them', async () => {
+    const view = await open(box());
+    await typeAt(view, 8);
+    const input = field();
+    fireEvent.compositionStart(input);
+    let length = 0;
+    for (const words of ['に', 'にほ', 'にほん', '日本']) {
+      input.setSelectionRange(8, 8 + length);
+      fireEvent(input, new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertCompositionText' }));
+      input.setRangeText(words, 8, 8 + length, 'end');
+      length = words.length;
+      fireEvent.input(input);
+    }
+    fireEvent.compositionEnd(input, { data: '日本' });
+    expect(field()).toHaveValue('One bold日本 word\nsecond');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One bold word\nsecond');
+    await press('{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}new');
+    expect(field()).toHaveValue('One new word\nsecond');
+    await press('{Control>}z{/Control}');
+    expect(field()).toHaveValue('One bold word\nsecond');
+  });
+
+  it("selects the word a double press is on, at its last letter's far half too", async () => {
+    const view = await open(box());
+    await typeAt(view, 0);
+    const { x, y } = view.caretPoint(8);
+    await pressAt({ x: x - 4 * (view.frame().width / 1920), y }, 2);
+    expect([field().selectionStart, field().selectionEnd]).toEqual([4, 8]);
+  });
+
+  it("has the browser's own menu, with the words that are selected", async () => {
+    const view = await open(box());
+    await typeAt(view, 0);
+    sweep(view.caretPoint(4), view.caretPoint(8));
+    const { x, y } = view.caretPoint(6), at = { clientX: x, clientY: y, button: 2, buttons: 2, bubbles: true, cancelable: true };
+    fireEvent.pointerDown(document.elementFromPoint(x, y), at);
+    const target = document.elementFromPoint(x, y);
+    expect(target).toBe(field());
+    target.setSelectionRange(0, 3); // a Mac's browser selects the word it takes to be there
+    expect(fireEvent.contextMenu(target, at)).toBe(true); // nobody kept it from opening
+    expect([field().selectionStart, field().selectionEnd]).toEqual([4, 8]);
+    await waitFor(() => expect(document.elementFromPoint(x, y)).not.toBe(field()));
+    // Outside the selection, the caret goes to the press.
+    const other = view.caretPoint(11);
+    fireEvent.pointerDown(document.elementFromPoint(other.x, other.y), { ...at, clientX: other.x, clientY: other.y });
+    expect([field().selectionStart, field().selectionEnd]).toEqual([11, 11]);
+  });
+
+  it('scrolls to the caret when the keys take it out of sight', async () => {
+    const lines = Array.from({ length: 14 }, (_, i) => ({ runs: [{ text: `line ${i}`, ...B }] }));
+    const view = await open(box({ y: 40, h: 1000, paragraphs: lines }), { height: 420 });
+    for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByTitle(/Zoom in/i));
+    view.container.querySelector('.canvas-inner').scrollTo(0, 0);
+    await typeAt(view, 1);
+    const area = view.container.querySelector('.canvas-inner'), sees = () => {
+      const a = area.getBoundingClientRect(), c = caret().getBoundingClientRect();
+      return c.top >= a.top && c.bottom <= a.bottom && c.left >= a.left && c.right <= a.right;
+    };
+    expect(area.scrollHeight).toBeGreaterThan(area.clientHeight + 100);
+    await press('{ArrowDown}'.repeat(13));
+    await waitFor(() => expect(sees()).toBe(true));
+    await press('{ArrowUp}'.repeat(13));
+    await waitFor(() => expect(sees()).toBe(true));
+  });
+
+  it('types text that runs from right to left in the plain field, which keeps its formatting', async () => {
+    const view = await open(box({ paragraphs: [{ runs: [{ text: 'שלום', ...B }, { text: ' עולם' }] }] }));
+    await pressAt(view.at(800, 330));
+    await press('{Enter}');
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(editor()).toBeNull();
+    await press('{End}!');
+    await leave(view);
+    expect(view.text().paragraphs[0].runs).toEqual([{ text: 'שלום', ...B }, { text: ' עולם!' }]);
+  });
+
   it('finds the place under a press in a turned box', async () => {
     const el = box({ rot: 90 });
     const view = await open(el);
@@ -264,6 +341,18 @@ describe('plain text', () => {
       await leave(view);
       expect(view.text().content).toBe(`x${'b'.repeat(30)}`);
       expect(view.text().paragraphs).toBeUndefined();
+    });
+
+    it('deletes to the end of the line it is drawn in, as a Mac does', async () => {
+      const view = await open(plain);
+      await typeAt(view, 33);
+      const deletes = (inputType) => fireEvent(field(), new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }));
+      expect(deletes('deleteSoftLineBackward')).toBe(false);
+      expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(25)}`);
+      await press('{Control>}z{/Control}');
+      expect(field()).toHaveValue(plain.content);
+      deletes('deleteSoftLineForward');
+      expect(field()).toHaveValue(`${'a'.repeat(27)} ${'b'.repeat(6)}`); // the last of them is drawn on a line of its own
     });
 
     it('can be typed into an empty box', async () => {

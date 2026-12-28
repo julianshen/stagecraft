@@ -9,6 +9,9 @@ import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { inputMethodHas } from '../lib/domEvents.js';
 import { useTouchTyping } from './useTouchTyping.js';
 
+// Text that runs from right to left, which the caret map does not follow.
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+
 /**
  * Typing in a table's cell or a text box on the slide being edited, for both surfaces: which field is open, how it
  * opens, moves on and closes, and what it writes back. It draws nothing (components/editor/SlideField.jsx does).
@@ -16,7 +19,8 @@ import { useTouchTyping } from './useTouchTyping.js';
  * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
  * element; `onKeyboardDone()` takes the focus when typing ends from the keyboard; `editRef` is given the function
  * that types in the selected element. `onCanvas` says the surface draws its text on a canvas, so that all of it is typed
- * as it is drawn (SlideTextEditor); without, only formatted text is, which a field of plain words cannot show.
+ * as it is drawn (SlideTextEditor); without, only formatted text is, which a field of plain words cannot show. Text
+ * from right to left has the plain field on both.
  *
  * Returns `beginTyping(el, point)`; `edited`, the element being typed in, or null; `hiddenId`, the element whose own
  * text gives way to the field over it, so it is not shown twice, or null; `field`, what SlideField needs besides the
@@ -99,10 +103,10 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
       return true;
     }
     if (el?.type !== 'text') return false;
-    const paragraphs = fieldParagraphs(el);
+    const paragraphs = fieldParagraphs(el), initial = toPlain(paragraphs);
     openField({
-      kind: 'text', slideId: slide.id, id: el.id, initial: toPlain(paragraphs), paragraphs, point, opened: opened.current += 1,
-      drawn: !touch && (onCanvas || isRichText(el)) && envMetrics(sharedPaintEnv) != null,
+      kind: 'text', slideId: slide.id, id: el.id, initial, paragraphs, point, opened: opened.current += 1,
+      drawn: !touch && !RIGHT_TO_LEFT.test(initial) && (onCanvas || isRichText(el)) && envMetrics(sharedPaintEnv) != null,
     });
     return true;
   }

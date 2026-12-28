@@ -21,6 +21,17 @@ function inkOf(props, red) {
 }
 
 describe('caretMap', () => {
+  it('finds the character under a point, not the place nearest to it', () => {
+    const map = mapOf({ content: 'hello world\nnext' });
+    const right = map.caretAt(5).x - 1, y = 10;
+    expect(map.placeAt(right, y).at).toBe(5);
+    expect(map.characterAt(right, y)).toBe(4);
+    expect(map.characterAt(map.caretAt(5).x + 1, y)).toBe(5);
+    expect(map.characterAt(590, y)).toBe(10);
+    expect(map.characterAt(-5, y)).toBe(0);
+    expect(mapOf({ content: '' }).characterAt(5, 5)).toBe(0);
+  });
+
   it('selects a formatted word where it is painted', () => {
     const el = { ...rich({ runs: [{ text: 'small ' }, { text: 'BIG', fontSize: 90, bold: true, color: '#FF0000' }, { text: ' end' }], align: 'center' }) };
     const ink = inkOf(el, true);

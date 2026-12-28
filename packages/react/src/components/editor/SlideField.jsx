@@ -13,7 +13,7 @@ const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
 export default function SlideField({ edited, field, scale, frame }) {
   const { draft, props, touch } = field;
   // A text box typed in as it is drawn: a new editor each time it opens.
-  if (draft.drawn) return <SlideTextEditor key={draft.opened} edited={edited} field={field} scale={scale} />;
+  if (draft.drawn) return <SlideTextEditor key={draft.opened} edited={edited} field={field} scale={scale} frame={frame} />;
   // With a mouse the field sits exactly on the box or the cell, at its own type, scaled: the text is typed
   // where it shows. By touch that type is too small to read or type in, so the field is a 16 px card over it
   // (below 16 px a phone zooms the page), big enough to type in and kept inside the slide.
