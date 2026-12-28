@@ -236,7 +236,8 @@ function ordered(paragraphs, { start, end }) {
 }
 
 // The part of the runs between two offsets.
-function sliceRuns(runs, from, to = Infinity) {
+/** The runs of a stretch of their text. */
+export function sliceRuns(runs, from, to = Infinity) {
   let start = 0;
   return runs.flatMap((r) => {
     const text = r.text.slice(Math.max(0, from - start), Math.max(0, to - start));

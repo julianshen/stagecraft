@@ -142,6 +142,25 @@ describe('layoutElements', () => {
       expect(at({ title: { runs: long } }) - at()).toBeCloseTo(84, 1);
     });
 
+    it('keeps the lines of a cell that starts small at their own height', () => {
+      const words = `${'s '.repeat(80)}`, big = 'word '.repeat(40).trim();
+      const cell = byContent(compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', words + big]], fmt: { 'rows.0.1': { runs: [{ text: words, fontSize: 12 }, { text: big }] } } }), words + big);
+      const plain = byContent(compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', big]] }), big);
+      expect(cell.lineSpacing).toBe(plain.lineSpacing);
+    });
+
+    it('does not split an enlarged word in a crowded row', () => {
+      const runs = [{ text: 'Quarterly ' }, { text: 'Performance', fontSize: 160 }], title = 'Quarterly Performance';
+      const el = byContent(compile({ layout: 'kpi', title, note: 'a long note beside it '.repeat(8), kpis: [], fmt: { title: { runs } } }), title);
+      expect(metrics.lineSizes(el)).toEqual([72, 160]);
+    });
+
+    it('does without a host\'s lineSizes, each line then as high as the largest type', () => {
+      const { lineSizes, ...host } = metrics;
+      const slide = { id: 's', layout: 'text', title: 'Big news', body: 'B', fmt: { title: { runs } } };
+      expect(layoutElements(slide, { deck: {} }, host)).toEqual(layoutElements(slide, { deck: {} }, metrics));
+    });
+
     it('sits a table cell on its row\'s baseline by its largest type', () => {
       const cell = (fmt) => byContent(compile({ layout: 'table', columns: ['A', 'B'], rows: [['x', 'y z']], fmt }), 'y z');
       const rich = cell({ 'rows.0.1': { runs: [{ text: 'y ' }, { text: 'z', fontSize: 52 }] } });

@@ -13,6 +13,8 @@ export interface PptxImportOptions extends ZipOptions {
 /** Text measurement for the template layouts: a text element's lines, its last line's advance, and its font's line. */
 export interface LayoutTextMetrics {
   lines(element: Record<string, any>): number;
+  /** The largest type size on each line; without it, each line counts as high as the largest in the text. */
+  lineSizes?(element: Record<string, any>): number[];
   lastLineWidth(element: Record<string, any>): number;
   font(element: Record<string, any>): { ascent: number; descent: number; normal?: number };
 }
@@ -30,7 +32,7 @@ export interface PptxWriteOptions {
 export type PptxOptions = PptxImportOptions;
 export const PPTX_MIME: string;
 export function importPptx(source: ByteSource, options?: PptxImportOptions): Promise<{ deck: Deck; warnings: string[] }>;
-/** Returns bytes without downloading; inject xml in Node when grouped or gradient shapes need postprocessing. */
+/** Returns bytes without downloading; inject xml in Node when grouped or gradient shapes, or formatted text boxes, need postprocessing. */
 export function writePptx(deck: Deck, options?: PptxWriteOptions): Promise<Uint8Array>;
 /** Browser-only download compatibility wrapper; returns the generated filename. */
 export function exportToPPTX(deck: Deck, options?: PptxWriteOptions): Promise<string>;

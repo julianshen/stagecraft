@@ -49,6 +49,7 @@ const SLIDES = [
     title: { underline: true, runs: [{ text: LONG.slice(0, 8) }, { text: LONG.slice(8, 20), color: '#ff0000', fontSize: 120, underline: false }, { text: LONG.slice(20) }] },
     body: { runs: [{ text: LONG.slice(0, 30), italic: true }, { text: `${LONG.slice(30)}. ` }, { text: `${LONG}.`, fontSize: 20 }] } } },
   { ...sample('list'), id: 'list-runs', eyebrow: 'Out  look', items: ['One two'], fmt: { eyebrow: { runs: [{ text: 'Out ' }, { text: ' look', color: '#ff0000' }] }, 'items.0': { runs: [{ text: 'One ', fontSize: 20 }, { text: 'two', fontSize: 60 }] } } },
+  { ...sample('list'), id: 'list-runs-end', items: ['Big small', 'Plain'], fmt: { 'items.0': { runs: [{ text: 'Big ' }, { text: 'small', fontSize: 20 }] } } },
   { ...sample('kpi'), id: 'kpi-runs', kpis: [{ label: 'Bad', val: '-3 pt', delta: 'down', good: false }], fmt: { 'kpis.0.val': { runs: [{ text: '-3' }, { text: ' pt', fontSize: 24 }] } } },
   { ...sample('table'), id: 'table-runs', columns: ['One', 'Two'], rows: [['a b', 'c d']], fmt: { 'columns.0': { runs: [{ text: 'O', color: '#ff0000' }, { text: 'ne' }] }, 'rows.0.1': { runs: [{ text: 'c ' }, { text: 'd', fontSize: 40 }] } } },
   { ...sample('thanks'), id: 'thanks-runs', title: 'Thank you', fmt: { title: { runs: [{ text: 'Thank ' }, { text: 'you', color: '#ff0000', fontSize: 120 }] } } },

@@ -336,7 +336,8 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
     const key = formattable && (slide.fmt || editable) ? fmtKey(path) : undefined;
     const fmt = key ? slide.fmt?.[key] : undefined;
     const style = fmt ? { ...props.style, ...fmtStyle(fmt) } : props.style;
-    const runs = fmt && fmtRuns(fmt, value);
+    // (A field with no words to show keeps its own line, to be found and typed in.)
+    const runs = fmt && /\S/.test(value ?? '') ? fmtRuns(fmt, value) : undefined;
     // The runs alone make a line as high as it is (a line of none but small ones is lower), and are underlined each on its own.
     const type = runs && { style: { ...style, lineHeight: 0, textDecoration: undefined }, runs: runs.map((run) => ({ text: run.text, style: fieldRunCss(run, fmt, style) })) };
     return (

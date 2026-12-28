@@ -261,6 +261,12 @@ describe('formatting part of a field (runs)', () => {
     // A line typed in a field is part of its words.
     const lines = retypeFmt(slide, { title: 'Big\nold news' });
     expect(fmtRuns(lines.fmt.title, 'Big\nold news').at(-1)).toEqual({ text: 'news', color: '#ff0000' });
+    // A number is words too, 0 as well.
+    const cell = { rows: [['x', 0]], fmt: { 'rows.0.1': { runs: [{ text: '0', bold: true }] } } };
+    expect(retypeFmt(cell, { rows: [['x', '05']] }).fmt['rows.0.1'].runs).toEqual([{ text: '05', bold: true }]);
+    // The gate refuses a whole map for one bad entry, so none goes back to it.
+    const junk = retypeFmt({ ...slide, fmt: { ...slide.fmt, body: { align: 'left' }, nowhere: { bold: true } } }, { title: 'Big good news' });
+    expect(Object.keys(junk.fmt)).toEqual(['title', 'items.0.t']);
     // Words that take the formatted ones away take the formatting with them.
     expect(retypeFmt(slide, { title: 'Big ' })).toEqual({ title: 'Big ', fmt: { 'items.0.t': slide.fmt['items.0.t'] } });
   });

@@ -1,4 +1,5 @@
 import { useRef, useLayoutEffect } from 'react';
+import { retypeRuns } from '@stagecraft/core/lib/slideFmt.js';
 import { inputMethodHas } from '../../lib/domEvents.js';
 import { selectIn, selectionIn } from '../../lib/editableText.js';
 
@@ -9,17 +10,19 @@ import { selectIn, selectionIn } from '../../lib/editableText.js';
 // Co-pilot edit) — never mid-typing, since the prop is unchanged until commit.
 // Commit fires on blur or Enter, skipping a no-op edit. (Single-line by design;
 // Shift+Enter is left to the browser.)
-// A field formatted in part (`runs`) starts with a span for each run, and has them again when its value or its
-// formatting changes; words typed meanwhile, and the caret, stay as they are.
+// A field formatted in part (`runs`) starts with a span for each run, and is drawn again when its value or its
+// formatting changes; words typed meanwhile stay, and the caret where it is.
 function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKey }) {
   const ref = useRef(null);
   const text = String(value ?? '');
   const seeded = useRef(null); // the text it was last given
-  const seed = () => {
+  const touched = useRef(false); // typed in since: the browser changes the spans as it likes
+  const seed = (words = text) => {
     seeded.current = text;
+    touched.current = words !== text;
     ref.current.style.lineHeight = style?.lineHeight ?? '';
-    if (!runs) { ref.current.textContent = text; return; }
-    ref.current.replaceChildren(...runs.map((run) => {
+    if (!runs) { ref.current.textContent = words; return; }
+    ref.current.replaceChildren(...(words === text ? runs : retypeRuns(runs, words)).map((run) => {
       const span = document.createElement('span');
       for (const [k, v] of Object.entries(run.style ?? {})) if (v != null) span.style[k] = k === 'fontSize' ? `${v}px` : v;
       span.textContent = run.text;
@@ -29,10 +32,12 @@ function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKe
   const drawn = JSON.stringify(runs);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (seeded.current === text && el.textContent !== text) return; // being typed in
-    if (!runs && !el.children.length && el.textContent === text) { seeded.current = text; return; }
-    const caret = selectionIn(el);
-    seed();
+    // Its formatting alone changed: what is typed in it takes the new one.
+    const words = seeded.current === text ? el.textContent : text;
+    if (!runs && !el.children.length && el.textContent === words) { seeded.current = text; return; }
+    // (Selecting in a field focuses it, so not in one just left.)
+    const caret = el.getRootNode().activeElement === el ? selectionIn(el) : null;
+    seed(words);
     if (caret) selectIn(el, caret);
   }, [text, drawn]);
   // Commit on blur. `onCommit` may return false to signal the edit was rejected
@@ -41,7 +46,7 @@ function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKe
   // than leave the unsaved text stranded in the field.
   const commit = (e) => {
     const next = e.currentTarget.textContent;
-    if (next === text) return;
+    if (next === text) { if (touched.current) seed(); return; }
     if (onCommit?.(next) === false) seed();
   };
   return (
@@ -54,8 +59,11 @@ function EditableField({ value, runs, onCommit, as: Tag, className, style, fmtKe
       contentEditable
       suppressContentEditableWarning
       onBlur={commit}
-      // Words typed after all the runs are gone need a line of their own height, which only the runs had.
-      onInput={runs && ((e) => { if (!e.currentTarget.children.length) e.currentTarget.style.lineHeight = runs[0].style?.lineHeight ?? ''; })}
+      onInput={(e) => {
+        touched.current = true;
+        // Words typed after all the runs are gone need a line of their own height, which only the runs had.
+        if (runs && !e.currentTarget.children.length) e.currentTarget.style.lineHeight = runs[0].style?.lineHeight ?? '';
+      }}
       onKeyDown={(e) => {
         if (inputMethodHas(e)) return;
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); }

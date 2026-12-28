@@ -11,10 +11,12 @@
 //    PowerPoint;
 //  - formatted text: a text box's paragraphs of its plain words → its own, with
 //    their runs, bullets and indents (pptxgenjs has one indent for them all, and
-//    starts a paragraph at a line break).
+//    starts a paragraph at a line break);
+//  - a layout's formatted text: written as runs, before each of which pptxgenjs
+//    repeats the paragraph's properties, which only its start may have.
 //
 // A slide's plan is `{ gradients: { [name]: { from, to, angle } }, groups:
-// [[name, …], …], texts: { [name]: element } }`; plans line up with the slides in export order
+// [[name, …], …], texts: { [name]: element }, runs: whether it has a layout's }`; plans line up with the slides in export order
 // (pptxgenjs writes them as ppt/slides/slideN.xml).
 import JSZip from 'jszip';
 import { throwIfAborted } from '@stagecraft/io';
@@ -25,7 +27,10 @@ import { isRenderableGradient, linAngle } from '@stagecraft/core/lib/elements.js
 import { isFillableShape } from '@stagecraft/core/lib/shapes.js';
 import { pptxHex } from '@stagecraft/core/lib/color.js';
 
-const hasWork = ({ gradients, groups, texts = {} }) => [gradients, groups, texts].some((work) => Object.keys(work).length > 0);
+const patched = ({ gradients, groups, texts = {} }) => [gradients, groups, texts].some((work) => Object.keys(work).length > 0);
+const hasWork = (plan) => Boolean(plan.runs) || patched(plan);
+// The properties of a paragraph after a run in it. As text, so that it needs no XML runtime.
+const REPEATED = /(<\/a:r>)<a:pPr\b(?:[^>]*\/>|[^]*?<\/a:pPr>)/g;
 
 /**
  * The object name an element exports under, which the patches key on: its id,
@@ -96,7 +101,8 @@ export async function postProcess(data, plans, { xml, signal } = {}) {
     const name = `ppt/slides/slide${i + 1}.xml`;
     const part = zip.file(name);
     if (!part) continue; // no such slide: nothing to patch
-    zip.file(name, patchSlideXml(await part.async('string'), plan, xml));
+    const written = await part.async('string'), tidy = plan.runs ? written.replace(REPEATED, '$1') : written;
+    zip.file(name, patched(plan) ? patchSlideXml(tidy, plan, xml) : tidy);
   }
   // Each part keeps the compression pptxgenjs gave it (images aren't re-deflated).
   return zip.generateAsync({ type: 'arraybuffer' });

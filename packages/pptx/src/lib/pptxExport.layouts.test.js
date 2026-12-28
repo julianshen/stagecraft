@@ -160,12 +160,19 @@ describe('a field formatted in part', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('does not give a cell\'s own style to a run without it', async () => {
+    const doc = await exportOne({ ...sample('table'), id: 't', columns: ['A'], rows: [['one two']], fmt: { 'rows.0.0': { italic: true, runs: [{ text: 'one ', bold: false, italic: false }, { text: 'two' }] } } });
+    const styles = all(all(doc, A, 'tc').at(-1), A, 'rPr').map((rPr) => [attr(rPr, 'b') === 1, attr(rPr, 'i') === 1]);
+    expect(styles).toEqual([[false, false], [true, true]]);
+  });
+
   it('does in a table\'s cell too', async () => {
     const doc = await exportOne({ ...sample('table'), id: 't', columns: ['A', 'B'], rows: [['x', 'c d']], fmt: { 'rows.0.1': { underline: true, runs: [{ text: 'c ', underline: false }, { text: 'd', color: '#ff0000', fontSize: 40 }] } } });
     const cell = all(doc, A, 'tc').at(-1);
     expect(runsOf(cell)).toEqual([['c ', 26, false, '0A0A0B', 'Courier New'], ['d', 40, false, 'FF0000', 'Courier New']]);
     expect(all(cell, A, 'rPr').map((rPr) => rPr.getAttribute('u') === 'sng')).toEqual([false, true]);
     expect(all(cell, A, 'p')).toHaveLength(1);
+    expect(all(cell, A, 'pPr')).toHaveLength(1);
   });
 });
 

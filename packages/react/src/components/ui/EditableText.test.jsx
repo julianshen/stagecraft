@@ -144,4 +144,21 @@ describe('EditableText', () => {
       expect(el.textContent).toBe('Big good news');
     });
   });
+
+  it('shows new formatting on words not yet written, and what is written when nothing is', () => {
+    const red = (text) => ({ text, style: { color: 'rgb(255, 0, 0)' } });
+    const { container, rerender } = render(<EditableText editable value="Big news" runs={[{ text: 'Big ', style: {} }, red('news')]} />);
+    const el = container.querySelector('[contenteditable]');
+    const type = (words) => { el.lastChild.textContent = words; fireEvent.input(el); };
+    type('newsy');
+    rerender(<EditableText editable value="Big news" runs={[red('Big '), { text: 'news', style: {} }]} />);
+    expect([...el.children].map((s) => [s.textContent, s.style.color])).toEqual([['Big ', 'rgb(255, 0, 0)'], ['newsy', '']]);
+    rerender(<EditableText editable value="Big news" />);
+    expect([el.textContent, el.children.length]).toEqual(['Big newsy', 0]);
+    rerender(<EditableText editable value="Big news" runs={[{ text: 'Big ', style: {} }, red('news')]} />);
+    el.textContent = 'Big news';
+    fireEvent.input(el);
+    fireEvent.blur(el);
+    expect(el.children).toHaveLength(2);
+  });
 });

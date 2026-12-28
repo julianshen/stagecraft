@@ -117,8 +117,8 @@ export function setFieldFmt(fmt, key, prop, value) {
   return { ...fmt, [key]: isRuns(record.runs) ? asRecord(setBoxStyle(asText(record), { [prop]: value })) : { ...record, [prop]: value } };
 }
 
-// Runs with the words changed to `text`: one paragraph still, whatever lines are typed in it.
-const retypeRuns = (runs, text) => retypeText([{ runs }], text)
+/** Runs with the words changed to `text`: one paragraph still, whatever lines are typed in it. */
+export const retypeRuns = (runs, text) => retypeText([{ runs }], text)
   .flatMap((p, i) => (i ? [{ ...p.runs[0], text: `\n${p.runs[0].text}` }, ...p.runs.slice(1)] : p.runs));
 
 /**
@@ -128,13 +128,15 @@ const retypeRuns = (runs, text) => retypeText([{ runs }], text)
  */
 export function retypeFmt(slide, patch, shown) {
   if (!patch || 'fmt' in patch || !isPlainObject(slide.fmt)) return patch;
-  const next = { ...slide, ...patch }, fmt = { ...slide.fmt };
+  const next = { ...slide, ...patch };
+  // One bad entry has the gate refuse the whole map (a loaded deck may hold one).
+  const fmt = Object.fromEntries(Object.entries(slide.fmt).filter(([key, record]) => isFormattableKey(key) && isFmtRecord(record)));
   const wordsAt = (from, key) => key.split('.').reduce((value, k) => value?.[k], from);
   let changed = false;
-  for (const [key, record] of Object.entries(slide.fmt)) {
+  for (const [key, record] of Object.entries(fmt)) {
     const before = wordsAt(slide, key), after = wordsAt(next, key);
     if (after === before || typeof after !== 'string') continue;
-    const runs = fmtRuns(record, before || shown);
+    const runs = fmtRuns(record, before == null || before === '' ? shown ?? before : before);
     if (!runs) continue;
     const written = withFmtRuns(record, retypeRuns(runs, after));
     if (Object.keys(written).length) fmt[key] = written; else delete fmt[key];

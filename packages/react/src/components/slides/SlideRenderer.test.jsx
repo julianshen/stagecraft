@@ -403,6 +403,11 @@ describe('Slide per-field formatting (fmt)', () => {
     expect(title).not.toHaveAttribute('contenteditable');
   });
 
+  it('keeps the line height of a field whose formatted words are all gone', () => {
+    const { container } = render(<Slide slide={{ id: 't', layout: 'text', title: '', body: 'B', fmt: { title: { runs: [{ text: '', bold: true }] } } }} deck={{ title: 'D' }} num={1} total={1} editable onEditField={() => {}} />);
+    expect(container.querySelector('h1').style.lineHeight).not.toBe('0');
+  });
+
   it('tags an editable field with its data-fmt-key and still applies the fmt style', () => {
     render(<Slide slide={slide} deck={{ title: 'Demo' }} num={1} total={1} editable onEditField={vi.fn()} />);
     const title = screen.getByText('Quarterly Review');
