@@ -4,8 +4,8 @@
 import { clampElement } from './elements.js';
 import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
 import { fieldPatch } from './fieldPatch.js';
-import { remapTableFmt, retireRuns, retypeFmt, soundFmt, wordsAt } from './slideFmt.js';
-import { cellPath, isCellKey, isTableFmt } from './tableText.js';
+import { remapTableFmt, retireRuns, retypeFmt } from './slideFmt.js';
+import { cellPath, cellsFmt, isTableFmt } from './tableText.js';
 import { jsonEqual } from './jsonEqual.js';
 
 const removeAt = (array, index) => array.filter((_, i) => i !== index);
@@ -79,10 +79,9 @@ export function mergeElementPatch(el, patch, { bounds } = {}) {
   const cellsChange = changed('columns') || changed('rows');
   if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
   if (cellsChange || 'fmt' in merged) {
-    const { fmt, ...bare } = retireRuns(el, merged);
-    const kept = Object.entries(soundFmt({ fmt })).filter(([key]) => isCellKey(key) && (!isTableData(bare) || wordsAt(bare, key) !== undefined));
-    Object.assign(merged, { fmt: Object.fromEntries(kept) });
-    if (!kept.length) delete merged.fmt;
+    const { fmt } = retireRuns(el, merged);
+    delete merged.fmt;
+    Object.assign(merged, cellsFmt({ ...merged, fmt }));
   }
   const next = clampElement(merged, { bounds });
   return jsonEqual(next, el) ? el : next;

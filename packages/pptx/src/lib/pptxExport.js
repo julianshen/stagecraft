@@ -10,6 +10,7 @@ import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
+import { isCellFormatted, tableCellText } from '@stagecraft/core/lib/tableText.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { SCHEME_COLORS } from '@stagecraft/core/lib/slideScheme.js';
@@ -106,16 +107,18 @@ function addTableElement(sld, el, objectName) {
   }
   const { rowH, colW, fontSize, padX } = tableMetrics(el);
   const border = Array(4).fill({ type: 'solid', color: pptxHex(TABLE_STYLE.rule), pt: PT(1) });
-  const cell = (text, header) => ({
-    text,
+  const cell = (text, header, formatted) => ({
+    text: formatted && isRichText(formatted) ? runsOf(formatted) : text,
     options: {
       bold: header, color: pptxHex(TABLE_STYLE.ink), fontFace: 'Inter', fontSize: PT(fontSize),
+      ...(formatted && (isRichText(formatted) ? boxOfRuns(formatted) : cellStyle(formatted))),
       fill: { color: pptxHex(header ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill) },
       align: 'left', valign: 'middle', margin: [0, inches(padX), 0, inches(padX)], border,
     },
   });
   const { lines } = display; // on one line each: a line break would be a second paragraph, and a taller row
-  sld.addTable(lines.map((line, row) => line.map((text) => cell(text, row === 0))), {
+  sld.addTable(lines.map((line, row) => line.map((text, column) => (
+    cell(text, row === 0, isCellFormatted(el, row, column) ? tableCellText(el, row, column) : null)))), {
     ...box,
     colW: lines[0].map(() => inches(colW)),
     rowH: lines.map(() => inches(rowH)),

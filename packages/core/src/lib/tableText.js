@@ -1,7 +1,7 @@
 // A table element's cells as text. A cell is formatted by the element's `fmt`, with the keys and the records that the cells
 // of a Table layout have in a slide's (slideFmt.js): a record for the whole cell, and `runs` for part of its words.
-import { TABLE_STYLE, oneLine, tableMetrics } from './tableData.js';
-import { drawnFmt, fmtKey, fmtRuns, isFmtRecord, isFormattableKey, openField, typedFieldPatch, wordsAt } from './slideFmt.js';
+import { TABLE_STYLE, isTableData, oneLine, tableMetrics } from './tableData.js';
+import { drawnFmt, fmtKey, fmtRuns, isFmtRecord, isFormattableKey, openField, soundFmt, typedFieldPatch, wordsAt } from './slideFmt.js';
 import { withParagraphs } from './richText.js';
 
 /** Where a cell's words are in its table; `row` counts from the header. */
@@ -13,6 +13,12 @@ export const isCellKey = (key) => /^(columns|rows)\./.test(key) && isFormattable
 /** Whether `v` is a table element's `fmt`. */
 export const isTableFmt = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
   && Object.entries(v).every(([key, record]) => isCellKey(key) && isFmtRecord(record));
+
+/** The formatting of the cells there are in `table`, or a slide with its cells, as an element's: { fmt }, or {} with none. */
+export function cellsFmt(table) {
+  const kept = Object.entries(soundFmt(table)).filter(([key]) => isCellKey(key) && (!isTableData(table) || wordsAt(table, key) !== undefined));
+  return kept.length ? { fmt: Object.fromEntries(kept) } : {};
+}
 
 /** The text element that draws a cell, in the cell inside its side padding: one line, to be cut to its width. */
 export function tableCellText(table, row, column) {
