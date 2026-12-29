@@ -144,6 +144,8 @@ export const styleRecipes = [
   // The same rows when unavailable (aria-disabled): still focusable, with the default cursor.
   { fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
   { borderTopWidth: "1px", borderTopColor: { light: "oklch(0.9 0.006 85)", dark: "oklch(0.3 0.015 260)" }, borderTopStyle: "dashed", fontSize: "13px", cursor: "default", outline: ring(2), paddingBlock: "11px", paddingInline: "0px" },
+  // The actions button on a Home card: on a backing, over the slide the card shows (K7.1).
+  { backgroundColor: { light: "oklab(1 0 0 / 0.85)", dark: "oklab(0.22 -0.00208378 -0.0118177 / 0.85)" }, fontSize: "13px", fontWeight: "500", outline: ring(2), paddingBlock: "0px", paddingInline: "0px" },
 ];
 
 // Focus changes only the border color on the editor-frame textarea and the outlines.
@@ -185,8 +187,8 @@ export const surfaceStyles = {
   "Inspector: Data (table)": [40, 40, 40, 40, 43, 43, 43, 43, 39, 39, 39, 39, 40, 39, 39, 39, 39, 40, 39, 39, 39, 39, 40, 39, 39, 39, 39, 40, 39, 39, 39, 39, 40, 41, 41],
   "Inspector: Notes": [44],
   "Inspector: Animate": [37, 45, 37, 40, 41],
-  "Home Grid": [46, 47, 47, 47, 48, 24, 40, 49, 40],
-  "Home Grid actions": [46, 47, 47, 47, 48, 24, 40, 49, 40, 50, 51],
+  "Home Grid": [46, 47, 47, 47, 48, 24, 40, 49, 101],
+  "Home Grid actions": [46, 47, 47, 47, 48, 24, 40, 49, 101, 50, 51],
   "Home Grid rename": [52],
   "Home List": [46, 47, 47, 47, 48, 40, 24, 53, 54],
   "Home List actions": [46, 47, 47, 47, 48, 40, 24, 53, 54, 55, 56],
