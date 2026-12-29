@@ -13,7 +13,8 @@ import { shapeDef, hasVisibleStroke, clipPoints } from '@stagecraft/core/lib/sha
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { slideBgClass } from '@stagecraft/core/lib/slideScheme.js';
 import TableElement from './TableElement.jsx';
-import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle, textWeightOf, lineSpacingOf } from '@stagecraft/core/lib/elements.js';
+import TextParagraphs from './TextParagraphs.jsx';
+import { elementTransform, dropShadowCss, isRenderableShadow, linearGradientCss, isRenderableGradient, isFinitePoint, dashArray, borderStyle, valignOf, objectFitOf, opacityOf, IMAGE_PLACEHOLDER, INK_CSS, textTypeStyle, textWeightOf } from '@stagecraft/core/lib/elements.js';
 import { isRichText, textParagraphs } from '@stagecraft/core/lib/richText.js';
 
 // The deck fields the slide render tree reads (chrome + cover/divider fallbacks,
@@ -157,13 +158,6 @@ function StrokeSvg({ points, closed = false, style, stroke, strokeWidth, strokeD
 
 const FLEX_FOR_VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' };
 
-// A run on the page: its type, and what only a run has. A raised or lowered one takes no part in its line's height.
-const runCss = (run) => ({
-  ...textTypeStyle(run), textAlign: undefined, lineHeight: run.raise ? 0 : 'inherit',
-  textDecoration: [run.underline && 'underline', run.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
-  ...(run.highlight && { background: run.highlight }),
-  ...(run.raise && { position: 'relative', top: -run.raise }), // (vertical-align could make the line higher)
-});
 // A run of a template field formatted in part, in the field's `style`.
 const fieldRunCss = (run, fmt, { fontWeight = 400, lineHeight = 'normal' } = {}) => ({
   ...fmtStyle(run), lineHeight,
@@ -171,26 +165,6 @@ const fieldRunCss = (run, fmt, { fontWeight = 400, lineHeight = 'normal' } = {})
   ...(run.italic === false && { fontStyle: 'normal' }),
   ...(run.bold != null && { fontWeight: textWeightOf({ weight: fontWeight, bold: run.bold }) }),
 });
-// Formatted text (core lib/richText.js). A paragraph's own font size is its smallest run's, so that its lines are as
-// high as the type on them; its bullet stands in the room before the first line and takes none from it.
-function TextParagraphs({ paragraphs }) {
-  return (
-    <div style={{ width: '100%', minWidth: 0 }}>
-      {paragraphs.map((p, i) => (
-        <div key={i} style={{ fontSize: p.size, textAlign: p.align ?? 'left', lineHeight: lineSpacingOf(p), paddingLeft: p.left, textIndent: p.firstLine, paddingTop: p.before, paddingBottom: p.after }}>
-          {p.label && (
-            <span style={{ ...textTypeStyle(p.runs[0]), textDecoration: 'none', lineHeight: 'inherit', textAlign: 'left', whiteSpace: 'nowrap', display: 'inline-block', boxSizing: 'border-box', minWidth: p.hanging, paddingRight: p.gap, marginLeft: -p.hanging }}>
-              {p.label}
-            </span>
-          )}
-          {p.runs.map((run, k) => <span key={k} style={runCss(run)}>{run.text || <br />}</span>)}
-          {p.runs.at(-1).text.endsWith('\n') && <br />}{/* the line after it, which a page leaves out at the end of a block */}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // Memoised: an edit or a drag makes new objects only of the elements it changes.
 const ElementView = memo(function ElementView({ el }) {
   // A table has no rotation, opacity or shadow, so it does not take the shared base style below.

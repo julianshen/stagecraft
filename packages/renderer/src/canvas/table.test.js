@@ -31,6 +31,16 @@ describe('a table scene node', () => {
     });
   });
 
+  it('has the cells that are formatted as text, in the table\'s own px', () => {
+    const node = elementNode(table({ fmt: { 'columns.1': { italic: true }, 'rows.1.0': { runs: [{ text: '3', color: '#ff0000' }] }, 'rows.0.0': { runs: [{ text: 'old', bold: true }] } } }));
+    expect(node.lines[2]).toEqual(['3', '4']);
+    expect(node.texts.map(({ row, column, node: { x, y, w, h, wrap } }) => [row, column, x, y, w, h, wrap])).toEqual([
+      [0, 1, 210, 0, 180, 40, false], [2, 0, 10, 80, 180, 40, false],
+    ]);
+    expect(node.texts[0].node).toMatchObject({ kind: 'text', italic: true, bold: true });
+    expect(node.texts[1].node.paragraphs[0].runs[0]).toMatchObject({ text: '3', color: '#ff0000' });
+  });
+
   it('never turns, flips, fades or casts a shadow', () => {
     const node = elementNode(table({ rot: 30, flipH: true, flipV: true, opacity: 20, shadow: { color: '#000000', blur: 8, x: 0, y: 4 } }));
     expect(node).toMatchObject({ rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null });
@@ -80,9 +90,9 @@ describe('painting a table', () => {
     const ctx = paint(table());
     const texts = ctx.calls.filter(([name]) => name === 'fillText').map((call) => call.slice(2));
     expect(texts).toEqual([
-      ['A', 10, 20], ['B', 210, 20], ['1', 10, 60], ['2', 210, 60], ['3', 10, 100], ['4', 210, 100],
-    ]);
-    expect(ctx.textBaseline).toBe('middle');
+      ['A', 10, 25], ['B', 210, 25], ['1', 10, 65], ['2', 210, 65], ['3', 10, 105], ['4', 210, 105],
+    ]); // the font reaches 13 px over the baseline and 3 under, and is centred in the 40 px row
+    expect(ctx.textBaseline).toBe('alphabetic');
     expect(ctx.textAlign).toBe('left');
     const written = ctx.calls.map(([name], i) => (name === 'fillText' ? ctx.fonts[i] : null)).filter(Boolean);
     expect(written.slice(0, 2)).toEqual(Array(2).fill(`${TABLE_STYLE.headerWeight} 16.8px ${FONT_SANS}`));
@@ -124,6 +134,13 @@ describe('what a table needs loaded', () => {
   it('asks for the header and the body faces, so its text is measured in the font it is drawn in', () => {
     const { fonts } = sceneAssets({ nodes: [elementNode(table())] });
     expect(fonts).toEqual([`${TABLE_STYLE.headerWeight} 16px ${FONT_SANS}`, `${TABLE_STYLE.bodyWeight} 16px ${FONT_SANS}`]);
+  });
+
+  it('asks for the faces of its formatted cells', () => {
+    const { fonts, text } = sceneAssets({ nodes: [elementNode(table({ fmt: { 'rows.0.0': { runs: [{ text: '一', italic: true }] } }, rows: [['一', '2']] }))] });
+    const italic = fonts.find((font) => font.startsWith('italic'));
+    expect(italic).toBeDefined();
+    expect([...text.get(italic)]).toEqual(['一']);
   });
 
   it('asks for nothing for a table with no lines', () => {

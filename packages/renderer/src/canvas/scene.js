@@ -18,6 +18,7 @@ import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from '@stagecraft/c
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { isCellFormatted, tableCellText } from '@stagecraft/core/lib/tableText.js';
 import { textParagraphs } from '@stagecraft/core/lib/richText.js';
 import {
   INK, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint,
@@ -89,13 +90,16 @@ const textNode = (el) => ({
 });
 
 // A table's lines of text (header first) and the size of its tracks and text; no lines when its stored data is
-// malformed, which the painter shows as a placeholder.
+// malformed, which the painter shows as a placeholder. `texts` are the cells that are formatted, each a text node in the
+// table's own px, on one line.
 // A table is never turned, flipped, faded or shadowed (the exported PowerPoint table has none of those), so
 // its node overrides whatever a stored one carries.
 const UPRIGHT = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
 function tableNode(el) {
   const { box, lines } = tableDisplay(el);
-  return { ...box, ...UPRIGHT, kind: 'table', lines, ...(lines && tableMetrics(el)) };
+  const texts = !lines || !el.fmt ? [] : lines.flatMap((line, row) => line.flatMap((_, column) => (
+    isCellFormatted(el, row, column) ? { row, column, node: { ...elementNode(tableCellText({ ...el, x: 0, y: 0 }, row, column)), wrap: false } } : [])));
+  return { ...box, ...UPRIGHT, kind: 'table', lines, ...(lines && tableMetrics(el)), ...(texts.length && { texts }) };
 }
 
 function contentOf(el) {

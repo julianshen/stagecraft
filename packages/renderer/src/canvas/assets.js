@@ -33,16 +33,20 @@ export function sceneAssets(scene) {
     if (!text.has(font)) text.set(font, new Set());
     for (const words of texts) for (const c of beyondLatin(words)) text.get(font).add(c);
   };
-  for (const n of scene.nodes) {
-    if (n.kind === 'image' && n.src) images.add(n.src);
-    if (n.kind === 'text') for (const { runs, label } of n.paragraphs) {
+  const useText = ({ paragraphs }) => {
+    for (const { runs, label } of paragraphs) {
       if (label) use(fontSpec(runs[0]), label); // a bullet is in the type of the text it stands before
       for (const r of runs) use(fontSpec(r), r.text);
     }
+  };
+  for (const n of scene.nodes) {
+    if (n.kind === 'image' && n.src) images.add(n.src);
+    if (n.kind === 'text') useText(n);
     if (n.kind === 'table' && n.lines) {
       const [header, body] = tableFonts(16);
       use(header, ...n.lines[0]);
       use(body, ...n.lines.slice(1).flat());
+      for (const { node } of n.texts ?? []) useText(node);
     }
     if (n.kind === 'graphic') for (const it of n.graphic.items) if (it.kind === 'text') use(graphicFont({ ...it.font, fontSize: 16 }), it.text);
   }

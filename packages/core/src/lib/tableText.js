@@ -28,7 +28,10 @@ export function tableCellText(table, row, column) {
 }
 
 /** Whether a cell is drawn in any other type than its row's. */
-export const isCellFormatted = (table, row, column) => Object.keys(table.fmt?.[fmtKey(cellPath(row, column))] ?? {}).length > 0;
+export function isCellFormatted(table, row, column) {
+  const key = fmtKey(cellPath(row, column)), record = table.fmt?.[key];
+  return Object.keys(drawnFmt(record)).length > 0 || fmtRuns(record, wordsAt(table, key)) !== undefined;
+}
 
 /** What typing in a cell starts from (openField). */
 export function openCell(table, row, column) {
