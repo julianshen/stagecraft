@@ -59,7 +59,7 @@ function shapeNode(el, def) {
 
 function pathNode(el) {
   const points = (Array.isArray(el.points) ? el.points : []).filter(isFinitePoint).map(([x, y]) => [x, y]);
-  if (points.length < 2 || alphaOf(el.stroke) === 0) return null; // nothing to stroke (the export skips it too)
+  if (points.length < 2) return null; // nothing to stroke (the export skips it too)
   return {
     kind: 'path', points,
     ...inkOf(el.stroke),

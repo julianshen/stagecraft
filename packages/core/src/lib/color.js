@@ -16,7 +16,7 @@ function hslHex([h, s, l]) {
 function functional(css) {
   const [, name, args] = css.match(/^(rgb|hsl|oklch)a?\(([^()]*)\)$/) ?? [];
   const parts = args?.trim().split(/[\s,/]+/).map((part) => {
-    const [, number, unit] = part.match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(%|deg)?$/) ?? [];
+    const [, number, unit] = part.match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(%|deg)?$/) ?? [];
     return number === undefined ? null : unit === '%' ? [Number(number) / 100] : Number(number);
   });
   return parts && (parts.length === 3 || parts.length === 4) && !parts.includes(null) ? { name, parts } : null;
@@ -34,7 +34,7 @@ function readCss(value) {
   if (!read) return null;
   const [a, b, c] = read.parts;
   if (read.name === 'rgb') return rgbHex([a, b, c].map((v) => of(v, 255)));
-  if (read.name === 'hsl') return hslHex([of(a, 360), of(b, 1), of(c, 1)]);
+  if (read.name === 'hsl') return hslHex([of(a, 360), of(b, 100) / 100, of(c, 100) / 100]);
   return `#${oklchChannels(Math.max(0, Math.min(1, of(a, 1))), Math.max(0, of(b, 0.4)), of(c, 360)).toLowerCase()}`;
 }
 

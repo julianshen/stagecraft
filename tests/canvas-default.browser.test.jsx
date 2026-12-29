@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import '@stagecraft/react/styles.css';
 import { SlideEditor } from '@stagecraft/react';
+import { roadmapModel } from '@stagecraft/core/lib/roadmapSpec.js';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { normalizeDeck } from '@stagecraft/core/lib/normalizeDeck.js';
 import SlideCanvas from '@stagecraft/react/components/ui/SlideCanvas.jsx';
@@ -60,11 +61,11 @@ describe('elements written by an agent', () => {
 });
 
 it('names a chart\'s and a roadmap\'s own words for a screen reader', () => {
-  for (const [layout, words] of [['chart', (s) => s.chart.categories], ['roadmap', () => []]]) {
+  for (const [layout, words] of [['chart', (s) => s.chart.categories], ['roadmap', (s) => roadmapModel(s).lanes.flatMap((lane) => [lane.name, ...lane.items.map((item) => item.lbl)])]]) {
     const slide = SAMPLE_DECK.slides.find((s) => s.layout === layout);
     const { container, unmount } = render(<SlideCanvas slide={slide} deck={SAMPLE_DECK} width={400} num={1} total={1} />);
     const label = container.querySelector('canvas').getAttribute('aria-label');
-    expect(label.length, layout).toBeGreaterThan(slide.title.length + 60);
+    expect(words(slide).length, layout).toBeGreaterThan(3);
     for (const word of words(slide)) expect(label).toContain(word);
     unmount();
   }

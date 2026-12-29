@@ -133,7 +133,8 @@ describe('elementNode — shapes', () => {
     expect([text.alpha, text.paragraphs[0].runs[0].alpha]).toEqual([0.1, 0.1]);
     expect(node({ type: 'rect', fill: 'rgba(0, 0, 0, 0.4)' }).fill).toEqual({ kind: 'solid', color: '#000000', alpha: 0.4 });
     expect(node({ type: 'rect', fill: 'transparent', stroke: 'transparent', strokeWidth: 4 })).toMatchObject({ fill: null, line: null });
-    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'transparent' })).toBeNull();
+    // Not to be seen, but there: it can still be clicked.
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'transparent' })).toMatchObject({ kind: 'path', alpha: 0 });
   });
 
   it('draws an unknown element type as a plain rect, as the export writes it', () => {

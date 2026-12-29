@@ -32,6 +32,8 @@ describe('completeElement', () => {
     expect(completeElement(text)).toEqual({ ...text, h: 96 });
     expect(completeElement({ ...text, w: 90 }).h).toBeGreaterThan(96); // 'results' wraps
     expect(completeElement({ ...text, content: '' }).h).toBe(48);
+    const large = { ...text, content: 'Q3\nresults', paragraphs: [{ runs: [{ text: 'Q3', fontSize: 100 }] }, { runs: [{ text: 'results' }] }] };
+    expect(completeElement(large).h).toBe(168); // a line of 100 and one of 40, at 1.2
     expect(completeElement({ ...text, y: undefined, w: '800', h: 50 })).toEqual({ ...text, y: 0, w: 1820, h: 50 });
     expect(completeElement({ id: 'i', type: 'image', w: 320, src: 'data:,' })).toEqual({ id: 'i', type: 'image', x: 0, y: 0, w: 320, h: 180, src: 'data:,', fit: 'contain' });
     expect(completeElement({ id: 'i', type: 'image', x: 1, y: 2, h: 180, fit: 'cover' })).toEqual({ id: 'i', type: 'image', x: 1, y: 2, w: 320, h: 180, fit: 'cover' });

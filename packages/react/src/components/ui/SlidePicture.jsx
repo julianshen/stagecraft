@@ -32,7 +32,7 @@ export default memo(function SlidePicture({ align, style, fallback, plays, ...pr
 
 /** Decodes the pictures of a slide that is about to be shown (none if there is none), so that it comes on complete. */
 export function usePreloadedSlide(slide, deck) {
-  const onCanvas = useOnCanvas(slide, true);
+  const onCanvas = useOnCanvas(slide); // whether or not HTML will play it: it is fetched either way
   useEffect(() => {
     if (onCanvas) ensureAssets(buildScene(slide, slideDims(deck))); // its own elements: no layout has a picture in it
   }, [onCanvas, slide, deck]);

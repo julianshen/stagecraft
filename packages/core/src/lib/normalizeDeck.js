@@ -48,7 +48,7 @@ function sizeOf(el, x) {
   if (el.type === 'text') {
     const box = { ...el, content: typeof el.content === 'string' ? el.content : '', fontSize: el.fontSize > 0 ? el.fontSize : 48 };
     box.w = w ?? Math.max(SLIDE_W - x, box.fontSize);
-    return { w: box.w, h: h ?? Math.round(Math.max(1, estimatedMetrics.lines(box)) * box.fontSize * lineSpacingOf(el)) };
+    return { w: box.w, h: h ?? Math.round((estimatedMetrics.lineSizes(box).reduce((sum, size) => sum + size, 0) || box.fontSize) * lineSpacingOf(el)) };
   }
   if (el.type !== 'image') return null;
   return { w: w ?? (h === null ? 640 : (h * 16) / 9), h: h ?? ((w ?? 640) * 9) / 16, fit: el.fit ?? 'contain' };

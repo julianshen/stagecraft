@@ -31,7 +31,7 @@ describe('toHex', () => {
     for (const [css, hex] of [
       ['red', '#ff0000'], [' RebeccaPurple ', '#663399'], ['yellowgreen', '#9acd32'], ['#ff000080', '#ff0000'], ['#F008', '#ff0000'],
       ['rgb(18, 52, 86)', '#123456'], ['rgba(255, 0, 0, 0.5)', '#ff0000'], ['rgb(18 52 86 / 50%)', '#123456'], ['rgb(100%, 0%, 50%)', '#ff0080'], ['rgb(300, -5, 0)', '#ff0000'],
-      ['hsl(120, 100%, 25%)', '#008000'], ['hsla(-120deg 100% 50% / 0.5)', '#0000ff'], ['hsl(0 0% 50%)', '#808080'],
+      ['hsl(120, 100%, 25%)', '#008000'], ['hsla(-120deg 100% 50% / 0.5)', '#0000ff'], ['hsl(0 0% 50%)', '#808080'], ['hsl(0 0 50)', '#808080'], ['hsl(120 100 25)', '#008000'],
       ['oklch(0.62 0.17 265)', '#537feb'], ['oklch(62% 0.17 265deg / 1)', '#537feb'],
     ]) expect(toHex(css), css).toBe(hex);
   });
@@ -41,6 +41,11 @@ describe('toHex', () => {
       ['oklch(0.5 0.0000001 30)', toHex('oklch(0.5 0 30)')], ['oklch(0.5 -0.2 30)', toHex('oklch(0.5 0 30)')], ['oklch(7 0 0)', '#ffffff'],
       ['oklch(0.62 0.17 -95)', '#537feb'], ['oklch(0.62 0.17 0.0000001)', toHex('oklch(0.62 0.17 0)')],
     ]) expect(toHex(css), css).toBe(hex);
+  });
+  it('turns down a very long number that is none without delay', () => {
+    const start = performance.now();
+    expect(toHex(`rgb(${'1'.repeat(64_000)}x 0 0)`)).toBe('#4f46e5');
+    expect(performance.now() - start).toBeLessThan(200);
   });
   it('falls back to indigo for what is no colour', () => {
     for (const none of ['reddish', 'rgb(1, 2)', 'hsl(a b c)', 'var(--ink)', 'constructor']) expect(toHex(none), none).toBe('#4f46e5');
