@@ -10,7 +10,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressableOn, useSurface } from './helpers/slideSurfaces.js';
 
 import { Slide } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { draw, textRuns } from './helpers/slideRuns.jsx';
@@ -243,11 +243,8 @@ describe.each(SURFACES)('Unlock layout in the editor, the slide %s', (_, surface
     await waitFor(() => expect(view.slide().layout).toBe('blank'));
     await user.click(screen.getByRole('button', { name: 'Close Edit' }));
     const title = view.slide().elements.find((el) => el.content === 'Meet Stagecraft');
-    await surface.ready();
-    const { left, top, width } = await settledRect(() => document.querySelector('.slide-frame').getBoundingClientRect());
-    const k = width / 1920;
-    const at = { x: left + title.x * k + 20, y: top + (title.y + title.h / 2) * k };
-    await waitFor(() => expect(surface.elementAt(at)).toBe(title.id));
+    await settledRect(() => document.querySelector('.slide-frame').getBoundingClientRect());
+    const at = await pressableOn(surface, title.id, title.x + 100, title.y + title.h / 2);
     await commands.touchGesture([at, { x: at.x + 20, y: at.y - 10 }, { x: at.x + 40, y: at.y - 30 }]);
     await waitFor(() => expect(view.slide().elements.find((el) => el.id === title.id).y).toBeLessThan(title.y - 50));
   });

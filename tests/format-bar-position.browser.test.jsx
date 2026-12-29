@@ -9,7 +9,7 @@ import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { usePageSize } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, pressableOn, slidePoint, useSurface } from './helpers/slideSurfaces.js';
 
 const far = { id: 'far', type: 'text', x: 1500, y: 500, w: 400, h: 120, size: 60, content: 'Far', paragraphs: [{ runs: [{ text: 'Far', bold: true }] }] };
 const deck = {
@@ -35,10 +35,9 @@ describe.each(SURFACES)('the format bar over text being typed %s', (_, surface) 
     await surface.ready();
     await settledRect(frame);
   }
-  const at = (x, y) => { const f = frame(), k = f.width / 1920; return { x: f.left + x * k, y: f.top + y * k }; };
   async function typeTitle() {
     await open();
-    if (surface.canvas) await pressAt(at(titleBox.x + 40, titleBox.y + titleBox.h / 2), 2);
+    if (surface.canvas) await pressAt(slidePoint(titleBox.x + 40, titleBox.y + titleBox.h / 2), 2);
     else act(() => title().focus());
     await waitFor(() => expect(bar()).not.toBeNull());
   }
@@ -75,13 +74,11 @@ describe.each(SURFACES)('the format bar over text being typed %s', (_, surface) 
   it('stays on the screen when the text starts near the right edge', async () => {
     await page.viewport(804, 760);
     await open();
-    const inside = at(1620, 560); // clear of the handles, which the first press brings
-    await waitFor(() => expect(surface.elementAt(inside)).toBe('far'));
-    await pressAt(inside, 2);
+    await pressAt(await pressableOn(surface, 'far', 1620, 560), 2); // clear of the handles, which the first press brings
     await waitFor(() => expect(bar()).not.toBeNull());
     await waitFor(() => {
       expect(bar().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
-      expect(bar().getBoundingClientRect().bottom).toBeLessThanOrEqual(at(0, far.y).y);
+      expect(bar().getBoundingClientRect().bottom).toBeLessThanOrEqual(slidePoint(0, far.y).y);
     });
   });
 });

@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, pressableOn, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -43,11 +43,8 @@ function open(width, height) {
   };
 }
 async function selectTable(surface, view) {
-  await surface.ready();
-  const { left, top, width } = await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
-  const middle = { x: left + width / 2, y: top + (396 * width) / 1920 };
-  await waitFor(() => expect(surface.elementAt(middle)).toBe('t1'));
-  await pressAt(middle);
+  await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
+  await pressAt(await pressableOn(surface, 't1', table.x + table.w / 2, table.y + table.h / 2));
 }
 const editSurface = () => screen.queryByRole('region', { name: 'Edit' }) ?? screen.queryByRole('dialog', { name: 'Edit' });
 

@@ -14,7 +14,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressableOn, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -43,12 +43,8 @@ async function open(surface, width, height, tokens) {
   return { ...view, inner, frame, el: () => live.current.deck.slides[0].elements[0], history: () => live.current };
 }
 const rectOf = (node) => node.getBoundingClientRect();
-// The middle of the box, which is the slide's too, once a press there would find it.
-async function shapePoint(surface, view) {
-  const middle = () => { const r = rectOf(view.frame()); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-  await waitFor(() => expect(surface.elementAt(middle())).toBe('b1'));
-  return middle();
-}
+// The middle of the box.
+const shapePoint = (surface) => pressableOn(surface, 'b1', 960, 540);
 // Two fingers either side of (x, y), `gap` apart, spread to `to` apart, then lifted.
 const pinch = (x, y, gap, to) => [
   { down: 'a', x: x - gap / 2, y }, { down: 'b', x: x + gap / 2, y },
@@ -150,7 +146,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
 
   it('ends a one-finger drag when a second finger lands, and commits nothing', async () => {
     const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface, view);
+    const on = await shapePoint(surface);
     await commands.touchGesture([
       { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
       { down: 'b', x: on.x + 40, y: on.y + 80 },
@@ -162,7 +158,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
 
   it('still moves an element with one finger', async () => {
     const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface, view);
+    const on = await shapePoint(surface);
     await commands.touchGesture([on, { x: on.x + 20, y: on.y }, { x: on.x + 40, y: on.y }]);
     await waitFor(() => expect(view.el().x).toBeGreaterThan(box.x + 100));
   });
@@ -175,7 +171,7 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
     'ends a drag when a second finger lands outside the slide area, lifting %s first, and commits nothing',
     async (_name, order) => {
       const view = await open(surface, 390, 844);
-      const on = await shapePoint(surface, view);
+      const on = await shapePoint(surface);
       const undo = rectOf(screen.getByTitle('Undo'));
       await commands.touchGesture([
         { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
@@ -242,7 +238,7 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
 
   it('leaves the selection as it was when a pinch starts on an element', async () => {
     const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface, view);
+    const on = await shapePoint(surface);
     await commands.touchGesture([
       { down: 'a', x: on.x, y: on.y }, { down: 'b', x: on.x + 60, y: on.y + 60 },
       { move: 'a', x: on.x - 20, y: on.y - 20 }, { move: 'b', x: on.x + 80, y: on.y + 80 },

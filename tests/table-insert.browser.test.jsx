@@ -13,7 +13,7 @@ import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, pressAt, slidePoint, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 // A desktop-sized page: the whole toolbar is on screen, as it is for a user.
@@ -152,6 +152,7 @@ describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
     expect(table.columns[1]).toBe('North');
     expect(shown(view.canvas())).toMatch(/Region\W*North/);
     expect(shown(view.thumb('one'))).toMatch(/Region\W*North/);
+    expect(shown(view.thumb('two'))).not.toContain('Region');
   });
 
   it('keeps what was being typed in a cell when the empty slide is clicked', async () => {
@@ -159,8 +160,7 @@ describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
     await pointer.click(screen.getByRole('textbox', { name: 'Row 2, column 2' }));
     await pointer.keyboard('typed');
     expect(view.tables('one')[0].rows[0][1]).toBe('');
-    const box = view.canvas().querySelector('.slide-frame').getBoundingClientRect();
-    await pressAt({ x: box.left + 6, y: box.top + 6 });
+    await pressAt(slidePoint(20, 20));
     await waitFor(() => expect(surface.handles()).toBe(0));
     expect(view.tables('one')[0].rows[0][1]).toBe('typed');
     await waitFor(() => expect(shown(view.canvas())).toContain('typed'));
@@ -169,9 +169,8 @@ describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
   it('cannot be dragged smaller than a track per column and row', async () => {
     const { view } = await inserted(3, 2);
     const before = view.tables('one')[0];
-    const frame = await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
-    const k = frame.width / 1920;
-    const from = { x: frame.left + (before.x + before.w) * k, y: frame.top + (before.y + before.h) * k };
+    await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
+    const from = slidePoint(before.x + before.w, before.y + before.h);
     await waitFor(() => expect(surface.handles()).toBe(8));
     fireEvent.pointerDown(document.elementFromPoint(from.x, from.y), { clientX: from.x, clientY: from.y, pointerId: 1, button: 0 });
     fireEvent.pointerMove(window, { clientX: from.x - 4000, clientY: from.y - 4000, pointerId: 1 });

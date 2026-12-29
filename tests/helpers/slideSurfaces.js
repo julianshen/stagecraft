@@ -36,6 +36,19 @@ export function useSurface(surface) {
   afterEach(() => localStorage.clear());
 }
 
+// Where a point of the slide, in slide px, is in the viewport.
+export function slidePoint(x, y) {
+  const { left, top, width } = document.querySelector('.slide-frame').getBoundingClientRect();
+  return { x: left + (x * width) / 1920, y: top + (y * width) / 1920 };
+}
+
+// The same, once a press there would find the element `id`: an editor fits its slide after the first paint.
+export async function pressableOn(surface, id, x, y) {
+  await surface.ready();
+  await waitFor(() => expect(surface.elementAt(slidePoint(x, y))).toBe(id));
+  return slidePoint(x, y);
+}
+
 // Presses with a mouse what is at a viewport point { x, y }, `times` in a row.
 export async function pressAt({ x, y }, times = 1) {
   const press = { keys: '[MouseLeft]', target: document.elementFromPoint(x, y), coords: { clientX: x, clientY: y } };
