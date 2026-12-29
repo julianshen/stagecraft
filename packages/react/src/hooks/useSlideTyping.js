@@ -105,9 +105,10 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   useLayoutEffect(() => {
     if (!fieldEdit || !fieldRef.current) return;
     const { goesOn } = fieldEdit;
-    fieldRef.current.value = goesOn ? toPlain(goesOn.paragraphs) : fieldEdit.initial;
-    typed.current = goesOn ? goesOn.paragraphs : fieldEdit.paragraphs;
-    formatted.current = goesOn?.formatted ?? false;
+    const { paragraphs, formatted: wasFormatted = false } = goesOn ?? fieldEdit;
+    fieldRef.current.value = toPlain(paragraphs);
+    typed.current = paragraphs;
+    formatted.current = wasFormatted;
     if (!goesOn) return;
     fieldRef.current.focus({ preventScroll: true });
     fieldRef.current.setSelectionRange(goesOn.from, goesOn.to);
@@ -269,6 +270,8 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   const pressingBar = useRef(false);
   // (Another window having the focus leaves the field the page's active element: it gets it back with the page.)
   const onBlur = (e) => { if (!inField(e.relatedTarget) && !pressingBar.current && document.activeElement !== e.target) close(); };
+  const closeRef = useRef(null);
+  closeRef.current = close;
   closeOutside.current = (target) => {
     const field = fieldRef.current;
     if (!field || inField(target) || frameRef.current?.contains(target)) return;
@@ -280,6 +283,8 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     const listening = new AbortController(), options = { capture: true, signal: listening.signal };
     document.addEventListener('pointerdown', (e) => { pressingBar.current = Boolean(barRef.current?.contains(e.target)); closeOutside.current?.(e.target); }, options);
     for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { pressingBar.current = false; }, options);
+    // A page that is hidden may never come back (a phone drops one in the background): what is typed is kept.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') closeRef.current(); }, options);
     return () => { pressingBar.current = false; listening.abort(); };
   }, [fieldOpen]);
   // A field that closes or changes (another cell, another box) takes its composition with it: one abandoned

@@ -381,7 +381,7 @@ describe('typing in a field as it is drawn', () => {
   });
 
   describe('in a chart\'s or a roadmap\'s label', () => {
-    const typeIn = (s, path, words, text, now = s) => typed(now, openField(s, { path, words, plain: true }), [{ text }]);
+    const typeIn = (s, path, words, text, now = s) => typed(now, openField(s, { path, words }), [{ text }]);
 
     it('writes all of what is drawn, the defaults of a slide with none too', () => {
       expect(typeIn({ id: 's', layout: 'chart' }, ['chart', 'categories', 1], 'Q2', 'Spring')).toEqual({ chart: { categories: ['Q1', 'Spring', 'Q3', 'Q4'], series: [{ name: 'Coverage', values: [112, 131, 149, 184] }] } });
@@ -395,13 +395,15 @@ describe('typing in a field as it is drawn', () => {
     });
 
     it('writes no formatting, which a label has none of', () => {
-      const slide = { layout: 'roadmap', fmt: { title: { bold: true } } }, open = openField(slide, { path: ['months', 0], words: 'Jul', plain: true });
+      const slide = { layout: 'roadmap', fmt: { title: { bold: true } } }, open = openField(slide, { path: ['months', 0], words: 'Jul' });
+      expect(open.plain).toBe(true);
+      expect(openField(slide, { path: ['title'], words: 'T' }).plain).toBe(false);
       expect(typed(slide, open, [{ text: 'July', bold: true }], true)).not.toHaveProperty('fmt');
       expect(fieldSlide(slide, open, [{ runs: [{ text: 'July', bold: true }] }]).fmt).toEqual(slide.fmt);
     });
 
     it('shows the label as it is typed, among the others', () => {
-      const slide = { layout: 'roadmap' }, open = openField(slide, { path: ['months', 0], words: 'Jul', plain: true });
+      const slide = { layout: 'roadmap' }, open = openField(slide, { path: ['months', 0], words: 'Jul' });
       const drawn = fieldSlide(slide, open, [{ runs: [{ text: 'July' }] }]);
       expect(drawn.months.slice(0, 2)).toEqual(['July', 'Aug']);
       expect(drawn.lanes).toHaveLength(4);

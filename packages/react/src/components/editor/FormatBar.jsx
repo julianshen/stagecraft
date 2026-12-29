@@ -26,8 +26,7 @@ export default function FormatBar({ anchor, style, onToggle, onStep, onColor, on
   const pickerRef = useRef(null);
   // The bar is placed from the text on every frame it is shown. The text moves for many reasons (scrolling, zoom,
   // a new layout, a panel opening), and the slide takes its new scale some time after the event that caused it.
-  // A text that is gone (the canvas stage takes its text back when the focus moves to the colour input) keeps the
-  // bar in its last place.
+  // A text that is gone keeps the bar in its last place.
   useLayoutEffect(() => {
     let frame;
     const follow = () => {

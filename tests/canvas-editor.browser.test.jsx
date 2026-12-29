@@ -630,4 +630,16 @@ describe('typing on the stage', () => {
     expect(field()).toBeNull();
     expect(view.history().deck.slides[0].title).toBe('Half done');
   });
+
+  it('keeps what is typed when the page is hidden, which may never come back', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('{Control>}a{/Control}Half');
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    } finally { hidden.mockRestore(); }
+    expect(field()).toBeNull();
+    expect(view.history().deck.slides[0].title).toBe('Half');
+  });
 });

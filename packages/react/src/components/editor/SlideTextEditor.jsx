@@ -20,8 +20,7 @@ import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
 import { themeInk } from '../../lib/themeInk.js';
 import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
-import { ScopedPortal } from '../../ui/portal.jsx';
-import FormatBar from './FormatBar.jsx';
+import FieldFormatBar from './FieldFormatBar.jsx';
 import { TOGGLES } from './StyleToggles.jsx';
 import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
@@ -97,7 +96,8 @@ function scrollInto(area, box) {
  * element that draws it, with what is typed in it so far. A `cell` is typed in on one line, which goes over the cells
  * beside it when it is longer.
  */
-export default function SlideTextEditor({ edited, field: { draft, cell, setTyped, formatted, typePlainly, areaRef, toSlide, props, barProps }, scale, frame, themed }) {
+export default function SlideTextEditor({ edited, field, scale, frame, themed }) {
+  const { draft, cell, setTyped, formatted, typePlainly, areaRef, toSlide, props } = field;
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inTemplate = draft.kind === 'field';
@@ -391,10 +391,7 @@ export default function SlideTextEditor({ edited, field: { draft, cell, setTyped
           }}
         />
       </div>
-      {!draft.plain && <ScopedPortal>
-        <FormatBar {...barProps} anchor={areaRef} style={styleOf(selection)} withKeys onDone={doneWithBar}
-          onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', () => ({ color }))} />
-      </ScopedPortal>}
+      <FieldFormatBar field={field} anchor={areaRef} style={styleOf(selection)} format={format} withKeys onDone={doneWithBar} />
     </>
   );
 }

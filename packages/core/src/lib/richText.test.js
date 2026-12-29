@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange, styleAll
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange, styleAll, styleOfAll
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -379,6 +379,10 @@ describe('formatting part of a text', () => {
     expect(rangeStyle(box, one, over(2, 2))).toMatchObject({ bold: false, fontSize: 48 });
     expect(rangeStyle({ type: 'text' }, one, over(2, 2)).color).toBe('#15171C');
     expect(rangeStyle(box, one, over(4, 5))).toMatchObject({ bold: true, fontSize: 60 });
+  });
+  it('tells what all of it has in common', () => {
+    expect(styleOfAll(box, one)).toEqual(rangeStyle(box, one, over(0, 7)));
+    expect(styleOfAll(box, [{ runs: [{ text: '', italic: true }] }])).toMatchObject({ italic: true, bold: false });
   });
   it('formats a range, and leaves off what the box has already', () => {
     const bold = styleRange(box, one, over(1, 7), () => ({ bold: true }));

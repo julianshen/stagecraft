@@ -217,6 +217,7 @@ function withoutStale(before, after) {
 // A chart's or a roadmap's label is one of what is drawn, which has defaults for what the slide does not say: typing in
 // one writes all of it. For any other field, nothing.
 const modelOf = (slide, [root]) => (root === 'chart' ? { chart: chartData(slide) } : root === 'months' || root === 'lanes' ? roadmapModel(slide) : {});
+const filled = (slide, path) => ({ ...slide, ...modelOf(slide, path) });
 
 // The lists a field is in, by their lengths: with others, its place is another's.
 const placeIn = (slide, path) => path.slice(0, -1).map((_, i) => wordsAt(slide, path.slice(0, i + 1).join('.'))?.length ?? null);
@@ -227,13 +228,13 @@ function itemOf(slide, path) {
 }
 
 /**
- * What typing in a field of a slide starts from: { path, initial, paragraphs, record, … }, the words it shows as one
+ * What typing in a field of a slide starts from: { path, initial, paragraphs, record, plain, … }, the words it shows as one
  * formatted paragraph, over the `record` of what is set for the whole field. `field` is one of a compiled layout's
- * (slideLayouts.js): { path, words, closed, plain }, or a table's cell (tableText.js), which shows its words `exact`, every space
- * of them, and nothing in place of none.
+ * (slideLayouts.js): { path, words, closed }, or a table's cell (tableText.js), which shows its words `exact`, every space
+ * of them, and nothing in place of none. A `plain` one cannot be formatted: a label of a chart or a roadmap.
  */
-export function openField(given, { path, words, closed, plain, exact }) {
-  const slide = { ...given, ...modelOf(given, path) };
+export function openField(given, { path, words, closed, exact }) {
+  const slide = filled(given, path);
   const { runs: _, ...whole } = soundFmt(slide)[fmtKey(path)] ?? {};
   // (Runs spell the field's own words, which the page shows with their spaces run together, or those it shows in place of none.)
   const own = shown(wordsAt(slide, fmtKey(path)));
@@ -244,7 +245,7 @@ export function openField(given, { path, words, closed, plain, exact }) {
   const { color, ...others } = whole;
   const drawn = isHexColor(color) ? whole : others;
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...drawn, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: Boolean(plain), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), list: itemOf(slide, path).list };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: !isFormattablePath(path), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), list: itemOf(slide, path).list };
 }
 
 // How much of an item (or a row) another one has: the parts that are the same, blank ones aside but for the field's own.
@@ -267,7 +268,7 @@ const othersSame = (was, now, i) => was.length === now?.length && was.every((ite
 /** Whether the field that typing was opened on is still there: in a list, that its item is. */
 export function hasField(given, open) {
   if (given.layout !== open.layout) return false;
-  const slide = { ...given, ...modelOf(given, open.path) };
+  const slide = filled(given, open.path);
   if (!jsonEqual(placeIn(slide, open.path), open.place)) return false;
   const { list, i, leaf } = itemOf(slide, open.path);
   return !Array.isArray(open.list) || (open.exact && othersSame(open.list, list, i)) || sameItem(open.list, list, i, leaf);
@@ -275,7 +276,7 @@ export function hasField(given, open) {
 
 /** The slide with what is typed in an open field in it, to be drawn. */
 export function fieldSlide(given, { path, record, plain }, typed) {
-  const slide = { ...given, ...modelOf(given, path) };
+  const slide = filled(given, path);
   return { ...slide, ...fieldPatch(slide, path, toPlain(typed)), fmt: plain ? given.fmt : withRecord(soundFmt(slide), fmtKey(path), withFmtRuns(record, typed[0].runs)) };
 }
 
@@ -301,8 +302,8 @@ function settled(record, runs) {
  */
 export function typedFieldPatch(given, { typed, formatted, ...open }) {
   if (jsonEqual(typed, open.paragraphs) || !hasField(given, open)) return null;
-  const { path } = open, model = modelOf(given, path), slide = { ...given, ...model };
-  if (open.plain) return { ...model, ...fieldPatch(slide, path, toPlain(typed)) };
+  const { path } = open, slide = filled(given, path);
+  if (open.plain) return { ...modelOf(given, path), ...fieldPatch(slide, path, toPlain(typed)) };
   const key = fmtKey(path), text = toPlain(typed), stored = shown(wordsAt(slide, key));
   const fmt = soundFmt(slide), now = openField(slide, { path, words: stored || (open.exact ? '' : open.initial), closed: open.closed, exact: open.exact });
   const kept = formatted || (jsonEqual(now.paragraphs, open.paragraphs) && jsonEqual(now.record, open.record));

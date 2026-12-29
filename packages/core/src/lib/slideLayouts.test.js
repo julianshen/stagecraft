@@ -686,8 +686,7 @@ describe('the fields of a layout', () => {
       expect(keys(chart)).toEqual(['eyebrow', 'title', 'sub', 'chart.categories.0', 'chart.categories.1', 'chart.series.0.name', 'chart.series.1.name']);
       expect(keys({ ...chart, chartType: 'donut' }).slice(3)).toEqual(['chart.categories.0', 'chart.categories.1']);
       expect(keys(roadmap).slice(2)).toEqual(['months.0', 'months.1', 'lanes.0.name', 'lanes.0.items.0.lbl', 'lanes.1.name']);
-      expect(fieldsOf(roadmap).find((f) => f.key === 'lanes.0.items.0.lbl')).toMatchObject({ words: 'Beta', plain: true, closed: false });
-      expect(fieldsOf(roadmap)[0].plain).toBeFalsy();
+      expect(fieldsOf(roadmap).find((f) => f.key === 'lanes.0.items.0.lbl')).toMatchObject({ words: 'Beta', closed: false });
     });
 
     it('are each a text box of one line where the label is drawn, that the layout does not draw itself', () => {

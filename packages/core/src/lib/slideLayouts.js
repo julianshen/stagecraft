@@ -167,14 +167,13 @@ function compiler(slide, metrics, height, accent, native, typing) {
   // A label of a graphic drawn at x, y and `scale`, as a field: the text box of one line that sets it where the graphic does.
   function label({ x: at, y: baseline, font: { fontSize, fontFamily, fontWeight = 400 }, fill, anchor, edit: { field: [kind, ...index], value, box } }, x, y, scale) {
     const path = LABEL_PATHS[kind](...index), key = fmtKey(path), left = anchor === 'middle' ? box.x : at;
-    const font = { fontSize: fontSize * scale, weight: fontWeight, bold: fontWeight >= 600, ...(fontFamily === MONO && { fontFamily }) };
-    const { ascent, descent, normal = ascent + descent } = metrics.font(font);
+    const size = fontSize * scale, mono = fontFamily === MONO, strut = strutOf({ size, weight: fontWeight, mono });
     fields.set(key, {
-      key, path, words: collapse(value), closed: false, plain: true,
+      key, path, words: collapse(value), closed: false,
       el: {
-        id: `${slide.id}-label-${key}`, type: 'text', x: round(x + left * scale), y: round(y + baseline * scale - lineBaseline({ line: normal, ascent, descent })),
-        w: round((box.x + box.w - left) * scale), h: round(normal), content: isTyped(path) ? spaced(wordsAt(slide, key) ?? value) : collapse(value),
-        color: cssHex(fill), ...font, lineSpacing: Math.round((normal / font.fontSize) * 1e4) / 1e4, valign: 'top', nowrap: true, ...(anchor === 'middle' && { align: 'center' }),
+        id: `${slide.id}-label-${key}`, type: 'text', x: round(x + left * scale), y: round(y + baseline * scale - lineBaseline(strut)),
+        w: round((box.x + box.w - left) * scale), h: round(strut.line), content: isTyped(path) ? spaced(wordsAt(slide, key) ?? value) : collapse(value),
+        color: cssHex(fill), fontSize: size, weight: fontWeight, bold: fontWeight >= 600, ...(mono && { fontFamily }), lineSpacing: Math.round((strut.line / size) * 1e4) / 1e4, valign: 'top', nowrap: true, ...(anchor === 'middle' && { align: 'center' }),
       },
     });
     return key;
@@ -646,9 +645,8 @@ const COMPILERS = {
 export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;
 
 /**
- * The same with the layout's fields, in the order they are read: { key, path, words, closed, plain, el, inset }, the words each shows (its own,
- * or the layout's in place of none), whether the layout has text of its own after them in the same element, whether it cannot
- * be formatted (a label of a chart or a roadmap), that element, null with nothing to show, and how
+ * The same with the layout's fields, in the order they are read: { key, path, words, closed, el, inset }, the words each shows (its own,
+ * or the layout's in place of none), whether the layout has text of its own after them in the same element, that element, null with nothing to show, and how
  * far its first line is into it. (A label's element is not among the layout's: the graphic draws it.) `context.typing` is the key (fmtKey) of a field being typed in: it is drawn letter
  * for letter, with every space, so that a place in its words is that place in what is drawn, and has a line even when empty.
  */
