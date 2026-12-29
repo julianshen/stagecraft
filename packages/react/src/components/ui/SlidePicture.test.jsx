@@ -56,13 +56,20 @@ describe('<SlidePicture> with a picture that moves', () => {
   });
   it('knows an animated PNG by what is in it', () => {
     canvasBrowser();
-    const chunk = (type, size) => `\0\0\0${String.fromCharCode(size)}${type}${'\0'.repeat(size)}\0\0\0\0`;
-    const png = (...chunks) => `data:image/png;base64,${btoa(`\x89PNG\r\n\x1a\n${chunk('IHDR', 13)}${chunks.join('')}`)}`;
-    const onCanvas = (src) => drawsOnCanvas(withImage(src), { drawOnCanvas: true, plays: true });
-    expect(onCanvas(png(chunk('gAMA', 4), chunk('acTL', 8), chunk('IDAT', 9)))).toBe(false);
-    expect(onCanvas(png(chunk('IDAT', 9)))).toBe(true);
-    expect(onCanvas(png(chunk('IDAT', 9), 'acTL'))).toBe(true); // only the picture's own bytes
-    expect(onCanvas('data:image/png;base64,%%%')).toBe(true);
+    // A real one: one pixel, red then blue. And its still twin.
+    const animated = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAEAAgAAVGxhaAAAAAxJREFUeJxj+M/AAAADAQEAyf6S7wAAABpmY1RMAAAAAQAAAAEAAAABAAAAAAAAAAAAAQACAADPH4u8AAAAEGZkQVQAAAACeJxjYGD4DwABAwEAaL/t9AAAAABJRU5ErkJggg==';
+    const still = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+    // With metadata (a colour profile, say) after its 33 bytes of signature and header.
+    const withText = (base64, size) => {
+      const bytes = atob(base64), length = String.fromCharCode(0, size >> 16, (size >> 8) & 255, size & 255);
+      return btoa(`${bytes.slice(0, 33)}${length}tEXt${'acTL'.padEnd(size, 'x')}\0\0\0\0${bytes.slice(33)}`);
+    };
+    const onCanvas = (base64) => drawsOnCanvas(withImage(`data:image/png;base64,${base64}`), { drawOnCanvas: true, plays: true });
+    expect(onCanvas(animated)).toBe(false);
+    for (const size of [10, 11, 12, 70_000]) expect(onCanvas(withText(animated, size)), `${size} bytes`).toBe(false);
+    expect(onCanvas(still)).toBe(true);
+    expect(onCanvas(withText(still, 70_000))).toBe(true); // the word in its metadata is no animation
+    for (const broken of ['%%%', '', still.slice(0, 30), animated.slice(0, 45)]) expect(onCanvas(broken), broken).toBe(true);
   });
   it('is fetched ahead of the slide it is on, though HTML will show it', async () => {
     canvasBrowser();

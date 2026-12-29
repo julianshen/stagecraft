@@ -8,12 +8,23 @@ export const canDrawOnCanvas = (slide) => canvasDraws(slide) && hasCanvas();
 
 // Whether a slide has a picture of a kind that can move. (A GIF or WebP that does not is drawn the same as HTML.)
 const MOVES = /^data:image\/(gif|webp|apng)\b|^(?!data:)[^?#]*\.(gif|webp|apng)(?:[?#]|$)/i;
-// An animated PNG calls itself image/png: it has an acTL chunk before its picture data.
+const PNG = 'data:image/png;base64,';
+/** The 8 bytes at `at` of base64 `data`, as a string (shorter past its end, or where it is none). */
+const bytes8 = (data, at) => {
+  const quads = data.substr(Math.floor(at / 3) * 4, 16).match(/^(?:[A-Za-z0-9+/]{4})+/)?.[0] ?? '';
+  return atob(quads).substr(at % 3, 8);
+};
+// An animated PNG calls itself image/png too: it has an acTL chunk before its picture data. Goes from chunk to chunk, each
+// its length, its name, its data and a checksum, so that a big picture is not decoded for it.
 function isAnimatedPng(src) {
-  const [, head] = src.slice(0, 8192).match(/^data:image\/png;base64,([A-Za-z0-9+/]+)/) ?? [];
-  if (!head) return false;
-  const [beforePicture] = atob(head.slice(0, head.length - (head.length % 4))).split('IDAT');
-  return beforePicture.includes('acTL');
+  if (!src.startsWith(PNG)) return false;
+  const data = src.slice(PNG.length);
+  for (let at = 8, head; (head = bytes8(data, at)).length === 8;) {
+    const name = head.slice(4);
+    if (name === 'acTL' || name === 'IDAT') return name === 'acTL';
+    at += 12 + [0, 1, 2, 3].reduce((size, i) => size * 256 + head.charCodeAt(i), 0);
+  }
+  return false;
 }
 const moves = (src) => MOVES.test(src.slice(0, 2048)) || isAnimatedPng(src);
 const hasMovingPicture = (slide) => Array.isArray(slide?.elements)
