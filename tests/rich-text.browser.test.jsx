@@ -93,7 +93,9 @@ describe('the HTML slide and the canvas', () => {
   it('draw no words of a formatted cell that is empty, or too narrow for a character', () => {
     const empty = { ...tableOf([]), fmt: { 'columns.0': { bold: true }, 'rows.0.0': { italic: true, fontSize: 60, color: COLOURS[0] } } };
     const narrow = { ...tableOf([H(0), H(1)], { fontSize: 90 }), w: 60 };
-    for (const el of [empty, narrow]) expect(onCanvas(el).map((ink) => ink.left)).toEqual(COLOURS.map(() => Infinity));
+    const cleared = { ...tableOf([H(0)]), rows: [['', '']], fmt: { 'rows.0.0': { runs: [{ text: '', bold: true, color: COLOURS[0] }] } } };
+    expect(() => onPage(cleared)).not.toThrow();
+    for (const el of [empty, narrow, cleared]) expect(onCanvas(el).map((ink) => ink.left)).toEqual(COLOURS.map(() => Infinity));
   });
   it.each([
     ['runs of several sizes on a line', [{ runs: [H(0), H(1, { fontSize: 96 }), H(2, { fontSize: 24 })] }]],

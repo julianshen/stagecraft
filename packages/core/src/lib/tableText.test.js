@@ -83,6 +83,13 @@ describe('typing in a cell', () => {
     expect(openCell(t, 0, 0).initial).toBe('a b');
     expect(openCell(t, 0, 0).paragraphs[0].runs).toEqual([{ text: 'a', italic: true }, { text: ' b' }]);
   });
+  it('draws and opens a cell formatted in part whose words were cleared, and keeps its type for new ones', () => {
+    const t = setTableCell(formatted(), 1, 0, '');
+    expect(t.fmt['rows.0.0']).toEqual({ runs: [{ text: '', bold: true }] });
+    expect(tableCellText(t, 1, 0).content).toBe('');
+    expect(formattedCell(t, 1, 0).content).toBe('');
+    expect(openCell(t, 1, 0)).toMatchObject({ initial: '', paragraphs: [{ runs: [{ text: '', bold: true }] }] });
+  });
   it('writes a header, or the cell of a table of one column, that somebody else changed meanwhile, but not one that went', () => {
     const one = table({ columns: ['A'], rows: [['1'], ['3']] });
     for (const [t, row] of [[table(), 0], [one, 0], [one, 1]]) {

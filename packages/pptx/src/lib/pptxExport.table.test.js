@@ -176,6 +176,11 @@ describe('a table element in the exported file', () => {
     expect(text[2]).toEqual(['South', '8', '9', '']);
   });
 
+  it('writes an empty cell for one formatted in part whose words were cleared', async () => {
+    const [doc] = await exported([blank([table({ rows: [['', '10', '12', '15'], ['South', '8', '9', '']], fmt: { 'rows.0.0': { runs: [{ text: '', bold: true }] } } })])]);
+    expect(readFrame(framesOf(doc)[0]).text[1]).toEqual(['', '10', '12', '15']);
+  });
+
   it('keeps repeated spaces in a cell', async () => {
     const [doc] = await exported([blank([table({ columns: ['c  d', 'Q1', 'Q2', 'Q3'] })])]);
     expect(readFrame(framesOf(doc)[0]).text[0][0]).toBe('c  d');
