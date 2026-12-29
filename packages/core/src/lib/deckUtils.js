@@ -2,6 +2,7 @@ import { isFormattableKey, isFmtRecord, retireRuns } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
 import { TABLE_KEYS, isTableData } from './tableData.js';
+import { isTableFmt } from './tableText.js';
 import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS, isTextWeight } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
 import { isParagraphs, toPlain, RUN_TYPE, PARAGRAPH_TYPE } from './richText.js';
@@ -213,7 +214,7 @@ const ELEMENT_FIELD_OK = {
   // An image's fit mode (absent = cover).
   fit: (v) => IMAGE_FITS.includes(v),
   // A table's cells. A field check sees one key at a time; isValidTable checks the two together.
-  columns: Array.isArray, rows: Array.isArray,
+  columns: Array.isArray, rows: Array.isArray, fmt: isTableFmt,
   // A text box's formatted text (lib/richText.js); isValidElement holds it to the content.
   paragraphs: isParagraphs,
 };
@@ -240,7 +241,7 @@ export const isValidElement = (el) => isPlainObject(el)
   && (el.type === 'text' ? isHexColor(el.color) && el.fill === undefined : el.color === undefined) // text ink is `color`, and only text has one
   && (el.type !== 'text' || (isStr(el.content) && el.content.length > 0)) // a text element needs visible content
   && (el.type !== 'path' || (isPoints(el.points) && isHexColor(el.stroke))) // a path needs a valid polyline + a stroke colour (its only colour; canvas == export)
-  && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined) // cells belong to a table, and a table is whole
+  && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined && el.fmt === undefined) // cells belong to a table, and a table is whole
   && Object.entries(el).every(([k, v]) => ownFieldOk(k, v))       // every key known (own) + correctly typed
   && (el.paragraphs === undefined || (el.type === 'text' && toPlain(el.paragraphs) === el.content)); // formatted text is a text box's, and holds the same words
 

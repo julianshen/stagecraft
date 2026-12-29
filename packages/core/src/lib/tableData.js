@@ -9,9 +9,9 @@ export const TABLE_MIN_TRACK = 24;
 export const TABLE_DEFAULT_W = 1280;
 export const TABLE_DEFAULT_ROW_H = 64;
 
-// A table carries its cells and its box, nothing else: rotation, flips, opacity, shadow, fill and stroke have no
+// A table carries its cells, their formatting (`fmt`: tableText.js) and its box, nothing else: rotation, flips, opacity, shadow, fill and stroke have no
 // counterpart in the exported PowerPoint table, so they are never stored on one.
-export const TABLE_KEYS = Object.freeze(['id', 'type', 'x', 'y', 'w', 'h', 'groupId', 'columns', 'rows']);
+export const TABLE_KEYS = Object.freeze(['id', 'type', 'x', 'y', 'w', 'h', 'groupId', 'columns', 'rows', 'fmt']);
 
 const boundedCount = (value, max) => (Number.isInteger(value) ? Math.min(Math.max(value, 1), max) : 1);
 const emptyRow = (columnCount) => Array.from({ length: columnCount }, () => '');
@@ -39,7 +39,7 @@ export const tableRowCount = (table) => table.rows.length + 1;
 // The header then the body, as each cell is shown: on one line, so each line break reads as a space. Every other
 // character is kept, repeated spaces included, and every surface draws these strings as they are. The stored
 // string keeps its line breaks.
-const oneLine = (text) => text.replace(/\r\n?|\n/g, ' ');
+export const oneLine = (text) => text.replace(/\r\n?|\n/g, ' ');
 export const tableLines = (table) => [table.columns, ...table.rows].map((line) => line.map(oneLine));
 
 const PLACEHOLDER_BOX = Object.freeze({ w: 320, h: 120 });

@@ -3,23 +3,21 @@
 // caller can skip the history entry.
 import { clampElement } from './elements.js';
 import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
+import { fieldPatch } from './fieldPatch.js';
+import { remapTableFmt, retireRuns, retypeFmt, soundFmt, wordsAt } from './slideFmt.js';
+import { cellPath, isCellKey, isTableFmt } from './tableText.js';
 import { jsonEqual } from './jsonEqual.js';
 
-const replaceAt = (array, index, value) => array.map((item, i) => (i === index ? value : item));
 const removeAt = (array, index) => array.filter((_, i) => i !== index);
 const has = (array, index) => Number.isInteger(index) && index >= 0 && index < array.length;
 
 // `row` counts from the header: row 0 is `columns`, row n is `rows[n - 1]`.
 export const getTableCell = (table, row, column) => (row === 0 ? table.columns[column] : table.rows[row - 1]?.[column]);
 
+// The formatting of the cell takes the new words, as someone types them.
 export function setTableCell(table, row, column, text) {
-  if (!isTableData(table) || typeof text !== 'string' || !has(table.columns, column)) return table;
-  if (row === 0) {
-    return table.columns[column] === text ? table : { ...table, columns: replaceAt(table.columns, column, text) };
-  }
-  const body = row - 1;
-  if (!has(table.rows, body) || table.rows[body][column] === text) return table;
-  return { ...table, rows: replaceAt(table.rows, body, replaceAt(table.rows[body], column, text)) };
+  if (!isTableData(table) || typeof text !== 'string' || !has(table.columns, column) || !(row === 0 || has(table.rows, row - 1))) return table;
+  return getTableCell(table, row, column) === text ? table : { ...table, ...retypeFmt(table, fieldPatch(table, cellPath(row, column), text)) };
 }
 
 // A table that gains a track grows to keep every track at its minimum, then moves back inside the slide
@@ -34,14 +32,20 @@ export function addTableColumn(table, { bounds } = {}) {
   return clampElement({ ...table, columns: [...table.columns, ''], rows: table.rows.map((row) => [...row, '']) }, { bounds });
 }
 
+// The formatting of the cells left when a body row or a column goes.
+function fmtWithout(table, body, column) {
+  const left = (list, gone) => [...list.keys()].filter((i) => i !== gone);
+  return table.fmt && { fmt: remapTableFmt(table.fmt, left(table.rows, body), left(table.columns, column)) };
+}
+
 export function deleteTableRow(table, row) {
   const body = row - 1;
-  return isTableData(table) && has(table.rows, body) ? { ...table, rows: removeAt(table.rows, body) } : table;
+  return isTableData(table) && has(table.rows, body) ? { ...table, rows: removeAt(table.rows, body), ...fmtWithout(table, body) } : table;
 }
 
 export function deleteTableColumn(table, column) {
   if (!isTableData(table) || table.columns.length <= 1 || !has(table.columns, column)) return table;
-  return { ...table, columns: removeAt(table.columns, column), rows: table.rows.map((row) => removeAt(row, column)) };
+  return { ...table, columns: removeAt(table.columns, column), rows: table.rows.map((row) => removeAt(row, column)), ...fmtWithout(table, null, column) };
 }
 
 // A manual edit (a drag, a typed size, the cell editor) does not pass the patch gate, so a table checks its own,
@@ -51,7 +55,8 @@ export function deleteTableColumn(table, column) {
 //  - a NEW group tag must be a non-empty string (a stored empty tag means ungrouped and is left as it is);
 //  - cells are taken only when they differ from the table's own and make a whole table. A gesture sends the whole
 //    moved element, so cells that have not changed are not an edit: a table whose stored data is malformed can
-//    still be moved and resized.
+//    still be moved and resized;
+//  - the formatting of cells (`fmt`) goes with its cell, and a cell's runs with the words they spell; {} takes off all of it.
 // A patch that would break the table, or that changes nothing, returns the SAME element. No patch turns another
 // element into a table; any other patch to another element merges, and a field it gives as undefined goes. Words that
 // come without `paragraphs` are plain text: the formatted ones they replace go.
@@ -64,6 +69,7 @@ export function mergeElementPatch(el, patch, { bounds } = {}) {
   if (patch.type !== undefined && patch.type !== 'table') return el;
   const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
   if (changed('groupId') && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
+  if (changed('fmt') && !isTableFmt(patch.fmt)) return el;
   const merged = {};
   for (const key of TABLE_KEYS) {
     const value = key !== 'id' && key !== 'type' && changed(key) ? patch[key] : el[key];
@@ -72,6 +78,12 @@ export function mergeElementPatch(el, patch, { bounds } = {}) {
   const finiteBox = ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(merged[key]));
   const cellsChange = changed('columns') || changed('rows');
   if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
+  if (cellsChange || 'fmt' in merged) {
+    const { fmt, ...bare } = retireRuns(el, merged);
+    const kept = Object.entries(soundFmt({ fmt })).filter(([key]) => isCellKey(key) && (!isTableData(bare) || wordsAt(bare, key) !== undefined));
+    Object.assign(merged, { fmt: Object.fromEntries(kept) });
+    if (!kept.length) delete merged.fmt;
+  }
   const next = clampElement(merged, { bounds });
   return jsonEqual(next, el) ? el : next;
 }
