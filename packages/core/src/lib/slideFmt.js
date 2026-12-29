@@ -9,9 +9,11 @@
 // spell them, so whoever changes a field without knowing of its runs leaves plain words, not old ones.
 import { isParagraphs, normalizeParagraphs, retypeText, setBoxStyle, toPlain, withParagraphs } from './richText.js';
 import { shown, squeeze } from './chartGraphic.js';
+import { chartData } from './chartSpec.js';
 import { isHexColor } from './color.js';
 import { fieldPatch } from './fieldPatch.js';
 import { jsonEqual } from './jsonEqual.js';
+import { roadmapModel } from './roadmapSpec.js';
 import { oneLineRuns } from './tableData.js';
 
 // The fixed top-level text fields that can carry formatting — the single-segment
@@ -212,16 +214,26 @@ function withoutStale(before, after) {
 
 // ---- Typing in a field as it is drawn ----
 
+// A chart's or a roadmap's label is one of what is drawn, which has defaults for what the slide does not say: typing in
+// one writes all of it. For any other field, nothing.
+const modelOf = (slide, [root]) => (root === 'chart' ? { chart: chartData(slide) } : root === 'months' || root === 'lanes' ? roadmapModel(slide) : {});
+
 // The lists a field is in, by their lengths: with others, its place is another's.
 const placeIn = (slide, path) => path.slice(0, -1).map((_, i) => wordsAt(slide, path.slice(0, i + 1).join('.'))?.length ?? null);
+// The list a field's item is in, { list, i, leaf }: the item's place there, and the field's in the item. (A cell's is its row.)
+function itemOf(slide, path) {
+  const at = path[0] === 'rows' ? 1 : path.findLastIndex((k) => typeof k === 'number');
+  return { list: at < 0 ? null : wordsAt(slide, path.slice(0, at).join('.')), i: path[at], leaf: path[at + 1] };
+}
 
 /**
  * What typing in a field of a slide starts from: { path, initial, paragraphs, record, … }, the words it shows as one
  * formatted paragraph, over the `record` of what is set for the whole field. `field` is one of a compiled layout's
- * (slideLayouts.js): { path, words, closed }, or a table's cell (tableText.js), which shows its words `exact`, every space
+ * (slideLayouts.js): { path, words, closed, plain }, or a table's cell (tableText.js), which shows its words `exact`, every space
  * of them, and nothing in place of none.
  */
-export function openField(slide, { path, words, closed, exact }) {
+export function openField(given, { path, words, closed, plain, exact }) {
+  const slide = { ...given, ...modelOf(given, path) };
   const { runs: _, ...whole } = soundFmt(slide)[fmtKey(path)] ?? {};
   // (Runs spell the field's own words, which the page shows with their spaces run together, or those it shows in place of none.)
   const own = shown(wordsAt(slide, fmtKey(path)));
@@ -232,7 +244,7 @@ export function openField(slide, { path, words, closed, exact }) {
   const { color, ...others } = whole;
   const drawn = isHexColor(color) ? whole : others;
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...drawn, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), list: path.length > 1 ? slide[path[0]] : null };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: Boolean(plain), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), list: itemOf(slide, path).list };
 }
 
 // How much of an item (or a row) another one has: the parts that are the same, blank ones aside but for the field's own.
@@ -253,15 +265,18 @@ function sameItem(was, now, i, leaf) {
 const othersSame = (was, now, i) => was.length === now?.length && was.every((item, j) => j === i || jsonEqual(item, now[j]));
 
 /** Whether the field that typing was opened on is still there: in a list, that its item is. */
-export function hasField(slide, open) {
-  const [root, i, leaf] = open.path;
-  return slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place)
-    && (!Array.isArray(open.list) || (open.exact && othersSame(open.list, slide[root], i)) || sameItem(open.list, slide[root], i, leaf));
+export function hasField(given, open) {
+  if (given.layout !== open.layout) return false;
+  const slide = { ...given, ...modelOf(given, open.path) };
+  if (!jsonEqual(placeIn(slide, open.path), open.place)) return false;
+  const { list, i, leaf } = itemOf(slide, open.path);
+  return !Array.isArray(open.list) || (open.exact && othersSame(open.list, list, i)) || sameItem(open.list, list, i, leaf);
 }
 
 /** The slide with what is typed in an open field in it, to be drawn. */
-export function fieldSlide(slide, { path, record }, typed) {
-  return { ...slide, ...fieldPatch(slide, path, toPlain(typed)), fmt: withRecord(soundFmt(slide), fmtKey(path), withFmtRuns(record, typed[0].runs)) };
+export function fieldSlide(given, { path, record, plain }, typed) {
+  const slide = { ...given, ...modelOf(given, path) };
+  return { ...slide, ...fieldPatch(slide, path, toPlain(typed)), fmt: plain ? given.fmt : withRecord(soundFmt(slide), fmtKey(path), withFmtRuns(record, typed[0].runs)) };
 }
 
 // A field's record with these runs, where what all of them have is the field's own: it stays when the words are changed
@@ -284,9 +299,11 @@ function settled(record, runs) {
  * `formatted` too. Null if nothing changed, or the slide has changed so that the field is not where it was. Formatting that
  * changed meanwhile stays, and takes the words that were typed, unless they were formatted.
  */
-export function typedFieldPatch(slide, { typed, formatted, ...open }) {
-  if (jsonEqual(typed, open.paragraphs) || !hasField(slide, open)) return null;
-  const { path } = open, key = fmtKey(path), text = toPlain(typed), stored = shown(wordsAt(slide, key));
+export function typedFieldPatch(given, { typed, formatted, ...open }) {
+  if (jsonEqual(typed, open.paragraphs) || !hasField(given, open)) return null;
+  const { path } = open, model = modelOf(given, path), slide = { ...given, ...model };
+  if (open.plain) return { ...model, ...fieldPatch(slide, path, toPlain(typed)) };
+  const key = fmtKey(path), text = toPlain(typed), stored = shown(wordsAt(slide, key));
   const fmt = soundFmt(slide), now = openField(slide, { path, words: stored || (open.exact ? '' : open.initial), closed: open.closed, exact: open.exact });
   const kept = formatted || (jsonEqual(now.paragraphs, open.paragraphs) && jsonEqual(now.record, open.record));
   const record = kept ? settled(open.record, typed[0].runs) : settled(now.record, retypeRuns(now.paragraphs[0].runs, text));

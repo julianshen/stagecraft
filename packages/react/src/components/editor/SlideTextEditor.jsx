@@ -184,7 +184,7 @@ export default function SlideTextEditor({ edited, field: { draft, cell, setTyped
   const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
-    if (composed) return;
+    if (composed || draft.plain) return;
     const now = current();
     history.recordFormat(name, snapshot(now));
     if (now.from === now.to) {
@@ -391,10 +391,10 @@ export default function SlideTextEditor({ edited, field: { draft, cell, setTyped
           }}
         />
       </div>
-      <ScopedPortal>
+      {!draft.plain && <ScopedPortal>
         <FormatBar {...barProps} anchor={areaRef} style={styleOf(selection)} withKeys onDone={doneWithBar}
           onToggle={toggle} onStep={(by) => format('fontSize', ({ fontSize }) => ({ fontSize: Math.max(1, fontSize + by) }))} onColor={(color) => format('color', () => ({ color }))} />
-      </ScopedPortal>
+      </ScopedPortal>}
     </>
   );
 }

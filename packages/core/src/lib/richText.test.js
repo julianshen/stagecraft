@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange, styleAll
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -385,6 +385,11 @@ describe('formatting part of a text', () => {
     expect(bold).toEqual([{ runs: [{ text: 'a' }, { text: 'b', bold: true }, { text: 'cd', bold: true, fontSize: 60 }] }, { runs: [{ text: 'ef', bold: true }] }]);
     expect(styleRange(box, bold, over(1, 2), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'ab' });
     expect(styleRange({ ...box, bold: true }, one, over(0, 1), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'a', bold: false });
+  });
+  it('formats all of it, a text with no words yet too', () => {
+    expect(styleAll(box, one, () => ({ bold: true }))).toEqual(styleRange(box, one, over(0, 7), () => ({ bold: true })));
+    const empty = styleAll(box, [{ runs: [{ text: '', italic: true }] }], ({ fontSize }) => ({ underline: true, fontSize: fontSize + 2, color: box.color }));
+    expect(empty).toEqual([{ runs: [{ text: '', italic: true, underline: true, fontSize: 50 }] }]);
   });
   it('changes each run from its own', () => {
     const larger = styleRange(box, one, over(0, 4), ({ fontSize }) => ({ fontSize: fontSize + 2 }));

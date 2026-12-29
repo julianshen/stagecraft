@@ -137,7 +137,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       const scale = frame.width / 1920;
       // The cover's title stands 160 px above the foot, 80 px from the left.
       await commands.touchGesture([{ x: frame.left + 200 * scale, y: frame.top + 850 * scale }]);
-      await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector('.slide-frame h1')));
+      await waitFor(() => expect(surface.canvas ? screen.getByRole('textbox', { name: 'Title' }) : view.container.querySelector('.slide-frame h1')).toHaveFocus());
       await userEvent.setup().keyboard('{Control>}a{/Control}Year in review');
       await commands.touchGesture([{ x: view.container.querySelector('.slide-frame').getBoundingClientRect().left + 6, y: view.container.querySelector('.slide-frame').getBoundingClientRect().top + 6 }]);
       await waitFor(() => expect(live.current.deck.slides[0].title).toBe('Year in review'));

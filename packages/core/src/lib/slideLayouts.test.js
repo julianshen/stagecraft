@@ -2,7 +2,7 @@
 // against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
 import { describe, it, expect } from 'vitest';
 import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
-import { fieldPatch } from './fieldPatch.js';
+import { fieldSlide, openField } from './slideFmt.js';
 import { SAMPLE_DECK } from '../data/deck.js';
 import { isValidElement } from './deckUtils.js';
 import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
@@ -676,17 +676,68 @@ describe('the fields of a layout', () => {
     expect(y(slide)).toBeGreaterThan(y({ ...slide, title: 'A' }) + 100);
   });
 
+  describe('of a chart and a roadmap', () => {
+    const roadmap = { layout: 'roadmap', title: 'T', months: ['Jan', 'Feb'], lanes: [{ name: 'App', items: [{ t: 0, d: 1, lbl: 'Beta', state: 'done' }] }, { name: '', items: [] }] };
+    const graphicOf = (slide, extra) => compile(slide, { ...context, ...extra }).find((el) => el.type === 'graphic').graphic;
+    const labels = (slide, extra) => graphicOf(slide, extra).items.filter((it) => it.kind === 'text').map((it) => it.text);
+
+    it('are the labels drawn in it, after the heading', () => {
+      const chart = { layout: 'chart', chartType: 'bar', chart: { categories: ['N', 'S'], series: [{ name: 'A', values: [1, 2] }, { name: 'B', values: [2, 1] }] } };
+      expect(keys(chart)).toEqual(['eyebrow', 'title', 'sub', 'chart.categories.0', 'chart.categories.1', 'chart.series.0.name', 'chart.series.1.name']);
+      expect(keys({ ...chart, chartType: 'donut' }).slice(3)).toEqual(['chart.categories.0', 'chart.categories.1']);
+      expect(keys(roadmap).slice(2)).toEqual(['months.0', 'months.1', 'lanes.0.name', 'lanes.0.items.0.lbl', 'lanes.1.name']);
+      expect(fieldsOf(roadmap).find((f) => f.key === 'lanes.0.items.0.lbl')).toMatchObject({ words: 'Beta', plain: true, closed: false });
+      expect(fieldsOf(roadmap)[0].plain).toBeFalsy();
+    });
+
+    it('are each a text box of one line where the label is drawn, that the layout does not draw itself', () => {
+      const { elements, fields } = compileLayout({ id: 's', ...roadmap }, context, metrics);
+      const graphic = elements.find((el) => el.type === 'graphic'), scale = graphic.w / graphic.graphic.w;
+      for (const { key, el } of fields.slice(2)) {
+        expect(elements).not.toContain(el);
+        const { nowrap, ...box } = el;
+        expect(isValidElement({ ...box, content: 'x' }), key).toBe(true);
+        expect(nowrap, key).toBe(true);
+      }
+      const { el } = fields.find((f) => f.key === 'months.1'), it = graphic.graphic.items.find((i) => i.text === 'Feb');
+      expect(el).toMatchObject({ content: 'Feb', color: '#888888', fontFamily: 'JetBrains Mono' });
+      expect(el.fontSize).toBeCloseTo(16 * scale, 1);
+      expect(el.x).toBeCloseTo(graphic.x + it.x * scale, 1);
+      const { ascent } = metrics.font(el);
+      expect(el.y + ascent + (el.h - ascent - metrics.font(el).descent) / 2).toBeCloseTo(graphic.y + it.y * scale, 0);
+      // A centred one is centred on the point it is drawn round, and a bar's is in its own colour.
+      const bar = compileLayout({ id: 's', layout: 'chart', chartType: 'bar' }, context, metrics);
+      const drawn = bar.elements.find((e) => e.type === 'graphic'), q1 = bar.fields.find((f) => f.key === 'chart.categories.0').el;
+      expect(q1.align).toBe('center');
+      expect(q1.x + q1.w / 2).toBeCloseTo(drawn.x + (drawn.graphic.items.find((i) => i.text === 'Q1').x * drawn.w) / drawn.graphic.w, 1);
+      expect(fields.find((f) => f.key === 'lanes.0.items.0.lbl').el.color).toBe('#ffffff');
+    });
+
+    it('are left out of the drawing while they are typed in, letter for letter', () => {
+      const slide = { ...roadmap, months: ['Jan ', 'Feb'] };
+      expect(labels(slide)).toEqual(['Jan', 'Feb', 'App', 'Beta', '']);
+      expect(labels(slide, { typing: 'months.0' })).toEqual(['Feb', 'App', 'Beta', '']);
+      expect(typing(slide, 'months.0').content).toBe('Jan ');
+      expect(typing({ ...roadmap, months: ['', 'Feb'] }, 'months.0')).toMatchObject({ content: '' });
+      // Not the name a series without one is drawn with.
+      expect(typing({ layout: 'chart', chart: { categories: ['a'], series: [{ name: '', values: [1] }, { name: 'B', values: [1] }] } }, 'chart.series.0.name').content).toBe('');
+      expect(typing({ layout: 'chart', chart: { categories: [2024], series: [] } }, 'chart.categories.0').content).toBe('2024');
+    });
+  });
+
   it('of true or false shows nothing, whatever runs spell the word', () => {
     const els = compile({ layout: 'table', title: 'T', columns: ['a'], rows: [[false]], fmt: { 'rows.0.0': { runs: [{ text: 'false', bold: true }] } } });
     expect(byContent(els, 'false')).toBeUndefined();
   });
 
+  const typedIn = (slide, field, text) => fieldSlide(slide, openField(slide, field), [{ runs: [{ text }] }]);
   it('are all drawn, letter for letter, while they are typed in, with words or without', () => {
     const slides = [...SAMPLE_DECK.slides, { id: 'k', layout: 'kpi', title: 'T', kpis: [{}] }, { id: 'r', layout: 'risks', items: [{}] }, { id: 'b', layout: 'chart' }, { id: 'e', layout: 'table', columns: ['', ''], rows: [['', '']] }];
     for (const slide of slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
-      for (const { path } of fieldsOf(slide)) {
+      for (const field of fieldsOf(slide)) {
+        const { path } = field;
         for (const words of ['', 'A  b ']) {
-          const el = typing({ ...slide, ...fieldPatch(slide, path, words) }, path.join('.'));
+          const { nowrap: _, ...el } = typing(typedIn(slide, field, words), path.join('.'));
           expect(el?.content.toLowerCase().startsWith(words.toLowerCase()), `${slide.layout} ${path}`).toBe(true);
           expect(words ? isValidElement(el) : el.w > 0 && el.h > 0, `${slide.layout} ${path} ${JSON.stringify(el)}`).toBe(true);
         }
@@ -697,8 +748,7 @@ describe('the fields of a layout', () => {
   it('stay where they are when typing in them starts', () => {
     for (const slide of SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
       for (const field of fieldsOf(slide).filter((f) => f.el)) {
-        const shown = { ...slide, ...fieldPatch(slide, field.path, field.words) };
-        expect(typing(shown, field.path.join('.')), `${slide.layout} ${field.path}`).toEqual(field.el);
+        expect(typing(typedIn(slide, field, field.words), field.path.join('.')), `${slide.layout} ${field.path}`).toEqual(field.el);
       }
     }
   });

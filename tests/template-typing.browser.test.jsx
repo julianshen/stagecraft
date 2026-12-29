@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { buildScene, elementNode } from '../packages/renderer/src/canvas/scene.js';
-import { envMetrics } from '../packages/renderer/src/canvas/paint.js';
+import { envMetrics, paintNode, paintSlide } from '../packages/renderer/src/canvas/paint.js';
 import { sharedPaintEnv } from '../packages/renderer/src/canvas/assets.js';
 import { caretMap } from '../packages/renderer/src/canvas/caretMap.js';
 import { IS_MAC } from '../packages/react/src/lib/commands.js';
@@ -23,20 +23,20 @@ afterEach(cleanup);
 
 const MOD = IS_MAC ? 'Meta' : 'Control';
 const RED = '#ff0000';
-const Live = React.forwardRef(function Live({ deck }, ref) {
+const Live = React.forwardRef(function Live({ deck, width = 1280, height = 800 }, ref) {
   const history = useDeckHistory(deck);
   useImperativeHandle(ref, () => history, [history]);
   return (
-    <div style={{ position: 'fixed', left: 0, top: 0, width: 1280, height: 800 }}>
+    <div style={{ position: 'fixed', left: 0, top: 0, width, height }}>
       <StagecraftEditor deck={history.deck} onDeckChange={history.commit} onUndo={history.undo} onRedo={history.redo}
         canUndo={history.canUndo} canRedo={history.canRedo} style={{ height: '100%' }} />
     </div>
   );
 });
-async function open(slide, surface = STAGE) {
+async function open(slide, surface = STAGE, size) {
   const live = React.createRef();
   const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', elements: [], ...slide }] };
-  const view = render(<Live ref={live} deck={deck} />);
+  const view = render(<Live ref={live} deck={deck} {...size} />);
   await surface.ready();
   const now = () => live.current.deck.slides[0];
   const at = (x, y) => { const f = view.container.querySelector('.slide-frame').getBoundingClientRect(), s = f.width / 1920; return { x: f.left + x * s, y: f.top + y * s }; };
@@ -50,6 +50,7 @@ async function open(slide, surface = STAGE) {
 }
 const field = () => document.querySelector('.slide-text-editor textarea');
 const box = () => { const s = document.querySelector('.slide-frame').getBoundingClientRect().width / 1920, { style } = document.querySelector('.slide-text-editor'); return Object.fromEntries(['left', 'top', 'width', 'height'].map((k) => [k, parseFloat(style[k]) / s])); };
+const plain = () => document.querySelector('.slide-frame textarea.text-box-field'); // over what it types in
 const bar = () => document.querySelector('.format-toolbar');
 const html = () => document.querySelector('.slide-frame [contenteditable="true"]');
 async function typeAt(view, key, offset) {
@@ -215,33 +216,192 @@ describe('typing in a template\'s text on the canvas stage', () => {
     await waitFor(() => expect(view.now().title).toBe('年度Quarterly review'));
   });
 
-  it('goes on in the HTML slide for text from right to left', async () => {
-    const view = await open(cover);
-    await typeAt(view, 'title', 0);
-    const input = field();
-    act(() => { input.setRangeText('שלום ', 0, 0, 'end'); fireEvent.input(input); });
-    await waitFor(() => expect(html()).not.toBeNull());
-    expect(field()).toBeNull();
-    expect(document.activeElement).toHaveTextContent('שלום Quarterly review');
-    expect(getSelection().focusOffset).toBe(5);
-    await press('{Enter}');
-    expect(view.now().title).toBe('שלום Quarterly review');
-    // And from the start, where it has such text.
-    await pressAt(view.at(200, 860), 2);
-    expect(field()).toBeNull();
-    expect(html()).not.toBeNull();
+  describe('from right to left', () => {
+    const typeIn = (input, words) => act(() => { input.setRangeText(words, 0, 0, 'end'); fireEvent.input(input); });
+
+    it('goes on in a plain field, with the caret where it was', async () => {
+      const view = await open(cover);
+      await typeAt(view, 'title', 0);
+      typeIn(field(), 'שלום ');
+      await waitFor(() => expect(plain()).toHaveFocus());
+      expect(html()).toBeNull();
+      expect(plain()).toHaveValue('שלום Quarterly review');
+      expect(plain()).toHaveAccessibleName('Title');
+      expect([plain().selectionStart, plain().selectionEnd]).toEqual([5, 5]);
+      await press('x{Enter}');
+      expect(view.now().title).toBe('שלום xQuarterly review');
+      act(() => view.live().undo());
+      expect(view.live().canUndo).toBe(false);
+    });
+
+    it('opens in one where it has such text, with the caret where it is pressed, and goes on from there with Tab', async () => {
+      const view = await open({ ...cover, title: 'Plan שלום' });
+      await pressAt(view.at(100, 860), 2);
+      expect(plain()).toHaveFocus();
+      expect(plain().selectionStart).toBe(plain().selectionEnd);
+      expect(plain().selectionStart).toBeLessThan(3);
+      // Where the title is drawn, to the line.
+      const { h } = view.elOf('title');
+      expect(parseFloat(plain().style.height) / parseFloat(plain().style.fontSize)).toBeCloseTo(h / view.elOf('title').fontSize, 1);
+      await press('{Tab}');
+      expect(field()).toHaveAccessibleName('Subtitle');
+      await press('{Shift>}{Tab}{/Shift}');
+      expect(plain()).toHaveAccessibleName('Title');
+      expect(view.live().canUndo).toBe(false);
+    });
+
+    it('gives up all that was typed and formatted before it turned, too', async () => {
+      const view = await open(cover);
+      await typeAt(view, 'title', 0);
+      await press('{Shift>}{ArrowRight}{/Shift}');
+      await press(`{${MOD}>}b{/${MOD}}`);
+      typeIn(field(), 'של');
+      await waitFor(() => expect(plain()).toHaveFocus());
+      await press('{Escape}');
+      expect(view.now()).toMatchObject({ title: 'Quarterly review' });
+      expect(view.live().canUndo).toBe(false);
+      expect(view.container.querySelector('.stagecraft-editor')).toHaveFocus();
+    });
+
+    it('keeps what was formatted before it turned', async () => {
+      const view = await open(cover);
+      await typeAt(view, 'title', 0);
+      await press('{Shift>}' + '{ArrowRight}'.repeat(9) + '{/Shift}');
+      await press(`{${MOD}>}i{/${MOD}}{End}`);
+      act(() => { const input = field(), at = input.value.length; input.setRangeText(' של', at, at, 'end'); fireEvent.input(input); });
+      await waitFor(() => expect(plain()).toHaveFocus());
+      await press('{Enter}');
+      expect(view.now().fmt.title.runs).toEqual([{ text: 'Quarterly', italic: true }, { text: ' review של' }]);
+    });
   });
 
-  it('gives up what was typed before the text turned right to left, too', async () => {
-    const view = await open(cover);
-    await typeAt(view, 'title', 0);
-    const input = field();
-    act(() => { input.setRangeText('של', 0, 0, 'end'); fireEvent.input(input); });
-    await waitFor(() => expect(html()).not.toBeNull());
-    await press('{Escape}');
-    expect(view.now().title).toBe('Quarterly review');
-    expect(view.live().canUndo).toBe(false);
-    expect(view.container.querySelector('.stagecraft-editor')).toHaveFocus();
+  describe('by touch', () => {
+    const phone = { width: 390, height: 844 };
+    const tap = (view, key) => { const el = view.elOf(key); return pressAt(view.at(el.x + Math.min(el.w, 200) / 2, el.y + el.h / 2), 2); };
+
+    it('is typed in a field large enough to read, over where it is drawn, as one step', async () => {
+      const view = await open(cover, STAGE, phone);
+      await tap(view, 'title');
+      expect(html()).toBeNull();
+      expect(plain()).toHaveFocus();
+      expect(plain()).toHaveValue('Quarterly review');
+      expect(parseFloat(getComputedStyle(plain()).fontSize)).toBeGreaterThanOrEqual(16);
+      await press('Year{Enter}');
+      expect(plain()).toBeNull();
+      expect(view.now().title).toBe('Year');
+      act(() => view.live().undo());
+      expect(view.live().canUndo).toBe(false);
+    });
+
+    it('is formatted as a whole from the bar, an empty one too, with its words', async () => {
+      const view = await open(cover, STAGE, phone);
+      await tap(view, 'title');
+      const button = (name) => bar().querySelector(`[aria-label="${name}"]`);
+      expect(button('Bold')).toHaveAttribute('aria-pressed', 'true'); // a title is
+      act(() => button('Italic').click());
+      expect(button('Italic')).toHaveAttribute('aria-pressed', 'true');
+      expect(getComputedStyle(plain()).fontStyle).toBe('italic');
+      const size = view.elOf('title').fontSize;
+      act(() => button('Increase size').click());
+      expect(view.live().canUndo).toBe(false);
+      await press('{Enter}');
+      expect(view.now().fmt).toEqual({ title: { italic: true, fontSize: size + 2 } });
+      await tap(view, 'title');
+      await press('{Backspace}');
+      act(() => button('Underline').click());
+      await press('New{Enter}');
+      expect(view.now()).toMatchObject({ title: 'New', fmt: { title: { italic: true, underline: true } } });
+    });
+
+    it('is a chart\'s label too, with nothing to format it by', async () => {
+      const view = await open({ layout: 'chart', title: 'T', chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } }, STAGE, phone);
+      const el = view.elOf('chart.categories.0');
+      await pressAt(view.at(el.x + el.w / 2, el.y + el.h / 2), 2);
+      expect(plain()).toHaveAccessibleName('Category 1');
+      expect(bar()).toBeNull();
+      await press('East{Enter}');
+      expect(view.now().chart.categories).toEqual(['East', 'South']);
+    });
+  });
+
+  describe('a label', () => {
+    const chart = { layout: 'chart', title: 'T', chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }, { name: 'B', values: [2, 1] }] } };
+    const middle = (view, key) => { const el = view.elOf(key); return view.at(el.x + el.w / 2, el.y + el.h / 2); };
+
+    it('of a chart is typed in where it is drawn, and Tab goes to the next', async () => {
+      const view = await open(chart);
+      await pressAt(middle(view, 'chart.categories.0'), 2);
+      expect(html()).toBeNull();
+      expect(field()).toHaveAccessibleName('Category 1');
+      expect(field().selectionStart).toBeGreaterThan(0);
+      expect(field().selectionStart).toBeLessThan(5);
+      await press('{End}ern{Tab}');
+      expect(field()).toHaveAccessibleName('Category 2');
+      expect(view.now().chart).toEqual({ ...chart.chart, categories: ['Northern', 'South'] });
+      await press('{Tab}');
+      expect(field()).toHaveAccessibleName('Series 1 name');
+      await press('All{Enter}');
+      expect(view.now().chart.series.map((s) => s.name)).toEqual(['All', 'B']);
+    });
+
+    // The words put on a canvas by `draw`: where their ink is, in slide px.
+    function inkOf(under, draw) {
+      const pixels = (paint) => {
+        const ctx = new OffscreenCanvas(1920, 1080).getContext('2d', { willReadFrequently: true });
+        paintSlide(ctx, under, sharedPaintEnv);
+        paint?.(ctx);
+        return ctx.getImageData(0, 0, 1920, 1080).data;
+      };
+      const a = pixels(), b = pixels(draw), ink = [Infinity, Infinity, -1, -1];
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 90) continue;
+        const x = (i / 4) % 1920, y = Math.floor(i / 4 / 1920);
+        ink[0] = Math.min(ink[0], x); ink[1] = Math.min(ink[1], y); ink[2] = Math.max(ink[2], x); ink[3] = Math.max(ink[3], y);
+      }
+      return ink;
+    }
+    it.each([
+      ['bar chart', 'chart.categories.1', chart], ['bar chart', 'chart.series.1.name', chart], ['donut', 'chart.categories.0', { ...chart, chartType: 'donut' }],
+      ...['months.3', 'lanes.1.name', 'lanes.0.items.0.lbl', 'lanes.1.items.2.lbl'].map((key) => ['roadmap', key, { layout: 'roadmap' }]),
+    ])('of a %s is typed in where it is drawn: %s', (_, key, slide) => {
+      const scene = (typing) => buildScene({ id: 's', title: 'T', elements: [], ...slide }, undefined, { deck: {}, num: 1, total: 1, typing, metrics: envMetrics(sharedPaintEnv) });
+      const bare = scene(key), node = elementNode(bare.fields.find((f) => f.key === key).el);
+      const itemsOf = ({ nodes }) => nodes.find((n) => n.kind === 'graphic').graphic.items.map((it) => JSON.stringify(it));
+      const whole = scene().nodes.find((n) => n.kind === 'graphic'), others = itemsOf(bare);
+      const label = { ...whole, graphic: { ...whole.graphic, items: whole.graphic.items.filter((it) => !others.includes(JSON.stringify(it))) } };
+      expect(label.graphic.items).toHaveLength(1);
+      const typed = inkOf(bare, (ctx) => paintNode(ctx, node, sharedPaintEnv)), drawn = inkOf(bare, (ctx) => paintNode(ctx, label, sharedPaintEnv));
+      expect(drawn[2]).toBeGreaterThan(drawn[0]);
+      // On its baseline, from where it starts or round its middle. (How wide it is depends on the font: the graphic has
+      // another one where the slide's is not installed.)
+      const where = ([left, , right, bottom]) => [node.paragraphs[0].align === 'center' ? (left + right) / 2 : left, bottom];
+      where(typed).forEach((at, i) => expect(Math.abs(at - where(drawn)[i]), `${typed} / ${drawn}`).toBeLessThanOrEqual(i ? 1 : 2));
+    });
+
+    it('of a roadmap writes the whole of it, as one step', async () => {
+      const view = await open({ layout: 'roadmap', title: 'T' });
+      await pressAt(view.point('lanes.0.items.0.lbl', 2), 2);
+      expect(field()).toHaveAccessibleName('Lane 1, item 1');
+      expect(field().selectionStart).toBe(2);
+      await press('{Home}The {Enter}');
+      expect(view.now().lanes[0].items[0].lbl).toBe('The Workflow GA');
+      expect(view.now().lanes).toHaveLength(4);
+      expect(view.now().todayIndex).toBe(3.5);
+      act(() => view.live().undo());
+      expect(view.now().lanes).toBeUndefined();
+    });
+
+    it('stays on one line, and has no formatting', async () => {
+      const view = await open({ layout: 'roadmap', title: 'T' });
+      await pressAt(view.point('months.0', 0), 2);
+      const { height } = box();
+      expect(bar()).toBeNull();
+      await press(`{${MOD}>}a{/${MOD}}{${MOD}>}b{/${MOD}}{End} and a good deal more than fits`);
+      expect(box().height).toBeCloseTo(height, 1);
+      await press('{Enter}');
+      expect(view.now().months[0]).toBe('Jul and a good deal more than fits');
+      expect(view.now().fmt).toBeUndefined();
+    });
   });
 });
 
@@ -263,7 +423,7 @@ describe.each(SURFACES)('a template\'s text from the keyboard, %s', (_, surface)
     const root = view.container.querySelector('.stagecraft-editor');
     act(() => root.focus());
     await press('{Enter}');
-    expect(html()).toHaveFocus();
+    expect(surface === STAGE ? plain() : html()).toHaveFocus();
     await press(`x${key}`);
     expect(root).toHaveFocus();
     expect(view.now().eyebrow).toBe(key === '{Enter}' ? 'x' : 'שלום');
