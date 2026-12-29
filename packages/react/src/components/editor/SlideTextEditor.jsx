@@ -113,7 +113,7 @@ export default function SlideTextEditor({ edited, field: { draft, cell, setTyped
   const ink = themed && !edited.color ? themeInk(frame) : undefined;
   const shown = useMemo(() => (ink ? { ...edited, color: ink } : edited), [edited, ink]);
   const node = useMemo(
-    () => ({ ...elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }), wrap: !cell }),
+    () => elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
     [shown, inTemplate ? null : paragraphs],
   );
   const scene = useMemo(() => ({ nodes: [node] }), [node]);

@@ -18,7 +18,7 @@ import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from '@stagecraft/c
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
-import { isCellFormatted, tableCellText } from '@stagecraft/core/lib/tableText.js';
+import { formattedCell } from '@stagecraft/core/lib/tableText.js';
 import { textParagraphs } from '@stagecraft/core/lib/richText.js';
 import {
   INK, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint,
@@ -83,6 +83,7 @@ const textNode = (el) => ({
   content: typeof el.content === 'string' ? el.content : '',
   ...typeOf(el), ...linesOf(el),
   valign: valignOf(el),
+  ...(el.nowrap && { wrap: false }),
   paragraphs: textParagraphs(el).map((p) => ({
     ...p, ...linesOf(p),
     runs: p.runs.map((r) => ({ text: r.text, ...typeOf(r), strike: !!r.strike, highlight: r.highlight ? toHex(r.highlight) : null, raise: r.raise })),
@@ -97,8 +98,11 @@ const textNode = (el) => ({
 const UPRIGHT = { rot: 0, sx: 1, sy: 1, opacity: 1, shadow: null };
 function tableNode(el) {
   const { box, lines } = tableDisplay(el);
-  const texts = !lines || !el.fmt ? [] : lines.flatMap((line, row) => line.flatMap((_, column) => (
-    isCellFormatted(el, row, column) ? { row, column, node: { ...elementNode(tableCellText({ ...el, x: 0, y: 0 }, row, column)), wrap: false } } : [])));
+  const placed = { ...el, x: 0, y: 0 };
+  const texts = !lines || !el.fmt ? [] : lines.flatMap((line, row) => line.flatMap((_, column) => {
+    const cell = formattedCell(placed, row, column);
+    return cell ? { row, column, node: elementNode(cell) } : [];
+  }));
   return { ...box, ...UPRIGHT, kind: 'table', lines, ...(lines && tableMetrics(el)), ...(texts.length && { texts }) };
 }
 

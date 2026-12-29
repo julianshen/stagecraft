@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { TABLE_STYLE, isTableData, tableMetrics, tableRowCount } from '@stagecraft/core/lib/tableData.js';
+import { isTableData, tableMetrics, tableRowCount, tableRowStyle } from '@stagecraft/core/lib/tableData.js';
 import { openCell, tableCellText, typedCell } from '@stagecraft/core/lib/tableText.js';
 import { fieldParagraphs, retypeText, toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { fieldSlide, hasField, openField as fieldDraft, retypeRuns } from '@stagecraft/core/lib/slideFmt.js';
@@ -321,7 +321,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     if (!beginTyping(elementAt(e), e)) typeInSlideText(e);
   }
   // The cell typed in, round its text: its side padding, and what it is filled with.
-  const cell = edited && inCell ? { padX: tableMetrics(element).padX, fill: fieldEdit.row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill } : null;
+  const cell = edited && inCell ? { padX: tableMetrics(element).padX, fill: tableRowStyle(fieldEdit.row).fill } : null;
   return {
     edited, hiddenId: inCell ? null : element?.id ?? null, beginTyping, typeInField, typedField, onPressOver, onDoublePress,
     field: {

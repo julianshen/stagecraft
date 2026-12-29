@@ -103,6 +103,13 @@ export function isFmtRecord(e) {
       has(FMT_PROP_OK, k) && FMT_PROP_OK[k](v));
 }
 
+/**
+ * Whether `v` is a map of records by the keys of formattable fields, or by those that `isKey` takes. One bad entry
+ * rejects the map: a key nothing draws, or a junk record, would be kept as an edit that shows nothing.
+ */
+export const isFmtMap = (v, isKey = isFormattableKey) => isPlainObject(v)
+  && Object.entries(v).every(([key, record]) => isKey(key) && isFmtRecord(record));
+
 // A record as the text box it formats a field like, and back.
 const asText = ({ runs, ...whole }) => ({ type: 'text', ...whole, paragraphs: [{ runs }] });
 const asRecord = ({ type, content, paragraphs, ...whole }) => (paragraphs ? { ...whole, runs: paragraphs[0].runs } : whole);
@@ -194,8 +201,9 @@ export function retireRuns(before, after) {
 function withoutStale(before, after) {
   if (!isPlainObject(after.fmt)) return after;
   const stale = Object.entries(after.fmt).filter(([key, record]) => {
+    if (!isPlainObject(record) || !('runs' in record)) return false;
     const now = wordsAt(after, key);
-    return isPlainObject(record) && 'runs' in record && now !== wordsAt(before, key) && !fmtRuns(record, now)
+    return now !== wordsAt(before, key) && !fmtRuns(record, now)
       && (shown(now) !== '' || jsonEqual(record, before.fmt?.[key]));
   });
   if (!stale.length) return after;

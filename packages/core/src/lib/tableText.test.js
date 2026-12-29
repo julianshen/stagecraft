@@ -1,6 +1,6 @@
 // The formatting of a table element's cells: its `fmt`, by the keys a Table layout's cells have (slideFmt.js).
 import { describe, expect, it } from 'vitest';
-import { cellPath, isTableFmt, openCell, tableCellText, typedCell } from './tableText.js';
+import { cellPath, formattedCell, isTableFmt, openCell, tableCellText, typedCell } from './tableText.js';
 import { addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell } from './tableElement.js';
 import { retireRuns } from './slideFmt.js';
 import { isValidElement } from './deckUtils.js';
@@ -32,7 +32,7 @@ describe('a cell as text', () => {
     expect(cellPath(0, 1)).toEqual(['columns', 1]);
     expect(cellPath(2, 1)).toEqual(['rows', 1, 1]);
     expect(tableCellText(table(), 0, 1)).toEqual({
-      type: 'text', x: 310, y: 50, w: 180, h: 40, content: 'B', color: TABLE_STYLE.ink, fontSize: 16.8, weight: 600, bold: true, valign: 'middle',
+      type: 'text', x: 310, y: 50, w: 180, h: 40, content: 'B', color: TABLE_STYLE.ink, fontSize: 16.8, weight: 600, bold: true, valign: 'middle', nowrap: true,
     });
     expect(tableCellText(table(), 1, 0)).toMatchObject({ x: 110, y: 90, content: 'one two', weight: 400, bold: false });
   });
@@ -42,6 +42,12 @@ describe('a cell as text', () => {
     expect(tableCellText(formatted({ rows: [['else', '2'], ['3', '4']] }), 1, 0).paragraphs).toBeUndefined();
     expect(tableCellText(table({ fmt: { 'rows.0.0': { color: 'red', fontSize: 30, bold: true } } }), 1, 0))
       .toMatchObject({ color: TABLE_STYLE.ink, fontSize: 30, weight: 700, bold: true });
+  });
+  it('is null as a formatted one, in its row\'s own type', () => {
+    expect(formattedCell(formatted(), 1, 0)).toEqual(tableCellText(formatted(), 1, 0));
+    expect(formattedCell(formatted(), 2, 0)).toBeNull();
+    expect(formattedCell(table(), 1, 0)).toBeNull();
+    expect(formattedCell(table({ fmt: { 'rows.0.0': { bold: false, runs: [{ text: 'old' }] } } }), 1, 0)).toBeNull();
   });
   it('is on one line', () => {
     const el = tableCellText(table({ columns: ['a\nb', 'B'], fmt: { 'columns.0': { runs: [{ text: 'a\n', italic: true }, { text: 'b' }] } } }), 0, 0);

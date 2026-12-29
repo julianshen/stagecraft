@@ -152,19 +152,26 @@ function paintPlaceholder(ctx, { w, h }, placeholder = IMAGE_PLACEHOLDER) {
   ctx.fillText(placeholder.label, w / 2, h / 2);
 }
 
+// How much of `text` is its longest start, in whole characters, that `fits(length)` says fits; 0 when none does.
+function longestStart(text, fits) {
+  const ends = [0];
+  for (const character of text) ends.push(ends.at(-1) + character.length);
+  let low = 0, high = ends.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(ends[mid])) low = mid; else high = mid - 1;
+  }
+  return ends[low];
+}
+
 /**
  * `text` if it is at most `maxWidth` wide by `measure`, else its longest start that fits with an ellipsis
  * after it; nothing when not even one character and the ellipsis fit. Cuts between whole characters.
  */
 export function fitText(text, maxWidth, measure) {
   if (measure(text) <= maxWidth) return text;
-  const characters = Array.from(text);
-  let low = 0, high = characters.length - 1;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (measure(`${characters.slice(0, mid).join('')}…`) <= maxWidth) low = mid; else high = mid - 1;
-  }
-  return low > 0 ? `${characters.slice(0, low).join('')}…` : '';
+  const start = longestStart(text, (n) => measure(`${text.slice(0, n)}…`) <= maxWidth);
+  return start ? `${text.slice(0, start)}…` : '';
 }
 
 const RULE = 1;
@@ -172,26 +179,18 @@ const RULE = 1;
 /** A table's header and body CSS fonts at `size` px: what it paints with, and what `sceneAssets` loads. */
 export const tableFonts = (size) => [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyWeight].map((weight) => `${weight} ${size}px ${FONT_SANS}`);
 
-// A cell's text node cut to its width, as fitText cuts plain words, with the ellipsis in the type of the cell.
+// A cell's text node cut to its width, as fitText cuts plain words, with the ellipsis in the type of the cell. It is laid
+// out once, and where to cut is read off that: a table can have hundreds of cells to cut.
 function fitCell(ctx, node, env) {
-  const widthOf = (candidate) => {
-    const [{ segments }] = preparedText(ctx, candidate, env).layout.lines;
-    return Math.max(0, ...segments.map(({ x, width }) => x + width));
-  };
-  if (widthOf(node) <= node.w) return node;
-  const [paragraph] = node.paragraphs;
-  const { bold, color } = node, dots = { ...paragraph.runs[0], bold, color, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
-  const cut = (n) => ({ ...node, paragraphs: [{ ...paragraph, runs: [...sliceRuns(paragraph.runs, 0, n), dots] }] });
-  // (Between whole characters.)
-  const places = [];
-  let at = 0;
-  for (const character of node.content) places.push(at += character.length);
-  let low = -1, high = places.length - 1;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (widthOf(cut(places[mid])) <= node.w) low = mid; else high = mid - 1;
-  }
-  return low < 0 ? null : cut(places[low]);
+  const [{ segments }] = preparedText(ctx, node, env).layout.lines;
+  if (Math.max(0, ...segments.map(({ x, width }) => x + width)) <= node.w) return node;
+  const [paragraph] = node.paragraphs, measure = measurerFor(env, ctx);
+  const dots = { ...paragraph.runs[0], bold: node.bold, color: node.color, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
+  const room = node.w - measure('…', typeStyle(dots)).width;
+  const widthTo = (n) => segments.filter((seg) => seg.sourceStart < n)
+    .reduce((sum, seg) => sum + (n >= seg.sourceEnd ? seg.width : measure(seg.text.slice(0, n - seg.sourceStart), seg.style).width), 0);
+  const start = longestStart(node.content, (n) => widthTo(n) <= room);
+  return start ? { ...node, paragraphs: [{ ...paragraph, runs: [...sliceRuns(paragraph.runs, 0, start), dots] }] } : null;
 }
 
 // A table: the header band and the body, a rule round the outside and between tracks, and one line of text

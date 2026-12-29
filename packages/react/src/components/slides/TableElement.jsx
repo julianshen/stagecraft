@@ -1,7 +1,7 @@
 import React from 'react';
 import { textParagraphs } from '@stagecraft/core/lib/richText.js';
-import { isCellFormatted, tableCellText } from '@stagecraft/core/lib/tableText.js';
-import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { formattedCell } from '@stagecraft/core/lib/tableText.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics, tableRowStyle } from '@stagecraft/core/lib/tableData.js';
 import TextParagraphs from './TextParagraphs.jsx';
 
 // One slide pixel, or one device pixel where the slide is scaled down so far that a slide pixel would come out
@@ -27,6 +27,11 @@ export default function TableElement({ el }) {
   const columns = `repeat(${lines[0].length}, minmax(0, 1fr))`;
   const lastRow = lines.length - 1;
   const lastColumn = lines[0].length - 1;
+  const drawn = (text, row, column) => {
+    const cell = formattedCell(el, row, column);
+    return cell ? <TextParagraphs paragraphs={textParagraphs(cell)} line={ONE_LINE} />
+      : <span style={{ flex: 1, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, ...ONE_LINE }}>{text}</span>;
+  };
   return (
     // The outside rule is an outline inside the box: a border would take its width from the tracks, which the
     // canvas and the exported table do not.
@@ -41,16 +46,14 @@ export default function TableElement({ el }) {
             <div role={row === 0 ? 'columnheader' : 'cell'} key={column} style={{
               display: 'flex', alignItems: 'center', boxSizing: 'border-box',
               padding: `0 ${padX}px`, overflow: 'hidden',
-              background: row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
-              fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
+              background: tableRowStyle(row).fill,
+              fontWeight: tableRowStyle(row).weight,
               borderRight: column < lastColumn ? RULE : undefined,
               borderBottom: row < lastRow ? RULE : undefined,
             }}>
               {/* The ellipsis needs a block of its own: text placed straight in a flex container is not cut.
                   `pre` keeps repeated spaces, as the canvas and the export do; the lines hold no line breaks. */}
-              {isCellFormatted(el, row, column)
-                ? <TextParagraphs paragraphs={textParagraphs(tableCellText(el, row, column))} line={ONE_LINE} />
-                : <span style={{ flex: 1, lineHeight: `${Math.min(rowH, fontSize * 1.3)}px`, ...ONE_LINE }}>{text}</span>}
+              {drawn(text, row, column)}
             </div>
           ))}
         </div>

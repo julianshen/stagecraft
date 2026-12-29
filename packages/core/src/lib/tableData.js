@@ -70,6 +70,9 @@ export const tableMinSize = (table) => ({
 export const TABLE_STYLE = Object.freeze({
   headerFill: '#F1EFEA', bodyFill: '#FFFFFF', ink: '#15171C', rule: '#D5D2CA', headerWeight: 600, bodyWeight: 400,
 });
+/** What a cell's row gives it: its fill, and the weight of its text. */
+export const tableRowStyle = (row) => (row === 0
+  ? { fill: TABLE_STYLE.headerFill, weight: TABLE_STYLE.headerWeight } : { fill: TABLE_STYLE.bodyFill, weight: TABLE_STYLE.bodyWeight });
 // What a stored table with malformed data shows in its box: visible, never repaired silently.
 export const TABLE_PLACEHOLDER = Object.freeze({ fill: '#eceae4', ink: '#9a978f', label: 'Invalid table', fontSize: 18 });
 

@@ -5,16 +5,13 @@ import { clampElement } from './elements.js';
 import { TABLE_KEYS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, isTableData, tableRowCount } from './tableData.js';
 import { fieldPatch } from './fieldPatch.js';
 import { remapTableFmt, retireRuns, retypeFmt } from './slideFmt.js';
-import { cellPath, cellsFmt, isTableFmt } from './tableText.js';
+import { cellPath, cellsFmt, getTableCell, isTableFmt } from './tableText.js';
 import { jsonEqual } from './jsonEqual.js';
 
 const removeAt = (array, index) => array.filter((_, i) => i !== index);
 const has = (array, index) => Number.isInteger(index) && index >= 0 && index < array.length;
 
-// `row` counts from the header: row 0 is `columns`, row n is `rows[n - 1]`.
-export const getTableCell = (table, row, column) => (row === 0 ? table.columns[column] : table.rows[row - 1]?.[column]);
-
-// The formatting of the cell takes the new words, as someone types them.
+// `row` counts from the header. The formatting of the cell takes the new words, as someone types them.
 export function setTableCell(table, row, column, text) {
   if (!isTableData(table) || typeof text !== 'string' || !has(table.columns, column) || !(row === 0 || has(table.rows, row - 1))) return table;
   return getTableCell(table, row, column) === text ? table : { ...table, ...retypeFmt(table, fieldPatch(table, cellPath(row, column), text)) };
@@ -70,7 +67,7 @@ export function mergeElementPatch(el, patch, { bounds } = {}) {
   const changed = (key) => patch[key] !== undefined && !jsonEqual(patch[key], el[key]);
   if (changed('groupId') && !(typeof patch.groupId === 'string' && patch.groupId)) return el;
   if (changed('fmt') && !isTableFmt(patch.fmt)) return el;
-  const merged = {};
+  let merged = {};
   for (const key of TABLE_KEYS) {
     const value = key !== 'id' && key !== 'type' && changed(key) ? patch[key] : el[key];
     if (value !== undefined) merged[key] = value;
@@ -79,9 +76,8 @@ export function mergeElementPatch(el, patch, { bounds } = {}) {
   const cellsChange = changed('columns') || changed('rows');
   if (!finiteBox || (cellsChange && !isTableData(merged))) return el;
   if (cellsChange || 'fmt' in merged) {
-    const { fmt } = retireRuns(el, merged);
-    delete merged.fmt;
-    Object.assign(merged, cellsFmt({ ...merged, fmt }));
+    const { fmt, ...bare } = retireRuns(el, merged);
+    merged = { ...bare, ...cellsFmt({ ...bare, fmt }) };
   }
   const next = clampElement(merged, { bounds });
   return jsonEqual(next, el) ? el : next;

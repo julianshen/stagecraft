@@ -151,7 +151,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
       get y() { return y + gap; },
     };
   }
-  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only for the export:
+  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only the export asks for it:
   // an element a deck can hold has no such field.
   const hug = (el) => { if (native && el) el.nowrap = true; };
   const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });
