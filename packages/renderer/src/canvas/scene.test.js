@@ -126,6 +126,11 @@ describe('elementNode — shapes', () => {
   });
 
   it('sees through a clear colour, and partly through a translucent fill', () => {
+    const faint = 'rgba(0, 0, 0, 0.1)';
+    expect(node({ type: 'rect', fill: '#ff0000', stroke: faint, strokeWidth: 4 }).line).toEqual({ color: '#000000', alpha: 0.1, width: 4, dash: 'solid' });
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: faint })).toMatchObject({ color: '#000000', alpha: 0.1 });
+    const text = node({ type: 'text', content: 'x', color: faint });
+    expect([text.alpha, text.paragraphs[0].runs[0].alpha]).toEqual([0.1, 0.1]);
     expect(node({ type: 'rect', fill: 'rgba(0, 0, 0, 0.4)' }).fill).toEqual({ kind: 'solid', color: '#000000', alpha: 0.4 });
     expect(node({ type: 'rect', fill: 'transparent', stroke: 'transparent', strokeWidth: 4 })).toMatchObject({ fill: null, line: null });
     expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'transparent' })).toBeNull();

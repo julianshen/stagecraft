@@ -35,6 +35,13 @@ describe('toHex', () => {
       ['oklch(0.62 0.17 265)', '#537feb'], ['oklch(62% 0.17 265deg / 1)', '#537feb'],
     ]) expect(toHex(css), css).toBe(hex);
   });
+  it('keeps an oklch() to what CSS allows, however small its numbers', () => {
+    for (const [css, hex] of [
+      ['oklch(0.0000001 0.1 30)', toHex('oklch(0 0.1 30)')], ['oklch(1e-7 0.1 30)', toHex('oklch(0 0.1 30)')], ['oklch(-0.5 0 0)', '#000000'],
+      ['oklch(0.5 0.0000001 30)', toHex('oklch(0.5 0 30)')], ['oklch(0.5 -0.2 30)', toHex('oklch(0.5 0 30)')], ['oklch(7 0 0)', '#ffffff'],
+      ['oklch(0.62 0.17 -95)', '#537feb'], ['oklch(0.62 0.17 0.0000001)', toHex('oklch(0.62 0.17 0)')],
+    ]) expect(toHex(css), css).toBe(hex);
+  });
   it('falls back to indigo for what is no colour', () => {
     for (const none of ['reddish', 'rgb(1, 2)', 'hsl(a b c)', 'var(--ink)', 'constructor']) expect(toHex(none), none).toBe('#4f46e5');
     expect(toHex(undefined)).toBe('#4f46e5');

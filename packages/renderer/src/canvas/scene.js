@@ -35,14 +35,16 @@ const shadowOf = (el) => (isRenderableShadow(el.shadow)
   : null);
 
 // A colour as the export resolves it (pptxHex(value || ink)): none → ink, a
-// CSS colour → its hex, anything else → toHex's indigo fallback.
-const colorOf = (v) => (v ? toHex(v) : INK);
+// CSS colour → its hex, anything else → toHex's indigo fallback; with its `alpha`, where it is not solid.
+function inkOf(v) {
+  const alpha = alphaOf(v);
+  return { color: v ? toHex(v) : INK, ...(alpha < 1 && { alpha }) };
+}
 
-// A shape's fill: a valid gradient, else its fill colour (with its `alpha`, where it is not solid), or null for a clear one.
+// A shape's fill: a valid gradient, else its fill colour or null for a clear one.
 function fillOf(el) {
   if (isRenderableGradient(el.gradient)) return { kind: 'gradient', from: el.gradient.from, to: el.gradient.to, angle: el.gradient.angle };
-  const alpha = alphaOf(el.fill);
-  return alpha === 0 ? null : { kind: 'solid', color: colorOf(el.fill), ...(alpha < 1 && { alpha }) };
+  return alphaOf(el.fill) === 0 ? null : { kind: 'solid', ...inkOf(el.fill) };
 }
 
 function shapeNode(el, def) {
@@ -51,7 +53,7 @@ function shapeNode(el, def) {
   const { radius, pptx: preset } = def;
   // roundRect's `adj` is the corner radius as a fraction (×100000) of the shorter side, at most half.
   const adjust = radius ? { adj: Math.min(50000, (radius / Math.min(el.w, el.h)) * 100000) } : {};
-  const line = hasVisibleStroke(el) && alphaOf(el.stroke) > 0 ? { color: toHex(el.stroke), width: el.strokeWidth, dash: dashOf(el.strokeDash) } : null;
+  const line = hasVisibleStroke(el) && alphaOf(el.stroke) > 0 ? { ...inkOf(el.stroke), width: el.strokeWidth, dash: dashOf(el.strokeDash) } : null;
   return { kind: 'shape', preset, adjust, fill: fillOf(el), line };
 }
 
@@ -60,7 +62,7 @@ function pathNode(el) {
   if (points.length < 2 || alphaOf(el.stroke) === 0) return null; // nothing to stroke (the export skips it too)
   return {
     kind: 'path', points,
-    color: colorOf(el.stroke),
+    ...inkOf(el.stroke),
     width: Number.isFinite(el.strokeWidth) ? el.strokeWidth : 2,
     dash: dashOf(el.strokeDash),
   };
@@ -69,7 +71,7 @@ function pathNode(el) {
 const imageNode = (el) => ({ kind: 'image', src: typeof el.src === 'string' && el.src ? el.src : null, fit: fitOf(el) });
 
 const typeOf = (el) => ({
-  color: colorOf(el.color),
+  ...inkOf(el.color),
   fontSize: Number.isFinite(el.fontSize) && el.fontSize > 0 ? el.fontSize : 48,
   bold: !!el.bold,
   italic: !!el.italic,

@@ -76,6 +76,22 @@ describe('background and shapes', () => {
   });
 });
 
+describe('a translucent colour', () => {
+  const half = 'rgba(255, 0, 0, 0.5)', PINK = [255, 128, 128];
+  it('lets the slide through a fill, an outline and a pen stroke', () => {
+    const seen = paint(scene([
+      { id: 'f', type: 'rect', x: 0, y: 0, w: 400, h: 400, fill: half },
+      { id: 'o', type: 'rect', x: 800, y: 200, w: 400, h: 400, fill: 'transparent', stroke: half, strokeWidth: 80 },
+      { id: 'p', type: 'path', x: 1400, y: 200, w: 400, h: 400, points: [[0, 0.5], [1, 0.5]], stroke: half, strokeWidth: 80 },
+    ]));
+    for (const [x, y] of [[200, 200], [800, 400], [1600, 400]]) expect(near(seen(x, y), PINK), `${x},${y}: ${seen(x, y)}`).toBe(true);
+  });
+  it('lets the slide through text', () => {
+    const seen = paint(scene([{ id: 't', type: 'text', x: 0, y: 0, w: 1900, h: 600, fontSize: 500, bold: true, content: '███', color: half }]));
+    expect(near(seen(300, 300), PINK), String(seen(300, 300))).toBe(true);
+  });
+});
+
 describe('pen paths, opacity, orientation, shadows', () => {
   it('strokes a pen path through its 0..1 points', () => {
     const at = paint(scene([{ id: 'p', type: 'path', ...box, points: [[0, 0], [1, 1]], stroke: '#0000ff', strokeWidth: 16 }]));

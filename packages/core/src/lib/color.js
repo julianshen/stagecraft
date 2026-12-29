@@ -16,7 +16,7 @@ function hslHex([h, s, l]) {
 function functional(css) {
   const [, name, args] = css.match(/^(rgb|hsl|oklch)a?\(([^()]*)\)$/) ?? [];
   const parts = args?.trim().split(/[\s,/]+/).map((part) => {
-    const [, number, unit] = part.match(/^([-+]?(?:\d+\.?\d*|\.\d+))(%|deg)?$/) ?? [];
+    const [, number, unit] = part.match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(%|deg)?$/) ?? [];
     return number === undefined ? null : unit === '%' ? [Number(number) / 100] : Number(number);
   });
   return parts && (parts.length === 3 || parts.length === 4) && !parts.includes(null) ? { name, parts } : null;
@@ -35,7 +35,7 @@ function readCss(value) {
   const [a, b, c] = read.parts;
   if (read.name === 'rgb') return rgbHex([a, b, c].map((v) => of(v, 255)));
   if (read.name === 'hsl') return hslHex([of(a, 360), of(b, 1), of(c, 1)]);
-  return `#${oklchToHex(`oklch(${of(a, 1)} ${Math.abs(of(b, 0.4))} ${((of(c, 360) % 360) + 360) % 360})`).toLowerCase()}`;
+  return `#${oklchChannels(Math.max(0, Math.min(1, of(a, 1))), Math.max(0, of(b, 0.4)), of(c, 360)).toLowerCase()}`;
 }
 
 // A stored colour as the lowercase #rrggbb that <input type=color>, the canvas and the export need. A deck an agent or
@@ -79,7 +79,10 @@ export const pptxHex = (c) => toHex(c).slice(1).toUpperCase();
 export function oklchToHex(str) {
   const parts = str.match(/oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/);
   if (!parts) throw new Error(`oklchToHex: not an oklch() string: ${str}`);
-  const [L, C, H] = parts.slice(1).map(Number);
+  return oklchChannels(...parts.slice(1).map(Number));
+}
+
+function oklchChannels(L, C, H) {
   const a = C * Math.cos((H * Math.PI) / 180), b = C * Math.sin((H * Math.PI) / 180);
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
