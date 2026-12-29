@@ -19,8 +19,8 @@
 // A whole deck also has its elements completed (`completeElement`). A slide on its own does not: an AI patch is one, and
 // the gate is to refuse what the model left out.
 import { cssHex } from './color.js';
-import { INK, SLIDE_W, lineSpacingOf } from './elements.js';
-import { estimatedMetrics } from './estimatedMetrics.js';
+import { INK, SLIDE_W } from './elements.js';
+import { estimatedTextHeight } from './estimatedMetrics.js';
 import { isRichText, withParagraphs } from './richText.js';
 import { shapeDef } from './shapes.js';
 
@@ -48,7 +48,7 @@ function sizeOf(el, x) {
   if (el.type === 'text') {
     const box = { ...el, content: typeof el.content === 'string' ? el.content : '', fontSize: el.fontSize > 0 ? el.fontSize : 48 };
     box.w = w ?? Math.max(SLIDE_W - x, box.fontSize);
-    return { w: box.w, h: h ?? Math.round((estimatedMetrics.lineSizes(box).reduce((sum, size) => sum + size, 0) || box.fontSize) * lineSpacingOf(el)) };
+    return { w: box.w, h: h ?? Math.round(estimatedTextHeight(box)) };
   }
   if (el.type !== 'image') return null;
   return { w: w ?? (h === null ? 640 : (h * 16) / 9), h: h ?? ((w ?? 640) * 9) / 16, fit: el.fit ?? 'contain' };

@@ -34,6 +34,16 @@ describe('completeElement', () => {
     expect(completeElement({ ...text, content: '' }).h).toBe(48);
     const large = { ...text, content: 'Q3\nresults', paragraphs: [{ runs: [{ text: 'Q3', fontSize: 100 }] }, { runs: [{ text: 'results' }] }] };
     expect(completeElement(large).h).toBe(168); // a line of 100 and one of 40, at 1.2
+    // As its paragraphs are drawn: the space between them, their own line spacing and indents, a blank line in its type.
+    const tall = (first, second = {}, over = {}) => completeElement({
+      ...text, ...over, content: 'Q3\nresults', paragraphs: [{ runs: [{ text: 'Q3' }], ...first }, { runs: [{ text: 'results' }], ...second }],
+    }).h;
+    expect(tall({ spaceBefore: 50, spaceAfter: 100 }, { spaceBefore: 10, spaceAfter: 70 })).toBe(206);
+    expect(tall({ lineSpacing: 2 }, {}, { lineSpacing: 1.5 })).toBe(140);
+    expect(tall({ runs: [{ text: '', fontSize: 100 }] })).toBe(168);
+    expect(tall({}, { indent: 700 })).toBe(144); // 'results' has 100 px left, and wraps
+    expect(tall({}, { indent: 660, hanging: 60 })).toBe(96); // …but its first line starts further left
+    expect(tall({}, { bullet: { kind: 'char', char: 'wide bullet' }, indent: 640, hanging: 40 })).toBe(144);
     expect(completeElement({ ...text, y: undefined, w: '800', h: 50 })).toEqual({ ...text, y: 0, w: 1820, h: 50 });
     expect(completeElement({ id: 'i', type: 'image', w: 320, src: 'data:,' })).toEqual({ id: 'i', type: 'image', x: 0, y: 0, w: 320, h: 180, src: 'data:,', fit: 'contain' });
     expect(completeElement({ id: 'i', type: 'image', x: 1, y: 2, h: 180, fit: 'cover' })).toEqual({ id: 'i', type: 'image', x: 1, y: 2, w: 320, h: 180, fit: 'cover' });
