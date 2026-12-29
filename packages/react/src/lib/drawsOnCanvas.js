@@ -6,8 +6,8 @@ const hasCanvas = () => (canvasWorks ||= !!document.createElement('canvas').getC
 /** Whether the canvas can draw a slide: a layout it knows, in a browser that has a canvas. */
 export const canDrawOnCanvas = (slide) => canvasDraws(slide) && hasCanvas();
 
-// Whether a slide has a picture of a kind that can move. (A GIF or WebP that does not is drawn the same as HTML.)
-const MOVES = /^data:image\/(gif|webp|apng)\b|^(?!data:)[^?#]*\.(gif|webp|apng)(?:[?#]|$)/i;
+// Whether a slide has a picture of a kind that can move. (One that does not is drawn the same as HTML.)
+const MOVES = /^data:image\/(gif|webp|apng|avif|svg)\b|^(?!data:)[^?#]*\.(gif|webp|apng|avif|svg)(?:[?#]|$)/i;
 const PNG = 'data:image/png;base64,';
 /** The 8 bytes at `at` of base64 `data`, as a string (shorter past its end, or where it is none). */
 const bytes8 = (data, at) => {

@@ -12,12 +12,15 @@ function hslHex([h, s, l]) {
   }));
 }
 
-// `rgb()`, `hsl()` or `oklch()`, with commas or spaces: its name, and its numbers, a percentage as [part of 1].
+const DEGREES = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+// `rgb()`, `hsl()` or `oklch()`, with commas or spaces: its name, and its numbers, a percentage as [part of 1], an angle in degrees.
 function functional(css) {
   const [, name, args] = css.match(/^(rgb|hsl|oklch)a?\(([^()]*)\)$/) ?? [];
   const parts = args?.trim().split(/[\s,/]+/).map((part) => {
-    const [, number, unit] = part.match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(%|deg)?$/) ?? [];
-    return number === undefined ? null : unit === '%' ? [Number(number) / 100] : Number(number);
+    if (part === 'none') return 0;
+    const [, number, unit] = part.match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(%|deg|grad|rad|turn)?$/) ?? [];
+    return number === undefined ? null : unit === '%' ? [Number(number) / 100] : Number(number) * (DEGREES[unit] ?? 1);
   });
   return parts && (parts.length === 3 || parts.length === 4) && !parts.includes(null) ? { name, parts } : null;
 }

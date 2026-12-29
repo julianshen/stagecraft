@@ -46,7 +46,7 @@ describe('<SlidePicture> with a picture that moves', () => {
   };
   it('is HTML in the show, where it plays; a thumbnail is a still', () => {
     canvasBrowser();
-    for (const src of ['data:image/gif;base64,AA', 'data:image/webp;base64,AA', 'data:image/apng;base64,AA', 'https://x.test/a.GIF?v=1']) {
+    for (const src of ['data:image/gif;base64,AA', 'data:image/webp;base64,AA', 'data:image/apng;base64,AA', 'data:image/svg+xml;base64,AA', 'data:image/avif;base64,AA', 'https://x.test/a.svg', 'https://x.test/a.GIF?v=1']) {
       expect(drawsOnCanvas(withImage(src), { drawOnCanvas: true, plays: true }), src).toBe(false);
       expect(drawsOnCanvas(withImage(src), { drawOnCanvas: true }), src).toBe(true);
     }

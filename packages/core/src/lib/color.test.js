@@ -31,7 +31,7 @@ describe('toHex', () => {
     for (const [css, hex] of [
       ['red', '#ff0000'], [' RebeccaPurple ', '#663399'], ['yellowgreen', '#9acd32'], ['#ff000080', '#ff0000'], ['#F008', '#ff0000'],
       ['rgb(18, 52, 86)', '#123456'], ['rgba(255, 0, 0, 0.5)', '#ff0000'], ['rgb(18 52 86 / 50%)', '#123456'], ['rgb(100%, 0%, 50%)', '#ff0080'], ['rgb(300, -5, 0)', '#ff0000'],
-      ['hsl(120, 100%, 25%)', '#008000'], ['hsla(-120deg 100% 50% / 0.5)', '#0000ff'], ['hsl(0 0% 50%)', '#808080'], ['hsl(0 0 50)', '#808080'], ['hsl(120 100 25)', '#008000'],
+      ['hsl(120, 100%, 25%)', '#008000'], ['hsla(-120deg 100% 50% / 0.5)', '#0000ff'], ['hsl(0 0% 50%)', '#808080'], ['hsl(0 0 50)', '#808080'], ['hsl(0.5turn 100% 50% / 20%)', '#00ffff'], ['hsl(200grad 100% 50%)', '#00ffff'], ['hsl(3.14159265rad 100% 50%)', '#00ffff'], ['hsl(none none 50%)', '#808080'], ['hsl(120 100 25)', '#008000'],
       ['oklch(0.62 0.17 265)', '#537feb'], ['oklch(62% 0.17 265deg / 1)', '#537feb'],
     ]) expect(toHex(css), css).toBe(hex);
   });
@@ -58,7 +58,7 @@ describe('alphaOf', () => {
   it('is the part of a CSS colour a hex leaves out', () => {
     for (const clear of ['transparent', ' Transparent', 'rgba(0, 0, 0, 0)', 'rgb(1 2 3 / 0%)', '#ff000000', '#f000']) expect(alphaOf(clear), clear).toBe(0);
     for (const solid of ['red', '#000000', '#000', 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 7)', undefined, 0]) expect(alphaOf(solid), String(solid)).toBe(1);
-    for (const half of ['rgba(0, 0, 0, 0.5)', 'hsl(0 0% 0% / 50%)']) expect(alphaOf(half), half).toBe(0.5);
+    for (const half of ['rgba(0, 0, 0, 0.5)', 'hsl(0 0% 0% / 50%)', 'hsl(0.5turn 100% 50% / 50%)']) expect(alphaOf(half), half).toBe(0.5);
     expect(alphaOf('#00000080')).toBeCloseTo(0.5, 2);
     expect(alphaOf('#0008')).toBeCloseTo(0.53, 2);
   });
