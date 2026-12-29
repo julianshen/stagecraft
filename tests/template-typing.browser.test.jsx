@@ -301,4 +301,17 @@ describe('a template\'s text on the HTML surface', () => {
     await press('{Escape}');
     expect(under().closest('.elements-overlay')).not.toBeNull();
   });
+
+  it('takes the mouse back when the field is gone without a blur, as in Firefox', async () => {
+    const view = await open({ ...agenda, eyebrow: 'Today' }, SURFACES[0][1]);
+    act(() => view.container.querySelector('.stagecraft-editor').focus());
+    await press('{Enter}');
+    const mute = (e) => e.stopImmediatePropagation();
+    window.addEventListener('blur', mute, true);
+    try {
+      act(() => view.live().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], layout: 'blank' }] })));
+    } finally { window.removeEventListener('blur', mute, true); }
+    expect(html()).toBeNull();
+    expect(getComputedStyle(view.container.querySelector('.elements-overlay')).pointerEvents).not.toBe('none');
+  });
 });

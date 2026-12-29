@@ -379,6 +379,31 @@ describe('typing in a field as it is drawn', () => {
     }
   });
 
+  it('tells an item from another with the same words in the field', () => {
+    const [one, two] = [{ n: '1', t: 'First', d: 'same' }, { n: '2', t: 'Second', d: 'same' }], agenda = { layout: 'agenda', items: [one, two] };
+    const open = openField(agenda, { path: ['items', 0, 'd'], words: 'same' });
+    const into = (...items) => typed({ ...agenda, items }, open, [{ text: 'mine' }])?.items ?? null;
+    expect(into(two, one)).toBeNull();
+    expect(into(two, { n: '3', t: 'Third', d: 'new' })).toBeNull(); // the first deleted, one added
+    expect(into({ ...one, t: 'Uno' }, two)).toEqual([{ n: '1', t: 'Uno', d: 'mine' }, two]);
+    expect(into({ n: '01', t: 'Uno', d: 'same' }, two)).toEqual([{ n: '01', t: 'Uno', d: 'mine' }, two]);
+    expect(into({ ...one, d: 'other' }, { ...two, t: 'Dos' })).toEqual([{ ...one, d: 'mine' }, { ...two, t: 'Dos' }]);
+    // Which of two that are alike it is makes no difference.
+    const twins = { layout: 'agenda', items: [one, { ...one }] };
+    expect(typed({ ...twins, items: [{ ...one, t: 'Uno' }, { ...one, n: '2' }] }, openField(twins, { path: ['items', 0, 'd'], words: 'same' }), [{ text: 'mine' }]).items[0]).toEqual({ n: '1', t: 'Uno', d: 'mine' });
+    // An empty field is filled in, whatever is beside it now.
+    const blank = { layout: 'agenda', items: [{ n: '1', t: '' }] };
+    expect(typed({ ...blank, items: [{ n: '01', t: '' }] }, openField(blank, { path: ['items', 0, 't'], words: '' }), [{ text: 'mine' }]).items[0]).toEqual({ n: '01', t: 'mine' });
+  });
+
+  it('leaves a colour that is not drawn out of the runs of a closed field', () => {
+    const thanks = { layout: 'thanks', title: 'Thanks all', fmt: { title: { color: 'red', bold: true } } };
+    const open = openField(thanks, { path: ['title'], words: 'Thanks all', closed: true });
+    expect(open.paragraphs[0].runs).toEqual([{ text: 'Thanks all', bold: true }]);
+    const { fmt } = typed(thanks, open, [{ text: 'Thanks ', bold: true }, { text: 'all', bold: true, color: '#0000ff' }], true);
+    expect(isFmtRecord(fmt.title)).toBe(true);
+  });
+
   it('writes nothing where another item has taken the place, and to the same one that was changed beside it', () => {
     const open = openField(slide, { path: ['items', 0, 't'], words: 'One' });
     expect(typed({ ...slide, items: [slide.items[1], slide.items[0]] }, open, [{ text: 'One!' }])).toBeNull();

@@ -1,4 +1,5 @@
 import { useRef, useLayoutEffect } from 'react';
+import { shown } from '@stagecraft/core/lib/chartGraphic.js';
 import { retypeRuns } from '@stagecraft/core/lib/slideFmt.js';
 import { inputMethodHas } from '../../lib/domEvents.js';
 import { selectIn, selectionIn } from '../../lib/editableText.js';
@@ -16,7 +17,7 @@ const styleOfRun = (run) => run.style ?? {};
 
 function EditableField({ value, runs, runStyle, onCommit, as: Tag, className, style, fmtKey }) {
   const ref = useRef(null);
-  const text = String(value ?? '');
+  const text = shown(value);
   const seeded = useRef(null); // the text it was last given
   const typed = useRef(null); // its runs, as the edits since have left them
   const touched = useRef(false); // typed in since: the browser changes the spans as it likes

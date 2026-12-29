@@ -9,6 +9,7 @@
 // spell them, so whoever changes a field without knowing of its runs leaves plain words, not old ones.
 import { isParagraphs, normalizeParagraphs, retypeText, setBoxStyle, toPlain, withParagraphs } from './richText.js';
 import { shown, squeeze } from './chartGraphic.js';
+import { isHexColor } from './color.js';
 import { fieldPatch } from './fieldPatch.js';
 import { jsonEqual } from './jsonEqual.js';
 
@@ -201,20 +202,33 @@ export function openField(slide, { path, words, closed }) {
   const own = shown(wordsAt(slide, fmtKey(path)));
   const spelled = shownRuns(fmtRuns(slide.fmt?.[fmtKey(path)], own || words) ?? [{ text: words }]);
   const runs = spelled.length ? spelled : [{ text: '' }];
-  const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...whole, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), layout: slide.layout, place: placeIn(slide, path), own: wordsAt(slide, fmtKey(path)), beside: besideIn(slide, path) };
+  // (A run holds no colour but one that is drawn, which a whole field's need not be.)
+  const { color, ...others } = whole;
+  const drawn = isHexColor(color) ? whole : others;
+  const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...drawn, ...r })) : runs }];
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), layout: slide.layout, place: placeIn(slide, path), list: path.length > 1 ? slide[path[0]] : null };
 }
 
-// What is beside a field in its item of a list, or its row: null for one that is an item itself, or has nothing beside it.
-function besideIn(slide, [root, i, leaf]) {
-  const item = leaf === undefined ? null : wordsAt(slide, `${root}.${i}`);
-  const others = Object.entries(item ?? {}).filter(([k]) => k !== String(leaf));
-  return others.some(([, v]) => shown(v)) ? others : null;
+// How much of an item (or a row) another one has: the parts that are the same, blank ones aside but for the field's own.
+function likeness(item, other, leaf) {
+  if (leaf === undefined) return jsonEqual(item, other) ? 1 : 0;
+  return Object.entries(item ?? {}).filter(([k, v]) => jsonEqual(v, other?.[k]) && (shown(v) || k === String(leaf))).length;
 }
 
-/** Whether the field that typing was opened on is still there: in a list, its item is the one it was if its words are, or what is beside them. */
-export const hasField = (slide, open) => slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place)
-  && (open.path.length === 1 || jsonEqual(wordsAt(slide, fmtKey(open.path)), open.own) || (open.beside !== null && jsonEqual(besideIn(slide, open.path), open.beside)));
+// Whether the item of a list at index i is the one that was there in `was`, by what it says, as items have no ids. It may
+// have been edited; it is another one's place if one that is no longer at its own is as much like it.
+function sameItem(was, now, i, leaf) {
+  if (jsonEqual(was[i], now[i])) return true;
+  const alike = likeness(was[i], now[i], leaf);
+  return alike > 0 && !was.some((item, j) => !jsonEqual(item, now[j]) && !jsonEqual(item, was[i]) && likeness(item, now[i], leaf) >= alike);
+}
+
+/** Whether the field that typing was opened on is still there: in a list, that its item is. */
+export function hasField(slide, open) {
+  const [root, i, leaf] = open.path;
+  return slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place)
+    && (!Array.isArray(open.list) || sameItem(open.list, slide[root], i, leaf));
+}
 
 /** The slide with what is typed in an open field in it, to be drawn. */
 export function fieldSlide(slide, { path, record }, typed) {

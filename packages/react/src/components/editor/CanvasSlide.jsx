@@ -106,8 +106,14 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
     } finally {
       if (!text) style.pointerEvents = prev;
     }
-    text?.addEventListener('blur', () => { style.pointerEvents = prev; }, { once: true });
+    if (!text) return;
+    const restore = () => { style.pointerEvents = prev; openField.current = null; };
+    openField.current = { text, restore };
+    text.addEventListener('blur', restore, { once: true });
   }
+  // A field that is gone may not say that it lost the focus (Firefox).
+  const openField = useRef(null); // the field the overlay is out of the way of
+  useLayoutEffect(() => { if (openField.current?.text.isConnected === false) openField.current.restore(); });
 
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>
