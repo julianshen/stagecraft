@@ -1,17 +1,62 @@
-// Normalize a fill to a lowercase #rrggbb hex for <input type=color>, which
-// requires exactly that form. Expands #rgb shorthand; falls back to indigo for
-// a non-hex value. Shared by the inspector (PropsPanel) and the inline
-// formatting toolbar so both render the same swatch for the same stored colour.
-export function toHex(fill) {
-  if (typeof fill !== 'string') return '#4f46e5';
-  let h = fill.trim().toLowerCase();
-  if (/^#[0-9a-f]{3}$/.test(h)) h = '#' + h.slice(1).split('').map((c) => c + c).join('');
-  return /^#[0-9a-f]{6}$/.test(h) ? h : '#4f46e5';
+import { CSS_NAMES } from './cssNames.js';
+
+const FALLBACK = '#4f46e5';
+const channel = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+const rgbHex = (channels) => `#${channels.map(channel).join('')}`;
+
+function hslHex([h, s, l]) {
+  const spread = s * Math.min(l, 1 - l);
+  return rgbHex([0, 8, 4].map((n) => {
+    const k = (((n + h / 30) % 12) + 12) % 12;
+    return 255 * (l - spread * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  }));
 }
 
-// Is `v` a #rgb or #rrggbb hex string? Used to gate a fill colour to a value
-// that renders identically on the canvas (CSS) and in the export (`toHex`) — a
-// CSS colour name renders on canvas but exports as the indigo fallback.
+const DEGREES = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+// `rgb()`, `hsl()` or `oklch()`, with commas or spaces: its name, and its numbers, a percentage as [part of 1], an angle in degrees.
+function functional(css) {
+  const [, name, args] = css.match(/^(rgb|hsl|oklch)a?\(([^()]*)\)$/) ?? [];
+  const parts = args?.trim().split(/[\s,/]+/).map((part) => {
+    if (part === 'none') return 0;
+    const [, number, unit] = part.match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(%|deg|grad|rad|turn)?$/) ?? [];
+    return number === undefined ? null : unit === '%' ? [Number(number) / 100] : Number(number) * (DEGREES[unit] ?? 1);
+  });
+  return parts && (parts.length === 3 || parts.length === 4) && !parts.includes(null) ? { name, parts } : null;
+}
+const of = (part, whole) => (Array.isArray(part) ? part[0] * whole : part);
+
+// A colour in any way CSS commonly writes one, as #rrggbb without its alpha; null for what is none.
+function readCss(value) {
+  const css = value.trim().toLowerCase();
+  if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(css)) {
+    return css.length < 7 ? `#${[...css.slice(1, 4)].map((c) => c + c).join('')}` : css.slice(0, 7);
+  }
+  if (CSS_NAMES.has(css)) return CSS_NAMES.get(css);
+  const read = functional(css);
+  if (!read) return null;
+  const [a, b, c] = read.parts;
+  if (read.name === 'rgb') return rgbHex([a, b, c].map((v) => of(v, 255)));
+  if (read.name === 'hsl') return hslHex([of(a, 360), of(b, 100) / 100, of(c, 100) / 100]);
+  return `#${oklchChannels(Math.max(0, Math.min(1, of(a, 1))), Math.max(0, of(b, 0.4)), of(c, 360)).toLowerCase()}`;
+}
+
+// A stored colour as the lowercase #rrggbb that <input type=color>, the canvas and the export need. A deck an agent or
+// a host wrote can hold any CSS colour, which the HTML slide shows; indigo stands in for what is no colour.
+export const toHex = (fill) => (typeof fill === 'string' && readCss(fill)) || FALLBACK;
+
+/** How opaque a stored colour is, 0–1, which `toHex` leaves out: 1 unless it says otherwise, 0 for `transparent`. */
+export function alphaOf(v) {
+  if (typeof v !== 'string') return 1;
+  const css = v.trim().toLowerCase();
+  if (css === 'transparent') return 0;
+  const [, one, two] = css.match(/^#(?:[0-9a-f]{3}([0-9a-f])|[0-9a-f]{6}([0-9a-f]{2}))$/) ?? [];
+  if (one ?? two) return parseInt(two ?? one + one, 16) / 255;
+  return Math.max(0, Math.min(1, of(functional(css)?.parts[3] ?? 1, 1)));
+}
+
+// Is `v` a #rgb or #rrggbb hex string? The form the editor and the write gates
+// store a colour in; `toHex` reads the others.
 export const isHexColor = (v) => typeof v === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v);
 
 // The channel-by-channel midpoint of two colours as #rrggbb. Used by the export
@@ -37,7 +82,10 @@ export const pptxHex = (c) => toHex(c).slice(1).toUpperCase();
 export function oklchToHex(str) {
   const parts = str.match(/oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/);
   if (!parts) throw new Error(`oklchToHex: not an oklch() string: ${str}`);
-  const [L, C, H] = parts.slice(1).map(Number);
+  return oklchChannels(...parts.slice(1).map(Number));
+}
+
+function oklchChannels(L, C, H) {
   const a = C * Math.cos((H * Math.PI) / 180), b = C * Math.sin((H * Math.PI) / 180);
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;

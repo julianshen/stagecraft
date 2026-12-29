@@ -353,6 +353,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
       renderSlide={renderSlide}
       renderThumb={renderThumb}
       renderCanvasSlide={renderCanvasSlide}
+      canvasStage
       layoutVariant={layoutVariant}
       theme={{ accent, density }}
       selectedElement={selectedElement}

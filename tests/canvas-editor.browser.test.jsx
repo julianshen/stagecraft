@@ -1,7 +1,7 @@
-// The canvas editor (docs/CANVAS-EDITOR.md, K5): the slide being edited, drawn and selected on a Konva stage, with
-// the `canvasEditor` setting on. The gestures themselves are useSlideGestures.test.js's.
+// The canvas editor (docs/CANVAS-EDITOR.md, K5): the slide being edited, drawn and selected on a Konva stage, as it
+// is by default. The gestures themselves are useSlideGestures.test.js's.
 import React, { useImperativeHandle } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { commands } from 'vitest/browser';
@@ -18,7 +18,6 @@ import { settledRect } from './helpers/settled.js';
 import { pressAt } from './helpers/slideSurfaces.js';
 
 useDesktopPage();
-beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: true }));
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 const RED = [255, 0, 0], BLUE = [0, 0, 255], WHITE = [255, 255, 255];
@@ -104,8 +103,8 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
 const shows = (view, x, y, colour) => waitFor(() => expect(near(view.colour(x, y) ?? [NaN, NaN, NaN], colour), `${view.colour(x, y)} at ${x}, ${y}`).toBe(true));
 
 describe('the canvas editor setting', () => {
-  it('is off by default: the slide is edited as HTML', () => {
-    localStorage.clear();
+  it('edits the slide as HTML while it is off', () => {
+    generalSettings.write({ ...generalSettings.defaults, editOnCanvas: false });
     const { container } = render(<Live deck={deckOf([A])} width={1440} height={900} />);
     expect(container.querySelector('.slide-frame [data-scaled-slide]')).not.toBeNull();
     expect(container.querySelector('.slide-stage')).toBeNull();

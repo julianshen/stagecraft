@@ -10,6 +10,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
+import { HTML, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -154,7 +155,9 @@ describe('the rulers', () => {
   });
 });
 
-describe('the slide frame', () => {
+describe('the slide frame, as HTML', () => {
+  useSurface(HTML);
+
   // The box the slide is drawn in must be the frame, no more: WebKit made it a few px taller, so a double tap just
   // under a zoomed slide did not fit it again, and the area scrolled past the slide's end.
   it('is filled exactly by the box the slide is drawn in, whatever else it holds', async () => {

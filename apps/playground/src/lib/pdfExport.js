@@ -16,7 +16,7 @@ const MAX_SIDE = 10800;
  * entirely client-side (mirrors `exportToPPTX`'s contract, minus notes — a PDF
  * is a visual artifact).
  *
- * With the `canvasRenderer` setting on, a page is the slide as the canvas draws
+ * With the `drawOnCanvas` setting on, a page is the slide as the canvas draws
  * it (`slideRasterizer`). Otherwise, and for a layout the canvas does not draw,
  * it is a screenshot of the slide's HTML (`htmlPng`).
  *

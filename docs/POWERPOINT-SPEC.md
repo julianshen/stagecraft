@@ -151,7 +151,7 @@ Every control in U8 is either wired or hidden behind the shared `SoonTag`:
 - ✅ Status-bar values bind to the real settings.
 - ✅ Export shows no invented size; its footer states the format and slide count. Export defaults (format, notes) are wired; the rest are `SoonTag`ged.
 - ✅ **Start with AI** opens a "make a deck about…" dialog that drafts an outline (reviewable) and then generates the slides into a new deck.
-- ✅ Home cards render slide 1 through `<SlideCanvas>` with the `canvasRenderer` setting on. *(K4.2.)*
+- ✅ Home cards render slide 1 through `<SlideCanvas>` unless the Canvas renderer setting is off. *(K4.2, on by default since K7.1.)*
 
 ---
 

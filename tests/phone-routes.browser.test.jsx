@@ -205,6 +205,14 @@ describe.each(SIZES)('on %s (%i × %i)', (_, width, height, phone) => {
   });
 });
 
+// Where a picture fitted inside its box ends up: its canvas is the whole box.
+function containedBox(canvas) {
+  const box = canvas.getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map((p) => parseFloat(p) / 100);
+  const k = Math.min(box.width / canvas.width, box.height / canvas.height), width = canvas.width * k, height = canvas.height * k;
+  const left = box.left + (box.width - width) * px, top = box.top + (box.height - height) * py;
+  return { left, top, width, height, right: left + width, bottom: top + height };
+}
+
 describe.each([...SIZES, ['a tablet held sideways', 1024, 768, false]])('presenting on %s (%i × %i)', (_, width, height) => {
   usePageSize(width, height);
 
@@ -222,12 +230,12 @@ describe.each([...SIZES, ['a tablet held sideways', 1024, 768, false]])('present
     }
     await waitFor(() => expect(document.querySelector('.presenter')).not.toBeNull());
     const slide = await waitFor(() => {
-      const node = document.querySelector('.presenter-current [data-scaled-slide]');
+      const node = document.querySelector('.presenter-current canvas');
       expect(node).not.toBeNull();
       return node;
     });
     await waitFor(() => {
-      const box = boxOf(slide);
+      const box = containedBox(slide);
       expect(onScreen(box)).toBe(true);
       expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
       if (width < 1024) expect(Math.max(box.width / width, box.height / height)).toBeGreaterThan(0.8);

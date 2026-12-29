@@ -110,7 +110,7 @@ export default function PresenterView({ deck, onExit, fullscreen = true }) {
         )}
         {!simple && <div className="label">Now presenting · slide {idx + 1} of {flat.length} · {cur.sectionName}</div>}
         <div className="presenter-current">
-          <SlidePicture key={anim ? idx : 'none'} align={simple ? 'center' : 'start'} style={entrance}
+          <SlidePicture key={anim ? idx : 'none'} plays align={simple ? 'center' : 'start'} style={entrance}
             slide={cur} deck={deck} sectionName={cur.sectionName} num={idx + 1} total={flat.length}/>
           {!simple && laser && !blackout && <LaserLayer/>}
           {!simple && blackout && <div className="presenter-blackout" aria-label="Screen blacked out — press B to resume"/>}

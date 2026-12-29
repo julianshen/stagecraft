@@ -8,9 +8,11 @@ import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
 import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
+import { HTML, useSurface } from './helpers/slideSurfaces.js';
 
 useDesktopPage();
-afterEach(() => { cleanup(); localStorage.clear(); });
+useSurface(HTML);
+afterEach(cleanup);
 
 const low = { id: 'low', type: 'text', x: 200, y: 1200, w: 400, h: 200, content: 'Low', size: 100, color: '#ff0000' };
 const slide = { id: 'one', layout: 'blank', elements: [low] };

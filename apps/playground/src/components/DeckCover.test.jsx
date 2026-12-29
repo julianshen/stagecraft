@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { stubLocalStorage } from '../../../../tests/helpers/localStorage.js';
-import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 import DeckCover from './DeckCover.jsx';
 
 // jsdom has no canvas to look at (tests/canvas-renderer.browser.test.jsx has): this stands for the one the slide is drawn on.
@@ -24,7 +23,6 @@ const show = async (deck = card, picture = true) => {
 };
 
 beforeEach(() => {
-  generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });

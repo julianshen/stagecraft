@@ -15,12 +15,11 @@ import { IS_MAC } from '../packages/react/src/lib/commands.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { HTML, STAGE, SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
 afterEach(cleanup);
-const STAGE = SURFACES[1][1];
 
 const MOD = IS_MAC ? 'Meta' : 'Control';
 const RED = '#ff0000';
@@ -272,11 +271,11 @@ describe.each(SURFACES)('a template\'s text from the keyboard, %s', (_, surface)
 });
 
 describe('a template\'s text on the HTML surface', () => {
-  useSurface(SURFACES[0][1]);
+  useSurface(HTML);
 
   it('keeps the colour between two edits made in it before it is left', async () => {
     const runs = [{ text: 'One ' }, { text: 'red', color: RED }, { text: ' word' }];
-    const view = await open({ ...cover, title: 'One red word', fmt: { title: { runs } } }, SURFACES[0][1]);
+    const view = await open({ ...cover, title: 'One red word', fmt: { title: { runs } } }, HTML);
     const title = view.container.querySelector('.slide-frame h1');
     act(() => title.focus());
     getSelection().collapse(title, 0);
@@ -285,7 +284,7 @@ describe('a template\'s text on the HTML surface', () => {
   });
 
   it('opens the first field with Enter when nothing is selected', async () => {
-    const view = await open(agenda, SURFACES[0][1]);
+    const view = await open(agenda, HTML);
     act(() => view.container.querySelector('.stagecraft-editor').focus());
     await press('{Enter}');
     expect(document.activeElement).toHaveTextContent('Today');
@@ -293,7 +292,7 @@ describe('a template\'s text on the HTML surface', () => {
   });
 
   it('lets the mouse into a field that was opened with Enter', async () => {
-    const view = await open({ ...agenda, eyebrow: 'Today' }, SURFACES[0][1]);
+    const view = await open({ ...agenda, eyebrow: 'Today' }, HTML);
     act(() => view.container.querySelector('.stagecraft-editor').focus());
     await press('{Enter}');
     const under = () => { const r = html().getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + r.height / 2); };
@@ -303,7 +302,7 @@ describe('a template\'s text on the HTML surface', () => {
   });
 
   it('takes the mouse back when the field is gone without a blur, as in Firefox', async () => {
-    const view = await open({ ...agenda, eyebrow: 'Today' }, SURFACES[0][1]);
+    const view = await open({ ...agenda, eyebrow: 'Today' }, HTML);
     act(() => view.container.querySelector('.stagecraft-editor').focus());
     await press('{Enter}');
     const mute = (e) => e.stopImmediatePropagation();

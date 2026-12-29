@@ -116,12 +116,25 @@ describe('elementNode — shapes', () => {
       .toEqual({ kind: 'solid', color: '#ff0000' });
   });
 
-  it('resolves colours as the export does: none → ink, a non-hex value → the indigo fallback', () => {
-    expect(node({ type: 'rect' }).fill).toEqual({ kind: 'solid', color: INK });
-    expect(node({ type: 'rect', fill: 'tomato' }).fill).toEqual({ kind: 'solid', color: '#4f46e5' });
+  it('resolves colours: a shape with none → the blue HTML shows, a CSS colour → its hex, what is none → indigo', () => {
+    expect(node({ type: 'rect' }).fill).toEqual({ kind: 'solid', color: '#537feb' });
+    expect(node({ type: 'rect', fill: 'tomato' }).fill).toEqual({ kind: 'solid', color: '#ff6347' });
+    expect(node({ type: 'rect', fill: 'nope' }).fill).toEqual({ kind: 'solid', color: '#4f46e5' });
     expect(node({ type: 'rect', fill: '#abc' }).fill).toEqual({ kind: 'solid', color: '#aabbcc' });
-    expect(node({ type: 'text', content: 'x', color: 'red' }).color).toBe('#4f46e5');
-    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'red' }).color).toBe('#4f46e5');
+    expect(node({ type: 'text', content: 'x', color: 'red' }).color).toBe('#ff0000');
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'red' }).color).toBe('#ff0000');
+  });
+
+  it('sees through a clear colour, and partly through a translucent fill', () => {
+    const faint = 'rgba(0, 0, 0, 0.1)';
+    expect(node({ type: 'rect', fill: '#ff0000', stroke: faint, strokeWidth: 4 }).line).toEqual({ color: '#000000', alpha: 0.1, width: 4, dash: 'solid' });
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: faint })).toMatchObject({ color: '#000000', alpha: 0.1 });
+    const text = node({ type: 'text', content: 'x', color: faint });
+    expect([text.alpha, text.paragraphs[0].runs[0].alpha]).toEqual([0.1, 0.1]);
+    expect(node({ type: 'rect', fill: 'rgba(0, 0, 0, 0.4)' }).fill).toEqual({ kind: 'solid', color: '#000000', alpha: 0.4 });
+    expect(node({ type: 'rect', fill: 'transparent', stroke: 'transparent', strokeWidth: 4 })).toMatchObject({ fill: null, line: null });
+    // Not to be seen, but there: it can still be clicked.
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'transparent' })).toMatchObject({ kind: 'path', alpha: 0 });
   });
 
   it('draws an unknown element type as a plain rect, as the export writes it', () => {
@@ -136,7 +149,7 @@ describe('elementNode — shapes', () => {
   });
 
   it('draws a line as a sharp bar at its real thickness, in ink by default and never outlined', () => {
-    expect(node({ type: 'line', h: 6, stroke: '#ff0000', strokeWidth: 3 })).toMatchObject({ kind: 'shape', preset: 'rect', h: 6, fill: { kind: 'solid', color: INK }, line: null });
+    expect(node({ type: 'line', h: 6, stroke: '#ff0000', strokeWidth: 3 })).toMatchObject({ kind: 'shape', preset: 'rect', h: 6, fill: { kind: 'solid', color: INK.toLowerCase() }, line: null });
     expect(node({ type: 'line', fill: '#123456' }).fill).toEqual({ kind: 'solid', color: '#123456' });
   });
 });
@@ -161,7 +174,8 @@ describe('elementNode — pen paths, images, text', () => {
       .toMatchObject({ kind: 'text', content: 'Hello\nworld', color: '#112233', fontSize: 32, bold: true, italic: true, align: 'center', valign: 'top', fontFamily: 'Calibri', lineSpacing: 1.5 });
     expect(node({ type: 'text', content: 'x' })).toMatchObject({ color: INK, fontSize: 48, bold: false, italic: false, align: 'left', valign: 'middle', fontFamily: null, lineSpacing: 1.2 });
     expect(node({ type: 'text', content: 'x', align: 'justify', fontSize: -4 })).toMatchObject({ align: 'left', fontSize: 48 });
-    expect(node({ type: 'text', content: 42 }).content).toBe('');
+    expect(node({ type: 'text', content: 42 }).content).toBe('42');
+    expect(node({ type: 'text', content: { text: 'x' } }).content).toBe('');
   });
 });
 

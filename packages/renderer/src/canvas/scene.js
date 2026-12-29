@@ -15,8 +15,9 @@
 // a layout not compiled yet is flagged `template: true`.
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
+import { completeElement } from '@stagecraft/core/lib/normalizeDeck.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
-import { isHexColor, toHex } from '@stagecraft/core/lib/color.js';
+import { alphaOf, isHexColor, toHex } from '@stagecraft/core/lib/color.js';
 import { tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
 import { formattedCell } from '@stagecraft/core/lib/tableText.js';
 import { textParagraphs } from '@stagecraft/core/lib/richText.js';
@@ -34,13 +35,16 @@ const shadowOf = (el) => (isRenderableShadow(el.shadow)
   : null);
 
 // A colour as the export resolves it (pptxHex(value || ink)): none → ink, a
-// hex → itself, anything else → toHex's indigo fallback.
-const colorOf = (v) => (v ? toHex(v) : INK);
+// CSS colour → its hex, anything else → toHex's indigo fallback; with its `alpha`, where it is not solid.
+function inkOf(v) {
+  const alpha = alphaOf(v);
+  return { color: v ? toHex(v) : INK, ...(alpha < 1 && { alpha }) };
+}
 
-// A shape's fill: a valid gradient, else its fill colour.
+// A shape's fill: a valid gradient, else its fill colour or null for a clear one.
 function fillOf(el) {
   if (isRenderableGradient(el.gradient)) return { kind: 'gradient', from: el.gradient.from, to: el.gradient.to, angle: el.gradient.angle };
-  return { kind: 'solid', color: colorOf(el.fill) };
+  return alphaOf(el.fill) === 0 ? null : { kind: 'solid', ...inkOf(el.fill) };
 }
 
 function shapeNode(el, def) {
@@ -49,7 +53,7 @@ function shapeNode(el, def) {
   const { radius, pptx: preset } = def;
   // roundRect's `adj` is the corner radius as a fraction (×100000) of the shorter side, at most half.
   const adjust = radius ? { adj: Math.min(50000, (radius / Math.min(el.w, el.h)) * 100000) } : {};
-  const line = hasVisibleStroke(el) ? { color: toHex(el.stroke), width: el.strokeWidth, dash: dashOf(el.strokeDash) } : null;
+  const line = hasVisibleStroke(el) && alphaOf(el.stroke) > 0 ? { ...inkOf(el.stroke), width: el.strokeWidth, dash: dashOf(el.strokeDash) } : null;
   return { kind: 'shape', preset, adjust, fill: fillOf(el), line };
 }
 
@@ -58,7 +62,7 @@ function pathNode(el) {
   if (points.length < 2) return null; // nothing to stroke (the export skips it too)
   return {
     kind: 'path', points,
-    color: colorOf(el.stroke),
+    ...inkOf(el.stroke),
     width: Number.isFinite(el.strokeWidth) ? el.strokeWidth : 2,
     dash: dashOf(el.strokeDash),
   };
@@ -67,7 +71,7 @@ function pathNode(el) {
 const imageNode = (el) => ({ kind: 'image', src: typeof el.src === 'string' && el.src ? el.src : null, fit: fitOf(el) });
 
 const typeOf = (el) => ({
-  color: colorOf(el.color),
+  ...inkOf(el.color),
   fontSize: Number.isFinite(el.fontSize) && el.fontSize > 0 ? el.fontSize : 48,
   bold: !!el.bold,
   italic: !!el.italic,
@@ -116,8 +120,9 @@ function contentOf(el) {
 }
 
 /** One element's draw node, or null when there is nothing to draw (junk, or a box that isn't finite). */
-export function elementNode(el) {
-  if (!el || typeof el !== 'object') return null;
+export function elementNode(stored) {
+  if (!stored || typeof stored !== 'object') return null;
+  const el = completeElement(stored);
   // A table always has a node: with a box that cannot be drawn it is a placeholder in a usable one (tableDisplay).
   if (el.type !== 'table' && !finite(el.x, el.y, el.w, el.h)) return null;
   const content = contentOf(el);

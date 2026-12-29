@@ -292,31 +292,31 @@ describe('General section honesty (Task 4)', () => {
     fireEvent.click(screen.getByText('Snap to grid').closest('.toggle-row'));
 
     const persisted = JSON.parse(store.get('stagecraft.general'));
-    expect(Object.keys(persisted).sort()).toEqual(['canvasEditor', 'canvasRenderer', 'presentTarget', 'showRulers', 'snapToGrid']);
+    expect(Object.keys(persisted).sort()).toEqual(['drawOnCanvas', 'editOnCanvas', 'presentTarget', 'showRulers', 'snapToGrid']);
     expect(persisted.snapToGrid).toBe(false);
     expect(persisted.showRulers).toBe(true);
   });
 
-  it('turns the canvas renderer on and off; it is off until asked for', () => {
+  it('turns the canvas renderer off and on; it is on until turned off', () => {
     renderSettings();
     openGeneral();
     const row = screen.getByRole('switch', { name: 'Canvas renderer' });
-    expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(row).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).canvasRenderer).toBe(true);
+    expect(JSON.parse(store.get('stagecraft.general')).drawOnCanvas).toBe(false);
     fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).canvasRenderer).toBe(false);
+    expect(JSON.parse(store.get('stagecraft.general')).drawOnCanvas).toBe(true);
   });
 
-  it('turns the canvas editor on and off; it is off until asked for', () => {
+  it('turns the canvas editor off and on; it is on until turned off', () => {
     renderSettings();
     openGeneral();
     const row = screen.getByRole('switch', { name: 'Canvas editor' });
-    expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(row).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).canvasEditor).toBe(true);
+    expect(JSON.parse(store.get('stagecraft.general')).editOnCanvas).toBe(false);
     fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).canvasEditor).toBe(false);
+    expect(JSON.parse(store.get('stagecraft.general')).editOnCanvas).toBe(true);
   });
 
   it('persists showRulers back to true when toggled twice', () => {

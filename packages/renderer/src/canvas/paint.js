@@ -95,7 +95,7 @@ function applyShadow(ctx, s) {
 }
 
 function drawingFill(fill) {
-  if (fill.kind === 'solid') return { kind: 'solid', color: rgba(fill.color) };
+  if (fill.kind === 'solid') return { kind: 'solid', color: rgba(fill.color, fill.alpha) };
   return {
     kind: 'gradient', gradient: 'linear', scaled: false,
     angle: (linAngle(fill.angle) / 60000) * (Math.PI / 180), // the export's a:lin ang, in radians
@@ -114,8 +114,8 @@ const silhouetteAlpha = (alpha) => Math.sqrt(alpha);
 const prepareShape = (node) => ({
   geometry: resolvePreset(node.preset, node.w, node.h, node.adjust),
   style: {
-    fill: drawingFill(node.fill),
-    ...(node.line && { line: { width: node.line.width, fill: { kind: 'solid', color: rgba(node.line.color) }, dash: SHAPE_DASH[node.line.dash] } }),
+    ...(node.fill && { fill: drawingFill(node.fill) }),
+    ...(node.line && { line: { width: node.line.width, fill: { kind: 'solid', color: rgba(node.line.color, node.line.alpha) }, dash: SHAPE_DASH[node.line.dash] } }),
     ...(node.shadow && { shadow: { color: rgba(node.shadow.color, silhouetteAlpha(node.shadow.alpha)), blurPx: node.shadow.blur, offsetX: node.shadow.x, offsetY: node.shadow.y, rotWithShape: true } }),
     issues: [],
   },
@@ -130,7 +130,7 @@ function paintShape(ctx, node, env) {
 function paintPath(ctx, node, env) {
   const { points, w, h, width } = node;
   if (!(width > 0)) return;
-  const { stroke, dash } = prepared(env, node, (n) => ({ stroke: css(n.color), dash: dashArray(n.dash, n.width) }));
+  const { stroke, dash } = prepared(env, node, (n) => ({ stroke: css(n.color, n.alpha), dash: dashArray(n.dash, n.width) }));
   ctx.beginPath();
   ctx.moveTo(points[0][0] * w, points[0][1] * h);
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0] * w, points[i][1] * h);
@@ -185,7 +185,7 @@ function fitCell(ctx, node, env) {
   const [{ segments, baseline }] = preparedText(ctx, node, env).layout.lines;
   if (Math.max(0, ...segments.map(({ x, width }) => x + width)) <= node.w) return node;
   const [paragraph] = node.paragraphs, measure = measurerFor(env, ctx);
-  const dots = { ...paragraph.runs[0], bold: node.bold, color: node.color, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
+  const dots = { ...paragraph.runs[0], bold: node.bold, color: node.color, alpha: node.alpha, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
   const room = node.w - measure('…', typeStyle(dots)).width;
   const widthTo = (n) => segments.filter((seg) => seg.sourceStart < n)
     .reduce((sum, seg) => sum + (n >= seg.sourceEnd ? seg.width : measure(seg.text.slice(0, n - seg.sourceStart), seg.style).width), 0);
@@ -285,7 +285,7 @@ function paintImage(ctx, node, env) {
 // and height of a raised or lowered run, which has the size of its paragraph's lines (`lineSize`) while it is laid out,
 // so that, as on a page, it takes no part in their height.
 const typeStyle = (type) => ({
-  fontSizePt: type.fontSize * 0.75, bold: type.bold, italic: type.italic, color: css(type.color), fontFamily: type.fontFamily ?? FONT_SANS,
+  fontSizePt: type.fontSize * 0.75, bold: type.bold, italic: type.italic, color: css(type.color, type.alpha), fontFamily: type.fontFamily ?? FONT_SANS,
   ...(type.letterSpacing ? { characterSpacingPt: type.letterSpacing * 0.75 } : {}),
 });
 const runStyle = (run, lineSize) => ({

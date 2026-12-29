@@ -1,4 +1,5 @@
-// The two surfaces a slide is edited on: HTML, and the canvas stage (the `canvasEditor` setting). A test written with
+// The two surfaces a slide is edited on: HTML, and the canvas stage (the `editOnCanvas` setting; each
+// with the pictures of the slides drawn its way too). A test written with
 // these runs on both: `describe.each(SURFACES)('… %s', (_, surface) => { useSurface(surface); … })`.
 import { afterEach, beforeEach, expect } from 'vitest';
 import { waitFor } from '@testing-library/react';
@@ -11,13 +12,13 @@ const inFrame = (selector) => document.querySelectorAll(`.slide-frame ${selector
 const stage = () => Konva.stages.find((s) => s.container().isConnected);
 const grips = () => stage()?.find((node) => node.getAttr('grab')).length ?? 0;
 
-const HTML = {
+export const HTML = {
   canvas: false,
   ready: async () => {},
   handles: () => inFrame('.sel-handle[data-handle]').length,
   elementAt: ({ x, y }) => document.elementFromPoint(x, y)?.dataset?.elId ?? null,
 };
-const CANVAS = {
+export const STAGE = {
   canvas: true,
   // The stage is fetched when it is first used.
   ready: () => waitFor(() => expect(inFrame('.slide-stage canvas')).toHaveLength(3), { timeout: 10_000 }),
@@ -28,11 +29,24 @@ const CANVAS = {
   },
 };
 
-export const SURFACES = [['as HTML', HTML], ['on the canvas stage', CANVAS]];
+export const SURFACES = [['as HTML', HTML], ['on the canvas stage', STAGE]];
 
 export function useSurface(surface) {
-  beforeEach(() => generalSettings.write({ ...generalSettings.defaults, canvasEditor: surface.canvas }));
+  beforeEach(() => generalSettings.write({ ...generalSettings.defaults, drawOnCanvas: surface.canvas, editOnCanvas: surface.canvas }));
   afterEach(() => localStorage.clear());
+}
+
+// Where a point of the slide, in slide px, is in the viewport.
+export function slidePoint(x, y) {
+  const { left, top, width } = document.querySelector('.slide-frame').getBoundingClientRect();
+  return { x: left + (x * width) / 1920, y: top + (y * width) / 1920 };
+}
+
+// The same, once a press there would find the element `id`: an editor fits its slide after the first paint.
+export async function pressableOn(surface, id, x, y) {
+  await surface.ready();
+  await waitFor(() => expect(surface.elementAt(slidePoint(x, y))).toBe(id));
+  return slidePoint(x, y);
 }
 
 // Presses with a mouse what is at a viewport point { x, y }, `times` in a row.
