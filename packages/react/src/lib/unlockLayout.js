@@ -5,7 +5,7 @@
 // styled apart (a field formatted in part) is marked `data-runs`, and becomes one box of formatted text.
 //
 // The Table layout's grid (marked `data-unlock="table"`) becomes one table element holding its cells, so it is still
-// a table to type in and to add rows and columns to; the element draws it in its own table style. A grid that a
+// a table to type in and to add rows and columns to; the element draws it in its own table style, with the formatting of its cells. A grid that a
 // table element cannot hold stays as a text box per cell.
 //
 // Chart and Roadmap are drawn graphics with no element of their own, so they are not offered (canUnlock); nor is
@@ -15,6 +15,7 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { isTableData } from '@stagecraft/core/lib/tableData.js';
+import { cellsFmt } from '@stagecraft/core/lib/tableText.js';
 import { toPlain, withParagraphs } from '@stagecraft/core/lib/richText.js';
 import { shownRuns } from '@stagecraft/core/lib/slideFmt.js';
 
@@ -187,7 +188,7 @@ export function unlockSlide(slideNode, slide) {
     const columns = Array.isArray(slide.columns) ? slide.columns.map(String) : [];
     const rows = Array.isArray(slide.rows) ? slide.rows.map((row) => (Array.isArray(row) ? row.map(String) : [])) : [];
     const data = { columns, rows: rows.map((row) => (row.length < columns.length ? [...row, ...Array(columns.length - row.length).fill('')] : row)) };
-    return isTableData(data) ? data : null;
+    return isTableData(data) ? { ...data, ...cellsFmt({ ...data, fmt: slide.fmt }) } : null;
   }
 
   function visit(node, cs, alpha) {

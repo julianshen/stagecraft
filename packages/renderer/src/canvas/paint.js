@@ -16,6 +16,7 @@ import { hexToRgb } from '@stagecraft/core/lib/color.js';
 import { sectorPath } from '@stagecraft/core/lib/chartGraphic.js';
 import { dashArray, fontStack, linAngle, FONT_SANS, FONT_MONO, IMAGE_PLACEHOLDER } from '@stagecraft/core/lib/elements.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
+import { sliceRuns } from '@stagecraft/core/lib/richText.js';
 
 // The outline dashes as PowerPoint presets (what the export's dashType writes).
 const SHAPE_DASH = { solid: 'solid', dashed: 'dash', dotted: 'sysDot' };
@@ -151,19 +152,26 @@ function paintPlaceholder(ctx, { w, h }, placeholder = IMAGE_PLACEHOLDER) {
   ctx.fillText(placeholder.label, w / 2, h / 2);
 }
 
+// How much of `text` is its longest start, in whole characters, that `fits(length)` says fits; 0 when none does.
+function longestStart(text, fits) {
+  const ends = [0];
+  for (const character of text) ends.push(ends.at(-1) + character.length);
+  let low = 0, high = ends.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(ends[mid])) low = mid; else high = mid - 1;
+  }
+  return ends[low];
+}
+
 /**
  * `text` if it is at most `maxWidth` wide by `measure`, else its longest start that fits with an ellipsis
  * after it; nothing when not even one character and the ellipsis fit. Cuts between whole characters.
  */
 export function fitText(text, maxWidth, measure) {
   if (measure(text) <= maxWidth) return text;
-  const characters = Array.from(text);
-  let low = 0, high = characters.length - 1;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (measure(`${characters.slice(0, mid).join('')}…`) <= maxWidth) low = mid; else high = mid - 1;
-  }
-  return low > 0 ? `${characters.slice(0, low).join('')}…` : '';
+  const start = longestStart(text, (n) => measure(`${text.slice(0, n)}…`) <= maxWidth);
+  return start ? `${text.slice(0, start)}…` : '';
 }
 
 const RULE = 1;
@@ -171,20 +179,43 @@ const RULE = 1;
 /** A table's header and body CSS fonts at `size` px: what it paints with, and what `sceneAssets` loads. */
 export const tableFonts = (size) => [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyWeight].map((weight) => `${weight} ${size}px ${FONT_SANS}`);
 
+// A cell's text node cut to its width, as fitText cuts plain words, with the ellipsis in the type of the cell. It is laid
+// out once, and where to cut is read off that: a table can have hundreds of cells to cut.
+function fitCell(ctx, node, env) {
+  const [{ segments, baseline }] = preparedText(ctx, node, env).layout.lines;
+  if (Math.max(0, ...segments.map(({ x, width }) => x + width)) <= node.w) return node;
+  const [paragraph] = node.paragraphs, measure = measurerFor(env, ctx);
+  const dots = { ...paragraph.runs[0], bold: node.bold, color: node.color, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
+  const room = node.w - measure('…', typeStyle(dots)).width;
+  const widthTo = (n) => segments.filter((seg) => seg.sourceStart < n)
+    .reduce((sum, seg) => sum + (n >= seg.sourceEnd ? seg.width : measure(seg.text.slice(0, n - seg.sourceStart), seg.style).width), 0);
+  const start = longestStart(node.content, (n) => widthTo(n) <= room);
+  if (!start) return null;
+  const cut = { ...node, paragraphs: [{ ...paragraph, runs: [...sliceRuns(paragraph.runs, 0, start), dots] }] };
+  // The words stay on the line they were on, also when a larger run after them is cut off.
+  const off = baseline - preparedText(ctx, cut, env).layout.lines[0].baseline;
+  return off ? { ...cut, y: cut.y + off } : cut;
+}
+
 // A table: the header band and the body, a rule round the outside and between tracks, and one line of text
-// per cell, cut to the cell's width. Equal tracks, as the DOM surface and the export lay it out.
+// per cell, cut to the cell's width. Formatted cells are painted as text boxes are; the others, which a table can have
+// hundreds of, in one go, on the baseline that a text box in the cell has. Equal tracks, as the DOM surface and the export lay it out.
 function paintTable(ctx, node, env) {
-  const { w, h, lines, rowH, colW, fontSize, padX } = node;
+  const { w, h, lines, rowH, colW, fontSize, padX, texts = [] } = node;
   if (!lines) { paintPlaceholder(ctx, node, TABLE_PLACEHOLDER); return; }
   const fonts = tableFonts(fontSize);
   // Each cell's text is cut to its width once per node, and again only when fonts arrive (as paintText lays out).
-  const p = prepared(env, node, () => ({ fitted: null, epoch: -1 }));
+  const p = prepared(env, node, () => ({ fitted: null, below: null, cells: null, epoch: -1 }));
   if (p.epoch !== env.fontEpoch) {
     const measure = (text) => ctx.measureText(text).width;
+    const formatted = new Set(texts.map(({ row, column }) => `${row}.${column}`));
     p.fitted = lines.map((line, row) => {
       ctx.font = fonts[Math.min(row, 1)];
-      return line.map((cell) => fitText(cell, colW - 2 * padX, measure));
+      return line.map((cell, column) => (formatted.has(`${row}.${column}`) ? '' : fitText(cell, colW - 2 * padX, measure)));
     });
+    // How far below the middle of a row its baseline is, in each font.
+    p.below = fonts.map((font) => { ctx.font = font; const { ascent, descent } = fontReach(ctx, fontSize); return (ascent - descent) / 2; });
+    p.cells = texts.map((cell) => ({ ...cell, node: fitCell(ctx, cell.node, env) })).filter((cell) => cell.node);
     p.epoch = env.fontEpoch;
   }
   ctx.fillStyle = TABLE_STYLE.headerFill;
@@ -202,13 +233,23 @@ function paintTable(ctx, node, env) {
 
   ctx.fillStyle = TABLE_STYLE.ink;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
   p.fitted.forEach((line, row) => {
     ctx.font = fonts[Math.min(row, 1)];
+    const baseline = (row + 0.5) * rowH + p.below[Math.min(row, 1)];
     line.forEach((text, column) => {
-      if (text) ctx.fillText(text, column * colW + padX, (row + 0.5) * rowH);
+      if (text) ctx.fillText(text, column * colW + padX, baseline);
     });
   });
+  for (const { row, column, node: text } of p.cells) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(column * colW + padX, row * rowH, colW - 2 * padX, rowH);
+    ctx.clip();
+    ctx.translate(text.x, text.y);
+    paintText(ctx, text, env);
+    ctx.restore();
+  }
 }
 
 /** A decoded image, marked as just used — the image cache drops the least recently used first. */
@@ -276,7 +317,7 @@ function textBody(node, measure) {
         lineSpacing: { kind: 'percent', value: p.lineSpacing / 1.2 }, // officeview's 100% is 1.2 em
       };
     }),
-    anchor: ANCHOR[node.valign], insetLeftEmu: 0, insetRightEmu: 0, insetTopEmu: 0, insetBottomEmu: 0, wrap: true,
+    anchor: ANCHOR[node.valign], insetLeftEmu: 0, insetRightEmu: 0, insetTopEmu: 0, insetBottomEmu: 0, wrap: node.wrap ?? true,
   };
 }
 
@@ -291,18 +332,20 @@ function freshMetrics(env) {
   env.measuredEpoch = env.fontEpoch;
 }
 
-// A run style's font ascent and descent in whole px, as the browser rounds them.
+// How far the font set on a canvas reaches over and under its baseline, in whole px, as the browser rounds them.
+function fontReach(ctx, size) {
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText('Hg');
+  // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
+  return { ascent: Math.round(Number.isFinite(ascent) ? ascent : size * 0.8), descent: Math.round(Number.isFinite(descent) ? descent : size * 0.2) };
+}
+
+// The same for a run style, once for each font.
 function fontBox(env, ctx, style) {
   const font = fontShorthand(style, canvasFont);
   let m = env.fontBoxes.get(font);
   if (!m) {
     ctx.font = font;
-    const box = ctx.measureText('Hg'), size = style.fontSizePt / 0.75;
-    // A canvas without the font box (older engines) gets the usual 0.8 / 0.2 em split.
-    m = {
-      ascent: Math.round(Number.isFinite(box.fontBoundingBoxAscent) ? box.fontBoundingBoxAscent : size * 0.8),
-      descent: Math.round(Number.isFinite(box.fontBoundingBoxDescent) ? box.fontBoundingBoxDescent : size * 0.2),
-    };
+    m = fontReach(ctx, style.fontSizePt / 0.75);
     env.fontBoxes.set(font, m);
   }
   return m;

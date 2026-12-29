@@ -10,7 +10,8 @@ import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
-import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { formattedCell } from '@stagecraft/core/lib/tableText.js';
+import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics, tableRowStyle } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { SCHEME_COLORS } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
@@ -106,16 +107,18 @@ function addTableElement(sld, el, objectName) {
   }
   const { rowH, colW, fontSize, padX } = tableMetrics(el);
   const border = Array(4).fill({ type: 'solid', color: pptxHex(TABLE_STYLE.rule), pt: PT(1) });
-  const cell = (text, header) => ({
-    text,
+  const cell = (text, row, formatted) => ({
+    text: formatted ? cellText(formatted) : text,
     options: {
-      bold: header, color: pptxHex(TABLE_STYLE.ink), fontFace: 'Inter', fontSize: PT(fontSize),
-      fill: { color: pptxHex(header ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill) },
+      bold: row === 0, color: pptxHex(TABLE_STYLE.ink), fontFace: 'Inter', fontSize: PT(fontSize),
+      ...(formatted && cellFace(formatted)),
+      fill: { color: pptxHex(tableRowStyle(row).fill) },
       align: 'left', valign: 'middle', margin: [0, inches(padX), 0, inches(padX)], border,
     },
   });
   const { lines } = display; // on one line each: a line break would be a second paragraph, and a taller row
-  sld.addTable(lines.map((line, row) => line.map((text) => cell(text, row === 0))), {
+  sld.addTable(lines.map((line, row) => line.map((text, column) => (
+    cell(text, row, formattedCell(el, row, column))))), {
     ...box,
     colW: lines[0].map(() => inches(colW)),
     rowH: lines.map(() => inches(rowH)),
@@ -259,6 +262,9 @@ function addLayout(pptx, sld, slide, context, metrics) {
 const cellStyle = (el) => ({ ...textStyle(faceOf(el)), ...(el.underline && { underline: { style: 'sng' } }) });
 const runsOf = (el) => textParagraphs(el)[0].runs.map((run) => ({ text: writable(run.text), options: cellStyle(run) }));
 const boxOfRuns = (el) => textStyle(faceOf({ ...el, bold: false, italic: false }));
+// A table cell's text and its type, from the text element that draws it.
+const cellText = (el) => (isRichText(el) ? runsOf(el) : el.content ?? '');
+const cellFace = (el) => (isRichText(el) ? boxOfRuns(el) : cellStyle(el));
 
 // The Table layout's grid as one native table: rules between rows and round the outside, text inset at the two ends.
 function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
@@ -269,9 +275,9 @@ function addGrid(sld, { x, y, w, h, colW, pad, rule, rows }) {
     return cells.map((el, i) => {
       const [first, last] = [i === 0, i === cells.length - 1];
       return {
-        text: el && isRichText(el) ? runsOf(el) : el?.content ?? '',
+        text: el ? cellText(el) : '',
         options: {
-          ...(el && { ...(isRichText(el) ? boxOfRuns(el) : cellStyle(el)), lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE }),
+          ...(el && { ...cellFace(el), lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE }),
           fill: { color: pptxHex(fill) }, valign: head ? 'top' : 'middle', align: 'left',
           margin: [inches(top), last ? inches(pad) : 0, inches(bottom), first ? inches(pad) : 0],
           border: [padTop ? line : none, last ? line : none, padBottom ? line : none, first ? line : none],
@@ -437,6 +443,8 @@ export async function writePptx(deck, { includeNotes = true, range = null, xml, 
     } else if (slide.layout !== 'blank') addGenericSlide(sld, slide, resolveHeadingScale(deck));
     // Overlay the free-form elements layer (any layout may carry it).
     addElements(pptx, sld, slide, objectNames);
+    // The cells of a table element are written in runs too, if they are formatted.
+    if (Array.isArray(slide.elements) && slide.elements.some((el) => el?.type === 'table' && el.fmt)) plan.runs = true;
     plans.push(plan);
     if (includeNotes) {
       const n = resolveNotes(slide);

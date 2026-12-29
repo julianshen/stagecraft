@@ -1,7 +1,8 @@
-import { isFormattableKey, isFmtRecord, retireRuns } from './slideFmt.js';
+import { isFmtMap, retireRuns } from './slideFmt.js';
 import { shapeDef } from './shapes.js';
 import { isHexColor } from './color.js';
 import { TABLE_KEYS, isTableData } from './tableData.js';
+import { isTableFmt } from './tableText.js';
 import { STROKE_DASHES, TEXT_VALIGNS, IMAGE_FITS, isTextWeight } from './elements.js';
 import { normalizeSlide } from './normalizeDeck.js';
 import { isParagraphs, toPlain, RUN_TYPE, PARAGRAPH_TYPE } from './richText.js';
@@ -118,17 +119,6 @@ const isLane = (l) => isPlainObject(l)
 const ownValidate = (table, k, v) =>
   Object.prototype.hasOwnProperty.call(table, k) && table[k](v) === true;
 
-// fmt: a map from a field path-key to a formatting record. Keys must be fields
-// the renderer actually formats (`isFormattableKey`: the fixed top-level fields
-// plus the per-item index paths E() emits, e.g. `items.0.t`, `rows.1.4`) and each
-// value must be a valid record (`isFmtRecord`: only the known props, right type).
-// A key the renderer ignores (a collection root, an unknown leaf, an invented
-// name) or a junk value would persist as an "applied" edit that renders nothing,
-// so reject the whole map if any entry fails. `isFmtRecord` is single-sourced in
-// slideFmt and reused by the fmt remappers, so the gate and they can't drift.
-const isFmtMap = (v) => isPlainObject(v)
-  && Object.entries(v).every(([k, e]) => isFormattableKey(k) && isFmtRecord(e));
-
 // A free-form canvas element (`slide.elements[]`, the overlay layer). An AI
 // patch may set the whole array; each entry must be renderable, so validate it
 // against exactly what ElementView draws. Type single-sources through the shared
@@ -213,7 +203,7 @@ const ELEMENT_FIELD_OK = {
   // An image's fit mode (absent = cover).
   fit: (v) => IMAGE_FITS.includes(v),
   // A table's cells. A field check sees one key at a time; isValidTable checks the two together.
-  columns: Array.isArray, rows: Array.isArray,
+  columns: Array.isArray, rows: Array.isArray, fmt: isTableFmt,
   // A text box's formatted text (lib/richText.js); isValidElement holds it to the content.
   paragraphs: isParagraphs,
 };
@@ -240,7 +230,7 @@ export const isValidElement = (el) => isPlainObject(el)
   && (el.type === 'text' ? isHexColor(el.color) && el.fill === undefined : el.color === undefined) // text ink is `color`, and only text has one
   && (el.type !== 'text' || (isStr(el.content) && el.content.length > 0)) // a text element needs visible content
   && (el.type !== 'path' || (isPoints(el.points) && isHexColor(el.stroke))) // a path needs a valid polyline + a stroke colour (its only colour; canvas == export)
-  && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined) // cells belong to a table, and a table is whole
+  && (el.type === 'table' ? isValidTable(el) : el.columns === undefined && el.rows === undefined && el.fmt === undefined) // cells belong to a table, and a table is whole
   && Object.entries(el).every(([k, v]) => ownFieldOk(k, v))       // every key known (own) + correctly typed
   && (el.paragraphs === undefined || (el.type === 'text' && toPlain(el.paragraphs) === el.content)); // formatted text is a text box's, and holds the same words
 

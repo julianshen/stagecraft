@@ -1,5 +1,5 @@
 import { textTypeStyle } from '@stagecraft/core/lib/elements.js';
-import { TABLE_STYLE, tableMetrics } from '@stagecraft/core/lib/tableData.js';
+import { TABLE_STYLE } from '@stagecraft/core/lib/tableData.js';
 import { SELECTION, rotStyle } from './slideChrome.js';
 import SlideTextEditor from './SlideTextEditor.jsx';
 
@@ -11,8 +11,8 @@ const FIELD_SHADOW = '0 4px 12px rgba(0,0,0,0.18)';
  * `frame`, at `scale` screen px per slide px. `themed` says that the slide draws text with no colour in the app theme's ink.
  */
 export default function SlideField({ edited, field, scale, frame, themed }) {
-  const { draft, props, touch } = field;
-  // A text box typed in as it is drawn: a new editor each time it opens.
+  const { draft, cell, props, touch } = field;
+  // Text typed in as it is drawn: a new editor each time it opens.
   if (draft.drawn) return <SlideTextEditor key={draft.opened} edited={edited} field={field} scale={scale} frame={frame} themed={themed} />;
   // With a mouse the field sits exactly on the box or the cell, at its own type, scaled: the text is typed
   // where it shows. By touch that type is too small to read or type in, so the field is a 16 px card over it
@@ -25,8 +25,8 @@ export default function SlideField({ edited, field, scale, frame, themed }) {
     return { left: Math.max(0, Math.min(left, frameW - w)), top: Math.max(0, Math.min(top, frameH - h)), width: w, height: h };
   };
   const chrome = { position: 'absolute', border: 'none', outline: `2px solid ${SELECTION}`, borderRadius: 2, zIndex: 3 };
-  if (draft.kind === 'text') {
-    const t = textTypeStyle(edited);
+  const t = textTypeStyle(edited);
+  if (!cell) {
     const style = touch
       ? {
         ...insideFrame(edited.x * scale, edited.y * scale, Math.max(edited.w * scale, 160), Math.max(edited.h * scale, 64)),
@@ -37,24 +37,25 @@ export default function SlideField({ edited, field, scale, frame, themed }) {
         ...rotStyle(edited.rot), ...t, fontSize: t.fontSize * scale,
         ...(t.letterSpacing != null && { letterSpacing: t.letterSpacing * scale }), background: 'transparent', padding: 0,
       };
-    return <textarea {...props} className="text-box-field" aria-label="Text box" style={{ ...chrome, resize: 'none', overflow: 'hidden', ...style }} />;
+    return <textarea {...props} className="text-box-field" aria-label={draft.label} style={{ ...chrome, resize: 'none', overflow: 'hidden', ...style }} />;
   }
-  const { rowH, colW, fontSize, padX } = tableMetrics(edited);
-  const { row, column } = draft;
+  const { padX, fill } = cell;
   return (
     <input
       {...props}
       className="table-cell-field"
-      aria-label={`Cell, row ${row + 1}, column ${column + 1}`}
+      aria-label={draft.label}
       style={{
         ...chrome,
-        ...insideFrame((edited.x + column * colW) * scale, (edited.y + row * rowH) * scale, Math.max(colW * scale, touch ? 140 : 0), Math.max(rowH * scale, touch ? 40 : 0)),
+        ...insideFrame((edited.x - padX) * scale, edited.y * scale, Math.max((edited.w + 2 * padX) * scale, touch ? 140 : 0), Math.max(edited.h * scale, touch ? 40 : 0)),
         padding: `0 ${Math.max(4, padX * scale)}px`,
-        fontSize: Math.max(fontSize * scale, touch ? 16 : 0),
-        fontWeight: row === 0 ? TABLE_STYLE.headerWeight : TABLE_STYLE.bodyWeight,
+        fontSize: Math.max(t.fontSize * scale, touch ? 16 : 0),
+        fontWeight: t.fontWeight,
+        fontStyle: t.fontStyle,
+        textDecoration: t.textDecoration,
         fontFamily: 'inherit',
-        color: TABLE_STYLE.ink,
-        background: row === 0 ? TABLE_STYLE.headerFill : TABLE_STYLE.bodyFill,
+        color: t.color,
+        background: fill,
         boxShadow: FIELD_SHADOW,
       }}
     />

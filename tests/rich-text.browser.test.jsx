@@ -54,6 +54,49 @@ describe('the HTML slide and the canvas', () => {
       }
     });
   };
+  // A table of 2 × 2 cells, 400 × 200 each, the first of the body formatted.
+  const tableOf = (runs, extra) => ({
+    id: 't1', type: 'table', x: 100, y: 100, w: 800, h: 400, columns: ['', ''], rows: [[runs.map((r) => r.text).join(''), '']], fmt: { 'rows.0.0': { ...extra, runs } },
+  });
+  it.each([
+    ['in one size', tableOf([H(0, { bold: true }), { text: ' ' }, H(1, { italic: true }), H(2)])],
+    ['in several sizes', tableOf([H(0), H(1, { fontSize: 60 }), H(2, { fontSize: 16 })])],
+    ['over the type of the whole cell', tableOf([H(0), H(1, { fontSize: 20 })], { fontSize: 60, bold: true })],
+    ['cut before a run of a larger type', tableOf([H(0), { text: 'i'.repeat(300) }, H(1, { fontSize: 120 })], { fontSize: 40 })],
+    ['cut to the cell', tableOf([H(0), { text: 'i'.repeat(300) }, H(1)], { fontSize: 40 })],
+  ])('set a formatted cell of a table alike: %s', (_, el) => {
+    const canvas = onCanvas(el), page = onPage(el);
+    const drawn = el.rows[0][0].length > 50 ? 1 : el.fmt['rows.0.0'].runs.filter((r) => r.text === 'H').length;
+    for (let i = 0; i < drawn; i += 1) {
+      expect(Math.abs(canvas[i].left - page[i].left), `left of ${i}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(canvas[i].bottom - page[i].bottom), `foot of ${i}`).toBeLessThanOrEqual(2);
+    }
+    expect(canvas[drawn].left).toBe(Infinity);
+  });
+  it('ends a formatted cell that is too long in an ellipsis inside its padding, on the canvas too', () => {
+    const el = tableOf([{ text: 'H'.repeat(300), color: COLOURS[0] }], { fontSize: 40 });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920; canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    paintSlide(ctx, buildScene({ layout: 'blank', elements: [el] }), createPaintEnv());
+    const { data } = ctx.getImageData(100, 310, 800, 180);
+    let red = 0, dark = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const x = (i / 4) % 800;
+      if (data[i] > 200 && data[i + 1] < 60) red = Math.max(red, x);
+      if (data[i] < 60 && data[i + 1] < 60 && data[i + 2] < 60) dark = Math.max(dark, x);
+    }
+    expect(red).toBeLessThan(dark); // the dots, in the cell's own ink
+    expect(dark).toBeLessThan(384);
+    expect(dark).toBeGreaterThan(340);
+  });
+  it('draw no words of a formatted cell that is empty, or too narrow for a character', () => {
+    const empty = { ...tableOf([]), fmt: { 'columns.0': { bold: true }, 'rows.0.0': { italic: true, fontSize: 60, color: COLOURS[0] } } };
+    const narrow = { ...tableOf([H(0), H(1)], { fontSize: 90 }), w: 60 };
+    const cleared = { ...tableOf([H(0)]), rows: [['', '']], fmt: { 'rows.0.0': { runs: [{ text: '', bold: true, color: COLOURS[0] }] } } };
+    expect(() => onPage(cleared)).not.toThrow();
+    for (const el of [empty, narrow, cleared]) expect(onCanvas(el).map((ink) => ink.left)).toEqual(COLOURS.map(() => Infinity));
+  });
   it.each([
     ['runs of several sizes on a line', [{ runs: [H(0), H(1, { fontSize: 96 }), H(2, { fontSize: 24 })] }]],
     ['lines smaller than the box\'s own type', [{ runs: [H(0, { fontSize: 20 })] }, { runs: [H(1, { fontSize: 20 })] }]],

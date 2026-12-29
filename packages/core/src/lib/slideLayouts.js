@@ -14,7 +14,7 @@
 import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 import { headingPx } from './headingScale.js';
-import { fmtKey, fmtRuns, shownRuns, wordsAt } from './slideFmt.js';
+import { drawnFmt, fmtKey, fmtRuns, shownRuns, wordsAt } from './slideFmt.js';
 import { sliceRuns, toPlain, withParagraphs } from './richText.js';
 import { isHexColor, cssHex, hexToRgb } from './color.js';
 import { SLIDE_H } from './elements.js';
@@ -59,14 +59,6 @@ const round = (v) => Math.round(v * 100) / 100;
 const heightOf = (g, w) => round((w * g.h) / g.w);
 const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 
-// What a formatting record says of a field, as far as it can be drawn.
-const PLAIN = Object.freeze({});
-const typeOf = (f) => (!f ? PLAIN : {
-  ...(Number.isFinite(f?.fontSize) && f.fontSize > 0 && { fontSize: f.fontSize }),
-  ...(isHexColor(f?.color) && { color: f.color }),
-  ...Object.fromEntries(['bold', 'italic', 'underline'].filter((k) => f?.[k]).map((k) => [k, true])),
-});
-
 // Words in capitals; `typed` ones in as many letters as they have, so that a caret is where it is in the words.
 const capitals = (text, typed) => (typed ? [...text].map((ch) => (ch.toUpperCase().length === ch.length ? ch.toUpperCase() : ch)).join('') : text.toUpperCase());
 
@@ -78,10 +70,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
   const isTyped = (path) => typing != null && path != null && fmtKey(path) === typing;
   // The words of a block: a field's as the page shows them (`content`), and one typed in as it has them, every space of them.
   const wordsOf = (content, path) => (isTyped(path) ? spaced(wordsAt(slide, typing)) : collapse(content));
-  const fmtOf = (path) => {
-    const f = path && slide.fmt?.[fmtKey(path)];
-    return f && typeof f === 'object' ? f : undefined;
-  };
+  const fmtOf = (path) => (path ? slide.fmt?.[fmtKey(path)] : undefined);
 
   // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang, line, size },
   // where h is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height:
@@ -94,7 +83,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
   function block(given, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
     const typed = isTyped(path), content = typed ? wordsAt(slide, typing) : given;
     if (path && !part) fields.set(fmtKey(path), { key: fmtKey(path), path, words: collapse(content), closed: Boolean(after), el: null });
-    const record = fmtOf(path), field = typeOf(record), f = after ? PLAIN : field;
+    const record = fmtOf(path), field = drawnFmt(record), f = after ? {} : field;
     const seen = (runs) => (typed ? runs.map((r) => ({ ...r, text: spaced(r.text) })) : shownRuns(runs));
     const all = fmtRuns(record, content), stretch = all && part ? sliceRuns(seen(all), part.from, part.to) : all;
     const own = after && record ? [...(stretch ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : stretch;
@@ -162,7 +151,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
       get y() { return y + gap; },
     };
   }
-  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only for the export:
+  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only the export asks for it:
   // an element a deck can hold has no such field.
   const hug = (el) => { if (native && el) el.nowrap = true; };
   const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });

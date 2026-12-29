@@ -155,6 +155,32 @@ describe('a table element in the exported file', () => {
     expect(attr(ext, 'cy')).toBeGreaterThan(0);
   });
 
+  it('writes the formatting of a cell and of part of one', async () => {
+    const [doc] = await exported([blank([table({ fmt: {
+      'columns.1': { runs: [{ text: 'Q', bold: false }, { text: '1', color: '#ff0000', underline: true }] },
+      'rows.0.0': { italic: true, fontSize: 40, color: '#0000ff' },
+      'rows.0.1': { runs: [{ text: 'stale', bold: true }] },
+    } })])]);
+    const { cells, text } = readFrame(framesOf(doc)[0]);
+    const runs = (cell) => all(cell, A, 'r').map((r) => {
+      const rPr = all(r, A, 'rPr')[0];
+      return [all(r, A, 't')[0].textContent, rPr.getAttribute('b') === '1', rPr.getAttribute('i') === '1', rPr.getAttribute('u') === 'sng', attr(rPr, 'sz') / 100, all(rPr, A, 'srgbClr')[0].getAttribute('val')];
+    });
+    const size = attr(all(cells[0][0], A, 'rPr')[0], 'sz') / 100, ink = TABLE_STYLE.ink.slice(1);
+    expect(runs(cells[0][1])).toEqual([['Q', false, false, false, size, ink], ['1', true, false, true, size, 'FF0000']]);
+    expect(runs(cells[1][0])).toEqual([['North', false, true, false, 15, '0000FF']]);
+    expect(runs(cells[1][1])).toEqual([['10', false, false, false, size, ink]]);
+    expect(all(cells[0][1], A, 'p')).toHaveLength(1);
+    // A paragraph has its properties once, before its runs: PowerPoint may refuse a file with more.
+    for (const p of all(doc, A, 'p')) expect([...p.children].map((c) => c.localName).lastIndexOf('pPr')).toBeLessThanOrEqual(0);
+    expect(text[2]).toEqual(['South', '8', '9', '']);
+  });
+
+  it('writes an empty cell for one formatted in part whose words were cleared', async () => {
+    const [doc] = await exported([blank([table({ rows: [['', '10', '12', '15'], ['South', '8', '9', '']], fmt: { 'rows.0.0': { runs: [{ text: '', bold: true }] } } })])]);
+    expect(readFrame(framesOf(doc)[0]).text[1]).toEqual(['', '10', '12', '15']);
+  });
+
   it('keeps repeated spaces in a cell', async () => {
     const [doc] = await exported([blank([table({ columns: ['c  d', 'Q1', 'Q2', 'Q3'] })])]);
     expect(readFrame(framesOf(doc)[0]).text[0][0]).toBe('c  d');

@@ -13,7 +13,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { pressablePoint, settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -136,7 +136,122 @@ describe.each(SURFACES)('%s', (_, given) => {
     });
   });
 
+  describe('typing in a table cell as it is drawn', () => {
+    const openCell = async (view, row, column) => {
+      await pressAt(cellPoint(view, row, column), 2);
+      await waitFor(() => expect(field()).toHaveFocus());
+      return field();
+    };
+    const drawnCell = () => document.querySelector('.slide-text-cell').getBoundingClientRect();
+
+    it('puts the caret where the cell is pressed, over the cell alone', async () => {
+      const view = await open();
+      const input = await openCell(view, 1, 1);
+      expect(input.closest('.slide-text-editor')).not.toBeNull();
+      expect(input.selectionStart).toBe(3); // pressed in the middle of the cell, past its word
+      expect(input.selectionEnd).toBe(3);
+      const scale = view.canvas().querySelector('.slide-frame').getBoundingClientRect().width / 1920, box = drawnCell(), at = cellPoint(view, 1, 1);
+      expect(box.width).toBeCloseTo((table.w / 3) * scale, 0);
+      expect(box.height).toBeCloseTo(64 * scale, 0);
+      expect(box.left + box.width / 2).toBeCloseTo(at.x, 0);
+      expect(box.top + box.height / 2).toBeCloseTo(at.y, 0);
+    });
+
+    it('selects the text of a cell that Tab goes to, and goes to it with one press of Tab', async () => {
+      const view = await open();
+      await openCell(view, 1, 0);
+      await press('{Tab}');
+      expect([field().selectionStart, field().selectionEnd]).toEqual([0, 3]);
+      await press('Lee{Tab}{Escape}');
+      expect(view.cells().rows[0]).toEqual(['Plan', 'Lee', 'Mon']);
+    });
+
+    it('formats what is selected in it, keeps that through typing, and takes it back with undo', async () => {
+      const view = await open();
+      const input = await openCell(view, 1, 0);
+      input.setSelectionRange(0, 2);
+      await press('{Control>}b{/Control}');
+      input.setSelectionRange(4, 4);
+      await press(' B{Enter}');
+      expect(view.cells().rows[0][0]).toBe('Plan B');
+      expect(view.cells().fmt).toEqual({ 'rows.0.0': { runs: [{ text: 'Pl', bold: true }, { text: 'an B' }] } });
+      act(() => view.history().undo());
+      expect(view.cells()).toEqual(table);
+    });
+
+    it('shows the header bold in the format bar, and takes it off', async () => {
+      const view = await open();
+      await openCell(view, 0, 0);
+      await press('{Control>}a{/Control}');
+      const bold = await screen.findByRole('button', { name: /^Bold/, pressed: true });
+      await userEvent.setup().click(bold);
+      await press('{Enter}');
+      expect(view.cells().fmt).toEqual({ 'columns.0': { runs: [{ text: 'Name', bold: false }] } });
+    });
+
+    it('grows over the cells beside it when the line is longer, and keeps one line of what is pasted', async () => {
+      const view = await open();
+      const input = await openCell(view, 1, 0);
+      const { width, height } = drawnCell();
+      await userEvent.setup().paste(' and\nmany more words than a cell of this width has room for');
+      expect(input).toHaveValue('Plan and many more words than a cell of this width has room for');
+      expect(drawnCell().width).toBeGreaterThan(width + 50);
+      expect(drawnCell().height).toBeCloseTo(height, 0);
+      await press('{Enter}');
+      expect(view.cells().rows[0][0]).toBe('Plan and many more words than a cell of this width has room for');
+    });
+
+    it('leaves a cell with a line break as it is when nothing is typed', async () => {
+      const view = await open();
+      act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], elements: [{ ...table, columns: ['a\nb', 'Owner', 'Due'] }] }] })));
+      expect(await openCell(view, 0, 0)).toHaveValue('a b');
+      await press('{Enter}');
+      expect(view.cells().columns[0]).toBe('a\nb');
+    });
+
+    it('goes on in the plain field when text from right to left is typed, with its formatting', async () => {
+      const view = await open();
+      const input = await openCell(view, 1, 1);
+      input.setSelectionRange(0, 3);
+      await press('{Control>}i{/Control}');
+      input.setSelectionRange(3, 3);
+      await userEvent.setup().paste(' א');
+      await waitFor(() => expect(field().tagName).toBe('INPUT'));
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveValue('Ana א');
+      await press('{Enter}');
+      expect(view.cells().rows[0][1]).toBe('Ana א');
+      expect(view.cells().fmt).toEqual({ 'rows.0.1': { italic: true } });
+    });
+
+    it('closes, writing nothing, when its row goes', async () => {
+      const view = await open();
+      await openCell(view, 1, 0);
+      await press('X');
+      act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], elements: [{ ...table, rows: [table.rows[1]] }] }] })));
+      await waitFor(() => expect(field()).toBeNull());
+      expect(view.cells().rows).toEqual([table.rows[1]]);
+    });
+  });
+
   describe('typing in a table cell on a phone', () => {
+    it('keeps the formatting of a cell', async () => {
+      const view = await open({ width: 390, height: 844 });
+      const fmt = { 'rows.0.1': { runs: [{ text: 'A', bold: true }, { text: 'na' }] } };
+      act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], elements: [{ ...table, fmt }] }] })));
+      await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
+      const point = await pressablePoint(() => cellPoint(view, 1, 1), () => surface.elementAt(cellPoint(view, 1, 1)) === 't1');
+      await commands.touchGesture([point]);
+      await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+      await commands.touchGesture([point]);
+      await waitFor(() => expect(field()).toHaveFocus());
+      field().setSelectionRange(3, 3);
+      await userEvent.setup().keyboard('!');
+      await press('{Enter}');
+      expect(view.cells().fmt).toEqual({ 'rows.0.1': { runs: [{ text: 'A', bold: true }, { text: 'na!' }] } });
+    });
+
+
     it('opens the field on a tap on the selected table, 16 px and large enough to type in, with no sheet over it', async () => {
       const view = await open({ width: 390, height: 844 });
       await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());

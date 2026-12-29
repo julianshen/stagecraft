@@ -4,8 +4,9 @@ import {
   createTableData, isTableData, tableDisplay, tableLines, tableMetrics, tableMinSize, tableRowCount,
 } from './tableData.js';
 import {
-  addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, getTableCell, mergeElementPatch, setTableCell,
+  addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell,
 } from './tableElement.js';
+import { getTableCell } from './tableText.js';
 import { SLIDE_H, SLIDE_W, clampElement, createElement, moveElement, resizeElement, resizeGroup, rotateElement, rotateGroup } from './elements.js';
 import { isValidElement } from './deckUtils.js';
 

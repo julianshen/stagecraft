@@ -127,6 +127,18 @@ describe('unlocking a layout', () => {
     expect(unlocked.elements.filter((el) => el.type === 'text' && cells.has(el.content))).toEqual([]);
   });
 
+  it('keeps the formatting of the cells, and none of anything else', () => {
+    const base = SAMPLE_DECK.slides.find((s) => s.layout === 'table');
+    const cells = { 'columns.0': { italic: true }, 'rows.1.1': { runs: [{ text: String(base.rows[1][1]).slice(0, 1), bold: true }, { text: String(base.rows[1][1]).slice(1) }] } };
+    const slide = { ...base, fmt: { ...cells, title: { bold: true }, 'columns.99': { bold: true }, 'columns.1': { bold: 'junk' } } };
+    draw(slide);
+    const { elements } = unlockSlide(document.querySelector('[data-testid="slide"] .slide'), slide);
+    const table = elements.find((el) => el.type === 'table');
+    expect(table.fmt).toEqual(cells);
+    expect(isValidElement(table)).toBe(true);
+    expect('fmt' in unlockSlide(document.querySelector('[data-testid="slide"] .slide'), base).elements.find((el) => el.type === 'table')).toBe(false);
+  });
+
   it('keeps the cells as text boxes when the grid holds more than a table element can', () => {
     const base = SAMPLE_DECK.slides.find((s) => s.layout === 'table');
     const rows = Array.from({ length: 21 }, (_, i) => base.rows[i % base.rows.length]);
