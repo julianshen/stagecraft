@@ -10,7 +10,7 @@ const asked = vi.hoisted(() => vi.fn());
 vi.mock('./stage/StageSlide.jsx', () => { asked(); throw new Error('offline'); });
 vi.mock('../../lib/drawsOnCanvas.js', () => ({ canDrawOnCanvas: () => true }));
 
-const show = () => render(<SlideSurface slide={{ id: 's', layout: 'blank', elements: [] }} deckCtx={{}} zoom={62} renderSlide={() => <p>the slide</p>} />);
+const show = () => render(<SlideSurface stage slide={{ id: 's', layout: 'blank', elements: [] }} deckCtx={{}} zoom={62} renderSlide={() => <p>the slide</p>} />);
 
 it('does not fetch the stage with the setting off', () => {
   generalSettings.write({ ...generalSettings.defaults, editOnCanvas: false });

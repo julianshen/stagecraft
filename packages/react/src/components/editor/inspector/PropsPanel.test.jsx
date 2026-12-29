@@ -71,8 +71,8 @@ describe('PropsPanel', () => {
     const shorthand = { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#ABC' };
     const { rerender } = render(<PropsPanel selected={shorthand} setSelected={vi.fn()} />);
     expect(screen.getByLabelText('Fill color').value).toBe('#aabbcc');
-    rerender(<PropsPanel selected={{ ...shorthand, fill: 'oklch(0.6 0.1 200)' }} setSelected={vi.fn()} />);
-    expect(screen.getByLabelText('Fill color').value).toBe('#4f46e5'); // non-hex → fallback
+    rerender(<PropsPanel selected={{ ...shorthand, fill: 'var(--ink)' }} setSelected={vi.fn()} />);
+    expect(screen.getByLabelText('Fill color').value).toBe('#4f46e5'); // no colour → fallback
   });
 
   it('hides the Content field for non-text elements', () => {

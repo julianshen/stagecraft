@@ -116,12 +116,19 @@ describe('elementNode — shapes', () => {
       .toEqual({ kind: 'solid', color: '#ff0000' });
   });
 
-  it('resolves colours as the export does: none → ink, a non-hex value → the indigo fallback', () => {
-    expect(node({ type: 'rect' }).fill).toEqual({ kind: 'solid', color: INK });
-    expect(node({ type: 'rect', fill: 'tomato' }).fill).toEqual({ kind: 'solid', color: '#4f46e5' });
+  it('resolves colours: a shape with none → the HTML slide's blue, a CSS colour → its hex, what is none → indigo', () => {
+    expect(node({ type: 'rect' }).fill).toEqual({ kind: 'solid', color: '#537feb' });
+    expect(node({ type: 'rect', fill: 'tomato' }).fill).toEqual({ kind: 'solid', color: '#ff6347' });
+    expect(node({ type: 'rect', fill: 'nope' }).fill).toEqual({ kind: 'solid', color: '#4f46e5' });
     expect(node({ type: 'rect', fill: '#abc' }).fill).toEqual({ kind: 'solid', color: '#aabbcc' });
-    expect(node({ type: 'text', content: 'x', color: 'red' }).color).toBe('#4f46e5');
-    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'red' }).color).toBe('#4f46e5');
+    expect(node({ type: 'text', content: 'x', color: 'red' }).color).toBe('#ff0000');
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'red' }).color).toBe('#ff0000');
+  });
+
+  it('sees through a clear colour, and partly through a translucent fill', () => {
+    expect(node({ type: 'rect', fill: 'rgba(0, 0, 0, 0.4)' }).fill).toEqual({ kind: 'solid', color: '#000000', alpha: 0.4 });
+    expect(node({ type: 'rect', fill: 'transparent', stroke: 'transparent', strokeWidth: 4 })).toMatchObject({ fill: null, line: null });
+    expect(node({ type: 'path', points: [[0, 0], [1, 1]], stroke: 'transparent' })).toBeNull();
   });
 
   it('draws an unknown element type as a plain rect, as the export writes it', () => {

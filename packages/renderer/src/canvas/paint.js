@@ -95,7 +95,7 @@ function applyShadow(ctx, s) {
 }
 
 function drawingFill(fill) {
-  if (fill.kind === 'solid') return { kind: 'solid', color: rgba(fill.color) };
+  if (fill.kind === 'solid') return { kind: 'solid', color: rgba(fill.color, fill.alpha) };
   return {
     kind: 'gradient', gradient: 'linear', scaled: false,
     angle: (linAngle(fill.angle) / 60000) * (Math.PI / 180), // the export's a:lin ang, in radians
@@ -114,7 +114,7 @@ const silhouetteAlpha = (alpha) => Math.sqrt(alpha);
 const prepareShape = (node) => ({
   geometry: resolvePreset(node.preset, node.w, node.h, node.adjust),
   style: {
-    fill: drawingFill(node.fill),
+    ...(node.fill && { fill: drawingFill(node.fill) }),
     ...(node.line && { line: { width: node.line.width, fill: { kind: 'solid', color: rgba(node.line.color) }, dash: SHAPE_DASH[node.line.dash] } }),
     ...(node.shadow && { shadow: { color: rgba(node.shadow.color, silhouetteAlpha(node.shadow.alpha)), blurPx: node.shadow.blur, offsetX: node.shadow.x, offsetY: node.shadow.y, rotWithShape: true } }),
     issues: [],

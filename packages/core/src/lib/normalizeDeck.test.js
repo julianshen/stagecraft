@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeElement, normalizeSlide, normalizeDeck } from './normalizeDeck.js';
+import { completeElement, normalizeElement, normalizeSlide, normalizeDeck } from './normalizeDeck.js';
 
 describe('normalizeElement', () => {
   it('moves a legacy text element\'s ink from `fill` to `color`', () => {
@@ -22,6 +22,40 @@ describe('normalizeElement', () => {
     expect(normalizeElement(rect)).toBe(rect);
     expect(normalizeElement(null)).toBe(null);
     expect(normalizeElement('x')).toBe('x');
+  });
+});
+
+describe('completeElement', () => {
+  // Written by an agent or a host, unchecked: the HTML slide made do with it.
+  it('gives an element without a box one it can be drawn, edited and exported in', () => {
+    const text = { id: 't', type: 'text', x: 100, y: 100, w: 800, fontSize: 40, content: 'Q3\nresults', color: '#000000' };
+    expect(completeElement(text)).toEqual({ ...text, h: 96 });
+    expect(completeElement({ ...text, w: 90 }).h).toBeGreaterThan(96); // 'results' wraps
+    expect(completeElement({ ...text, content: '' }).h).toBe(48);
+    expect(completeElement({ ...text, y: undefined, w: '800', h: 50 })).toEqual({ ...text, y: 0, w: 1820, h: 50 });
+    expect(completeElement({ id: 'i', type: 'image', w: 320, src: 'data:,' })).toEqual({ id: 'i', type: 'image', x: 0, y: 0, w: 320, h: 180, src: 'data:,', fit: 'contain' });
+    expect(completeElement({ id: 'i', type: 'image', x: 1, y: 2, h: 180, fit: 'cover' })).toEqual({ id: 'i', type: 'image', x: 1, y: 2, w: 320, h: 180, fit: 'cover' });
+    expect(completeElement({ id: 'i', type: 'image', x: 1, y: 2 })).toMatchObject({ w: 640, h: 360 });
+    const rect = { id: 'r', type: 'rect', w: 10, h: 20, fill: '#ff0000' };
+    expect(completeElement(rect)).toEqual({ ...rect, x: 0, y: 0 });
+    const flat = { id: 'r', type: 'rect', x: 0, y: 0, w: 10, fill: '#ff0000' };
+    expect(completeElement(flat)).toBe(flat); // a shape with no height is nothing to see
+  });
+  it('writes a number in a text box as its words', () => {
+    expect(completeElement({ id: 't', type: 'text', x: 0, y: 0, w: 9, h: 9, content: 42, color: '#000000' }).content).toBe('42');
+  });
+  it('gives a shape with no fill the one it was shown with', () => {
+    const at = { x: 0, y: 0, w: 10, h: 10 };
+    expect(completeElement({ id: 'r', type: 'rect', ...at }).fill).toBe('#537feb');
+    expect(completeElement({ id: 'l', type: 'line', ...at }).fill).toBe('#15171C');
+    expect(completeElement({ id: 'p', type: 'path', ...at })).not.toHaveProperty('fill');
+  });
+  it('leaves tables and junk alone, and is done to a whole deck, not to a slide a patch may be', () => {
+    const table = { id: 'g', type: 'table' };
+    for (const as of [table, null, 'x']) expect(completeElement(as)).toBe(as);
+    const slide = { id: 's', elements: [{ id: 'r', type: 'rect', w: 1, h: 1 }] };
+    expect(normalizeSlide(slide)).toBe(slide);
+    expect(normalizeDeck({ slides: [slide] }).slides[0].elements[0]).toMatchObject({ x: 0, y: 0, fill: '#537feb' });
   });
 });
 

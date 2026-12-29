@@ -86,6 +86,7 @@ export default function SlideEditor(props) {
     renderSlide,
     renderThumb, // a slide as a thumbnail; falls back to renderSlide, scaled
     renderCanvasSlide, // canvas-only variant with inline text editing; falls back to renderSlide
+    canvasStage, // edits on the canvas stage: for a host whose renderSlide draws Stagecraft's own <Slide>
     comments = [],
     layoutVariant = 'default',
     showCollabCursors = false,
@@ -483,6 +484,7 @@ export default function SlideEditor(props) {
             <div className="canvas-backdrop"/>
             {cur && (
               <SlideSurface
+                stage={canvasStage}
                 slide={cur}
                 deckCtx={{ ...deckCtx, num: curIdx + 1 }}
                 renderSlide={renderCanvasSlide || renderSlide}

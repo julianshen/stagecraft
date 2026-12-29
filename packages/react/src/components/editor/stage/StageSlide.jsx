@@ -112,7 +112,7 @@ const elementOf = (target) => target?.getAttr('element') ?? null;
  * The same props as CanvasSlide, and the same answers in `surfaceRef`: `elementAt(event)`, the id of the element under
  * a pointer or mouse event, and `covers(event)`, whether it is on the slide or on what an element has beyond it.
  */
-export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, magnify, selectedIds, onSelectElement, onUpdateElements, onChangeElement, onTypeField, onKeyboardDone, onMarqueeSelect, drawTool = null, onDrawElement, editRef, gestureRef, surfaceRef }) {
+export default function StageSlide({ slide, deckCtx, renderSlide, zoom, fit, magnify, selectedIds = NONE, onSelectElement, onUpdateElements, onChangeElement, onTypeField, onKeyboardDone, onMarqueeSelect, drawTool = null, onDrawElement, editRef, gestureRef, surfaceRef }) {
   const size = slideDims(deckCtx.deck);
   const { w, h } = size;
   const env = sharedPaintEnv;

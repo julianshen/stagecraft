@@ -112,11 +112,11 @@ describe('useDeckSync', () => {
     render(<Harness fetchFn={srv.fetchFn} controls={controls} />);
     await flush();
     const putsAfterSeed = srv.puts.length;
-    const legacy = { id: 'old', theme: 'amber', sections: [], slides: [{ id: 's', layout: 'blank', elements: [{ id: 't', type: 'text', content: 'x', fill: '#ff0000' }] }] };
+    const legacy = { id: 'old', theme: 'amber', sections: [], slides: [{ id: 's', layout: 'blank', elements: [{ id: 't', type: 'text', x: 0, y: 0, w: 9, h: 9, content: 'x', fill: '#ff0000' }] }] };
     srv.state.deck = legacy; srv.state.rev = 7;
     await act(async () => { controls.adopt(legacy, 7); });
     await flush(1000);
-    expect(controls.deck.slides[0].elements[0]).toEqual({ id: 't', type: 'text', content: 'x', color: '#ff0000' });
+    expect(controls.deck.slides[0].elements[0]).toEqual({ id: 't', type: 'text', x: 0, y: 0, w: 9, h: 9, content: 'x', color: '#ff0000' });
     expect(srv.puts).toHaveLength(putsAfterSeed); // the migrated copy is not pushed back as an edit
   });
 

@@ -15,7 +15,12 @@ import { useSlideScene } from '../../hooks/useSlideScene.js';
 import { useNearScreen } from '../../lib/useNearScreen.js';
 
 /** The text a slide's scene shows, in z-order — the canvas's accessible label. */
-const nodeText = (n) => (n.kind === 'text' ? [n.content] : n.kind === 'table' && n.lines ? n.lines.flat() : []);
+const nodeText = (n) => {
+  if (n.kind === 'text') return [n.content];
+  if (n.kind === 'table') return n.lines?.flat() ?? [];
+  if (n.kind === 'graphic') return n.graphic.items.filter((item) => item.kind === 'text').map((item) => item.text);
+  return [];
+};
 export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
 
 const CONTAIN = Object.freeze({ height: '100%', objectFit: 'contain' });
