@@ -443,6 +443,8 @@ export async function writePptx(deck, { includeNotes = true, range = null, xml, 
     } else if (slide.layout !== 'blank') addGenericSlide(sld, slide, resolveHeadingScale(deck));
     // Overlay the free-form elements layer (any layout may carry it).
     addElements(pptx, sld, slide, objectNames);
+    // The cells of a table element are written in runs too, if they are formatted.
+    if (Array.isArray(slide.elements) && slide.elements.some((el) => el?.type === 'table' && el.fmt)) plan.runs = true;
     plans.push(plan);
     if (includeNotes) {
       const n = resolveNotes(slide);

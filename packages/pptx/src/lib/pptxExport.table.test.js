@@ -171,6 +171,8 @@ describe('a table element in the exported file', () => {
     expect(runs(cells[1][0])).toEqual([['North', false, true, false, 15, '0000FF']]);
     expect(runs(cells[1][1])).toEqual([['10', false, false, false, size, ink]]);
     expect(all(cells[0][1], A, 'p')).toHaveLength(1);
+    // A paragraph has its properties once, before its runs: PowerPoint may refuse a file with more.
+    for (const p of all(doc, A, 'p')) expect([...p.children].map((c) => c.localName).lastIndexOf('pPr')).toBeLessThanOrEqual(0);
     expect(text[2]).toEqual(['South', '8', '9', '']);
   });
 

@@ -12,7 +12,7 @@ import { shown, squeeze } from './chartGraphic.js';
 import { isHexColor } from './color.js';
 import { fieldPatch } from './fieldPatch.js';
 import { jsonEqual } from './jsonEqual.js';
-import { oneLine } from './tableData.js';
+import { oneLineRuns } from './tableData.js';
 
 // The fixed top-level text fields that can carry formatting — the single-segment
 // fields the renderer edits via E(). One part of the "what is formattable"
@@ -226,7 +226,7 @@ export function openField(slide, { path, words, closed, exact }) {
   // (Runs spell the field's own words, which the page shows with their spaces run together, or those it shows in place of none.)
   const own = shown(wordsAt(slide, fmtKey(path)));
   const spelled = fmtRuns(slide.fmt?.[fmtKey(path)], own || words) ?? [{ text: words }];
-  const seen = exact ? spelled.map((r) => ({ ...r, text: oneLine(r.text) })) : shownRuns(spelled);
+  const seen = exact ? oneLineRuns(spelled) : shownRuns(spelled);
   const runs = seen.length ? seen : [{ text: '' }];
   // (A run holds no colour but one that is drawn, which a whole field's need not be.)
   const { color, ...others } = whole;
@@ -249,11 +249,14 @@ function sameItem(was, now, i, leaf) {
   return alike > 0 && !was.some((item, j) => !jsonEqual(item, now[j]) && !jsonEqual(item, was[i]) && likeness(item, now[i], leaf) >= alike);
 }
 
+// Whether a list has the entries it had, but for the one at index i. A table's cell is then the same one, whatever it says now.
+const othersSame = (was, now, i) => was.length === now?.length && was.every((item, j) => j === i || jsonEqual(item, now[j]));
+
 /** Whether the field that typing was opened on is still there: in a list, that its item is. */
 export function hasField(slide, open) {
   const [root, i, leaf] = open.path;
   return slide.layout === open.layout && jsonEqual(placeIn(slide, open.path), open.place)
-    && (!Array.isArray(open.list) || sameItem(open.list, slide[root], i, leaf));
+    && (!Array.isArray(open.list) || (open.exact && othersSame(open.list, slide[root], i)) || sameItem(open.list, slide[root], i, leaf));
 }
 
 /** The slide with what is typed in an open field in it, to be drawn. */

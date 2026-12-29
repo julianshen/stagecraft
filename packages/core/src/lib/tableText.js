@@ -1,6 +1,6 @@
 // A table element's cells as text. A cell is formatted by the element's `fmt`, with the keys and the records that the cells
 // of a Table layout have in a slide's (slideFmt.js): a record for the whole cell, and `runs` for part of its words.
-import { TABLE_STYLE, isTableData, oneLine, tableMetrics, tableRowStyle } from './tableData.js';
+import { TABLE_STYLE, isTableData, oneLine, oneLineRuns, tableMetrics, tableRowStyle } from './tableData.js';
 import { drawnFmt, fmtKey, fmtRuns, isFmtMap, isFormattableKey, openField, soundFmt, typedFieldPatch, wordsAt } from './slideFmt.js';
 import { withParagraphs } from './richText.js';
 
@@ -33,7 +33,7 @@ export function tableCellText(table, row, column) {
     content: oneLine(words), color: TABLE_STYLE.ink, fontSize, valign: 'middle', nowrap: true, ...own, weight, bold: weight >= 600,
   };
   const runs = fmtRuns(record, words);
-  return runs ? withParagraphs(el, [{ runs: runs.map((r) => ({ ...r, text: oneLine(r.text) })) }]) : el;
+  return runs ? withParagraphs(el, [{ runs: oneLineRuns(runs) }]) : el;
 }
 
 /** The same for a cell that is formatted; null for one in its row's own type, which a surface draws in its own way. */

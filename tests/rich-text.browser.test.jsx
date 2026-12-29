@@ -62,6 +62,7 @@ describe('the HTML slide and the canvas', () => {
     ['in one size', tableOf([H(0, { bold: true }), { text: ' ' }, H(1, { italic: true }), H(2)])],
     ['in several sizes', tableOf([H(0), H(1, { fontSize: 60 }), H(2, { fontSize: 16 })])],
     ['over the type of the whole cell', tableOf([H(0), H(1, { fontSize: 20 })], { fontSize: 60, bold: true })],
+    ['cut before a run of a larger type', tableOf([H(0), { text: 'i'.repeat(300) }, H(1, { fontSize: 120 })], { fontSize: 40 })],
     ['cut to the cell', tableOf([H(0), { text: 'i'.repeat(300) }, H(1)], { fontSize: 40 })],
   ])('set a formatted cell of a table alike: %s', (_, el) => {
     const canvas = onCanvas(el), page = onPage(el);

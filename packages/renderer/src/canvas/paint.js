@@ -182,7 +182,7 @@ export const tableFonts = (size) => [TABLE_STYLE.headerWeight, TABLE_STYLE.bodyW
 // A cell's text node cut to its width, as fitText cuts plain words, with the ellipsis in the type of the cell. It is laid
 // out once, and where to cut is read off that: a table can have hundreds of cells to cut.
 function fitCell(ctx, node, env) {
-  const [{ segments }] = preparedText(ctx, node, env).layout.lines;
+  const [{ segments, baseline }] = preparedText(ctx, node, env).layout.lines;
   if (Math.max(0, ...segments.map(({ x, width }) => x + width)) <= node.w) return node;
   const [paragraph] = node.paragraphs, measure = measurerFor(env, ctx);
   const dots = { ...paragraph.runs[0], bold: node.bold, color: node.color, italic: false, underline: false, fontSize: paragraph.size, text: '…' };
@@ -190,7 +190,11 @@ function fitCell(ctx, node, env) {
   const widthTo = (n) => segments.filter((seg) => seg.sourceStart < n)
     .reduce((sum, seg) => sum + (n >= seg.sourceEnd ? seg.width : measure(seg.text.slice(0, n - seg.sourceStart), seg.style).width), 0);
   const start = longestStart(node.content, (n) => widthTo(n) <= room);
-  return start ? { ...node, paragraphs: [{ ...paragraph, runs: [...sliceRuns(paragraph.runs, 0, start), dots] }] } : null;
+  if (!start) return null;
+  const cut = { ...node, paragraphs: [{ ...paragraph, runs: [...sliceRuns(paragraph.runs, 0, start), dots] }] };
+  // The words stay on the line they were on, also when a larger run after them is cut off.
+  const off = baseline - preparedText(ctx, cut, env).layout.lines[0].baseline;
+  return off ? { ...cut, y: cut.y + off } : cut;
 }
 
 // A table: the header band and the body, a rule round the outside and between tracks, and one line of text

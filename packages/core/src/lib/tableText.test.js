@@ -1,6 +1,6 @@
 // The formatting of a table element's cells: its `fmt`, by the keys a Table layout's cells have (slideFmt.js).
 import { describe, expect, it } from 'vitest';
-import { cellPath, formattedCell, isTableFmt, openCell, tableCellText, typedCell } from './tableText.js';
+import { cellPath, formattedCell, getTableCell, isTableFmt, openCell, tableCellText, typedCell } from './tableText.js';
 import { addTableColumn, addTableRow, deleteTableColumn, deleteTableRow, mergeElementPatch, setTableCell } from './tableElement.js';
 import { retireRuns } from './slideFmt.js';
 import { isValidElement } from './deckUtils.js';
@@ -76,6 +76,21 @@ describe('typing in a cell', () => {
   it('gives the same table back for nothing typed, also in a cell with a line break', () => {
     const t = table({ columns: ['a\nb', 'B'] });
     expect(edit(t, 0, 0, openCell(t, 0, 0).paragraphs[0].runs)).toBe(t);
+  });
+  it('reads a line break that two runs share as one space, as in a plain cell', () => {
+    const t = table({ columns: ['a\r\nb', 'B'], fmt: { 'columns.0': { runs: [{ text: 'a\r', italic: true }, { text: '\nb' }] } } });
+    expect(tableCellText(t, 0, 0).content).toBe('a b');
+    expect(openCell(t, 0, 0).initial).toBe('a b');
+    expect(openCell(t, 0, 0).paragraphs[0].runs).toEqual([{ text: 'a', italic: true }, { text: ' b' }]);
+  });
+  it('writes a header, or the cell of a table of one column, that somebody else changed meanwhile, but not one that went', () => {
+    const one = table({ columns: ['A'], rows: [['1'], ['3']] });
+    for (const [t, row] of [[table(), 0], [one, 0], [one, 1]]) {
+      const typed = { ...openCell(t, row, 0), typed: [{ runs: [{ text: 'new' }] }] };
+      for (const now of ['', 'other']) expect(getTableCell(typedCell(setTableCell(t, row, 0, now), typed), row, 0)).toBe('new');
+    }
+    const gone = { ...one, rows: [['3']] };
+    expect(typedCell(gone, { ...openCell(one, 1, 0), typed: [{ runs: [{ text: 'new' }] }] })).toBe(gone);
   });
   it('writes a cell emptied meanwhile again, words and formatting', () => {
     const t = table(), open = openCell(t, 1, 1);

@@ -40,6 +40,10 @@ export const tableRowCount = (table) => table.rows.length + 1;
 // character is kept, repeated spaces included, and every surface draws these strings as they are. The stored
 // string keeps its line breaks.
 export const oneLine = (text) => text.replace(/\r\n?|\n/g, ' ');
+/** Runs of a cell's words the same way; a line break that two of them share is one. */
+export const oneLineRuns = (runs) => runs.map((run, i) => ({
+  ...run, text: oneLine(run.text.endsWith('\r') && runs[i + 1]?.text.startsWith('\n') ? run.text.slice(0, -1) : run.text),
+})).filter((run) => run.text);
 export const tableLines = (table) => [table.columns, ...table.rows].map((line) => line.map(oneLine));
 
 const PLACEHOLDER_BOX = Object.freeze({ w: 320, h: 120 });
