@@ -8,9 +8,9 @@ const key = (k, mods = {}) => ({ key: k, code: '', metaKey: false, ctrlKey: fals
 
 // A context with every editor action wired, `sel` elements selected and
 // `els` elements on the slide.
-const ctxWith = ({ sel = 0, els = 3 } = {}) => {
+const ctxWith = ({ sel = 0, els = 3, ...rest } = {}) => {
   const act = new Proxy({}, { get: (t, p) => (t[p] ??= vi.fn()) });
-  return { scope: 'editor', sel, els, act };
+  return { scope: 'editor', sel, els, act, ...rest };
 };
 
 describe('parseCombo / matchesCombo', () => {
@@ -101,6 +101,16 @@ describe('registry integrity', () => {
 });
 
 describe('findKeyCommand', () => {
+  it('types in the selected table or text box, or with nothing selected in the slide\'s own text', () => {
+    const found = (ctx) => findKeyCommand(key('Enter'), ctxWith(ctx))?.id;
+    expect(found({ sel: 1, selType: 'text' })).toBe('edit.text');
+    expect(found({ sel: 1, selType: 'image', slideText: true })).toBeUndefined();
+    expect(found({ sel: 2, slideText: true })).toBeUndefined();
+    expect(found({ sel: 0, slideText: true })).toBe('edit.text');
+    expect(found({ sel: 0, slideText: true, onControl: true })).toBeUndefined();
+    expect(found({ sel: 0 })).toBeUndefined();
+  });
+
   it('finds the editor command for a key and respects its selection rule', () => {
     expect(findKeyCommand(key('d', { metaKey: true }), ctxWith({ sel: 1 }))?.id).toBe('edit.duplicate');
     expect(findKeyCommand(key('d', { metaKey: true }), ctxWith({ sel: 0 }))).toBeNull();

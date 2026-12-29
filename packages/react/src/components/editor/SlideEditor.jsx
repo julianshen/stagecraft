@@ -293,6 +293,7 @@ export default function SlideEditor(props) {
     sel: selCount,
     selType: selCount === 1 ? selectedElement?.type : undefined,
     els: cur?.elements?.length || 0,
+    slideText: Boolean(cur && renderCanvasSlide && cur.layout !== 'blank'), // a template's own
     act: {
       // App-scope actions, for the palette (their keys are bound by App).
       undo: canUndo ? cb.onUndo : undefined,
@@ -335,8 +336,8 @@ export default function SlideEditor(props) {
     if (!target) return undefined;
     const onKey = (e) => {
       if (e.defaultPrevented) return;
-      // Enter on a button or tab is the control's own; it does not open the selected element for typing.
-      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]'));
+      // Enter on a button, a tab or an open menu is the control's own; it does not open the selected element for typing.
+      const onControl = Boolean(e.target.closest?.('button, a[href], select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="menu"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="dialog"]'));
       const handled = (!isTextEntryTarget(e.target) && dispatchKey(e, { ...cmdCtxRef.current, onControl }))
         || (keyboardScope === 'focus' && dispatchKey(e, {
           ...cmdCtxRef.current, scope: 'app', textEditing: isTextEditingTarget(e.target),
@@ -489,6 +490,7 @@ export default function SlideEditor(props) {
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
                 onChangeElement={callbacks.onUpdateElement ? updateSelEl : undefined}
+                onTypeField={callbacks.onTypeField}
                 onKeyboardDone={() => keyboardTargetRef?.current?.focus({ preventScroll: true })}
                 editRef={canvasEditRef}
                 gestureRef={canvasGestureRef}

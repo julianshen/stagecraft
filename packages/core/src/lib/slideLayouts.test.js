@@ -1,7 +1,8 @@
 // The layout compilers' rules, with fake text metrics (tests/helpers/fakeTextMetrics.js). Where each block lands
 // against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
 import { describe, it, expect } from 'vitest';
-import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
+import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
+import { fieldPatch } from './fieldPatch.js';
 import { SAMPLE_DECK } from '../data/deck.js';
 import { isValidElement } from './deckUtils.js';
 import { fakeMetrics as metrics } from '../../../../tests/helpers/fakeTextMetrics.js';
@@ -628,5 +629,77 @@ describe('for the PPTX export', () => {
     const grid = compile({ layout: 'table', title: 'T' }, { ...context, native: true }).at(-1);
     expect(grid.rows.map((r) => r.cells)).toEqual([[null]]);
     expect(grid.colW).toEqual([1760]);
+  });
+});
+
+describe('the fields of a layout', () => {
+  const fieldsOf = (slide, extra) => compileLayout({ id: 's', ...slide }, { ...context, ...extra }, metrics).fields;
+  const keys = (slide) => fieldsOf(slide).map((f) => f.path.join('.'));
+
+  it('are told in reading order, with the words each shows and where it is drawn', () => {
+    const slide = { id: 's', layout: 'cover', title: 'Plan', fmt: { title: { bold: true } } };
+    const { elements, fields } = compileLayout(slide, context, metrics);
+    expect(fields.map((f) => [f.path.join('.'), f.words])).toEqual([['kicker', 'CONFIDENTIAL'], ['eyebrow', ''], ['title', 'Plan'], ['subtitle', 'Sub']]);
+    expect(fields[2].el).toBe(elements.find((el) => el.content === 'Plan'));
+    expect(fields[1].el).toBeNull(); // nothing to show
+    expect(keys({ layout: 'kpi', title: 'T', kpis: [{ label: 'a', val: 1 }] })).toEqual(['eyebrow', 'title', 'note', 'kpis.0.label', 'kpis.0.delta', 'kpis.0.val', 'kpis.0.target']);
+    expect(keys({ layout: 'agenda', items: [{ n: '1', t: 'One' }] })).toEqual(['eyebrow', 'title', 'items.0.n', 'items.0.t', 'items.0.d']);
+    expect(keys({ layout: 'table', title: 'T', columns: ['a'], rows: [['b']] })).toEqual(['eyebrow', 'title', 'columns.0', 'rows.0.0']);
+    expect(fieldsOf({ layout: 'thanks' }).find((f) => f.path[0] === 'title')).toMatchObject({ words: 'Thanks', closed: true });
+    expect(compileLayout({ layout: 'blank' }, context, metrics)).toEqual({ elements: [], fields: [] });
+  });
+
+  const typing = (slide, key) => fieldsOf(slide, { typing: key }).find((f) => f.path.join('.') === key).el;
+
+  it('show what is typed in one letter for letter: every space, capitals of the same length, none of the layout\'s words', () => {
+    expect(typing({ layout: 'text', title: 'a  b ' }, 'title').content).toBe('a  b ');
+    expect(typing({ layout: 'text', title: 'a\tb\nc' }, 'title').content).toBe('a b c');
+    expect(typing({ layout: 'kpi', eyebrow: 'stra\u00dfe x ' }, 'eyebrow').content).toBe('STRA\u00dfE X ');
+    expect(typing({ layout: 'thanks', title: 'So long ' }, 'title').content).toBe('So long .');
+    expect(typing({ layout: 'text', title: 'ab ', fmt: { title: { runs: [{ text: 'a', bold: true }, { text: 'b ' }] } } }, 'title').paragraphs[0].runs.map((r) => r.text)).toEqual(['a', 'b ']);
+  });
+
+  it('keep a line for one that is empty while it is typed in, in place of the layout\'s words', () => {
+    const el = typing({ layout: 'cover', title: '' }, 'title');
+    expect(el).toMatchObject({ content: '', type: 'text' });
+    expect(el.h).toBeGreaterThan(100);
+    expect(typing({ layout: 'thanks', title: '' }, 'title').content).toBe('.');
+    // …at the size of what is typed in it, and so in a row of two.
+    expect(typing({ layout: 'text', title: '', fmt: { title: { runs: [{ text: '', fontSize: 300 }] } } }, 'title').h).toBeGreaterThan(290);
+    expect(typing({ layout: 'kpi', title: 'T', note: '' }, 'note').w).toBeGreaterThanOrEqual(0);
+    expect(typing({ layout: 'table', title: 'T', columns: ['a'], rows: [['']] }, 'rows.0.0').h).toBeGreaterThan(0);
+  });
+
+  it('move what follows them as they grow, while they are typed in too', () => {
+    const slide = { layout: 'text', title: 'A long title '.repeat(12), body: 'Body' };
+    const y = (s) => fieldsOf(s, { typing: 'title' }).find((f) => f.path[0] === 'body').el.y;
+    expect(y(slide)).toBeGreaterThan(y({ ...slide, title: 'A' }) + 100);
+  });
+
+  it('of true or false shows nothing, whatever runs spell the word', () => {
+    const els = compile({ layout: 'table', title: 'T', columns: ['a'], rows: [[false]], fmt: { 'rows.0.0': { runs: [{ text: 'false', bold: true }] } } });
+    expect(byContent(els, 'false')).toBeUndefined();
+  });
+
+  it('are all drawn, letter for letter, while they are typed in, with words or without', () => {
+    const slides = [...SAMPLE_DECK.slides, { id: 'k', layout: 'kpi', title: 'T', kpis: [{}] }, { id: 'r', layout: 'risks', items: [{}] }, { id: 'b', layout: 'chart' }, { id: 'e', layout: 'table', columns: ['', ''], rows: [['', '']] }];
+    for (const slide of slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
+      for (const { path } of fieldsOf(slide)) {
+        for (const words of ['', 'A  b ']) {
+          const el = typing({ ...slide, ...fieldPatch(slide, path, words) }, path.join('.'));
+          expect(el?.content.toLowerCase().startsWith(words.toLowerCase()), `${slide.layout} ${path}`).toBe(true);
+          expect(words ? isValidElement(el) : el.w > 0 && el.h > 0, `${slide.layout} ${path} ${JSON.stringify(el)}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('stay where they are when typing in them starts', () => {
+    for (const slide of SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout))) {
+      for (const field of fieldsOf(slide).filter((f) => f.el)) {
+        const shown = { ...slide, ...fieldPatch(slide, field.path, field.words) };
+        expect(typing(shown, field.path.join('.')), `${slide.layout} ${field.path}`).toEqual(field.el);
+      }
+    }
   });
 });

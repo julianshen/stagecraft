@@ -161,4 +161,14 @@ describe('EditableText', () => {
     fireEvent.blur(el);
     expect(el.children).toHaveLength(2);
   });
+
+  it('shows nothing for true or false, as the page does, and is not changed by a visit', () => {
+    const onCommit = vi.fn();
+    const { container } = render(<><EditableText editable value={false} runs={[{ text: '', bold: true }]} onCommit={onCommit} /><EditableText editable value onCommit={onCommit} /></>);
+    for (const el of container.querySelectorAll('[contenteditable]')) {
+      expect(el.textContent).toBe('');
+      fireEvent.blur(el);
+    }
+    expect(onCommit).not.toHaveBeenCalled();
+  });
 });

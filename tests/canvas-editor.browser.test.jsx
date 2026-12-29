@@ -488,7 +488,9 @@ describe('a slide taller than 16:9', () => {
 
 describe('typing on the stage', () => {
   const textBox = { id: 't', type: 'text', x: 200, y: 200, w: 800, h: 200, content: '████', color: '#ff0000', fontSize: 100 };
-  const cover = { layout: 'cover', title: 'Quarterly review', eyebrow: 'Q3' };
+  // Text from right to left is typed in the HTML slide; other text as it is drawn (template-typing.browser.test.jsx).
+  const RTL = 'סקירה רבעונית';
+  const cover = { layout: 'cover', title: RTL, eyebrow: 'Q3' };
   const html = (view) => view.find('.slide-frame [data-scaled-slide]');
   const press = (view, [x, y], times) => { const { clientX, clientY } = view.at(x, y); return pressAt({ x: clientX, y: clientY }, times); };
   const doublePress = (view, x, y) => press(view, [x, y], 2);
@@ -521,7 +523,7 @@ describe('typing on the stage', () => {
     expect(view.history().deck.slides[0].title).toBe('Year in review');
     expect(view.find('.slide-stage')).toHaveAccessibleName(/Year in review/);
     act(() => view.history().undo());
-    expect(view.history().deck.slides[0].title).toBe('Quarterly review');
+    expect(view.history().deck.slides[0].title).toBe(RTL);
   });
 
   it('gives a template\'s text up on Escape', async () => {
@@ -529,7 +531,7 @@ describe('typing on the stage', () => {
     await typeTitle(view);
     await userEvent.setup().keyboard('Never{Escape}');
     expect(html(view)).toBeNull();
-    expect(view.history().deck.slides[0].title).toBe('Quarterly review');
+    expect(view.history().deck.slides[0].title).toBe(RTL);
     expect(view.history().canUndo).toBe(false);
   });
 
@@ -627,7 +629,7 @@ describe('typing on the stage', () => {
   });
 
   it('types in a chart\'s labels', async () => {
-    const view = await open([], { slide: { layout: 'chart', title: 'Sales', chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } } });
+    const view = await open([], { slide: { layout: 'chart', title: RTL, chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } } });
     // Where the label is, from the HTML slide a double press on the title brings.
     await doublePress(view, 120, 230);
     const label = await waitFor(() => { const node = [...document.querySelectorAll('.slide-frame [contenteditable]')].find((n) => n.textContent === 'North'); expect(node).toBeTruthy(); return node; });

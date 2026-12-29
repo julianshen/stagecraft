@@ -9,8 +9,11 @@ import { textLines } from './paint.js';
 
 const BREAK = 0.25; // how wide a selected line break shows, in ems
 
-/** The caret map of a text node, laid out with `env`'s fonts; null where the browser has no canvas to measure on. */
-export function caretMap(node, env) {
+/**
+ * The caret map of a text node, laid out with `env`'s fonts; null where the browser has no canvas to measure on. No place
+ * is past `limit`: a template's field can have words of the layout's after its own (scene fields).
+ */
+export function caretMap(node, env, limit = Infinity) {
   const text = textLines(node, env);
   if (!text) return null;
   const { typeOf } = text;
@@ -24,9 +27,10 @@ export function caretMap(node, env) {
     const before = all[i - 1]?.paragraphIndex === paragraphIndex ? all[i - 1].segments.at(-1).sourceEnd : 0;
     const start = starts[paragraphIndex];
     const broken = last?.text === '\n';
+    const end = start + (last ? last.sourceEnd - (broken ? 1 : 0) : before);
     return {
-      ...line, base: start, start: start + before,
-      end: start + (last ? last.sourceEnd - (broken ? 1 : 0) : before),
+      ...line, base: start, start: Math.min(limit, start + before),
+      end: Math.min(limit, end), drawnEnd: end,
       wraps: !broken && all[i + 1]?.paragraphIndex === paragraphIndex,
     };
   });
@@ -107,7 +111,7 @@ export function caretMap(node, env) {
     },
     /** What the lines take up, which can be more than the box. */
     extent: {
-      left: Math.min(...lines.map((line) => xIn(line, line.start))), right: Math.max(...lines.map((line) => xIn(line, line.end))),
+      left: Math.min(...lines.map((line) => xIn(line, line.start))), right: Math.max(...lines.map((line) => xIn(line, line.drawnEnd))),
       top: lines[0].y, bottom: lines.at(-1).y + lines.at(-1).height,
     },
   };

@@ -16,7 +16,7 @@ import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -57,17 +57,6 @@ const field = () => screen.queryByRole('textbox', { name: 'Text box' });
 const editor = () => document.querySelector('.slide-text-editor');
 const caret = () => document.querySelector('.slide-text-caret');
 const swept = () => [...document.querySelectorAll('.slide-text-swept')];
-// The browser's own keys come outside React's act(), a frame before what they change is drawn.
-async function press(keys) {
-  const was = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  try {
-    await userEvent.keyboard(keys);
-    await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
-  } finally {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = was;
-  }
-}
 // Opens the box with the caret at an offset: a press selects it, the next types in it.
 async function typeAt(view, offset) {
   await pressAt(view.caretPoint(offset));

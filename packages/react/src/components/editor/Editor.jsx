@@ -8,7 +8,7 @@ import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
-import { retypeFmt, setFieldFmt } from '@stagecraft/core/lib/slideFmt.js';
+import { retypeFmt, typedFieldPatch, setFieldFmt } from '@stagecraft/core/lib/slideFmt.js';
 import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
@@ -118,8 +118,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // slide deleted mid-request yields [] (no false success). The apply is
   // re-guarded inside the updater against `prev` so a removed slide is a no-op.
   // `typed` is a patch from someone typing in the slide's fields, whose formatting follows (retypeFmt): { shown }, what
-  // the field showed.
-  function applyAIPatch(patch, targetId = curId, { typed } = {}) {
+  // the field showed, and the `runs` its edits left. `isolated` makes it an undo step of its own.
+  function applyAIPatch(patch, targetId = curId, { typed, isolated } = {}) {
     if (!targetId || !patch) return [];
     const target = (deckRef.current?.slides || []).find(s => s.id === targetId);
     if (!target) return [];
@@ -128,10 +128,17 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
     const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch, targetId), target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
-      const written = typed ? retypeFmt(target, p, typed.shown) : p; // words that were refused are not in `p`
-      onDeckChange(prev => applyPreparedPatch(prev, targetId, written));
+      const written = typed ? retypeFmt(target, p, typed.shown, typed.runs) : p; // words that were refused are not in `p`
+      onDeckChange(prev => applyPreparedPatch(prev, targetId, written), { isolated });
     }
     return applied;
+  }
+
+  // Writes what was typed in a slide's own text on the canvas (core typedFieldPatch's `edit`).
+  function typeInField(slideId, edit) {
+    const target = (deckRef.current?.slides || []).find(s => s.id === slideId);
+    const patch = target && typedFieldPatch(target, edit);
+    if (patch) applyAIPatch(patch, slideId, { isolated: true });
   }
 
   // ---- canvas elements (free-form overlay) ----
@@ -333,7 +340,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   const renderCanvasSlide = (slide, ctx) => (
     <Slide
       slide={slide} deck={ctx.deck} sectionName={ctx.sectionName} num={ctx.num} total={ctx.total}
-      editable onEditField={(path, value, shown) => applyAIPatch(fieldPatch(slide, path, value), slide.id, { typed: { shown } })}
+      editable onEditField={(path, value, shown, runs) => applyAIPatch(fieldPatch(slide, path, value), slide.id, { typed: { shown, runs } })}
       onApplyPatch={(patch) => applyAIPatch(patch, slide.id)}
     />
   );
@@ -363,6 +370,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
         onUndo,
         onRedo,
         onAddElement: addElement,
+        onTypeField: typeInField,
         onUpdateElement: updateElement,
         onUpdateElements: updateElements,
         onDeleteElements: deleteSelectedElements,

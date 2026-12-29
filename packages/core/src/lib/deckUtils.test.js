@@ -63,6 +63,12 @@ describe('reconcileCurId', () => {
 });
 
 describe('applySlidePatch', () => {
+  it('keeps no copy of the words it replaces in the formatting', () => {
+    const slide = { id: 'a', layout: 'text', title: 'Secret', fmt: { title: { runs: [{ text: 'Sec', bold: true }, { text: 'ret' }] } } };
+    const next = applySlidePatch({ slides: [slide] }, 'a', { title: 'Plan' });
+    expect(JSON.stringify(next)).not.toContain('Sec');
+  });
+
   const deck = () => ({
     theme: 'indigo',
     sections: [{ id: 's1', name: 'S', slides: ['a', 'b'] }],

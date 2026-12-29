@@ -14,14 +14,14 @@
 import { schemeColors, SLIDE_ACCENT } from './slideScheme.js';
 import { CANVAS_BASELINE_PX } from './fontBaselines.js';
 import { headingPx } from './headingScale.js';
-import { fmtKey, fmtRuns } from './slideFmt.js';
+import { fmtKey, fmtRuns, shownRuns, wordsAt } from './slideFmt.js';
 import { sliceRuns, toPlain, withParagraphs } from './richText.js';
 import { isHexColor, cssHex, hexToRgb } from './color.js';
 import { SLIDE_H } from './elements.js';
 import { SEVERITY_HEX } from './riskSpec.js';
 import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
 import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
-import { chartGraphic, roadmapGraphic, shown, collapse, squeeze } from './chartGraphic.js';
+import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
 
 // A bare family: the painter and the DOM build the fallback stack from it.
 const MONO = 'JetBrains Mono';
@@ -67,21 +67,17 @@ const typeOf = (f) => (!f ? PLAIN : {
   ...Object.fromEntries(['bold', 'italic', 'underline'].filter((k) => f?.[k]).map((k) => [k, true])),
 });
 
-/** Runs as a block shows their words (`collapse`), and in capitals if `upper`. */
-export function shownRuns(runs, upper) {
-  let open = true; // at the start, or after a space: another one is not shown
-  const out = runs.map((r) => {
-    let text = squeeze(r.text);
-    if (open) text = text.replace(/^ /, '');
-    if (text) open = text.endsWith(' ');
-    return { ...r, text: upper ? text.toUpperCase() : text };
-  }).filter((r) => r.text);
-  if (out.length && open) out[out.length - 1] = { ...out.at(-1), text: out.at(-1).text.slice(0, -1) };
-  return out.filter((r) => r.text);
-}
+// Words in capitals; `typed` ones in as many letters as they have, so that a caret is where it is in the words.
+const capitals = (text, typed) => (typed ? [...text].map((ch) => (ch.toUpperCase().length === ch.length ? ch.toUpperCase() : ch)).join('') : text.toUpperCase());
 
-function compiler(slide, metrics, height, accent, native) {
-  const elements = [];
+// Words as they are typed: a line of them, with every space.
+const spaced = (text) => shown(text).replace(/[\t\n\r\f]/g, ' ');
+
+function compiler(slide, metrics, height, accent, native, typing) {
+  const elements = [], fields = new Map();
+  const isTyped = (path) => typing != null && path != null && fmtKey(path) === typing;
+  // The words of a block: a field's as the page shows them (`content`), and one typed in as it has them, every space of them.
+  const wordsOf = (content, path) => (isTyped(path) ? spaced(wordsAt(slide, typing)) : collapse(content));
   const fmtOf = (path) => {
     const f = path && slide.fmt?.[fmtKey(path)];
     return f && typeof f === 'object' ? f : undefined;
@@ -94,17 +90,21 @@ function compiler(slide, metrics, height, accent, native) {
   // makes it: `size` is that of the first, and `line`, `ascent` and `descent` are of it.
   // `floor` is the least a line of it takes. `part` is a stretch { from, to } of the field's words, to measure.
   // `after` is the template's own text after a field's, in the block's style whatever the field's is.
-  function block(content, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
+  // A field that is typed in has a line however empty it is.
+  function block(given, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
+    const typed = isTyped(path), content = typed ? wordsAt(slide, typing) : given;
+    if (path && !part) fields.set(fmtKey(path), { key: fmtKey(path), path, words: collapse(content), closed: Boolean(after), el: null });
     const record = fmtOf(path), field = typeOf(record), f = after ? PLAIN : field;
-    const all = fmtRuns(record, content), given = all && part ? sliceRuns(shownRuns(all), part.from, part.to) : all;
-    const own = after && record ? [...(given ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : given;
-    const runs = own && shownRuns(own, upper);
-    const words = collapse(after ? shown(content) + after : content).slice(part?.from, part?.to);
-    const value = runs ? toPlain([{ runs }]) : upper ? words.toUpperCase() : words;
-    if (!value) return { h: 0 };
+    const seen = (runs) => (typed ? runs.map((r) => ({ ...r, text: spaced(r.text) })) : shownRuns(runs));
+    const all = fmtRuns(record, content), stretch = all && part ? sliceRuns(seen(all), part.from, part.to) : all;
+    const own = after && record ? [...(stretch ?? [{ text: shown(content) }]).map((r) => ({ ...field, ...r })), { text: after }] : stretch;
+    const runs = own && seen(own).map((r) => (upper ? { ...r, text: capitals(r.text, typed) } : r));
+    const words = (typed ? spaced(content) + after : collapse(shown(content) + after)).slice(part?.from, part?.to);
+    const value = runs ? toPlain([{ runs }]) : upper ? capitals(words, typed) : words;
+    if (!value && (!typed || part)) return { h: 0 };
     const fontSize = f.fontSize ?? usual;
     const el = {
-      type: 'text', x: round(x), y: 0, w: round(w), h: 0,
+      type: 'text', x: round(x), y: 0, w: round(value ? w : Math.max(1, w)), h: 0,
       content: value,
       color: f.color ?? color,
       fontSize, weight: f.bold ? 700 : weight,
@@ -129,16 +129,20 @@ function compiler(slide, metrics, height, accent, native) {
     el.lineSpacing = Math.round((usualLine.line / fontSize) * 1e4) / 1e4; // fine enough that lines do not drift
     if (runs) Object.assign(el, withParagraphs(el, [{ runs }]));
     const sizes = el.paragraphs?.[0].runs.map((r) => r.fontSize ?? fontSize) ?? [fontSize];
-    const sizeOfLines = (el.paragraphs && metrics.lineSizes?.(el)) ?? Array(metrics.lines(el)).fill(Math.max(...sizes));
+    const largest = Math.max(...sizes);
+    const sizeOfLines = !value ? [largest] : (el.paragraphs && metrics.lineSizes?.(el)) ?? Array(metrics.lines(el)).fill(largest);
     const lines = sizeOfLines.map((size) => (size === fontSize ? usualLine : lineOf(size)));
     const h = lines.reduce((sum, l) => sum + Math.max(l.line, floor), 0);
     const overhang = Math.max(lines[0].overhang, lines.at(-1).overhang);
     Object.assign(el, { h: round(h + 2 * overhang), valign: overhang ? 'middle' : 'top' });
-    return { ...lines[0], h, el, overhang, tallest: lines.reduce((a, b) => (b.line > a.line ? b : a)) };
+    return { ...lines[0], h, el, path, overhang, tallest: lines.reduce((a, b) => (b.line > a.line ? b : a)) };
   }
   // A block placed with its lines' top at y; returns the height they take.
   const place = (b, y) => {
-    if (b.el) elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...b.el, y: round(y - b.overhang) });
+    if (b.el) {
+      elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...b.el, y: round(y - b.overhang) });
+      if (b.path) fields.get(fmtKey(b.path)).el = elements.at(-1);
+    }
     return b.h;
   };
   const text = (content, spec) => place(block(content, spec), spec.y);
@@ -200,7 +204,7 @@ function compiler(slide, metrics, height, accent, native) {
     if (b.el && line !== b.line) b = block(content, { ...spec, floor: line, lh: Math.max(line, b.tallest.line) / b.tallest.size });
     return { b, shift: b.el ? above - lineBaseline(b) : 0, above, line };
   }
-  return { h: height, accent, elements, hug, push, block, place, text, stack, lineBaseline, circle, graphic, rule, box, inline, strutOf, lastLineWidth: metrics.lastLineWidth };
+  return { h: height, accent, elements, fields, wordsOf, hug, push, block, place, text, stack, lineBaseline, circle, graphic, rule, box, inline, strutOf, lastLineWidth: metrics.lastLineWidth };
 }
 
 // A `display: flex; justify-content: space-between` row of two labels, `x` to `x + w`: each takes the width of its
@@ -216,7 +220,7 @@ function flexRow(c, x, w, left, right) {
   // CSS may break at a space, after a hyphen, and on either side of an ideograph (text with no spaces, as Chinese or
   // Japanese is set). The canvas wraps only at spaces, and splits a word wider than its line, so the box matches.
   const longest = (spec) => {
-    const text = collapse(spec.text);
+    const text = c.wordsOf(spec.text, spec.path);
     let to = 0;
     return Math.max(...text.split(/ |(?<=-)|(?<=\p{Ideographic})|(?=\p{Ideographic})/u).map((word) => {
       const from = text.indexOf(word, to);
@@ -361,8 +365,8 @@ const COMPILERS = {
     topRow(c, ink, { text: String(deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
     // Eyebrow over title, sitting on a line 160 px above the bottom; the blocks have no right edge, so the eyebrow and
     // subtitle may run to the slide's (1840 px from their left at 80).
-    const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
     const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
+    const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
     const gap = eyebrow.el ? eyebrow.h + 28 : 0;
     const top = c.h - 160 - title.h - gap;
     c.place(eyebrow, top);
@@ -628,13 +632,21 @@ const COMPILERS = {
  * sized to their one line marked `nowrap` and the Table
  * layout as one { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
  */
-export function layoutElements(slide, context = {}, metrics) {
+export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;
+
+/**
+ * The same with the layout's fields, in the order they are read: { key, path, words, closed, el }, the words each shows (its own,
+ * or the layout's in place of none), whether the layout has text of its own after them in the same element, and that
+ * element, null with nothing to show. `context.typing` is the key (fmtKey) of a field being typed in: it is drawn letter
+ * for letter, with every space, so that a place in its words is that place in what is drawn, and has a line even when empty.
+ */
+export function compileLayout(slide, context = {}, metrics) {
   const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
-  if (!compile) return [];
+  if (!compile) return { elements: [], fields: [] };
   const accent = context?.accent ?? ACCENT;
-  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.native);
+  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.native, context?.typing);
   compile(c, slide, context ?? {}, schemeOf(slide, accent));
-  return c.elements;
+  return { elements: c.elements, fields: [...c.fields.values()] };
 }
 
 /** The layouts compiled here; the rest draw as white plus their elements until K3 compiles them. */

@@ -146,4 +146,13 @@ describe('caretMap', () => {
     expect(top).toBeCloseTo(-48, 0);
     expect(bottom).toBeCloseTo(96, 0);
   });
+
+  it('has no place past the words that are the field\'s own', () => {
+    const node = elementNode(box({ content: 'Thanks.' })), map = caretMap(node, env, 6), all = caretMap(node, env);
+    expect(map.placeAt(500, 10)).toEqual({ at: 6, early: false });
+    expect(map.placeBy(2, false, 1, 0).at).toBe(6);
+    expect(map.lineAt(2)).toMatchObject({ start: 0, end: 6 });
+    expect(map.caretAt(6).x).toBeCloseTo(all.caretAt(6).x, 5);
+    expect(map.extent).toEqual(all.extent); // it covers what is drawn
+  });
 });

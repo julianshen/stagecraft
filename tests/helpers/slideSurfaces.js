@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { userEvent as browserEvent } from 'vitest/browser';
 import Konva from 'konva/lib/Core.js';
 import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 
@@ -38,4 +39,16 @@ export function useSurface(surface) {
 export async function pressAt({ x, y }, times = 1) {
   const press = { keys: '[MouseLeft]', target: document.elementFromPoint(x, y), coords: { clientX: x, clientY: y } };
   await userEvent.setup().pointer(Array(times).fill(press));
+}
+
+// The browser's own keys come outside React's act(), a frame before what they change is drawn.
+export async function press(keys) {
+  const was = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    await browserEvent.keyboard(keys);
+    await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
+  } finally {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = was;
+  }
 }

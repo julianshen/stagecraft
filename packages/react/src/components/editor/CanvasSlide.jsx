@@ -5,7 +5,7 @@ import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { slideScale, useSlideFrame } from '../../hooks/useSlideFrame.js';
 import { useSlideGestures } from '../../hooks/useSlideGestures.js';
 import { useSlideTyping } from '../../hooks/useSlideTyping.js';
-import { typeInTextAt } from '../../lib/editableText.js';
+import { typeInText, typeInTextAt } from '../../lib/editableText.js';
 import { observeResize } from '../../ui/observeResize.js';
 import { GUIDE, HANDLES, HANDLE_PX, KNOB_PX, KNOB_STEM_PX, SELECTION, SELECTION_PX, SWEPT, rotStyle } from './slideChrome.js';
 import SlideField from './SlideField.jsx';
@@ -73,6 +73,7 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   });
   const { edited, hiddenId, beginTyping, onPressOver, onDoublePress, field } = useSlideTyping({
     slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef,
+    typeInHtml: (key, options) => openText(() => typeInText(frameRef.current, key, options)),
   });
   const liveSlide = live || hiddenId
     ? { ...slide, elements: hiddenId ? elements.map((e) => (e.id === hiddenId ? { ...e, content: '', paragraphs: undefined } : e)) : elements }
@@ -93,18 +94,26 @@ export default function CanvasSlide({ slide, deckCtx, renderSlide, zoom, fit = f
   // overlay, and keep the overlay out of the way until the field blurs, so the pointer reaches the text (placing the
   // caret, drag-selecting). The restore is in `finally` so a throwing DOM call can't leave the overlay disabled,
   // which would kill all drag/marquee interaction.
-  function typeInSlideText({ clientX, clientY }) {
+  function typeInSlideText({ clientX, clientY }) { openText(() => typeInTextAt(clientX, clientY)); }
+  // `find` focuses the field, if there is one.
+  function openText(find) {
     const { style } = overlayRef.current;
     const prev = style.pointerEvents;
     let text = null;
     style.pointerEvents = 'none';
     try {
-      text = typeInTextAt(clientX, clientY);
+      text = find();
     } finally {
       if (!text) style.pointerEvents = prev;
     }
-    text?.addEventListener('blur', () => { style.pointerEvents = prev; }, { once: true });
+    if (!text) return;
+    const restore = () => { style.pointerEvents = prev; openField.current = null; };
+    openField.current = { text, restore };
+    text.addEventListener('blur', restore, { once: true });
   }
+  // A field that is gone may not say that it lost the focus (Firefox).
+  const openField = useRef(null); // the field the overlay is out of the way of
+  useLayoutEffect(() => { if (openField.current?.text.isConnected === false) openField.current.restore(); });
 
   return (
     <div className="slide-frame" ref={frameRef} style={frameStyle} inert={inert ? '' : undefined}>

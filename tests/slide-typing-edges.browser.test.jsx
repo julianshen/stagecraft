@@ -53,7 +53,8 @@ async function openCell(view, row, column, t) {
   await waitFor(() => expect(cellField()).toHaveFocus());
 }
 const cover = { id: 'one', layout: 'cover', title: 'Annual plan', elements: [] };
-const titleField = () => document.querySelector('.slide-frame h1[contenteditable="true"]');
+// (On the stage a title is typed in as it is drawn, as a text box is.)
+const titleField = () => screen.queryByRole('textbox', { name: 'Title' }) ?? document.querySelector('.slide-frame h1[contenteditable="true"]');
 async function openTitle(view) { await pressAt(view.at(200, 860), 2); await waitFor(() => expect(titleField()).toHaveFocus()); }
 async function openText(view, x) { await pressAt(textMiddle(view, x)); await pressAt(textMiddle(view, x)); await waitFor(() => expect(textField()).toHaveFocus()); }
 
@@ -287,7 +288,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       await openTitle(view);
       const field = titleField();
       fireEvent.compositionStart(field);
-      field.textContent = '年度計畫';
+      if ('value' in field) { field.value = '年度計畫'; fireEvent.input(field); } else field.textContent = '年度計畫';
       fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
       fireEvent.compositionEnd(field, { data: '年度計畫' });
       expect(titleField()).toHaveFocus();

@@ -917,3 +917,12 @@ describe('rich text', () => {
     expect(screen.getByText('words')).toBeInTheDocument();
   });
 });
+
+it('works out a bold run of the table\'s first column from its own weight', () => {
+  const slide = { id: 't', layout: 'table', title: 'T', columns: ['a', 'b'], rows: [['One two', 'Three four']], fmt: {
+    'rows.0.0': { runs: [{ text: 'One ', bold: false }, { text: 'two', italic: true }] }, 'rows.0.1': { runs: [{ text: 'Three ', bold: true }, { text: 'four' }] },
+  } };
+  const { container } = render(<Slide slide={slide} deck={{ title: 'D' }} num={1} total={1} />);
+  const run = (text) => [...container.querySelectorAll('[data-runs] span')].find((s) => s.textContent === text).style.fontWeight;
+  expect([run('One '), run('two'), run('Three '), run('four')]).toEqual(['500', '', '700', '']); // (from 600, what is not bold is medium)
+});

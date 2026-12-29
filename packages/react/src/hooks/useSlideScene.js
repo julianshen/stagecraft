@@ -16,12 +16,12 @@ function useSteady(value) {
 }
 
 /**
- * The scene of a slide, laid out with `env`'s fonts and built again only when its render key changes
+ * The scene of a slide, with the field of `typing` (its key) as it is typed in (buildScene), laid out with `env`'s fonts and built again only when its render key changes
  * (docs/CANVAS-EDITOR.md §6, decision 2): the slide, the slide size, and for a template layout what it prints (its
  * place in the deck, the deck's details) and the fonts it was laid out with. An unrelated deck edit changes none of
  * them (flattenDeck wraps every slide anew, hence the comparison by value), so it doesn't rebuild every thumbnail.
  */
-export function useSlideScene(givenSlide, { deck, sectionName, num, total }, env) {
+export function useSlideScene(givenSlide, { deck, sectionName, num, total }, env, typing) {
   const slide = useSteady(givenSlide);
   const prints = COMPILED_LAYOUTS.has(slide?.layout);
   const chrome = useSteady(prints ? Object.fromEntries(DECK_CHROME_FIELDS.map((field) => [field, deck?.[field]])) : NONE);
@@ -29,7 +29,7 @@ export function useSlideScene(givenSlide, { deck, sectionName, num, total }, env
   const { w, h } = slideDims(deck);
   const fontEpoch = prints ? env.fontEpoch : 0; // not read by the memo: the metrics follow the env's fonts
   return useMemo(
-    () => buildScene(slide, { w, h }, { deck: chrome, ...place, metrics: prints ? envMetrics(env) : undefined }),
-    [slide, chrome, place, prints, w, h, env, fontEpoch],
+    () => buildScene(slide, { w, h }, { deck: chrome, ...place, typing, metrics: prints ? envMetrics(env) : undefined }),
+    [slide, chrome, place, prints, w, h, env, fontEpoch, typing],
   );
 }
