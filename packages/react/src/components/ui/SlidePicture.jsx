@@ -1,4 +1,4 @@
-// A slide to look at, not edit, fitted to its container: on a <canvas> with the `canvasRenderer` setting on
+// A slide to look at, not edit, fitted to its container: on a <canvas> with the `drawOnCanvas` setting on
 // (Settings → General; docs/CANVAS-EDITOR.md, K4), else as HTML. HTML also stands in where the browser has no canvas,
 // and for a layout the canvas does not draw.
 import { memo, useEffect, useState } from 'react';

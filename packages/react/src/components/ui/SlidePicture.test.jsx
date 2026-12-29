@@ -11,7 +11,8 @@ stubLocalStorage();
 afterEach(() => vi.restoreAllMocks());
 
 describe('<SlidePicture> without a canvas', () => {
-  it('draws the slide as HTML unless the canvas renderer is turned on', () => {
+  it('draws the slide as HTML with the setting off, asking for no canvas', () => {
+    generalSettings.write({ ...generalSettings.defaults, drawOnCanvas: false });
     const asked = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const { container } = render(view);
     expect(container.querySelector('canvas')).toBeNull();
@@ -20,9 +21,8 @@ describe('<SlidePicture> without a canvas', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it('still draws HTML with it on, where the browser cannot draw a canvas', () => {
+  it('draws HTML by default too, where the browser cannot draw a canvas', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
     const { container } = render(view);
     expect(container.querySelector('canvas')).toBeNull();
     expect(container.textContent).toContain('Hello');
@@ -30,7 +30,6 @@ describe('<SlidePicture> without a canvas', () => {
 
   it('draws the `fallback` in place of HTML, where one is given', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
     const { container } = render(<SlidePicture slide={slide} deck={{}} fallback={<b>Tile</b>} />);
     expect(container.innerHTML).toBe('<b>Tile</b>');
   });

@@ -75,7 +75,7 @@ function greeting(now) {
 export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemplates, onStartWithAI, onImportPptx, onRenameDeck, onDeleteDeck, searchQuery = '', tabOnly = false }) {
   const [sortDir, setSortDir] = useState(null); // null = incoming order · 'desc' | 'asc' by edited time
   const [view, setView] = useState('grid');
-  const [{ canvasRenderer }] = useState(readGeneralSettings); // cards show their deck's first slide (CANVAS-EDITOR.md, K4)
+  const [{ drawOnCanvas }] = useState(readGeneralSettings); // cards show their deck's first slide (CANVAS-EDITOR.md, K4)
   // Below the wide size the Library column goes (it has one working entry, and its room is the cards'); a
   // narrow screen also puts the cards two to a row.
   const layoutSize = useLayoutSize().size;
@@ -252,7 +252,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   hidden={renaming === d.id}
                 />
                 <div className={cn('pointer-events-none', deckCardClasses.cover)} aria-hidden="true">
-                  <DeckCover deck={d} picture={canvasRenderer}/>
+                  <DeckCover deck={d} picture={drawOnCanvas}/>
                 </div>
                 <div className={deckCardClasses.detail} aria-hidden={renaming !== d.id}>
                   <div className={deckCardClasses.title}>
@@ -270,7 +270,7 @@ export default function HomeView({ decks = [], onOpenDeck, onNewDeck, onOpenTemp
                   </div>
                 </div>
                 <div className="absolute top-2 right-2 z-2" onClick={event => event.stopPropagation()}>
-                  <IconButton name="more-h" size={13} className={canvasRenderer ? 'bg-card/85' : undefined} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
+                  <IconButton name="more-h" size={13} className={drawOnCanvas ? 'bg-card/85' : undefined} title={`Actions: ${d.name}`} onClick={() => toggleMenu(d.id)} />
                   {menuId === d.id && (
                     <DeckMenu confirmingDelete={confirmingDelete} onRename={() => startRename(d)} onDelete={() => deleteFromMenu(d.id)}/>
                   )}

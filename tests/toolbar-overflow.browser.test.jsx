@@ -13,6 +13,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { boxOf, hitAtMiddle, inside } from './helpers/hitTest.js';
+import { STAGE } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -191,7 +192,7 @@ describe('the tray', () => {
     await user.click(within(tray).getByTitle('Add table'));
     await screen.findByRole('grid');
     await user.keyboard('{ArrowRight}{ArrowDown}{Enter}');
-    await waitFor(() => expect(document.querySelectorAll('.canvas-area .el-hit').length).toBe(1));
+    await waitFor(() => expect(STAGE.handles()).toBe(8));
     expect(screen.queryByRole('group', MORE)).toBeNull();
   });
 });

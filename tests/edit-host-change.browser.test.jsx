@@ -12,6 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
+import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -41,17 +42,25 @@ function open(width, height) {
     history: () => live.current,
   };
 }
+async function selectTable(surface, view) {
+  await surface.ready();
+  const { left, top, width } = await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
+  const middle = { x: left + width / 2, y: top + (396 * width) / 1920 };
+  await waitFor(() => expect(surface.elementAt(middle)).toBe('t1'));
+  await pressAt(middle);
+}
 const editSurface = () => screen.queryByRole('region', { name: 'Edit' }) ?? screen.queryByRole('dialog', { name: 'Edit' });
 
-describe('typing in Properties while the editor changes between phone and tablet', () => {
+describe.each(SURFACES)('typing in Properties while the editor changes between phone and tablet, the slide %s', (_, surface) => {
+  useSurface(surface);
+
   it.each([
     ['phone to tablet', [390, 844], [800, 900], 'medium', () => within(screen.getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Edit' })],
     ['tablet to phone', [800, 900], [390, 844], 'compact', () => screen.getByRole('button', { name: 'Properties' })],
-  ])('keeps it from %s, as one undo step', async (_, from, to, size, opener) => {
+  ])('keeps it from %s, as one undo step', async (_name, from, to, size, opener) => {
     const view = open(...from);
     const user = userEvent.setup();
-    await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
-    await user.click(view.root().querySelector('[data-el-id="t1"]'));
+    await selectTable(surface, view);
     await user.click(opener());
     await waitFor(() => expect(editSurface()).not.toBeNull());
     await user.click(within(editSurface()).getByRole('tab', { name: 'Properties' }));
@@ -71,15 +80,16 @@ describe('typing in Properties while the editor changes between phone and tablet
 // Turning a phone (or a phone's keyboard taking height) changes the size class but not the host: the Edit panel
 // and its fields stay, so typing carries on in the same field, uncommitted, and keys still go to it, not to the
 // slide.
-describe('typing in Properties while a phone turns', () => {
+describe.each(SURFACES)('typing in Properties while a phone turns, the slide %s', (_, surface) => {
+  useSurface(surface);
+
   it.each([
     ['to landscape', [844, 390]],
     ['to a shorter portrait', [390, 460]],
-  ])('keeps the same field focused and its typing uncommitted %s', async (_, to) => {
+  ])('keeps the same field focused and its typing uncommitted %s', async (_name, to) => {
     const view = open(390, 844);
     const user = userEvent.setup();
-    await settledRect(() => view.root().querySelector('.slide-frame').getBoundingClientRect());
-    await user.click(view.root().querySelector('[data-el-id="t1"]'));
+    await selectTable(surface, view);
     await user.click(within(screen.getByRole('navigation', { name: 'Editor' })).getByRole('button', { name: 'Edit' }));
     await user.click(within(editSurface()).getByRole('tab', { name: 'Properties' }));
     const cell = within(editSurface()).getByRole('textbox', { name: 'Row 1, column 1' });

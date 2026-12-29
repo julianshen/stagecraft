@@ -1,6 +1,6 @@
 // A slide drawn on a <canvas> by the Phase K painter: the read-only surface
 // thumbnails, the sorter, the presenter and Home cards show with the
-// `canvasRenderer` setting on (see SlidePicture).
+// `drawOnCanvas` setting on (see SlidePicture).
 //
 // The backing store is the CSS size × devicePixelRatio, so text and edges are
 // crisp at any size; the painter works in slide px under one transform. The

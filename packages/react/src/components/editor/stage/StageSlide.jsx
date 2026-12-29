@@ -1,4 +1,4 @@
-// The slide being edited, on a Konva stage (docs/CANVAS-EDITOR.md, K5; the hidden `canvasEditor` setting). Loaded
+// The slide being edited, on a Konva stage (docs/CANVAS-EDITOR.md, K5; the `editOnCanvas` setting). Loaded
 // only when it is used: it is what brings Konva in (see SlideSurface).
 //
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape

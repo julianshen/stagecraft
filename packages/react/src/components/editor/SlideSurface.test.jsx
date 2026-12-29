@@ -13,12 +13,13 @@ vi.mock('../../lib/drawsOnCanvas.js', () => ({ canDrawOnCanvas: () => true }));
 const show = () => render(<SlideSurface slide={{ id: 's', layout: 'blank', elements: [] }} deckCtx={{}} zoom={62} renderSlide={() => <p>the slide</p>} />);
 
 it('does not fetch the stage with the setting off', () => {
+  generalSettings.write({ ...generalSettings.defaults, editOnCanvas: false });
   expect(show().getByText('the slide')).toBeInTheDocument();
   expect(asked).not.toHaveBeenCalled();
 });
 
 it('edits the slide as HTML while the stage loads, and when it cannot be loaded', async () => {
-  generalSettings.write({ ...generalSettings.defaults, canvasEditor: true });
+  localStorage.clear(); // on by default
   const { getByText, container } = show();
   expect(getByText('the slide')).toBeInTheDocument();
   expect(container.querySelector('.slide-frame')).toHaveAttribute('inert'); // what is begun here would be lost to the stage

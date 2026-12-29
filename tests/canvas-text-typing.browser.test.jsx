@@ -16,7 +16,7 @@ import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { HTML, SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -591,8 +591,8 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
 });
 
 describe('a box with no colour of its own', () => {
-  useSurface(SURFACES[0][1]);
-  beforeAll(() => { surface = SURFACES[0][1]; });
+  useSurface(HTML);
+  beforeAll(() => { surface = HTML; });
 
   it('is typed in the ink the slide shows it in', async () => {
     const view = await open(box({ paragraphs: undefined, content: 'Note', color: undefined }));

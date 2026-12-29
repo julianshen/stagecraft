@@ -7,13 +7,13 @@ import CanvasSlide from './CanvasSlide.jsx';
 const StageSlide = lazy(() => import('./stage/StageSlide.jsx').catch(() => ({ default: CanvasSlide })));
 
 /**
- * The slide being edited: on a canvas stage with the `canvasEditor` setting on (as it was when the editor opened), for
+ * The slide being edited: on a canvas stage with the `editOnCanvas` setting on (as it was when the editor opened), for
  * a slide the canvas draws; else as HTML.
  */
 export default function SlideSurface(props) {
-  const [{ canvasEditor }] = useState(readGeneralSettings);
+  const [{ editOnCanvas }] = useState(readGeneralSettings);
   const html = <CanvasSlide {...props} />;
-  if (!canvasEditor || !canDrawOnCanvas(props.slide)) return html;
+  if (!editOnCanvas || !canDrawOnCanvas(props.slide)) return html;
   // Not to be used while it stands in: a gesture or a text begun on it would be lost when the stage takes its place.
   return <Suspense fallback={<CanvasSlide {...props} editRef={undefined} inert />}><StageSlide {...props} /></Suspense>;
 }

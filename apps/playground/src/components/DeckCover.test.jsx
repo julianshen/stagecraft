@@ -24,7 +24,6 @@ const show = async (deck = card, picture = true) => {
 };
 
 beforeEach(() => {
-  generalSettings.write({ ...generalSettings.defaults, canvasRenderer: true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({});
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });

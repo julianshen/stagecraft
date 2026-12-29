@@ -3,7 +3,7 @@ import { drawsOnCanvas } from './drawsOnCanvas.js';
 
 it('takes the setting, a layout the canvas draws, and a browser with a canvas', () => {
   const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  const [on, off] = [{ canvasRenderer: true }, { canvasRenderer: false }];
+  const [on, off] = [{ drawOnCanvas: true }, { drawOnCanvas: false }];
   expect(drawsOnCanvas({ layout: 'text' }, off)).toBe(false);
   expect(getContext).not.toHaveBeenCalled();
   expect(drawsOnCanvas({ layout: 'text' }, on)).toBe(false);

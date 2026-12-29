@@ -7,7 +7,7 @@ const hasCanvas = () => (canvasWorks ||= !!document.createElement('canvas').getC
 export const canDrawOnCanvas = (slide) => canvasDraws(slide) && hasCanvas();
 
 /**
- * Whether a read-only slide is drawn on canvas, not as HTML: with the `canvasRenderer` setting on (the caller's
+ * Whether a read-only slide is drawn on canvas, not as HTML: with the `drawOnCanvas` setting on (the caller's
  * general settings), for a layout the canvas draws, in a browser that has one.
  */
-export const drawsOnCanvas = (slide, { canvasRenderer }) => canvasRenderer && canDrawOnCanvas(slide);
+export const drawsOnCanvas = (slide, { drawOnCanvas }) => drawOnCanvas && canDrawOnCanvas(slide);
