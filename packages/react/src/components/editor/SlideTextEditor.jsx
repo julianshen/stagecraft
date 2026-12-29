@@ -1,4 +1,4 @@
-// Typing in a text box, or a template's own text, as it is drawn (docs/CANVAS-EDITOR.md §7, K6). The canvas painter draws the box, formatting and
+// Typing in a text box, a table's cell or a template's own text, as it is drawn (docs/CANVAS-EDITOR.md §7, K6). The canvas painter draws the box, formatting and
 // all, and the caret and the selection go where its layout has the words (renderer canvas/caretMap.js). The keys go to a
 // textarea at the caret that nobody sees: it holds the plain words, so an input method, the clipboard, spelling and a
 // screen reader find what they expect, and what the browser does to those words is done to the formatted ones
@@ -18,7 +18,6 @@ import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
-import { fieldName } from '../../lib/fieldName.js';
 import { themeInk } from '../../lib/themeInk.js';
 import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import { ScopedPortal } from '../../ui/portal.jsx';
@@ -28,6 +27,7 @@ import { SELECTION, SWEPT_TEXT, rotStyle } from './slideChrome.js';
 
 const CARET_PX = 1.5;
 const ROOM = 8; // screen px kept between the caret and the edge of the area
+const OUTLINE = { outline: `2px solid ${SELECTION}`, borderRadius: 2 };
 const MENU_PX = 20; // the textarea's sides under a right press
 const BLINK = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
 const MAX_PIXELS = 16_000_000; // what a phone or a tablet gives one canvas
@@ -94,9 +94,10 @@ function scrollInto(area, box) {
 /**
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
  * `frame`, the slide's element in the area that scrolls. `themed` is SlideField's. For a template's field, `edited` is the
- * element that draws it, with what is typed in it so far.
+ * element that draws it, with what is typed in it so far. A `cell` is typed in on one line, which goes over the cells
+ * beside it when it is longer.
  */
-export default function SlideTextEditor({ edited, field: { draft, setTyped, formatted, typePlainly, areaRef, toSlide, props, barProps }, scale, frame, themed }) {
+export default function SlideTextEditor({ edited, field: { draft, cell, setTyped, formatted, typePlainly, areaRef, toSlide, props, barProps }, scale, frame, themed }) {
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
   const inTemplate = draft.kind === 'field';
@@ -112,7 +113,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   const ink = themed && !edited.color ? themeInk(frame) : undefined;
   const shown = useMemo(() => (ink ? { ...edited, color: ink } : edited), [edited, ink]);
   const node = useMemo(
-    () => elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
+    () => ({ ...elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }), wrap: !cell }),
     [shown, inTemplate ? null : paragraphs],
   );
   const scene = useMemo(() => ({ nodes: [node] }), [node]);
@@ -328,8 +329,8 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
   }
 
   // What is drawn on: the box with the lines that go past it.
-  const { extent } = map;
-  const area = { left: Math.min(0, extent.left), top: Math.min(0, extent.top), right: Math.max(node.w, extent.right), bottom: Math.max(node.h, extent.bottom) };
+  const { extent } = map, pad = cell?.padX ?? 0;
+  const area = { left: Math.min(0, extent.left) - pad, top: Math.min(0, extent.top), right: Math.max(node.w, extent.right) + pad, bottom: Math.max(node.h, extent.bottom) };
   const margin = OVERHANG + (node.shadow ? node.shadow.blur + Math.max(Math.abs(node.shadow.x), Math.abs(node.shadow.y)) : 0);
   const drawn = { x: area.left - margin, y: area.top - margin, w: area.right - area.left + 2 * margin, h: area.bottom - area.top + 2 * margin };
   const dpr = useCanvasPixelRatio();
@@ -360,9 +361,10 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
         onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onClick={onClick} onContextMenu={onContextMenu} onMouseDown={(e) => e.preventDefault()} // the focus stays in the textarea
         style={{
           position: 'absolute', zIndex: 3, left: edited.x * scale, top: edited.y * scale, width: edited.w * scale, height: edited.h * scale,
-          ...rotStyle(rot), outline: `2px solid ${SELECTION}`, borderRadius: 2, cursor: 'text', touchAction: 'none',
+          ...rotStyle(rot), ...(!cell && OUTLINE), cursor: 'text', touchAction: 'none',
         }}>
-        <div style={{ ...place({ x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top }), pointerEvents: 'auto' }} />
+        <div className={cell ? 'slide-text-cell' : undefined}
+          style={{ ...place({ x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top }), pointerEvents: 'auto', ...(cell && { ...OUTLINE, background: cell.fill }) }} />
         <canvas ref={canvasRef} aria-hidden="true"
           style={{ ...place({ x: drawn.x, y: drawn.y, width: Math.ceil(drawn.w * density) / density, height: Math.ceil(drawn.h * density) / density }), maxWidth: 'none' }} />
         {map.rectsOf(from, to).map((rect) => <div key={rect.y} className="slide-text-swept" style={{ ...place(rect), background: SWEPT_TEXT }} />)}
@@ -373,7 +375,7 @@ export default function SlideTextEditor({ edited, field: { draft, setTyped, form
         <textarea
           {...props}
           defaultValue={draft.initial}
-          aria-label={inTemplate ? fieldName(draft.path) : 'Text box'}
+          aria-label={draft.label}
           wrap="off"
           onPointerDown={undefined} onDoubleClick={undefined} // the editor's
           onChange={onChange}
