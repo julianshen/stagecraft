@@ -116,7 +116,7 @@ describe('elementNode — shapes', () => {
       .toEqual({ kind: 'solid', color: '#ff0000' });
   });
 
-  it('resolves colours: a shape with none → the HTML slide's blue, a CSS colour → its hex, what is none → indigo', () => {
+  it('resolves colours: a shape with none → the blue HTML shows, a CSS colour → its hex, what is none → indigo', () => {
     expect(node({ type: 'rect' }).fill).toEqual({ kind: 'solid', color: '#537feb' });
     expect(node({ type: 'rect', fill: 'tomato' }).fill).toEqual({ kind: 'solid', color: '#ff6347' });
     expect(node({ type: 'rect', fill: 'nope' }).fill).toEqual({ kind: 'solid', color: '#4f46e5' });
@@ -143,7 +143,7 @@ describe('elementNode — shapes', () => {
   });
 
   it('draws a line as a sharp bar at its real thickness, in ink by default and never outlined', () => {
-    expect(node({ type: 'line', h: 6, stroke: '#ff0000', strokeWidth: 3 })).toMatchObject({ kind: 'shape', preset: 'rect', h: 6, fill: { kind: 'solid', color: INK }, line: null });
+    expect(node({ type: 'line', h: 6, stroke: '#ff0000', strokeWidth: 3 })).toMatchObject({ kind: 'shape', preset: 'rect', h: 6, fill: { kind: 'solid', color: INK.toLowerCase() }, line: null });
     expect(node({ type: 'line', fill: '#123456' }).fill).toEqual({ kind: 'solid', color: '#123456' });
   });
 });
@@ -168,7 +168,8 @@ describe('elementNode — pen paths, images, text', () => {
       .toMatchObject({ kind: 'text', content: 'Hello\nworld', color: '#112233', fontSize: 32, bold: true, italic: true, align: 'center', valign: 'top', fontFamily: 'Calibri', lineSpacing: 1.5 });
     expect(node({ type: 'text', content: 'x' })).toMatchObject({ color: INK, fontSize: 48, bold: false, italic: false, align: 'left', valign: 'middle', fontFamily: null, lineSpacing: 1.2 });
     expect(node({ type: 'text', content: 'x', align: 'justify', fontSize: -4 })).toMatchObject({ align: 'left', fontSize: 48 });
-    expect(node({ type: 'text', content: 42 }).content).toBe('');
+    expect(node({ type: 'text', content: 42 }).content).toBe('42');
+    expect(node({ type: 'text', content: { text: 'x' } }).content).toBe('');
   });
 });
 
