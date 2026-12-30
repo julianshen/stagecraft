@@ -410,6 +410,15 @@ describe('typing in a field as it is drawn', () => {
       expect(drawn.todayIndex).toBe(3.5);
     });
 
+    it('is dropped when another lane has taken the place of its own', () => {
+      const lane = (name, lbl) => ({ name, items: [{ t: 0, d: 2, lbl, state: 'done' }] }), path = ['lanes', 0, 'items', 0, 'lbl'];
+      const roadmap = (...lanes) => ({ layout: 'roadmap', lanes }), was = roadmap(lane('A', 'One'), lane('B', 'Two'));
+      expect(typeIn(was, path, 'One', 'x', roadmap(lane('B', 'Two'), lane('A', 'One')))).toBeNull();
+      // Its own lane may have changed.
+      expect(typeIn(was, path, 'One', 'x', roadmap(lane('A2', 'One'), lane('B', 'Two'))).lanes[0]).toEqual(lane('A2', 'x'));
+      const bare = roadmap(lane('', 'One')), later = roadmap({ name: '', items: [{ ...lane('', 'One').items[0], d: 3 }] });
+      expect(typeIn(bare, path, 'One', 'x', later).lanes[0].items[0]).toMatchObject({ d: 3, lbl: 'x' });
+    });
     it('writes nothing once another one is in its place', () => {
       const chart = (...categories) => ({ layout: 'chart', chart: { categories, series: [{ name: 'A', values: [1, 2] }] } });
       expect(typeIn(chart('a', 'b'), ['chart', 'categories', 0], 'a', 'x', chart('b', 'a'))).toBeNull();

@@ -221,10 +221,11 @@ const filled = (slide, path) => ({ ...slide, ...modelOf(slide, path) });
 
 // The lists a field is in, by their lengths: with others, its place is another's.
 const placeIn = (slide, path) => path.slice(0, -1).map((_, i) => wordsAt(slide, path.slice(0, i + 1).join('.'))?.length ?? null);
-// The list a field's item is in, { list, i, leaf }: the item's place there, and the field's in the item. (A cell's is its row.)
-function itemOf(slide, path) {
-  const at = path[0] === 'rows' ? 1 : path.findLastIndex((k) => typeof k === 'number');
-  return { list: at < 0 ? null : wordsAt(slide, path.slice(0, at).join('.')), i: path[at], leaf: path[at + 1] };
+// The lists whose items a field is in, outermost first (a milestone's: the lanes, and its lane's items), each { list, i, leaf }:
+// the item's place there, and what of the item the field is, or is in. (A cell's is its row.)
+function itemsOf(slide, path) {
+  const steps = path.flatMap((k, at) => (typeof k === 'number' ? [at] : [])).slice(0, path[0] === 'rows' ? 1 : undefined);
+  return steps.map((at) => ({ list: wordsAt(slide, path.slice(0, at).join('.')), i: path[at], leaf: path[at + 1] }));
 }
 
 /**
@@ -245,7 +246,7 @@ export function openField(given, { path, words, closed, exact }) {
   const { color, ...others } = whole;
   const drawn = isHexColor(color) ? whole : others;
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...drawn, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: !isFormattablePath(path), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), list: itemOf(slide, path).list };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: !isFormattablePath(path), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), lists: itemsOf(slide, path).map(({ list }) => list) };
 }
 
 // How much of an item (or a row) another one has: the parts that are the same, blank ones aside but for the field's own.
@@ -262,16 +263,19 @@ function sameItem(was, now, i, leaf) {
   return alike > 0 && !was.some((item, j) => !jsonEqual(item, now[j]) && !jsonEqual(item, was[i]) && likeness(item, now[i], leaf) >= alike);
 }
 
-// Whether a list has the entries it had, but for the one at index i. A table's cell is then the same one, whatever it says now.
+// Whether a list has the entries it had, but for the one at index i. A table's cell is then the same one, whatever it says now,
+// and so is a list around the field's own.
 const othersSame = (was, now, i) => was.length === now?.length && was.every((item, j) => j === i || jsonEqual(item, now[j]));
 
-/** Whether the field that typing was opened on is still there: in a list, that its item is. */
+/** Whether the field that typing was opened on is still there: in a list, that its item is, and any that one is in. */
 export function hasField(given, open) {
   if (given.layout !== open.layout) return false;
   const slide = filled(given, open.path);
   if (!jsonEqual(placeIn(slide, open.path), open.place)) return false;
-  const { list, i, leaf } = itemOf(slide, open.path);
-  return !Array.isArray(open.list) || (open.exact && othersSame(open.list, list, i)) || sameItem(open.list, list, i, leaf);
+  return itemsOf(slide, open.path).every(({ list, i, leaf }, at, { length }) => {
+    const was = open.lists[at];
+    return !Array.isArray(was) || ((open.exact || at < length - 1) && othersSame(was, list, i)) || sameItem(was, list, i, leaf);
+  });
 }
 
 /** The slide with what is typed in an open field in it, to be drawn. */
