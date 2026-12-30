@@ -8,7 +8,7 @@
 // without meanwhile.
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
-import { hitBox } from '@stagecraft/core/lib/elements.js';
+import { hitBox, turnedBounds } from '@stagecraft/core/lib/elements.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { elementNode } from '@stagecraft/renderer/canvas/scene.js';
 import { paintNode, paintSlide, paintsAs } from '@stagecraft/renderer/canvas/paint.js';
@@ -39,12 +39,10 @@ const pressBox = (node) => ({ ...hitBox(node), rot: node.rot });
 // of the selection's handles beyond them.
 function reachOf(elements, selectedIds, { w, h }, scale) {
   const reach = { w, h };
-  const include = (box, by = 0) => {
-    const turn = ((box.rot || 0) * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
-    const bw = box.w + 2 * by, bh = box.h + 2 * by;
-    reach.w = Math.max(reach.w, box.x + (box.w + bw * cos + bh * sin) / 2);
-    reach.h = Math.max(reach.h, box.y + (box.h + bw * sin + bh * cos) / 2);
+  const include = ({ x, y, w: bw, h: bh, rot }, by = 0) => {
+    const { r, b } = turnedBounds({ x: x - by, y: y - by, w: bw + 2 * by, h: bh + 2 * by, rot });
+    reach.w = Math.max(reach.w, r);
+    reach.h = Math.max(reach.h, b);
   };
   const drawn = (Array.isArray(elements) ? elements : []).filter((el) => {
     const node = elementNode(el);

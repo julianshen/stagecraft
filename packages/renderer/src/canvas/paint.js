@@ -663,12 +663,15 @@ export function paintNode(ctx, node, env) {
   }
 }
 
-/** Paint a whole scene (background, then nodes in z-order) in slide px. */
+/** Paint a whole scene (background, then nodes in z-order) in slide px; one with no background, over nothing. */
 export function paintSlide(ctx, scene, env) {
   ctx.save();
   try {
-    ctx.fillStyle = scene.background;
-    ctx.fillRect(0, 0, scene.w, scene.h);
+    if (scene.background == null) ctx.clearRect(0, 0, scene.w, scene.h);
+    else {
+      ctx.fillStyle = scene.background;
+      ctx.fillRect(0, 0, scene.w, scene.h);
+    }
     for (const node of scene.nodes) paintNode(ctx, node, env);
   } finally {
     ctx.restore();

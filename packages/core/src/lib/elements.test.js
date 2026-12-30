@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { snap, SHADOW_OPACITY, dropShadowCss, isRenderableShadow, DEFAULT_GRADIENT, linearGradientCss, isRenderableGradient, expandToGroups, groupElements, ungroupElements, resizeGroup, rotateGroup, createElement, moveElement, resizeElement, updateSlideElements, clampElement, alignElements, distributeElements, autoArrangeElements, elementsInMarquee, rotateElement, reorderElement, duplicateElements, cloneElements, assignElementIds, mergeOverlay, hitBox, snapDrawnBox, pathFromStroke, dashArray, dashType, borderStyle, STROKE_DASHES, lineSpacingOf, textWeightOf, textTypeStyle, SLIDE_W, SLIDE_H, GRID, MIN_SIZE, MIN_LINE_THICKNESS, HIT_MIN } from './elements.js';
-import { fontStack, elementTransform, shadowAngle, opacityOf, FONT_SANS } from './elements.js';
+import { turnedBounds, fontStack, elementTransform, shadowAngle, opacityOf, FONT_SANS } from './elements.js';
 
 describe('snap', () => {
   it('snaps to the nearest grid multiple', () => {
@@ -1237,5 +1237,13 @@ describe('createElement on a slide of another height', () => {
     expect(createElement('rect', { y: 1200, bounds }).y).toBe(1200);
     expect(createElement('rect', { y: 700, bounds: { w: SLIDE_W, h: 800 } }).y).toBe(600);
     expect(createElement('rect', { bounds })).not.toHaveProperty('bounds');
+  });
+});
+
+describe('turnedBounds', () => {
+  it('is the box itself, or the upright one round it when turned', () => {
+    expect(turnedBounds({ x: 10, y: 20, w: 100, h: 40 })).toEqual({ l: 10, t: 20, r: 110, b: 60 });
+    const { l, t, r, b } = turnedBounds({ x: 10, y: 20, w: 100, h: 40, rot: 90 });
+    [l, t, r, b].forEach((v, i) => expect(v).toBeCloseTo([40, -10, 80, 90][i]));
   });
 });
