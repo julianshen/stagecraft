@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { relabelMilestone, renameLane, renameMonth } from './roadmapSpec.js';
 import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, setFieldFmt, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
 
 // The formattable vocabulary, validated as both a render path (array, indices
@@ -377,6 +378,58 @@ describe('typing in a field as it is drawn', () => {
     for (const now of [{ ...slide, items: [{ t: 'New' }, ...slide.items] }, { ...slide, items: undefined }, { ...slide, layout: 'list' }]) {
       expect(typed(now, open, [{ text: 'Two!' }])).toBeNull();
     }
+  });
+
+  describe('in a chart\'s or a roadmap\'s label', () => {
+    const typeIn = (s, path, words, text, now = s) => typed(now, openField(s, { path, words }), [{ text }]);
+
+    it('writes all of what is drawn, the defaults of a slide with none too', () => {
+      expect(typeIn({ id: 's', layout: 'chart' }, ['chart', 'categories', 1], 'Q2', 'Spring')).toEqual({ chart: { categories: ['Q1', 'Spring', 'Q3', 'Q4'], series: [{ name: 'Coverage', values: [112, 131, 149, 184] }] } });
+      const chart = { categories: ['a'], series: [{ name: 'A', values: [1] }] };
+      expect(typeIn({ layout: 'chart', chart }, ['chart', 'series', 0, 'name'], 'A', 'B')).toEqual({ chart: { ...chart, series: [{ name: 'B', values: [1] }] } });
+      const slide = { layout: 'roadmap' }, patch = typeIn(slide, ['lanes', 1, 'name'], 'Growth', 'Sales');
+      expect(patch).toEqual(renameLane(slide, 1, 'Sales'));
+      expect(typeIn(slide, ['months', 0], 'Jul', 'July')).toEqual(renameMonth(slide, 0, 'July'));
+      expect(typeIn(slide, ['lanes', 0, 'items', 1, 'lbl'], 'Audit v2', 'Audit')).toEqual(relabelMilestone(slide, 0, 1, 'Audit'));
+      expect(typeIn(slide, ['months', 0], 'Jul', 'Jul')).toBeNull();
+    });
+
+    it('writes no formatting, which a label has none of', () => {
+      const slide = { layout: 'roadmap', fmt: { title: { bold: true } } }, open = openField(slide, { path: ['months', 0], words: 'Jul' });
+      expect(open.plain).toBe(true);
+      expect(openField(slide, { path: ['title'], words: 'T' }).plain).toBe(false);
+      expect(typed(slide, open, [{ text: 'July', bold: true }], true)).not.toHaveProperty('fmt');
+      expect(fieldSlide(slide, open, [{ runs: [{ text: 'July', bold: true }] }]).fmt).toEqual(slide.fmt);
+    });
+
+    it('shows the label as it is typed, among the others', () => {
+      const slide = { layout: 'roadmap' }, open = openField(slide, { path: ['months', 0], words: 'Jul' });
+      const drawn = fieldSlide(slide, open, [{ runs: [{ text: 'July' }] }]);
+      expect(drawn.months.slice(0, 2)).toEqual(['July', 'Aug']);
+      expect(drawn.lanes).toHaveLength(4);
+      expect(drawn.todayIndex).toBe(3.5);
+    });
+
+    it('is dropped when another lane has taken the place of its own', () => {
+      const lane = (name, lbl) => ({ name, items: [{ t: 0, d: 2, lbl, state: 'done' }] }), path = ['lanes', 0, 'items', 0, 'lbl'];
+      const roadmap = (...lanes) => ({ layout: 'roadmap', lanes }), was = roadmap(lane('A', 'One'), lane('B', 'Two'));
+      expect(typeIn(was, path, 'One', 'x', roadmap(lane('B', 'Two'), lane('A', 'One')))).toBeNull();
+      // Its own lane may have changed.
+      expect(typeIn(was, path, 'One', 'x', roadmap(lane('A2', 'One'), lane('B', 'Two'))).lanes[0]).toEqual(lane('A2', 'x'));
+      const bare = roadmap(lane('', 'One')), later = roadmap({ name: '', items: [{ ...lane('', 'One').items[0], d: 3 }] });
+      expect(typeIn(bare, path, 'One', 'x', later).lanes[0].items[0]).toMatchObject({ d: 3, lbl: 'x' });
+    });
+    it('writes nothing once another one is in its place', () => {
+      const chart = (...categories) => ({ layout: 'chart', chart: { categories, series: [{ name: 'A', values: [1, 2] }] } });
+      expect(typeIn(chart('a', 'b'), ['chart', 'categories', 0], 'a', 'x', chart('b', 'a'))).toBeNull();
+      expect(typeIn(chart('a', 'b'), ['chart', 'categories', 0], 'a', 'x', chart('a', 'b', 'c'))).toBeNull();
+      expect(typeIn(chart('a', 'b'), ['chart', 'categories', 0], 'a', 'x', chart('a', 'z')).chart.categories).toEqual(['x', 'z']);
+      const lane = (...items) => ({ layout: 'roadmap', lanes: [{ name: 'L', items }] });
+      const [one, two] = [{ t: 0, d: 2, lbl: 'One', state: 'done' }, { t: 4, d: 1, lbl: 'Two', state: 'planned' }], path = ['lanes', 0, 'items', 0, 'lbl'];
+      expect(typeIn(lane(one, two), path, 'One', 'x', lane(two, one))).toBeNull();
+      expect(typeIn(lane(one, two), path, 'One', 'x', lane({ ...one, t: 1 }, two)).lanes[0].items[0]).toEqual({ ...one, t: 1, lbl: 'x' });
+      expect(typeIn(lane(one, two), path, 'One', 'x', { layout: 'chart' })).toBeNull();
+    });
   });
 
   it('tells an item from another with the same words in the field', () => {

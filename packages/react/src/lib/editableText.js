@@ -70,24 +70,24 @@ export function selectIn(field, { anchor, focus }) {
   document.getSelection().setBaseAndExtent(...placeOf(anchor), ...placeOf(focus));
 }
 
-/**
- * Focuses a text field of a slide in `root`: the one with this key (its `data-fmt-key`), or the first; all of it selected,
- * or as given. `words` are typed in it. `onDone` is called when Enter or Escape has ended the typing.
- */
-export function typeInText(root, key, { selection, words, onDone } = {}) {
-  const field = root.querySelector(key == null ? '[contenteditable="true"]' : `[contenteditable="true"][data-fmt-key="${key}"]`);
+/** Focuses the first text field of a slide in `root`, all of it selected. `onDone` is called when Enter or Escape has ended the typing. */
+export function typeInFirstText(root, onDone) {
+  const field = root.querySelector('[contenteditable="true"]');
   if (!field) return null;
   field.focus({ preventScroll: true });
-  if (words != null) {
-    field.textContent = words;
-    field.dispatchEvent(new InputEvent('input', { bubbles: true }));
-  }
   let last = null;
   field.addEventListener('keydown', (e) => { last = e.key; });
   // (Once the blur is over, and only if nothing else took the focus.)
   field.addEventListener('blur', () => queueMicrotask(() => {
     if ((last === 'Enter' || last === 'Escape') && document.activeElement === document.body) onDone?.();
   }), { once: true });
-  selectIn(field, selection ?? { anchor: 0, focus: field.textContent.length });
+  selectIn(field, { anchor: 0, focus: field.textContent.length });
   return field;
+}
+
+/** Puts the caret of a textarea at a point it was pressed at, or after its words where the browser does not tell which place that is. */
+export function caretAt(field, { clientX, clientY }) {
+  const place = document.caretPositionFromPoint?.(clientX, clientY);
+  const offset = place?.offsetNode === field ? place.offset : field.value.length;
+  field.setSelectionRange(offset, offset);
 }

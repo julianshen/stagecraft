@@ -62,6 +62,12 @@ const itemsOf = (slide) => (Array.isArray(slide.items) ? slide.items : []);
 // Words in capitals; `typed` ones in as many letters as they have, so that a caret is where it is in the words.
 const capitals = (text, typed) => (typed ? [...text].map((ch) => (ch.toUpperCase().length === ch.length ? ch.toUpperCase() : ch)).join('') : text.toUpperCase());
 
+// Where a chart's or a roadmap's slide has the label that an item of its graphic draws (its `edit.field`).
+const LABEL_PATHS = {
+  category: (i) => ['chart', 'categories', i], series: (i) => ['chart', 'series', i, 'name'],
+  month: (i) => ['months', i], lane: (i) => ['lanes', i, 'name'], milestone: (i, j) => ['lanes', i, 'items', j, 'lbl'],
+};
+
 // Words as they are typed: a line of them, with every space.
 const spaced = (text) => shown(text).replace(/[\t\n\r\f]/g, ' ');
 
@@ -130,7 +136,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
   const place = (b, y) => {
     if (b.el) {
       elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...b.el, y: round(y - b.overhang) });
-      if (b.path) fields.get(fmtKey(b.path)).el = elements.at(-1);
+      if (b.path) Object.assign(fields.get(fmtKey(b.path)), { el: elements.at(-1), inset: b.overhang });
     }
     return b.h;
   };
@@ -158,12 +164,27 @@ function compiler(slide, metrics, height, accent, native, typing) {
   function circle(x, y, d, { fill, stroke, strokeWidth }) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
   }
+  // A label of a graphic drawn at x, y and `scale`, as a field: the text box of one line that sets it where the graphic does.
+  function label({ x: at, y: baseline, font: { fontSize, fontFamily, fontWeight = 400 }, fill, anchor, edit: { field: [kind, ...index], value, box } }, x, y, scale) {
+    const path = LABEL_PATHS[kind](...index), key = fmtKey(path), left = anchor === 'middle' ? box.x : at;
+    const size = fontSize * scale, mono = fontFamily === MONO, strut = strutOf({ size, weight: fontWeight, mono });
+    fields.set(key, {
+      key, path, words: collapse(value), closed: false,
+      el: {
+        id: `${slide.id}-label-${key}`, type: 'text', x: round(x + left * scale), y: round(y + baseline * scale - lineBaseline(strut)),
+        w: round((box.x + box.w - left) * scale), h: round(strut.line), content: isTyped(path) ? spaced(wordsAt(slide, key) ?? value) : collapse(value),
+        color: cssHex(fill), fontSize: size, weight: fontWeight, bold: fontWeight >= 600, ...(mono && { fontFamily }), lineSpacing: Math.round((strut.line / size) * 1e4) / 1e4, valign: 'top', nowrap: true, ...(anchor === 'middle' && { align: 'center' }),
+      },
+    });
+    return key;
+  }
   // A chart or roadmap (core lib/chartGraphic.js) drawn `w` wide at x, y, at its own aspect: as the SVG is, at 100 %
-  // of its box's width. Not an element a deck can hold (the layout keeps it locked), so the painter draws it.
-  // Returns its height.
+  // of its box's width. Not an element a deck can hold (the layout keeps it locked), so the painter draws it, but for a
+  // label that is typed in. Returns its height.
   function graphic(g, x, y, w) {
     const h = heightOf(g, w);
-    push({ type: 'graphic', x, y: round(y), w, h, graphic: g });
+    const items = g.items.filter((it) => !it.edit || label(it, x, y, w / g.w) !== typing);
+    push({ type: 'graphic', x, y: round(y), w, h, graphic: { ...g, items } });
     return h;
   }
   const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
@@ -624,9 +645,9 @@ const COMPILERS = {
 export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;
 
 /**
- * The same with the layout's fields, in the order they are read: { key, path, words, closed, el }, the words each shows (its own,
- * or the layout's in place of none), whether the layout has text of its own after them in the same element, and that
- * element, null with nothing to show. `context.typing` is the key (fmtKey) of a field being typed in: it is drawn letter
+ * The same with the layout's fields, in the order they are read: { key, path, words, closed, el, inset }, the words each shows (its own,
+ * or the layout's in place of none), whether the layout has text of its own after them in the same element, that element, null with nothing to show, and how
+ * far its first line is into it. (A label's element is not among the layout's: the graphic draws it.) `context.typing` is the key (fmtKey) of a field being typed in: it is drawn letter
  * for letter, with every space, so that a place in its words is that place in what is drawn, and has a line even when empty.
  */
 export function compileLayout(slide, context = {}, metrics) {

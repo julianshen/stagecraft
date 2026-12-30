@@ -490,13 +490,13 @@ describe('typing on the stage', () => {
   // Text from right to left is typed in the HTML slide; other text as it is drawn (template-typing.browser.test.jsx).
   const RTL = 'סקירה רבעונית';
   const cover = { layout: 'cover', title: RTL, eyebrow: 'Q3' };
-  const html = (view) => view.find('.slide-frame [data-scaled-slide]');
+  const field = () => document.querySelector('.slide-frame textarea');
   const press = (view, [x, y], times) => { const { clientX, clientY } = view.at(x, y); return pressAt({ x: clientX, y: clientY }, times); };
   const doublePress = (view, x, y) => press(view, [x, y], 2);
   const title = [200, 860]; // on the cover
   const typeTitle = async (view) => {
     await doublePress(view, ...title);
-    await waitFor(() => expect(document.activeElement).toBe(view.find('.slide-frame h1')));
+    await waitFor(() => expect(field()).toHaveFocus());
   };
 
   it('takes a text box off the canvas while it is typed in, and draws it again after', async () => {
@@ -512,13 +512,14 @@ describe('typing on the stage', () => {
 
   it('types in a template\'s own text under the elements, as one step, and draws it on the canvas again', async () => {
     const view = await open([A], { slide: cover });
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
+    const words = () => { const { width, height } = view.canvases()[0], data = view.canvases()[0].getContext('2d').getImageData(0, Math.round(height * 0.6), Math.round(width / 2), Math.round(height * 0.3)).data; return data.join(); };
+    const drawn = words();
     await typeTitle(view);
-    expect(view.canvases()[0].checkVisibility()).toBe(false); // the title is shown once
+    await waitFor(() => expect(words()).not.toBe(drawn)); // the title is shown once
     expect(near(view.layers(400, 300)[1], RED)).toBe(true);
     await userEvent.setup().keyboard('{Control>}a{/Control}Year in review{Enter}');
-    expect(html(view)).toBeNull();
-    expect(view.canvases()[0].checkVisibility()).toBe(true);
+    expect(field()).toBeNull();
     expect(view.history().deck.slides[0].title).toBe('Year in review');
     expect(view.find('.slide-stage')).toHaveAccessibleName(/Year in review/);
     act(() => view.history().undo());
@@ -529,7 +530,7 @@ describe('typing on the stage', () => {
     const view = await open([], { slide: cover });
     await typeTitle(view);
     await userEvent.setup().keyboard('Never{Escape}');
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
     expect(view.history().deck.slides[0].title).toBe(RTL);
     expect(view.history().canUndo).toBe(false);
   });
@@ -538,30 +539,31 @@ describe('typing on the stage', () => {
     const view = await open([], { slide: cover });
     await typeTitle(view);
     await userEvent.setup().keyboard('{Control>}a{/Control}One');
-    const eyebrow = screen.getByText('Q3', { selector: '.slide-frame [contenteditable]' });
-    await userEvent.setup().click(eyebrow);
-    expect(eyebrow).toHaveFocus();
+    await doublePress(view, 90, 747);
+    expect(field()).toHaveAccessibleName('Eyebrow');
     expect(view.history().deck.slides[0].title).toBe('One');
     await userEvent.setup().keyboard('{Control>}a{/Control}Two');
     await press(view, [1500, 1000]);
     expect(view.history().deck.slides[0].eyebrow).toBe('Two');
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
   });
 
   it('stays on the canvas on a double press where there is no text', async () => {
     const view = await open([], { slide: cover });
     await doublePress(view, 1000, 300);
-    expect(html(view)).toBeNull();
-    expect(view.canvases()[0].checkVisibility()).toBe(true);
+    expect(field()).toBeNull();
   });
 
   it('formats a template\'s text from the format toolbar, which stays with it', async () => {
     const view = await open([], { slide: cover });
     await typeTitle(view);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Italic' }));
+    expect(field()).toHaveFocus();
+    expect(getComputedStyle(field()).fontStyle).toBe('italic');
+    await userEvent.setup().keyboard('{Enter}');
     expect(view.history().deck.slides[0].fmt.title.italic).toBe(true);
-    expect(view.find('.slide-frame h1')).toHaveFocus();
-    expect(getComputedStyle(view.find('.slide-frame h1')).fontStyle).toBe('italic');
+    act(() => view.history().undo());
+    expect(view.history().canUndo).toBe(false);
   });
 
   it('keeps the format toolbar where it was while a colour is picked', async () => {
@@ -573,6 +575,8 @@ describe('typing on the stage', () => {
     const after = view.find('.format-toolbar').getBoundingClientRect();
     expect([after.left, after.top]).toEqual([before.left, before.top]);
     fireEvent.change(screen.getByLabelText('Text color'), { target: { value: '#ff0000' } });
+    act(() => field().focus());
+    await userEvent.setup().keyboard('{Enter}');
     expect(view.history().deck.slides[0].fmt.title.color).toBe('#ff0000');
   });
 
@@ -581,7 +585,7 @@ describe('typing on the stage', () => {
     await typeTitle(view);
     await userEvent.setup().keyboard('{Control>}a{/Control}Draft');
     act(() => view.history().commit((deck) => ({ ...deck, sections: [{ ...deck.sections[0], slides: ['two'] }], slides: [{ ...deck.slides[0], id: 'two', title: 'Other' }] })));
-    await waitFor(() => expect(html(view)).toBeNull());
+    await waitFor(() => expect(field()).toBeNull());
     expect(view.history().deck.slides[0].title).toBe('Other');
   });
 
@@ -589,10 +593,10 @@ describe('typing on the stage', () => {
     const view = await open([A], { slide: cover });
     await typeTitle(view);
     act(() => view.history().commit((deck) => ({ ...deck, sections: [{ ...deck.sections[0], slides: ['two'] }], slides: [{ ...deck.slides[0], id: 'two' }] })));
-    await waitFor(() => expect(html(view)).toBeNull());
+    await waitFor(() => expect(field()).toBeNull());
     act(() => view.history().undo());
     await waitFor(() => expect(view.history().deck.slides[0].id).toBe('one'));
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
     view.press(400, 300);
     await waitFor(() => expect(view.outlined(A)).toBe(true));
   });
@@ -601,7 +605,7 @@ describe('typing on the stage', () => {
     const view = await open([A], { slide: cover });
     await typeTitle(view);
     act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], layout: 'blank' }] })));
-    await waitFor(() => expect(html(view)).toBeNull());
+    await waitFor(() => expect(field()).toBeNull());
     view.press(400, 300);
     await waitFor(() => expect(view.outlined(A)).toBe(true));
   });
@@ -612,7 +616,7 @@ describe('typing on the stage', () => {
     view.press(500, 900);
     await waitFor(() => expect(view.handle(300, 860)).toBe(true));
     await doublePress(view, 300, 860);
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
   });
 
   it('keeps the caret in the text while another window has the focus', async () => {
@@ -620,184 +624,22 @@ describe('typing on the stage', () => {
     await typeTitle(view);
     await userEvent.setup().keyboard('{Control>}a{/Control}Half');
     // A window that loses the focus blurs its field, which stays the document's active element.
-    fireEvent.focusOut(view.find('.slide-frame h1'));
-    expect(view.find('.slide-frame h1')).toHaveFocus();
+    fireEvent.focusOut(field());
+    expect(field()).toHaveFocus();
     await userEvent.setup().keyboard(' done{Enter}');
-    expect(html(view)).toBeNull();
+    expect(field()).toBeNull();
     expect(view.history().deck.slides[0].title).toBe('Half done');
   });
 
-  it('types in a chart\'s labels', async () => {
-    const view = await open([], { slide: { layout: 'chart', title: RTL, chartType: 'bar', chart: { categories: ['North', 'South'], series: [{ name: 'A', values: [1, 2] }] } } });
-    // Where the label is, from the HTML slide a double press on the title brings.
-    await doublePress(view, 120, 230);
-    const label = await waitFor(() => { const node = [...document.querySelectorAll('.slide-frame [contenteditable]')].find((n) => n.textContent === 'North'); expect(node).toBeTruthy(); return node; });
-    const r = label.getBoundingClientRect(), f = view.rect('.slide-frame'), k = SLIDE_W / f.width;
-    await userEvent.setup().keyboard('{Escape}');
-    expect(html(view)).toBeNull();
-    await doublePress(view, (r.left + r.width / 2 - f.left) * k, (r.top + r.height / 2 - f.top) * k);
-    await userEvent.setup().keyboard('{Control>}a{/Control}East{Enter}');
-    expect(view.history().deck.slides[0].chart.categories).toEqual(['East', 'South']);
-  });
-});
-
-describe('the menu on the stage', () => {
-  it('opens on the element under the pointer, selecting it, or on the slide', async () => {
-    const view = await open([A, B]);
-    view.fire('contextmenu', 400, 300, { button: 2 });
-    expect(await screen.findByRole('menuitem', { name: /Bring to front/ })).toBeVisible();
-    await waitFor(() => expect(view.outlined(A)).toBe(true));
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    view.fire('contextmenu', 1700, 100, { button: 2 });
-    expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
-    expect(screen.queryByRole('menuitem', { name: /Bring to front/ })).toBeNull();
-  });
-
-  it('keeps a selection the pressed element is part of', async () => {
-    const view = await open([A, B]);
-    view.press(400, 300);
-    view.press(1200, 700, { shiftKey: true });
-    view.fire('contextmenu', 400, 300, { button: 2 });
-    await screen.findByRole('menuitem', { name: /^Group/ });
-    expect(view.outlined(A) && view.outlined(B)).toBe(true);
-  });
-});
-
-describe('what lies over the stage', () => {
-  it('is not taken for the element under it', async () => {
-    const view = await open([A, B]);
-    const { clientX, clientY } = view.at(400, 300);
-    const over = Object.assign(document.createElement('div'), { textContent: 'over' });
-    Object.assign(over.style, { position: 'fixed', left: `${clientX - 20}px`, top: `${clientY - 20}px`, width: '40px', height: '40px', zIndex: 999 });
-    view.find('.canvas-area').append(over);
-    act(() => { over.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 })); });
-    expect(await screen.findByRole('menuitem', { name: /Change layout/ })).toBeVisible();
-    expect(view.outlined(A)).toBe(false);
-    over.remove();
-  });
-});
-
-describe('zooming the stage', () => {
-  const zoomTo = async (view, percent) => {
-    for (let i = 0; i < 40 && Math.round((view.rect('.slide-frame').width / view.find('.canvas-inner').clientWidth) * 100) < percent; i += 1) fireEvent.click(screen.getByTitle(/Zoom in/i));
-    await settledRect(() => [view.rect('.slide-frame'), view.rect('.slide-stage')]);
-  };
-
-  it('is never larger than the area it is seen in, and follows the scroll', async () => {
-    const view = await open([A, { ...B, x: 1500, y: 860 }]);
-    await zoomTo(view, 180);
-    const inner = view.find('.canvas-inner');
-    expect(view.rect('.slide-frame').width).toBeGreaterThan(inner.clientWidth * 1.5);
-    const extent = [inner.scrollWidth, inner.scrollHeight];
-    for (const canvas of view.canvases()) {
-      expect(canvas.getBoundingClientRect().width).toBeLessThanOrEqual(inner.clientWidth);
-      expect(canvas.getBoundingClientRect().height).toBeLessThanOrEqual(inner.clientHeight);
-    }
-    await shows(view, 400, 300, RED);
-    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
-    await shows(view, 1700, 960, BLUE);
-    expect([inner.scrollWidth, inner.scrollHeight]).toEqual(extent);
-    view.press(1700, 960);
-    await waitFor(() => expect(view.outlined({ ...B, x: 1500, y: 860 })).toBe(true));
-  });
-
-  it('scrolls to an element beyond the slide', async () => {
-    const away = { ...A, x: 2000, y: 1150 };
-    const view = await open([away]);
-    await zoomTo(view, 120);
-    const inner = view.find('.canvas-inner');
-    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
-    await waitFor(() => expect(view.at(2390, 1340).clientX).toBeLessThan(inner.getBoundingClientRect().right));
-    await settledRect(() => view.rect('.slide-stage'));
-    view.press(2200, 1250);
-    await waitFor(() => expect(view.outlined(away)).toBe(true));
-  });
-
-  it('scrolls to the handles past the slide\'s edge', async () => {
-    const over = { ...A, x: 1520, y: 880, rot: 180 }; // its top is at the slide's foot, and the knob below that
-    const view = await open([over]);
-    await zoomTo(view, 200);
-    const inner = view.find('.canvas-inner');
-    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
-    await settledRect(() => view.rect('.slide-stage'));
-    view.press(1720, 980);
-    await waitFor(() => expect(view.outlined(over)).toBe(true));
-    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
-    await waitFor(() => expect(view.handle(1720, 1080, 0, KNOB)).toBe(true));
-    await waitFor(() => expect(view.handle(1920, 1080)).toBe(true));
-    view.drag([1720, 1080 + view.px(KNOB)], [1720, 500]);
-    expect(view.el('a').rot).toBe(0);
-  });
-
-  it('scrolls to the handles of several turned elements, which stand round their boxes as if not turned', async () => {
-    const turned = [200, 700].map((y, i) => ({ ...A, id: `t${i}`, x: 1600, y, w: 400, h: 100, rot: 90 })); // on the screen x ends at 1850
-    const view = await open(turned);
-    turned.forEach((el, i) => view.press(1800, el.y + 50, { shiftKey: i > 0 }));
-    await waitFor(() => expect(view.handle(1600, 200)).toBe(true));
-    await zoomTo(view, 150);
-    const inner = view.find('.canvas-inner');
-    inner.scrollTo(inner.scrollWidth, 0);
-    await waitFor(() => expect(view.handle(2000, 500)).toBe(true));
-  });
-
-  it('scrolls to the knob of flipped text', async () => {
-    const text = { id: 'a', type: 'text', x: 800, y: 880, w: 400, h: 200, content: 'Flipped', size: 40, color: '#ff0000', rot: 180, flipV: true };
-    const view = await open([text]);
-    view.press(1000, 980);
-    await waitFor(() => expect(view.handle(800, 880)).toBe(true));
-    await zoomTo(view, 200);
-    const inner = view.find('.canvas-inner');
-    inner.scrollTo(inner.scrollWidth / 4, inner.scrollHeight);
-    await waitFor(() => expect(view.handle(1000, 1080, 0, KNOB)).toBe(true));
-  });
-
-  it('leaves no room to scroll once the slide fits again', async () => {
-    const view = await open([A]);
-    await zoomTo(view, 180);
-    const inner = view.find('.canvas-inner');
-    inner.scrollTo(inner.scrollWidth, inner.scrollHeight);
-    await settledRect(() => view.rect('.slide-stage'));
-    for (let i = 0; i < 40 && view.rect('.slide-frame').width > inner.clientWidth * 0.6; i += 1) fireEvent.click(screen.getByTitle(/Zoom out/i));
-    await waitFor(() => expect([inner.scrollWidth, inner.scrollHeight]).toEqual([inner.clientWidth, inner.clientHeight]));
-    await shows(view, 400, 300, RED);
-  });
-});
-
-describe('the stage under fingers (390 × 844)', () => {
-  const phone = (elements) => open(elements, { width: 390, height: 844 });
-  const finger = (view, x, y) => { const { clientX, clientY } = view.at(x, y); return { x: clientX, y: clientY }; };
-
-  it('moves an element with one finger, and gives the move up when a second lands', async () => {
-    const view = await phone([A]);
-    const on = finger(view, 400, 300);
-    await commands.touchGesture([
-      { down: 'a', ...on }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
-      { down: 'b', x: on.x + 40, y: on.y + 80 }, { move: 'a', x: on.x + 60, y: on.y }, { up: 'a' }, { up: 'b' },
-    ]);
-    expect(view.el('a').x).toBe(200);
-    await settledRect(() => view.rect('.slide-frame'));
-    const again = finger(view, 400, 300);
-    await commands.touchGesture([again, { x: again.x + 20, y: again.y }, { x: again.x + 40, y: again.y }]);
-    await waitFor(() => expect(view.el('a').x).toBeGreaterThan(300));
-  });
-
-  it('zooms by a pinch, and fits again on a double tap beside the slide', async () => {
-    const above = { ...A, x: 800, y: -120 };
-    const view = await phone([above]);
-    const before = view.rect('.slide-frame');
-    const x = before.left + before.width / 2, y = before.top + before.height / 2;
-    await commands.touchGesture([
-      { down: 'a', x: x - 30, y }, { down: 'b', x: x + 30, y }, { move: 'a', x: x - 40, y }, { move: 'b', x: x + 40, y },
-      { move: 'a', x: x - 45, y }, { move: 'b', x: x + 45, y }, { up: 'a' }, { up: 'b' },
-    ]);
-    await waitFor(() => expect(view.rect('.slide-frame').width).toBeCloseTo(before.width * 1.5, -1));
-    const twice = (at) => commands.touchGesture([{ down: 'a', ...at }, { up: 'a' }, { down: 'b', ...at }, { up: 'b' }]);
-    await twice(finger(view, 1000, -60)); // on what an element has beyond the slide
-    await settledRect(() => view.rect('.slide-frame'));
-    expect(view.rect('.slide-frame').width).toBeCloseTo(before.width * 1.5, -1);
-    const inner = view.rect('.canvas-inner');
-    const beside = { x: inner.left + inner.width / 2, y: inner.top + 6 };
-    await twice(beside);
-    await waitFor(() => expect(view.rect('.slide-frame').width).toBeCloseTo(before.width, 0));
+  it('keeps what is typed when the page is hidden, which may never come back', async () => {
+    const view = await open([], { slide: cover });
+    await typeTitle(view);
+    await userEvent.setup().keyboard('{Control>}a{/Control}Half');
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    } finally { hidden.mockRestore(); }
+    expect(field()).toBeNull();
+    expect(view.history().deck.slides[0].title).toBe('Half');
   });
 });

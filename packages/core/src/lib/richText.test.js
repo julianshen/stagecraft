@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isParagraphs, isRichText, toPlain, normalizeParagraphs, withParagraphs, setBoxStyle, textParagraphs, paragraphsOf, withTextEdits,
-  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange
+  insertText, deleteRange, splitParagraph, applyRunStyle, setParagraphProps, toggleBullets, shiftLevel, bulletLabels, retypeText, fieldParagraphs, positionAt, rangeStyle, styleRange, styleAll, styleOfAll
 } from './richText.js';
 
 const run = (text, style = {}) => ({ text, ...style });
@@ -380,11 +380,20 @@ describe('formatting part of a text', () => {
     expect(rangeStyle({ type: 'text' }, one, over(2, 2)).color).toBe('#15171C');
     expect(rangeStyle(box, one, over(4, 5))).toMatchObject({ bold: true, fontSize: 60 });
   });
+  it('tells what all of it has in common', () => {
+    expect(styleOfAll(box, one)).toEqual(rangeStyle(box, one, over(0, 7)));
+    expect(styleOfAll(box, [{ runs: [{ text: '', italic: true }] }])).toMatchObject({ italic: true, bold: false });
+  });
   it('formats a range, and leaves off what the box has already', () => {
     const bold = styleRange(box, one, over(1, 7), () => ({ bold: true }));
     expect(bold).toEqual([{ runs: [{ text: 'a' }, { text: 'b', bold: true }, { text: 'cd', bold: true, fontSize: 60 }] }, { runs: [{ text: 'ef', bold: true }] }]);
     expect(styleRange(box, bold, over(1, 2), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'ab' });
     expect(styleRange({ ...box, bold: true }, one, over(0, 1), () => ({ bold: false }))[0].runs[0]).toEqual({ text: 'a', bold: false });
+  });
+  it('formats all of it, a text with no words yet too', () => {
+    expect(styleAll(box, one, () => ({ bold: true }))).toEqual(styleRange(box, one, over(0, 7), () => ({ bold: true })));
+    const empty = styleAll(box, [{ runs: [{ text: '', italic: true }] }], ({ fontSize }) => ({ underline: true, fontSize: fontSize + 2, color: box.color }));
+    expect(empty).toEqual([{ runs: [{ text: '', italic: true, underline: true, fontSize: 50 }] }]);
   });
   it('changes each run from its own', () => {
     const larger = styleRange(box, one, over(0, 4), ({ fontSize }) => ({ fontSize: fontSize + 2 }));

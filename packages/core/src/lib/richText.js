@@ -359,13 +359,19 @@ export function rangeStyle(el, paragraphs, range) {
   return Object.fromEntries(Object.entries(first).map(([k, v]) => [k, others.every((r) => sameValue(r[k], v)) ? v : undefined]));
 }
 
+/** The same of all of it. */
+export const styleOfAll = (el, paragraphs) => rangeStyle(el, paragraphs, { start: { p: 0, o: 0 }, end: { p: paragraphs.length - 1, o: Infinity } });
+
 /** Formats a range of an element's text: `change` gives a patch of the above from what a run has. What the element has already is left to it. */
-export function styleRange(el, paragraphs, range, change) {
+export const styleRange = (el, paragraphs, range, change) => applyRunStyle(paragraphs, range, patchOver(el, change));
+/** The same for all of it, one with no words yet too: what is typed in it has the formatting. */
+export function styleAll(el, paragraphs, change) {
+  const patch = patchOver(el, change);
+  return paragraphs.map((p) => withRuns(p, p.runs.map((r) => patched(r, patch(r)))));
+}
+function patchOver(el, change) {
   const usual = typeIn(el, {});
-  return applyRunStyle(paragraphs, range, (r) => {
-    const patch = Object.entries(change(typeIn(el, r)));
-    return Object.fromEntries(patch.map(([k, v]) => [k, sameValue(v, usual[k]) ? undefined : v]));
-  });
+  return (r) => Object.fromEntries(Object.entries(change(typeIn(el, r))).map(([k, v]) => [k, sameValue(v, usual[k]) ? undefined : v]));
 }
 
 // The paragraphs a range touches, changed.
