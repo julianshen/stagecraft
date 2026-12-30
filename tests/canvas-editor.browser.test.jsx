@@ -4,6 +4,7 @@ import React, { useImperativeHandle } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import Konva from 'konva/lib/Core.js';
 import { commands } from 'vitest/browser';
 import '@stagecraft/react/styles.css';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
@@ -87,10 +88,21 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
     },
     // Whether an element's selection outline is drawn, on its left edge, clear of the handles.
     outlined: (el) => view.overlay(el.x, el.y + el.h * 0.3, SELECTED),
+    // What each press hit, and what the stage has now: for the message of a selection that never shows.
+    presses: [],
+    state() {
+      const layers = Konva.stages.at(-1).getLayers(), frame = layers[2].findOne('Group');
+      return JSON.stringify({ presses: view.presses, frame: frame ? [frame.x(), frame.y(), frame.rotation()] : null, redrawPending: layers.map((layer) => layer._waitingForDraw) });
+    },
     fire(type, x, y, init) {
       const point = view.at(x, y);
       const target = type === 'pointerdown' || type === 'contextmenu' ? document.elementFromPoint(point.clientX, point.clientY) : window;
       const Event = type === 'contextmenu' ? MouseEvent : PointerEvent;
+      if (type === 'pointerdown') {
+        const stage = Konva.stages.at(-1), box = stage.container().getBoundingClientRect();
+        const hit = stage.getIntersection({ x: point.clientX - box.left, y: point.clientY - box.top });
+        view.presses.push([x, y, target?.tagName, hit ? hit.getAttr('element')?.id ?? 'handle' : 'nothing']);
+      }
       act(() => { target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...point, ...init })); });
     },
     press(x, y, init) { view.fire('pointerdown', x, y, init); view.fire('pointerup', x, y, init); },
@@ -213,7 +225,7 @@ describe('selecting on the stage', () => {
     await waitFor(() => expect(view.overlay(380, 100, SELECTED)).toBe(true));
     view.press(1700, 100);
     view.press(230, 300); // in the turned box as it was before the turn: only A is there
-    await waitFor(() => expect(view.outlined(A)).toBe(true));
+    await waitFor(() => expect(view.outlined(A), view.state()).toBe(true));
   });
 
   it('makes a thin line easy to press', async () => {
