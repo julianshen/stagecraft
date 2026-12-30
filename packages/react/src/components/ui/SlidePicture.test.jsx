@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import SlidePicture, { usePreloadedSlide } from './SlidePicture.jsx';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
-import { hasMovingPicture } from '../../lib/movingPictures.js';
+import { mayMove } from '../../lib/movingPictures.js';
 import { generalSettings } from '../../lib/generalSettings.js';
 
 const slide = { id: 't', layout: 'text', title: 'Hello', body: 'B' };
@@ -39,13 +39,11 @@ describe('<SlidePicture> without a canvas', () => {
 describe('<SlidePicture> with a picture that moves', () => {
   const withImage = (src) => ({ id: 'p', layout: 'blank', elements: [{ id: 'i', type: 'image', x: 0, y: 0, w: 100, h: 100, src }] });
   const canvasBrowser = () => vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 1 }) });
-  it('is known by its kind', () => {
-    for (const src of ['data:image/gif;base64,AA', 'data:image/webp;base64,AA', 'data:image/apng;base64,AA', 'data:image/svg+xml;base64,AA', 'data:image/avif;base64,AA', 'https://x.test/a.svg', 'https://x.test/a.GIF?v=1']) {
-      expect(hasMovingPicture(withImage(src)), src).toBe(true);
+  it('is known by its kind, or taken for one when another site sends it', () => {
+    for (const src of ['data:image/gif;base64,AA', 'data:image/webp;base64,AA', 'data:image/apng;base64,AA', 'data:image/svg+xml;base64,AA', 'data:image/avif;base64,AA', 'https://x.test/a.svg', 'https://x.test/a.GIF?v=1', 'https://x.test/media/123', 'https://x.test/a.png']) {
+      expect(mayMove(src), src).toBe(true);
     }
-    for (const src of ['data:image/png;base64,AA', 'https://x.test/gif.png', undefined, 7]) expect(hasMovingPicture(withImage(src)), String(src)).toBe(false);
-    expect(hasMovingPicture({ layout: 'blank', elements: [null, 3] })).toBe(false);
-    expect(hasMovingPicture({ layout: 'blank', elements: 'x' })).toBe(false);
+    for (const src of ['data:image/png;base64,AA', undefined, 7, '']) expect(mayMove(src), String(src)).toBe(false);
   });
   it('knows an animated PNG by what is in it', () => {
     // A real one: one pixel, red then blue. And its still twin.
@@ -56,7 +54,7 @@ describe('<SlidePicture> with a picture that moves', () => {
       const bytes = atob(base64), length = String.fromCharCode(0, size >> 16, (size >> 8) & 255, size & 255);
       return btoa(`${bytes.slice(0, 33)}${length}tEXt${'acTL'.padEnd(size, 'x')}\0\0\0\0${bytes.slice(33)}`);
     };
-    const moves = (base64) => hasMovingPicture(withImage(`data:image/png;base64,${base64}`));
+    const moves = (base64) => mayMove(`data:image/png;base64,${base64}`);
     expect(moves(animated)).toBe(true);
     for (const size of [10, 11, 12, 70_000]) expect(moves(withText(animated, size)), `${size} bytes`).toBe(true);
     expect(moves(still)).toBe(false);
@@ -74,13 +72,16 @@ describe('<SlidePicture> with a picture that moves', () => {
     vi.unstubAllGlobals();
   });
   it('plays in the show, over the canvas; anywhere else it is a still', () => {
-    const drawn = (props) => {
+    const drawn = (props, slide = withImage('data:image/gif;base64,AA')) => {
       canvasBrowser();
-      const { container } = render(<SlidePicture slide={withImage('data:image/gif;base64,AA')} deck={{}} {...props} />);
+      const { container } = render(<SlidePicture slide={slide} deck={{}} {...props} />);
       expect(container.querySelector('.slide')).toBeNull();
       return container.querySelectorAll('img').length;
     };
     expect(drawn({ plays: true })).toBe(1);
+    expect(drawn({ plays: true }, withImage('https://x.test/media/123'))).toBe(1);
+    expect(drawn({ plays: true }, withImage('data:image/png;base64,AA'))).toBe(0);
+    for (const elements of [[null, 3], 'x', undefined]) expect(drawn({ plays: true }, { id: 'p', layout: 'blank', elements })).toBe(0);
     expect(drawn()).toBe(0);
   });
 });

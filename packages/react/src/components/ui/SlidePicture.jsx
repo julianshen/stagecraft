@@ -7,10 +7,10 @@ import { ensureAssets } from '@stagecraft/renderer/canvas/assets.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { readGeneralSettings } from '../../lib/generalSettings.js';
 import { drawsOnCanvas } from '../../lib/drawsOnCanvas.js';
-import { hasMovingPicture } from '../../lib/movingPictures.js';
+import { mayMove } from '../../lib/movingPictures.js';
 import { Slide } from '../slides/SlideRenderer.jsx';
 import { ScaledSlide } from './Primitives.jsx';
-import PlayingSlide from './PlayingSlide.jsx';
+import { PlayingSlide } from './PlayingSlide.jsx';
 import SlideCanvas from './SlideCanvas.jsx';
 
 // Whether `slide` is drawn on canvas, by the setting as it was when the component mounted.
@@ -18,6 +18,8 @@ function useOnCanvas(slide) {
   const [settings] = useState(readGeneralSettings);
   return drawsOnCanvas(slide, settings);
 }
+
+const hasMovingPicture = ({ elements }) => Array.isArray(elements) && elements.some((el) => el?.type === 'image' && mayMove(el.src));
 
 /**
  * `align` places a slide its container has room around, and `style` styles its box, both as ScaledSlide's.

@@ -185,7 +185,7 @@ jsdom has no canvas, and Konva recommends not testing a Stage in jsdom. The suit
 
 ## 9. Migration plan (Phase K)
 
-Each milestone is its own PR, behind a setting until K7 (`drawOnCanvas` / `editOnCanvas`, on by default since K7.1), so the DOM path keeps working and both can be compared side by side. Two things needed an answer before K7.3 removes it: a host's own `renderSlide` (the stage is used only with `SlideEditor`'s `canvasStage`), which goes with the DOM renderer (decided: the editor draws Stagecraft's own slides), and moving pictures, which the slide show plays over the canvas (`PlayingSlide.jsx`; GIF, WebP, SVG, AVIF or animated PNG).
+Each milestone is its own PR, behind a setting until K7 (`drawOnCanvas` / `editOnCanvas`, on by default since K7.1), so the DOM path keeps working and both can be compared side by side. Two things needed an answer before K7.3 removes it: a host's own `renderSlide` (the stage is used only with `SlideEditor`'s `canvasStage`), which goes with the DOM renderer (decided: the editor draws Stagecraft's own slides), and moving pictures, which the slide show plays over the canvas (`PlayingSlide.jsx`; GIF, WebP, SVG, AVIF, animated PNG, or any linked from another site).
 
 | M | Scope | Size | Depends |
 |---|---|---|---|

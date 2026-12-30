@@ -1,5 +1,5 @@
 // Which pictures move: a canvas shows a still of them, so the slide show has the browser play them (ui/PlayingSlide.jsx).
-const MOVES = /^data:image\/(gif|webp|apng|avif|svg)\b|^(?!data:)[^?#]*\.(gif|webp|apng|avif|svg)(?:[?#]|$)/i;
+const MOVES = /^data:image\/(gif|webp|apng|avif|svg)\b/i;
 const PNG = 'data:image/png;base64,';
 /** The 8 bytes at `at` of base64 `data`, as a string (shorter past its end, or where it is none). */
 const bytes8 = (data, at) => {
@@ -18,10 +18,8 @@ function isAnimatedPng(src) {
   }
   return false;
 }
-/** Whether an image source is of a kind that can move, which a canvas shows a still of. */
-const isMovingPicture = (src) => typeof src === 'string' && (MOVES.test(src.slice(0, 2048)) || isAnimatedPng(src));
-/** Whether it may be one: what another site sends under a name that tells nothing, or as a PNG, can be animated. */
-export const mayMove = (src) => typeof src === 'string' && (isMovingPicture(src) || !/^data:/i.test(src));
-/** Whether a slide has a picture known to move. */
-export const hasMovingPicture = (slide) => Array.isArray(slide?.elements)
-  && slide.elements.some((el) => el?.type === 'image' && isMovingPicture(el.src));
+/**
+ * Whether an image source is of a kind that can move, which a canvas shows a still of. So may any that another site sends:
+ * its address need not tell what it is, and a PNG can be animated.
+ */
+export const mayMove = (src) => typeof src === 'string' && src !== '' && (!/^data:/i.test(src) || MOVES.test(src.slice(0, 2048)) || isAnimatedPng(src));

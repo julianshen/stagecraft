@@ -10,7 +10,7 @@ import { mayMove } from '../../lib/movingPictures.js';
 import { SceneCanvas, slideLabel, useShown } from './SlideCanvas.jsx';
 
 /** The props are SlideCanvas's; `align` places the slide in room it does not fill, as ScaledSlide's. */
-export default function PlayingSlide({ slide, deck, sectionName, num, total, align = 'start', style }) {
+export function PlayingSlide({ slide, deck, sectionName, num, total, align = 'start', style }) {
   const env = sharedPaintEnv, boxRef = useRef(null);
   const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);
   const shown = useShown(boxRef, scene);
@@ -40,7 +40,7 @@ function Picture({ node, slideW, onError }) {
   const px = (v) => `${(100 * v) / slideW}cqw`;
   const { shadow } = node;
   return (
-    <img src={node.src} alt="" draggable={false} onError={onError}
+    <img src={node.src} alt="" draggable={false} decoding="sync" onError={onError}
       style={{
         position: 'absolute', left: px(node.x), top: px(node.y), width: px(node.w), height: px(node.h), maxWidth: 'none',
         objectFit: objectFitOf(node), opacity: node.opacity,

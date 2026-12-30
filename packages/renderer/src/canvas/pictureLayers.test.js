@@ -36,6 +36,8 @@ describe('pictureLayers', () => {
     expect(apart(text('a', 160, 600, { paragraphs: [{ runs: [{ text: 'Words', fontSize: 300 }] }] }))).toBe(2);
     expect(apart(text('a', 180, 600, { fontSize: 200 }))).toBe(2); // a letter wider than the box
     expect(apart(at('a', 150, 0, { type: 'path', points: [[-1, 0], [1, 1]], strokeWidth: 2 }))).toBe(2);
+    const stroke = elementNode({ id: 'a', type: 'path', x: 400, y: 400, w: 100, h: 100, rot: 45, strokeWidth: 2, points: [[2, 1.8], [2, 2]] });
+    expect(layers(gif('G', 450, 640, { w: 20, h: 20 }), stroke)).toHaveLength(2); // its points are out of its box, and turn with it
     const paragraph = (rest) => ({ paragraphs: [{ runs: [{ text: 'Words' }], ...rest }] });
     expect(apart(text('a', 130, 600, { ...paragraph(), fontSize: 40 }))).toBe(1);
     expect(apart(text('a', -130, 600, { ...paragraph({ indent: 95 }), fontSize: 40 }))).toBe(2);

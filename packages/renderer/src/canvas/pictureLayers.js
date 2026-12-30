@@ -17,11 +17,12 @@ function reachOf(node, { w: slideW, h: slideH }) {
   const text = node.kind === 'text', path = node.kind === 'path';
   // Text is not cut to its box: how far it runs, up or down or, on one line, to the sides, is not known here.
   if (text && (rot || node.wrap === false)) return { l: 0, t: 0, r: slideW, b: slideH };
-  // A stroke's points are shares of its box, which they may be outside of.
-  const out = text ? most(node.paragraphs.map((p) => overrun(p, node.w)))
-    : path ? node.width + most(node.points.map(([x, y]) => Math.max(-x, x - 1, -y, y - 1))) * Math.max(node.w, node.h) : node.line?.width ?? 0;
-  const by = out + (shadow ? 2 * shadow.blur + Math.hypot(shadow.x, shadow.y) : 0);
-  const { l, t, r, b } = turnedBounds(node);
+  // A stroke's points are shares of its box, which they may be outside of; they turn with it.
+  const beyond = path ? most(node.points.map(([x, y]) => Math.max(-x, x - 1, -y, y - 1))) : 0;
+  const [dx, dy] = [beyond * node.w, beyond * node.h];
+  const by = (text ? most(node.paragraphs.map((p) => overrun(p, node.w))) : path ? node.width : node.line?.width ?? 0)
+    + (shadow ? 2 * shadow.blur + Math.hypot(shadow.x, shadow.y) : 0);
+  const { l, t, r, b } = turnedBounds({ x: node.x - dx, y: node.y - dy, w: node.w + 2 * dx, h: node.h + 2 * dy, rot });
   return { l: l - by, r: r + by, t: text ? -Infinity : t - by, b: text ? Infinity : b + by };
 }
 const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;

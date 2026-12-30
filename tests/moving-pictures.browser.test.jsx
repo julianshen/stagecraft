@@ -107,6 +107,7 @@ describe('a slide with a moving picture, in the show', () => {
     show(slideOf({ ...PIC, src: 'data:image/gif;base64,AAAA' }, front), { plays: true });
     await waitFor(() => expect(playing()).toHaveLength(0));
     expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    await waitFor(async () => expect(near(pixelAt(await shot(), 0.5, 600, 600), [255, 0xee, 0xcc])).toBe(false)); // in its box, not the slide's colour
   });
 
   it('tries a picture again that could not be loaded before', async () => {
