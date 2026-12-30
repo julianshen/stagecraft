@@ -234,6 +234,13 @@ describe('typing in a template\'s text on the canvas stage', () => {
       expect(view.live().canUndo).toBe(false);
     });
 
+    it('has the caret after the words in a browser that does not tell where it is pressed', async () => {
+      const view = await open({ ...cover, title: 'Plan שלום' });
+      const place = vi.spyOn(document, 'caretPositionFromPoint').mockReturnValue(null);
+      try { await pressAt(view.at(100, 860), 2); } finally { place.mockRestore(); }
+      expect([plain().selectionStart, plain().selectionEnd]).toEqual([9, 9]);
+    });
+
     it('opens in one where it has such text, with the caret where it is pressed, and goes on from there with Tab', async () => {
       const view = await open({ ...cover, title: 'Plan שלום' });
       await pressAt(view.at(100, 860), 2);

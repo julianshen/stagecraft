@@ -85,10 +85,9 @@ export function typeInFirstText(root, onDone) {
   return field;
 }
 
-/** Puts the caret of a textarea at a point it was pressed at; false where the browser does not tell which place that is. */
+/** Puts the caret of a textarea at a point it was pressed at, or after its words where the browser does not tell which place that is. */
 export function caretAt(field, { clientX, clientY }) {
   const place = document.caretPositionFromPoint?.(clientX, clientY);
-  if (!field || place?.offsetNode !== field) return false;
-  field.setSelectionRange(place.offset, place.offset);
-  return true;
+  const offset = place?.offsetNode === field ? place.offset : field.value.length;
+  field.setSelectionRange(offset, offset);
 }

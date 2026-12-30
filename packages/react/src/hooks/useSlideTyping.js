@@ -116,7 +116,8 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
   const openField = (draft) => {
     flushSync(() => { setFieldEdit(draft); setFieldTyped(draft.paragraphs); });
     fieldRef.current?.focus({ preventScroll: true });
-    if (!draft.drawn && !(draft.point && !touch && caretAt(fieldRef.current, draft.point))) fieldRef.current?.select();
+    if (draft.drawn || !fieldRef.current) return;
+    if (draft.point && !touch) caretAt(fieldRef.current, draft.point); else fieldRef.current.select();
   };
   // Typing starts in a table (in the cell under `point`, or its first cell) or a text box. False for an element
   // that cannot be typed in on the slide.
