@@ -44,6 +44,21 @@ describe('importing formatted text', () => {
     expect(el.paragraphs[0].runs[1]).toEqual({ text: ' not', bold: false, letterSpacing: 0, fontFamily: 'Inter' });
   });
 
+  it('fades the whole box with its first run, and says so where the others are not as faint', async () => {
+    const half = '<a:solidFill><a:srgbClr val="000000"><a:alpha val="50000"/></a:srgbClr></a:solidFill>';
+    const mixed = await read(p(run('a', '', half) + run('b', '', fill('FF0000'))));
+    expect(mixed.el.opacity).toBe(50);
+    expect(mixed.warnings.join()).toMatch(/Text transparency was approximated/);
+    const alike = await read(p(run('a', '', half) + run(' ', '', fill('FF0000')) + run('b', ' b="1"', half)));
+    expect(alike.el.opacity).toBe(50);
+    expect(alike.warnings.join()).not.toMatch(/transparency/); // a space shows nothing of it
+    for (const [rPr, kids] of [[' u="sng"', ''], [' strike="sngStrike"', ''], ['', '<a:highlight><a:srgbClr val="FFFF00"/></a:highlight>']]) {
+      const ruled = await read(p(run(' ', rPr, fill('FF0000') + kids) + run('a', '', half)));
+      expect(ruled.el.opacity).toBe(50); // the first words' own
+      expect(ruled.warnings.join(), rPr || kids).toMatch(/Text transparency was approximated/);
+    }
+  });
+
   it('reads strike, highlight, superscript and subscript', async () => {
     const { el } = await read(p(run('a') + run('b', ' strike="sngStrike"') + run('c', '', '<a:highlight><a:srgbClr val="FFFF00"/></a:highlight>') + run('2', ' baseline="30000"') + run('n', ' baseline="-25000"') + run('z', ' strike="noStrike" baseline="0"')));
     expect(el.paragraphs[0].runs).toEqual([
@@ -191,6 +206,11 @@ describe('exporting formatted text', () => {
   it('fades every colour in it with the element', async () => {
     const doc = await xmlOf(rich([{ runs: [{ text: 'a', highlight: '#00FF00' }] }], { opacity: 40 }));
     expect(all(all(doc, 'a:r')[0], 'a:alpha').map((n) => n.getAttribute('val'))).toEqual(['40000', '40000']);
+  });
+
+  it('writes the transparency of the box\'s colour, for the runs without one of their own', async () => {
+    const doc = await xmlOf(rich([{ runs: [{ text: 'a' }, { text: 'b', color: '#ff0000' }] }], { color: 'rgba(0, 0, 0, 0.5)', opacity: 40 }));
+    expect(all(doc, 'a:r').map((r) => [all(r, 'a:srgbClr')[0].getAttribute('val'), all(r, 'a:alpha')[0].getAttribute('val')])).toEqual([['000000', '20000'], ['FF0000', '40000']]);
   });
 
   it('leaves the box around it, and plain text beside it, as they were', async () => {

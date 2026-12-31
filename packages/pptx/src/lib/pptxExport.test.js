@@ -524,6 +524,40 @@ describe('exportToPPTX — free-form elements overlay', () => {
     expect(byType.star5).toBeTruthy();        // star → star5
   });
 
+  it('keeps the transparency of a colour, over the element\'s own opacity, as the canvas draws it', async () => {
+    const box = { x: 0, y: 0, w: 96, h: 96 };
+    await exportToPPTX(deckWith({ id: 'b', layout: 'blank', elements: [
+      { ...box, id: 'a', type: 'rect', fill: 'rgba(255, 0, 0, 0.5)', stroke: '#0000ff33', strokeWidth: 4 },
+      { ...box, id: 'b', type: 'rect', fill: 'rgb(255 0 0 / 50%)', stroke: '#0000ff', strokeWidth: 4, opacity: 40 },
+      { ...box, id: 'c', type: 'path', points: [[0, 0], [1, 1]], stroke: 'hsl(0 100% 50% / 0.25)', strokeWidth: 4 },
+      { ...box, id: 'd', type: 'text', content: 'Faint', color: 'rgba(0, 0, 0, 0.75)', opacity: 40 },
+    ] }));
+    const [a, b, c] = last().shapes.map(({ o }) => o);
+    expect(a.fill).toEqual({ color: 'FF0000', transparency: 50 });
+    expect(a.line).toMatchObject({ color: '0000FF', transparency: 80 });
+    expect(b.fill).toEqual({ color: 'FF0000', transparency: 80 });
+    expect(b.line).toMatchObject({ transparency: 60 });
+    expect(c.line).toMatchObject({ color: 'FF0000', transparency: 75 });
+    expect(optsOf(last(), 'Faint')).toMatchObject({ color: '000000', transparency: 70 });
+  });
+
+  it('writes no fill or line for a clear colour', async () => {
+    const box = { x: 0, y: 0, w: 96, h: 96 };
+    await exportToPPTX(deckWith({ id: 'b', layout: 'blank', elements: [
+      { ...box, id: 'a', type: 'ellipse', fill: 'transparent', stroke: '#0000ff', strokeWidth: 4 },
+      { ...box, id: 'b', type: 'rect', fill: '#ff0000', stroke: 'transparent', strokeWidth: 4 },
+      { ...box, id: 'c', type: 'path', points: [[0, 0], [1, 1]], stroke: '#0000', strokeWidth: 4 },
+      { ...box, id: 'd', type: 'rect', fill: 'transparent', gradient: { from: '#000000', to: '#ffffff', angle: 0 } },
+    ] }));
+    const [a, b, c, d] = last().shapes.map(({ o }) => o);
+    expect(a.fill).toBeUndefined();
+    expect(a.line.color).toBe('0000FF');
+    expect(b.fill).toEqual({ color: 'FF0000' });
+    expect(b.line).toBeUndefined();
+    expect(c.line).toBeUndefined();
+    expect(d.fill).toEqual({ color: '808080' }); // a gradient is drawn whatever the fill under it
+  });
+
   it('applies rotation and opacity (→ transparency) to a shape', async () => {
     await exportToPPTX(elemDeck([
       { id: 'r', type: 'rect', x: 0, y: 0, w: 192, h: 192, fill: '#123456', rot: 30, opacity: 40 },
