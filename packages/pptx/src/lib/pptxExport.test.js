@@ -100,11 +100,15 @@ describe('exportToPPTX — text size', () => {
     expect(textsOf(last()).join()).not.toContain('undefined');
   });
 
-  it('exports an unknown layout via the generic builder (title + body, and the subtitle fallback)', async () => {
-    await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'Gen', body: 'GenBody' }));
-    expect(textsOf(last())).toEqual(['Gen', 'GenBody']);
+  it('exports an unknown layout as the canvas draws it: as a Text slide', async () => {
+    const slide = { id: 'g', title: 'Gen', body: 'GenBody', fmt: { title: { italic: true }, body: { fontSize: 64 } } };
+    await exportToPPTX({ ...deckWith({ ...slide, layout: 'text' }), headingScale: 1.5 });
+    const text = last().texts;
+    await exportToPPTX({ ...deckWith({ ...slide, layout: 'mystery' }), headingScale: 1.5 });
+    expect(last().texts).toEqual(text);
+    expect(optsOf(last(), 'GenBody').fontSize).toBe(24); // 64 px
     await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'Gen', subtitle: 'GenSub' }));
-    expect(textsOf(last())).toEqual(['Gen', 'GenSub']);
+    expect(textsOf(last())).toEqual(expect.arrayContaining(['Gen', 'GenSub']));
   });
 });
 
@@ -742,14 +746,6 @@ describe('per-field / per-item formatting (slide.fmt)', () => {
     expect(o.bold).toBe(false);       // string entry → no override
     expect(o.fontSize).toBe(12);      // the body's own 32 px, no crash
   });
-
-  it('does NOT scale fmt.fontSize for the generic layout, other axes still applying', async () => {
-    // The generic builder (unknown layout) has sizes of its own, with no canvas size to take the px against.
-    await exportToPPTX(deckWith({ id: 'g', layout: 'mystery', title: 'C', body: 'Body', fmt: { body: { fontSize: 300, italic: true } } }));
-    const o = optsOf(last(), 'Body');
-    expect(o.fontSize).toBe(14);   // the generic body's own size
-    expect(o.italic).toBe(true);   // other fmt axes still apply
-  });
 });
 
 describe('exportToPPTX — deck heading scale (titles)', () => {
@@ -785,11 +781,6 @@ describe('exportToPPTX — deck heading scale (titles)', () => {
     expect(optsOf(last(), 'Hero').fontSize).toBe(84); // 52.5 × 1.6
     await exportToPPTX(scaledDeck(coverSlide(), NaN));  // non-finite → default 1
     expect(optsOf(last(), 'Hero').fontSize).toBe(52.5);
-  });
-
-  it('scales the generic layout\'s title too', async () => {
-    await exportToPPTX(scaledDeck({ id: 'g', layout: 'mystery', title: 'Gen' }, 1.5));
-    expect(optsOf(last(), 'Gen').fontSize).toBe(36);
   });
 });
 
@@ -915,7 +906,7 @@ describe('export fallback contracts', () => {
   it.each([
     ['cover', 'D'], ['agenda', "What we'll cover"], ['thanks', 'Thanks.'], // the canvas's own fallbacks
     ['divider', null], ['kpi', null], ['split', null], ['chart', null], ['table', null], ['text', null], ['list', null], ['risks', null], ['roadmap', null],
-    ['future', 'future'], [undefined, ''],
+    ['future', 'Untitled'], [undefined, 'Untitled'],
   ])('exports an untitled %s slide with the title the canvas shows', async (layout, title) => {
     await exportToPPTX(deckWith({ id: 'fallback', layout }));
     expect(rec.slides).toHaveLength(1);

@@ -53,8 +53,8 @@ describe('headingPx', () => {
     expect(headingPx('text', {})).toBe(CANVAS_BASELINE_PX.text.title); // 84
   });
 
-  it('falls back to 72 for an unknown layout', () => {
-    expect(headingPx('mystery', {})).toBe(72);
+  it('is that of the Text layout for an unknown one, which is drawn as that', () => {
+    expect(headingPx('mystery', {})).toBe(84);
   });
 
   it('clamps a malformed heading scale via resolveHeadingScale', () => {

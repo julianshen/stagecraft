@@ -369,6 +369,17 @@ function tableGrid({ xs, head, rows, y }) {
   };
 }
 
+// A title over a paragraph, the slide's `field`.
+function titleAndBody(c, slide, context, { ink }, title = slide.title, field = 'body') {
+  chrome(c, ink, context);
+  const flow = c.stack(200);
+  flow.put(eyebrowOf(c, context.sectionName, { w: 1500 }), { after: 24 });
+  flow.put(c.block(title, { x: 80, w: 1500, size: headingPx('text', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 50 });
+  // The paragraph's own 1em margins, at the size it is set in.
+  const body = c.block(slide[field], { x: 80, w: 1500, size: CANVAS_BASELINE_PX.text.body, lh: 1.5, color: BODY, path: [field] });
+  flow.put(body, { before: body.el?.fontSize });
+}
+
 const COMPILERS = {
   cover(c, slide, { deck }, { ink, bg }) {
     // The ring is a see-through border in the layout: under the text here, so a title that runs beneath it shows.
@@ -423,15 +434,7 @@ const COMPILERS = {
     c.place(page, c.h - 80 - page.h);
   },
 
-  text(c, slide, context, { ink }) {
-    chrome(c, ink, context);
-    const flow = c.stack(200);
-    flow.put(eyebrowOf(c, context.sectionName, { w: 1500 }), { after: 24 });
-    flow.put(c.block(slide.title, { x: 80, w: 1500, size: headingPx('text', context.deck), weight: 600, ls: -0.03, lh: 1, color: ink, path: ['title'] }), { after: 50 });
-    // The paragraph's own 1em margins, at the size it is set in.
-    const body = c.block(slide.body, { x: 80, w: 1500, size: CANVAS_BASELINE_PX.text.body, lh: 1.5, color: BODY, path: ['body'] });
-    flow.put(body, { before: body.el?.fontSize });
-  },
+  text: titleAndBody,
 
   list(c, slide, context, { ink }) {
     chrome(c, ink, context);
@@ -636,11 +639,11 @@ const COMPILERS = {
   },
 };
 
-// A layout not in COMPILERS (a deck can come with one that this version does not know): its title, in the middle.
-function untitled(c, slide, context, { ink }) {
-  chrome(c, ink, context);
-  const title = c.block(slide.title || 'Untitled', { x: 80, w: 1760, size: 96, weight: 600, color: ink, path: ['title'] });
-  c.place(title, (c.h - title.h) / 2);
+// A layout not in COMPILERS (a deck can come with one that this version does not know), as a Text slide of what most have.
+// Its paragraph is the body, or the subtitle where there is none; one being typed in stays, also when it is emptied.
+function unknown(c, slide, context, scheme) {
+  const field = ['body', 'subtitle'].find((key) => key === context.typing) ?? (slide.body || !slide.subtitle ? 'body' : 'subtitle');
+  titleAndBody(c, slide, context, scheme, slide.title || 'Untitled', field);
 }
 
 /** Whether a slide has a layout's content under its elements, whichever layout: all have but Blank. */
@@ -667,7 +670,7 @@ export const layoutElements = (slide, context, metrics) => compileLayout(slide, 
  */
 export function compileLayout(slide, context = {}, metrics) {
   if (!hasLayout(slide)) return { elements: [], fields: [] };
-  const compile = Object.hasOwn(COMPILERS, slide.layout) ? COMPILERS[slide.layout] : untitled;
+  const compile = Object.hasOwn(COMPILERS, slide.layout) ? COMPILERS[slide.layout] : unknown;
   const accent = context?.accent ?? ACCENT;
   const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.marks, context?.typing);
   compile(c, slide, context ?? {}, schemeOf(slide, accent));

@@ -108,7 +108,7 @@ An editor shell takes its size class from **its own box**, not the window (`pack
 ## Adding a slide layout
 
 A new `layout` must be wired in up to four places:
-1. `core/lib/slideLayouts.js` — a layout compiler (and `COMPILED_LAYOUTS`), which the canvas and the PPTX export both draw from; a layout without one is only its title on the canvas, and its title and body in the export. Give its text blocks a `path`, in the order they are read, so it can be typed in. "Unlock layout" (`core/lib/unlockLayout.js`) turns a slide into the same elements, so a layout with a graphic of its own goes in `GRAPHIC_LAYOUTS`.
+1. `core/lib/slideLayouts.js` — a layout compiler (and `COMPILED_LAYOUTS`), which the canvas and the PPTX export both draw from; a layout without one is drawn as a Text slide (its title, and its body or subtitle). Give its text blocks a `path`, in the order they are read, so it can be typed in. "Unlock layout" (`core/lib/unlockLayout.js`) turns a slide into the same elements, so a layout with a graphic of its own goes in `GRAPHIC_LAYOUTS`.
 2. `core/data/deck.js` — its slide schema, and `core/lib/slideScheme.js` if its background is dark.
 3. `editor/SlideEditor.jsx` — `LAYOUT_OPTIONS` / `LAYOUT_LABELS` so it appears in the Layout menu.
 4. `editor/Editor.jsx` — a creator branch in `addComponent` if it should be insertable from the toolbar.

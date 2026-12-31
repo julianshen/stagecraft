@@ -56,7 +56,7 @@ describe('the slides the views show', () => {
     }
   });
 
-  it('draws the title of a layout it does not know', () => {
+  it('draws a layout it does not know', () => {
     const { container } = render(<div className="stagecraft-editor" style={{ width: 400, height: 225 }}><SlidePicture slide={{ id: 'x', layout: 'mystery', title: 'T' }} deck={SAMPLE_DECK} num={1} total={1} /></div>);
     expect(container.querySelector('canvas').getAttribute('aria-label')).toContain('T');
   });
