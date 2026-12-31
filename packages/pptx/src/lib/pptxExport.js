@@ -246,7 +246,7 @@ const faceOf = (el) => (el.fontFamily ? { ...el, fontFamily: 'Courier New' } : e
 
 // Whether any of it is written as runs, which the post-processor then tidies.
 function addLayout(pptx, sld, slide, context, metrics) {
-  const elements = layoutElements(slide, { ...context, native: true }, metrics);
+  const elements = layoutElements(slide, { ...context, marks: true, grid: true }, metrics);
   for (const el of elements) {
     if (el.type === 'grid') addGrid(sld, el);
     else if (el.type !== 'graphic') addElement(pptx, sld, el.type === 'text' ? { ...faceOf(el), asRuns: true } : el);

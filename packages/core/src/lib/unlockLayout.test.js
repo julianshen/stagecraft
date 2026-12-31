@@ -37,9 +37,9 @@ describe('unlockSlide', () => {
     }
   });
 
-  it('gives a label as wide as its one line a pixel of slack, so that it does not wrap', () => {
+  it.each([['text', sample('text')], ['a table no element can hold', { ...sample('table'), columns: [] }]])('gives a label as wide as its one line a pixel of slack, so that it does not wrap: %s', (_, slide) => {
     const page = (els) => els.find((el) => el.content === '03 / 14');
-    expect(page(unlock(sample('text')).elements).w).toBe(page(layoutElements(sample('text'), context, metrics)).w + 1);
+    expect(page(unlock(slide).elements).w).toBe(page(layoutElements(slide, context, metrics)).w + 1);
   });
 
   it('keeps a title formatted in part as one text box of runs', () => {

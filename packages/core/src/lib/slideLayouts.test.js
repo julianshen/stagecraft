@@ -1,7 +1,7 @@
 // The layout compilers' rules, with fake text metrics (tests/helpers/fakeTextMetrics.js). Where each block lands
 // against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
 import { describe, it, expect } from 'vitest';
-import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS } from './slideLayouts.js';
+import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS, GRAPHIC_LAYOUTS } from './slideLayouts.js';
 import { fieldSlide, openField } from './slideFmt.js';
 import { SAMPLE_DECK } from '../data/deck.js';
 import { isValidElement } from './deckUtils.js';
@@ -26,6 +26,7 @@ describe('layoutElements', () => {
       const els = layoutElements(slide, { deck: SAMPLE_DECK, num: 1, total: 2 }, metrics);
       expect(els.length).toBeGreaterThan(0);
       // A chart or roadmap is drawn as a graphic, which no deck element is (the layout keeps it locked).
+      expect(GRAPHIC_LAYOUTS.has(slide.layout), slide.layout).toBe(els.some((el) => el.type === 'graphic'));
       for (const el of els) expect(el.type === 'graphic' || isValidElement(el), JSON.stringify(el)).toBe(true);
       expect(new Set(els.map((el) => el.id)).size).toBe(els.length);
       expect(els.every((el) => el.id.startsWith(`${slide.id}-layout-`))).toBe(true);
@@ -328,7 +329,7 @@ describe('the kpi layout', () => {
   it('draws an empty delta as the bare pill its padding makes, centred on the row', () => {
     const second = shapes(els).filter((el) => !el.stroke)[1];
     expect(at(second)).toEqual([1196.33, 349, 16, 4]);
-    // Its 4 px corners are as round as it is tall: an ellipse, as Unlock models it.
+    // Its 4 px corners are as round as it is tall: an ellipse.
     expect(second).toMatchObject({ type: 'circle', fill: '#ffe5e1' });
   });
 
@@ -612,7 +613,7 @@ describe('for the PPTX export', () => {
   it('gives the Table layout as one grid instead of boxes and text, for a surface with tables of its own', () => {
     const slide = { layout: 'table', title: 'T', columns: ['A', 'B'], rows: [['1', '2', '3'], []] };
     const drawn = compile(slide);
-    const grid = compile(slide, { ...context, native: true }).at(-1);
+    const grid = compile(slide, { ...context, marks: true, grid: true }).at(-1);
     const box = drawn.find((el) => el.type === 'shape');
     expect(grid).toMatchObject({ type: 'grid', x: box.x, y: box.y, w: box.w, h: box.h });
     expect(grid.colW.reduce((a, b) => a + b)).toBeCloseTo(box.w, 1);
@@ -622,11 +623,11 @@ describe('for the PPTX export', () => {
     // The padding over and under a row, which only its first and last lines have; none inside it.
     expect(grid.rows.map((r) => [r.head, r.padTop, r.padBottom])).toEqual([[true, 22, 22], [false, 28, 0], [false, 0, 28], [false, 28, 28]]);
     // The heading over it is the same either way.
-    expect(byContent(compile(slide, { ...context, native: true }), 'T')).toEqual(byContent(drawn, 'T'));
+    expect(byContent(compile(slide, { ...context, marks: true, grid: true }), 'T')).toEqual(byContent(drawn, 'T'));
   });
 
   it('gives a table with nothing in it one empty header cell', () => {
-    const grid = compile({ layout: 'table', title: 'T' }, { ...context, native: true }).at(-1);
+    const grid = compile({ layout: 'table', title: 'T' }, { ...context, marks: true, grid: true }).at(-1);
     expect(grid.rows.map((r) => r.cells)).toEqual([[null]]);
     expect(grid.colW).toEqual([1760]);
   });

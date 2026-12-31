@@ -66,7 +66,7 @@ const SLIDES = [
 describe('a template layout exports its compiled scene', () => {
   it.each(SLIDES.map((s) => [s.layout, s.id, s]))('%s (%s): the same frames, text and shapes in the same order', async (_, __, slide) => {
     const deck = deckOf(slide, { theme: 'emerald' });
-    const elements = layoutElements(slide, { deck, sectionName: 'Market', num: 1, total: 1, accent: THEME.emerald, native: true }, fakeMetrics);
+    const elements = layoutElements(slide, { deck, sectionName: 'Market', num: 1, total: 1, accent: THEME.emerald, marks: true, grid: true }, fakeMetrics);
     const got = objects(await exportOne(slide, { theme: 'emerald' }));
     const graphicAt = elements.findIndex((el) => el.type === 'graphic');
     // A roadmap is many shapes (its own test below); everything round it is one to one.
@@ -192,7 +192,7 @@ describe('the Table layout', () => {
   };
 
   it('stays one native, editable table, at the size the layout draws it', async () => {
-    const grid = layoutElements(slide, { deck: deckOf(slide), native: true, sectionName: 'Market', num: 1, total: 1 }, fakeMetrics).find((el) => el.type === 'grid');
+    const grid = layoutElements(slide, { deck: deckOf(slide), marks: true, grid: true, sectionName: 'Market', num: 1, total: 1 }, fakeMetrics).find((el) => el.type === 'grid');
     const got = await gridOf(slide);
     expectFrame(got, grid);
     got.columns.forEach((w, i) => near(w, grid.colW[i], 0.03, 'column'));
@@ -221,7 +221,7 @@ describe('the Table layout', () => {
 
   it('spaces a cell\'s lines as the layout does', async () => {
     const s = { ...slide, fmt: { 'rows.0.1': { fontSize: 12 } } };
-    const cells = layoutElements(s, { deck: deckOf(s), native: true, sectionName: 'Market', num: 1, total: 1 }, fakeMetrics).find((el) => el.type === 'grid').rows.map((r) => r.cells);
+    const cells = layoutElements(s, { deck: deckOf(s), marks: true, grid: true, sectionName: 'Market', num: 1, total: 1 }, fakeMetrics).find((el) => el.type === 'grid').rows.map((r) => r.cells);
     const { rows } = await gridOf(s);
     for (const [r, c] of [[0, 0], [1, 0], [1, 1]]) {
       near(attr(first(rows[r].cells[c], A, 'spcPct'), 'val'), (cells[r][c].lineSpacing / 1.2) * 100000, 1, `cell ${r},${c}`);

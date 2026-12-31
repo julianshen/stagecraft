@@ -22,8 +22,7 @@ export function draw(slide, props = {}) {
 /**
  * Every visible run of text under `root`, in slide px: { text, x, y, w, h, lines, size, weight, ink }. `lines` is one
  * box per line the run spans; `ink` is [r, g, b, alpha] as seen, the colour's alpha times every enclosing opacity.
- * Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + "."). A table's cells
- * are left out: a table element lays them out itself.
+ * Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + ".").
  */
 export function textRuns(root) {
   const base = root.getBoundingClientRect();
@@ -37,7 +36,6 @@ export function textRuns(root) {
   const runs = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.data.trim()) continue;
-    if (node.parentElement.closest('[role="table"]')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();

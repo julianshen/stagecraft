@@ -71,7 +71,7 @@ const LABEL_PATHS = {
 // Words as they are typed: a line of them, with every space.
 const spaced = (text) => shown(text).replace(/[\t\n\r\f]/g, ' ');
 
-function compiler(slide, metrics, height, accent, native, typing) {
+function compiler(slide, metrics, height, accent, marks, typing) {
   const elements = [], fields = new Map();
   const isTyped = (path) => typing != null && path != null && fmtKey(path) === typing;
   // The words of a block: a field's as the page shows them (`content`), and one typed in as it has them, every space of them.
@@ -157,9 +157,9 @@ function compiler(slide, metrics, height, accent, native, typing) {
       get y() { return y + gap; },
     };
   }
-  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only the export asks for it:
-  // an element a deck can hold has no such field.
-  const hug = (el) => { if (native && el) el.nowrap = true; };
+  // Marks a text box sized to its one line, which PowerPoint must not wrap in whatever font it has. Only who asks for
+  // the marks gets them: an element a deck can hold has no such field.
+  const hug = (el) => { if (marks && el) el.nowrap = true; };
   const push = (el) => elements.push({ id: `${slide.id}-layout-${elements.length + 1}`, ...el });
   function circle(x, y, d, { fill, stroke, strokeWidth }) {
     push({ type: 'circle', x, y, w: d, h: d, fill, ...(stroke && { stroke, strokeWidth }) });
@@ -559,7 +559,7 @@ const COMPILERS = {
     const headH = 22 + sum(head) + 22 + 1;
     const rowHs = rows.map((r) => 28 + sum(r) + 28);
     const rowsH = rowHs.reduce((a, h) => a + h + 1, 0) - (rows.length ? 1 : 0); // a rule between rows
-    if (context.native) { c.push(tableGrid({ xs, head, rows, y })); return; }
+    if (context.grid) { c.push(tableGrid({ xs, head, rows, y })); return; }
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
     // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
     // two past the corner arcs. Exact once elements can clip or round single corners.)
@@ -638,9 +638,9 @@ const COMPILERS = {
  * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a layout not
  * compiled here. `context` is what the DOM renderer is given besides the slide, { deck, sectionName, num, total },
  * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow. The PPTX
- * export also gives an `accent` (hex, the deck theme's) in place of the slide accent, and `native` for text boxes
- * sized to their one line marked `nowrap` and the Table
- * layout as one { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
+ * export also gives an `accent` (hex, the deck theme's) in place of the slide accent. The export and Unlock layout ask
+ * for `marks`, text boxes sized to their one line marked `nowrap`, and `grid`, the Table layout as one
+ * { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
  */
 export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;
 
@@ -654,10 +654,13 @@ export function compileLayout(slide, context = {}, metrics) {
   const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
   if (!compile) return { elements: [], fields: [] };
   const accent = context?.accent ?? ACCENT;
-  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.native, context?.typing);
+  const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.marks, context?.typing);
   compile(c, slide, context ?? {}, schemeOf(slide, accent));
   return { elements: c.elements, fields: [...c.fields.values()] };
 }
 
 /** The layouts compiled here; the rest draw as white plus their elements until K3 compiles them. */
 export const COMPILED_LAYOUTS = new Set(Object.keys(COMPILERS));
+
+/** Those with a `graphic` among their elements, which is not an element a deck can hold. */
+export const GRAPHIC_LAYOUTS = new Set(['chart', 'roadmap']);

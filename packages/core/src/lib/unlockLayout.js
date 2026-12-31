@@ -5,14 +5,12 @@
 // The Table layout's grid becomes one table element holding its cells and their formatting, so it is still a table to
 // type in and to add rows and columns to; the element draws it in its own table style. A grid that a table element
 // cannot hold stays as a text box per cell.
-import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from './slideLayouts.js';
+import { COMPILED_LAYOUTS, GRAPHIC_LAYOUTS, layoutBackground, layoutElements } from './slideLayouts.js';
 import { isTableData } from './tableData.js';
 import { cellsFmt } from './tableText.js';
 
-// Drawn graphics with no element of their own.
-const LOCKED = new Set(['chart', 'roadmap']);
 /** Whether Unlock layout is offered on `slide`: its layout is made of text and shapes (Blank has nothing to unlock). */
-export const canUnlock = (slide) => COMPILED_LAYOUTS.has(slide?.layout) && !LOCKED.has(slide.layout);
+export const canUnlock = (slide) => COMPILED_LAYOUTS.has(slide?.layout) && !GRAPHIC_LAYOUTS.has(slide.layout);
 
 // What a slide keeps through the change; the layout's own content becomes elements.
 const SLIDE_KEEPS = ['id', 'title', 'notes', 'transition', 'builds'];
@@ -28,23 +26,17 @@ function tableData(slide) {
   return isTableData(data) ? { ...data, ...cellsFmt({ ...data, fmt: slide.fmt }) } : null;
 }
 
-/** `slide` as a Blank slide of elements, its own on top. `context` and `metrics` are compileLayout's. */
+/** `slide` as a Blank slide of elements, its own on top. `context` and `metrics` are layoutElements'. */
 export function unlockSlide(slide, context, metrics) {
   const table = slide.layout === 'table' ? tableData(slide) : null;
-  // Compiled as for the export, which has the grid in one piece and marks the text boxes made to fit their one line.
-  // Without a table to put it in, the grid is compiled to boxes, a text box for each cell.
-  const { elements } = compileLayout(slide, { ...context, native: slide.layout !== 'table' || Boolean(table) }, metrics);
+  const elements = layoutElements(slide, { ...context, marks: true, grid: Boolean(table) }, metrics);
   const kept = Array.isArray(slide.elements) ? slide.elements : [];
   // Ids already on the slide (a slide unlocked before, then given a layout again) are never handed out twice.
   const taken = new Set(kept.map((el) => el?.id));
   let serial = 0;
-  const nextId = () => {
-    let id;
-    do { serial += 1; id = `${slide.id}-u${serial}`; } while (taken.has(id));
-    return id;
-  };
   const unlocked = elements.map(({ nowrap, ...el }) => {
-    const id = nextId();
+    do serial += 1; while (taken.has(`${slide.id}-u${serial}`));
+    const id = `${slide.id}-u${serial}`;
     if (el.type === 'grid') return { id, type: 'table', x: el.x, y: el.y, w: el.w, h: el.h, ...table };
     // A pixel of slack, so that a line measured to fit does not wrap where type runs a hair wider.
     return { ...el, id, ...(nowrap && { w: el.w + 1 }) };
