@@ -4,7 +4,8 @@ import { createSettingsStore } from '@stagecraft/react/lib/storedSettings.js';
 import { PROVIDERS } from './aiProviders.js';
 
 // Each provider has a key of its own, and each that can be pointed at an address has its own address, in a field of
-// their own: a key is only ever sent for the provider, and to the address, it was entered with.
+// their own: a request carries only its own provider's key, and only the address entered with it. (Where a request
+// without an address goes is up to the proxy, src/server/api.js.)
 const KEYED = PROVIDERS.filter((p) => p.needsKey).map((p) => p.id);
 const ADDRESSED = PROVIDERS.filter((p) => p.hasBaseUrl).map((p) => p.id);
 /** The setting that holds a provider's key; undefined for one that takes none. */
