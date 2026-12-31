@@ -144,6 +144,13 @@ describe('settings open in two tabs', () => {
     expect(saved('stagecraft.ai')).toMatchObject({ apiKey: 'sk-other', model: 'claude-opus-4' });
   });
 
+  it('AI: a model is saved with the provider it was picked from', () => {
+    renderSettings();
+    otherTabSaves(store, 'stagecraft.ai', { provider: 'openai', model: 'gpt-4o' }, { told: false });
+    fireEvent.click(screen.getByText('Claude Opus 4', { selector: '.model-row *' }));
+    expect(saved('stagecraft.ai')).toMatchObject({ provider: 'anthropic', model: 'claude-opus-4' });
+  });
+
   it('AI: the other tab\'s change retires a connection test\'s result', async () => {
     callLLM.mockResolvedValue('pong');
     renderSettings();

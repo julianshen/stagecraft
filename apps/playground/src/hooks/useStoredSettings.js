@@ -5,22 +5,22 @@ import { useEffect, useRef, useState } from 'react';
 // back its own old copy of the rest.
 export function useStoredSettings(store) {
   const [values, setValues] = useState(store.read);
-  // Storage refused the last write: what this tab holds is then all there is of it.
-  const unsaved = useRef(false);
+  // Changes storage refused to take: this tab is all that holds them, until a write is taken.
+  const refused = useRef({});
 
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key !== store.key && e.key !== null) return; // null: all of it was cleared
-      unsaved.current = false;
-      setValues(store.read());
+      setValues({ ...store.read(), ...refused.current });
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [store]);
 
   const save = (patch) => {
-    const next = { ...(unsaved.current ? values : store.read()), ...patch };
-    unsaved.current = !store.write(next);
+    const changes = { ...refused.current, ...patch };
+    const next = { ...store.read(), ...changes };
+    refused.current = store.write(next) ? {} : changes;
     setValues(next);
   };
   return [values, save];

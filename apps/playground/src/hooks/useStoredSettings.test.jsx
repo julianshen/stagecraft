@@ -46,4 +46,18 @@ describe('useStoredSettings', () => {
     save(hook, { b: 3 });
     expect(hook.current[0]).toEqual({ a: 2, b: 3 });
   });
+
+  it('keeps a change storage refused when another tab saves, and stores it with the next that is taken', () => {
+    const hook = use();
+    const { setItem } = localStorage;
+    localStorage.setItem = () => { throw new Error('full'); };
+    save(hook, { a: 2 });
+    localStorage.setItem = setItem;
+    otherTabSaves(store, 'k', { b: 5 });
+    expect(hook.current[0]).toEqual({ a: 2, b: 5 });
+    save(hook, { b: 6 });
+    expect(JSON.parse(store.get('k'))).toEqual({ a: 2, b: 6 });
+    otherTabSaves(store, 'k', { a: 9 }); // stored by now, so no longer this tab's to keep
+    expect(hook.current[0]).toEqual({ a: 9, b: 6 });
+  });
 });

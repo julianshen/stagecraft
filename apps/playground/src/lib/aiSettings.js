@@ -3,6 +3,7 @@
 import { createSettingsStore } from '@stagecraft/react/lib/storedSettings.js';
 
 const isString = (v) => typeof v === 'string';
+const isName = (v) => isString(v) && v !== '';
 const isNumber = (v) => typeof v === 'number';
 
 export const aiSettings = createSettingsStore(
@@ -12,7 +13,7 @@ export const aiSettings = createSettingsStore(
     baseUrl: undefined, topP: undefined,
   }),
   {
-    provider: isString, model: isString, temperature: isNumber, maxTokens: isNumber, apiKey: isString,
+    provider: isName, model: isName, temperature: isNumber, maxTokens: isNumber, apiKey: isString,
     baseUrl: isString, topP: isNumber,
   },
 );

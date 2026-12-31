@@ -1,5 +1,6 @@
 // The app's look: Settings → Appearance and the Tweaks panel write it; the App shell and the source workspace read it.
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
+import { DENSITIES } from '@stagecraft/react/lib/density.js';
 import { createSettingsStore } from '@stagecraft/react/lib/storedSettings.js';
 
 const oneOf = (...values) => (v) => values.includes(v);
@@ -11,7 +12,7 @@ export const tweakSettings = createSettingsStore(
     theme: oneOf('light', 'dark'),
     accent: oneOf(...Object.keys(ACCENTS)),
     layout: oneOf('default', 'left-only', 'floating'),
-    density: oneOf('compact', 'default', 'cozy'),
+    density: oneOf(...DENSITIES),
   },
 );
 

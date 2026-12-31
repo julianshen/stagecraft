@@ -164,7 +164,7 @@ function AISettings() {
   const testSeq = useRef(0);
   useEffect(() => {
     testSeq.current += 1;
-    setTest({ phase: 'idle' });
+    setTest(t => (t.phase === 'idle' ? t : { phase: 'idle' }));
   }, [settings]);
   // The tuning knobs render straight from the saved settings — no mirror
   // state to drift from storage (e.g. on Reset).
@@ -298,7 +298,7 @@ function AISettings() {
                 key={m.id}
                 aria-pressed={active}
                 className={`model-row control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
-                onClick={() => save({ model: m.id })}
+                onClick={() => save({ provider, model: m.id })}
               >
                 <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
                   {active && <span className="absolute inset-[3px] rounded-full bg-primary"/>}
@@ -423,8 +423,6 @@ function AppearanceSettings({ tw, setTw }) {
 // size / language / autosave / spell check are deliberately inert-and-disabled
 // below — no state, no storage.
 function GeneralSettings() {
-  // The store reads only the live keys, so legacy inert values are
-  // dropped, not carried.
   const [settings, save] = useStoredSettings(generalSettings);
 
   return (
