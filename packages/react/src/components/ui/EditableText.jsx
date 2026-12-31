@@ -96,7 +96,7 @@ function EditableField({ value, runs, runStyle, onCommit, as: Tag, className, st
 export default function EditableText({ editable = false, value, runs, runStyle = styleOfRun, onCommit, as: Tag = 'span', className, style, fmtKey }) {
   if (!editable) {
     if (!runs) return <Tag className={className} style={style}>{value}</Tag>;
-    return <Tag className={className} style={style} data-runs="">{runs.map((run, i) => <span key={i} style={runStyle(run)}>{run.text}</span>)}</Tag>;
+    return <Tag className={className} style={style}>{runs.map((run, i) => <span key={i} style={runStyle(run)}>{run.text}</span>)}</Tag>;
   }
   return <EditableField value={value} runs={runs} runStyle={runStyle} onCommit={onCommit} as={Tag} className={className} style={style} fmtKey={fmtKey} />;
 }

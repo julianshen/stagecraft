@@ -33,7 +33,8 @@ import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
 import { usePinchZoom } from '../../hooks/usePinchZoom.js';
-import { canUnlock, measureUnlocked } from '../../lib/unlockLayout.js';
+import { canUnlock, unlockSlide } from '@stagecraft/core/lib/unlockLayout.js';
+import { createPaintEnv, envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { Sheet } from '../../ui/sheet.jsx';
 import { editorHostFor, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
@@ -86,7 +87,7 @@ export default function SlideEditor(props) {
     renderSlide,
     renderThumb, // a slide as a thumbnail; falls back to renderSlide, scaled
     renderCanvasSlide, // canvas-only variant with inline text editing; falls back to renderSlide
-    canvasStage, // edits on the canvas stage: for a host whose renderSlide draws Stagecraft's own <Slide>
+    canvasStage, // edits on the canvas stage: for a host whose renderSlide draws Stagecraft's own <Slide>; offers Unlock layout
     comments = [],
     layoutVariant = 'default',
     showCollabCursors = false,
@@ -379,12 +380,10 @@ export default function SlideEditor(props) {
     ], cmdCtx);
   };
 
-  // Unlock layout: the current slide drawn at full size and measured into elements (lib/unlockLayout.js).
+  // Unlock layout: the current slide as elements, its text measured afresh in the fonts there are by now.
   function unlockCurrent() {
-    const root = shellRef.current?.closest('.stagecraft-editor');
-    if (!root || !cur) return;
-    const unlocked = measureUnlocked(root, cur, (s) => renderSlide(s, { ...deckCtx, num: curIdx + 1 }), slideDims(deck));
-    if (unlocked) callbacks.onUnlockLayout(unlocked);
+    const metrics = envMetrics(createPaintEnv());
+    if (metrics) callbacks.onUnlockLayout(unlockSlide(cur, { ...deckCtx, height: slideSize.h }, metrics));
   }
   const deckCtx = useMemo(() => ({
     deck,
@@ -407,7 +406,8 @@ export default function SlideEditor(props) {
     onChangeLayout: callbacks.onChangeLayout,
     onAddComponent: callbacks.onAddComponent,
     onChangeHeadingScale: callbacks.onChangeHeadingScale,
-    onUnlockLayout: callbacks.onUnlockLayout && canUnlock(cur) ? unlockCurrent : undefined,
+    // It makes the slide Stagecraft draws, so not of a slide the host draws in its own way.
+    onUnlockLayout: canvasStage && callbacks.onUnlockLayout && canUnlock(cur) ? unlockCurrent : undefined,
   };
   const thumbsProps = {
     flat,

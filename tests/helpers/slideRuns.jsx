@@ -1,5 +1,6 @@
-// Reading a slide as the DOM renderer draws it, for the parity suites (tests/unlock-layout, tests/layout-scene):
-// the slide mounted at its own size, and every visible run of text with its line boxes, size, weight and ink.
+// Reading a slide as the DOM renderer draws it, for the parity suites (tests/layout-scene):
+// the slide mounted at its own size, every visible run of text with its line boxes, size, weight and ink, and every
+// painted box.
 import React from 'react';
 import { render } from '@testing-library/react';
 import { Slide } from '../../packages/react/src/components/slides/SlideRenderer.jsx';
@@ -21,8 +22,7 @@ export function draw(slide, props = {}) {
 /**
  * Every visible run of text under `root`, in slide px: { text, x, y, w, h, lines, size, weight, ink }. `lines` is one
  * box per line the run spans; `ink` is [r, g, b, alpha] as seen, the colour's alpha times every enclosing opacity.
- * Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + "."). A table's cells
- * are left out: a table element lays them out itself.
+ * Runs that touch on one line read as one (an inline span and the text after it: "Thanks" + ".").
  */
 export function textRuns(root) {
   const base = root.getBoundingClientRect();
@@ -36,7 +36,6 @@ export function textRuns(root) {
   const runs = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.data.trim()) continue;
-    if (node.parentElement.closest('[role="table"], [data-unlock="table"]')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();
@@ -76,4 +75,52 @@ export function textRuns(root) {
     } else runs.push(run);
   }
   return runs;
+}
+
+const px = (v) => parseFloat(v) || 0;
+const hex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * Every box painted by a drawn `.slide` node, in drawing order, as the shape elements that look the same: { type, x,
+ * y, w, h, fill, stroke, strokeWidth }, colours as seen over the slide's background. A box whose sides differ is its
+ * fill, then each side as a bar.
+ */
+export function drawnShapes(slideNode) {
+  const base = slideNode.getBoundingClientRect(), bg = cssRgba(getComputedStyle(slideNode).backgroundColor);
+  const over = (css, alpha) => {
+    const [r, g, b, a] = cssRgba(css), k = a * alpha;
+    return hex([r, g, b].map((v, i) => v * k + bg[i] * (1 - k)));
+  };
+  const visible = (css) => cssRgba(css)[3] > 0;
+  // Round → circle, a real corner radius → the rounded rectangle, else square.
+  const typeOf = (cs, w, h) => {
+    const r = px(cs.borderTopLeftRadius);
+    if (cs.borderTopLeftRadius.endsWith('%') ? r >= 50 : r >= Math.min(w, h) / 2 - 1) return 'circle';
+    return r > 3 ? 'shape' : 'rect';
+  };
+  const shapes = [];
+  function walk(parent, inherited) {
+    for (const node of parent.children) {
+      const cs = getComputedStyle(node), alpha = inherited * Number(cs.opacity);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = node.getBoundingClientRect(), b = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+      if (b.w && b.h) {
+        const sides = ['Top', 'Right', 'Bottom', 'Left'].map((side) => ({ side, w: px(cs[`border${side}Width`]), c: cs[`border${side}Color`] }))
+          .filter(({ side, w, c }) => w > 0 && cs[`border${side}Style`] !== 'none' && visible(c));
+        const even = sides.length === 4 && sides.every(({ w, c }) => w === sides[0].w && c === sides[0].c);
+        const filled = visible(cs.backgroundColor);
+        if (filled || even) {
+          shapes.push({ type: typeOf(cs, b.w, b.h), ...b, fill: filled ? over(cs.backgroundColor, alpha) : hex(bg.slice(0, 3)),
+            ...(even && { stroke: over(sides[0].c, alpha), strokeWidth: sides[0].w }) });
+        }
+        if (!even) for (const { side, w, c } of sides) {
+          const bar = { Top: { h: w }, Bottom: { y: b.y + b.h - w, h: w }, Left: { w }, Right: { x: b.x + b.w - w, w } }[side];
+          shapes.push({ type: 'rect', ...b, ...bar, fill: over(c, alpha) });
+        }
+      }
+      walk(node, alpha);
+    }
+  }
+  walk(slideNode, 1);
+  return shapes;
 }

@@ -465,7 +465,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
           <div style={{ position:'absolute', top:140, left:80, right:80 }}>
             {E(['eyebrow'], slide.eyebrow || 'Segments', { as: 'div', className: 'slide-eyebrow' })}
             {E(['title'], slide.title, { as: 'h1', style: { fontSize:h1, fontWeight:600, letterSpacing:'-0.03em', margin:'0 0 50px' } })}
-            <div data-unlock="table" style={{ border:'1px solid #eee', borderRadius:12, overflow:'hidden', background:'white' }}>
+            <div style={{ border:'1px solid #eee', borderRadius:12, overflow:'hidden', background:'white' }}>
               <div style={{ display:'grid', gridTemplateColumns:gridCols, padding:'22px 30px', background:'oklch(0.97 0.01 85)', fontFamily:'var(--f-mono)', fontSize:CANVAS_BASELINE_PX.table.columns, color:'#666', letterSpacing:'0.05em', textTransform:'uppercase', borderBottom:'1px solid #eee' }}>
                 {cols.map((c,ci) => <div key={ci}>{E(['columns', ci], c)}</div>)}
               </div>
@@ -574,7 +574,7 @@ function SlideContent({ slide, deck, sectionName, num, total, editable = false, 
           <div style={{ position:'absolute', left:80, top:'50%', transform:'translateY(-50%)' }}>
             {E(['eyebrow'], slide.eyebrow || 'END OF REVIEW', { as: 'div', style: { fontFamily:'var(--f-mono)', fontSize:20, letterSpacing:'0.2em', opacity:0.5, marginBottom:40 } })}
             {/* A formatted title's lines are as high as the type on them: its own, and the heading's full stop. */}
-            <h1 style={{ fontSize:h1, fontWeight:600, letterSpacing:'-0.05em', margin:0, lineHeight: formatted ? 0 : 0.9 }} data-runs={formatted ? '' : undefined}>
+            <h1 style={{ fontSize:h1, fontWeight:600, letterSpacing:'-0.05em', margin:0, lineHeight: formatted ? 0 : 0.9 }}>
               {E(['title'], slide.title || 'Thanks', { as: 'span', style: { fontWeight:600, lineHeight:0.9 } })}{formatted ? <span style={{ lineHeight:0.9 }}>.</span> : '.'}
             </h1>
             {E(['subtitle'], slide.subtitle, { as: 'div', style: { fontSize:CANVAS_BASELINE_PX.thanks.subtitle, opacity:0.7, marginTop:40 } })}

@@ -126,6 +126,7 @@ export default defineConfig({
         'packages/core/src/lib/slideDims.js',
         'packages/renderer/src/canvas/scene.js',
         'packages/core/src/lib/slideLayouts.js',
+        'packages/core/src/lib/unlockLayout.js',
         'packages/core/src/lib/estimatedMetrics.js',
         'packages/react/src/lib/layoutTextMetrics.js',
         'packages/react/src/lib/drawsOnCanvas.js',
