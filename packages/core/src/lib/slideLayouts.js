@@ -85,8 +85,9 @@ function compiler(slide, metrics, height, accent, marks, typing) {
   // makes it: `size` is that of the first, and `line`, `ascent` and `descent` are of it.
   // `floor` is the least a line of it takes. `part` is a stretch { from, to } of the field's words, to measure.
   // `after` is the template's own text after a field's, in the block's style whatever the field's is.
+  // `open` says its box has no edge of its own at the end of its lines: the layout makes it as wide as they are, up to `w`.
   // A field that is typed in has a line however empty it is.
-  function block(given, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part }) {
+  function block(given, { x, w, size: usual, weight = 400, mono, color, opacity, ls = 0, lsPx, lh = 'normal', upper, align, path, after = '', floor = 0, part, open }) {
     const typed = isTyped(path), content = typed ? wordsAt(slide, typing) : given;
     if (path && !part) fields.set(fmtKey(path), { key: fmtKey(path), path, words: collapse(content), closed: Boolean(after), el: null });
     const record = fmtOf(path), field = drawnFmt(record), f = after ? {} : field;
@@ -112,6 +113,7 @@ function compiler(slide, metrics, height, accent, marks, typing) {
     const spacing = lsPx ?? ls * fontSize;
     if (spacing) el.letterSpacing = round(spacing);
     if (align && align !== 'left') el.align = align;
+    if (marks && open) el.open = true;
     if (opacity != null && opacity < 1) el.opacity = opacity * 100; // an element's opacity is a percentage
     // A normal line is the font's own height, line gap included; the glyphs sit centred in any line.
     const plain = { ...el }; // a font is the field's at a size, whatever its runs are
@@ -375,13 +377,13 @@ const COMPILERS = {
     topRow(c, ink, { text: String(deck?.title || 'DECK').toUpperCase() }, { text: slide.kicker || 'CONFIDENTIAL', path: ['kicker'] });
     // Eyebrow over title, sitting on a line 160 px above the bottom; the blocks have no right edge, so the eyebrow and
     // subtitle may run to the slide's (1840 px from their left at 80).
-    const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
-    const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
+    const eyebrow = c.block(slide.eyebrow, { x: 80, w: 1840, open: true, size: 20, mono: true, ls: 0.2, opacity: 0.6, color: ink, path: ['eyebrow'] });
+    const title = c.block(slide.title || deck?.title || 'Untitled', { x: 80, w: 1500, open: true, size: headingPx('cover', deck), weight: 600, lh: 0.95, ls: -0.04, color: ink, path: ['title'] });
     const gap = eyebrow.el ? eyebrow.h + 28 : 0;
     const top = c.h - 160 - title.h - gap;
     c.place(eyebrow, top);
     c.place(title, top + gap);
-    const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
+    const subtitle = c.block(slide.subtitle || deck?.subtitle || deck?.author, { x: 80, w: 1840, open: true, size: CANVAS_BASELINE_PX.cover.subtitle, mono: true, opacity: 0.55, color: ink, path: ['subtitle'] });
     c.place(subtitle, c.h - 80 - subtitle.h);
     // The dots paint over the title, as the layout's do.
     c.circle(1560, middle - 90, 180, { fill: over(c.accent, 0.9, bg) });
@@ -412,12 +414,12 @@ const COMPILERS = {
   divider(c, slide, { deck, num, total }, { ink }) {
     topRow(c, ink, { text: `CHAPTER ${slide.chapter ?? ''}` }, { text: String(deck?.title || '').toUpperCase() });
     // The big chapter number with the title pulled 60 px up into it, the pair centred on the slide's middle.
-    const chapter = c.block(slide.chapter, { x: 80, w: 1840, size: 240, mono: true, opacity: 0.15, ls: -0.04, lh: 0.8, color: ink });
-    const title = c.block(slide.title, { x: 80, w: 1840, size: headingPx('divider', deck), weight: 600, ls: -0.04, color: ink, path: ['title'] });
+    const chapter = c.block(slide.chapter, { x: 80, w: 1840, open: true, size: 240, mono: true, opacity: 0.15, ls: -0.04, lh: 0.8, color: ink });
+    const title = c.block(slide.title, { x: 80, w: 1840, open: true, size: headingPx('divider', deck), weight: 600, ls: -0.04, color: ink, path: ['title'] });
     const top = c.h / 2 - (chapter.h - 60 + title.h) / 2;
     c.place(chapter, top);
     c.place(title, top + chapter.h - 60);
-    const page = c.block(pageOf(num, total), { x: 960, w: 880, size: 16, mono: true, opacity: 0.5, color: ink, align: 'right' });
+    const page = c.block(pageOf(num, total), { x: 960, w: 880, open: true, size: 16, mono: true, opacity: 0.5, color: ink, align: 'right' });
     c.place(page, c.h - 80 - page.h);
   },
 
@@ -623,9 +625,9 @@ const COMPILERS = {
     c.circle(1500, 100, 320, { fill: bg, stroke: over('#ffffff', 0.1, bg), strokeWidth: 2 });
     // Eyebrow, title and subtitle as one block centred on the slide's middle; it has no right edge, so each may run
     // to the slide's (1840 px from its left at 80).
-    const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1840, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
-    const heading = c.block(slide.title || 'Thanks', { x: 80, w: 1840, size: headingPx('thanks', deck), weight: 600, ls: -0.05, lh: 0.9, color: ink, path: ['title'], after: '.' });
-    const subtitle = c.block(slide.subtitle, { x: 80, w: 1840, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
+    const eyebrow = c.block(slide.eyebrow || 'END OF REVIEW', { x: 80, w: 1840, open: true, size: 20, mono: true, ls: 0.2, opacity: 0.5, color: ink, path: ['eyebrow'] });
+    const heading = c.block(slide.title || 'Thanks', { x: 80, w: 1840, open: true, size: headingPx('thanks', deck), weight: 600, ls: -0.05, lh: 0.9, color: ink, path: ['title'], after: '.' });
+    const subtitle = c.block(slide.subtitle, { x: 80, w: 1840, open: true, size: CANVAS_BASELINE_PX.thanks.subtitle, opacity: 0.7, color: ink, path: ['subtitle'] });
     const top = c.h / 2 - (eyebrow.h + 40 + heading.h + 40 + subtitle.h) / 2;
     c.place(eyebrow, top);
     c.place(heading, top + eyebrow.h + 40);
@@ -639,7 +641,7 @@ const COMPILERS = {
  * compiled here. `context` is what the DOM renderer is given besides the slide, { deck, sectionName, num, total },
  * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow. The PPTX
  * export also gives an `accent` (hex, the deck theme's) in place of the slide accent. The export and Unlock layout ask
- * for `marks`, text boxes sized to their one line marked `nowrap`, and `grid`, the Table layout as one
+ * for `marks`, text boxes sized to their one line marked `nowrap` and those with no edge of their own `open`, and `grid`, the Table layout as one
  * { type: 'grid', x, y, w, h, colW, pad, rule, rows: [{ h, fill, cells: [text element | null] }] }.
  */
 export const layoutElements = (slide, context, metrics) => compileLayout(slide, context, metrics).elements;

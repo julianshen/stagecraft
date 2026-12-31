@@ -7,13 +7,15 @@ import userEvent from '@testing-library/user-event';
 
 const unlocked = { current: null };
 const calls = [];
-vi.mock('@stagecraft/renderer/canvas/paint.js', async (original) => ({ ...(await original()), envMetrics: () => metrics.current }));
-const metrics = { current: null };
+vi.mock('@stagecraft/renderer/canvas/paint.js', async (original) => ({ ...(await original()), envMetrics: (env) => { envs.push(env); return metrics.current; } }));
+const metrics = { current: null }, envs = [];
 vi.mock('@stagecraft/core/lib/unlockLayout.js', async (original) => ({
   ...(await original()),
   unlockSlide: (...args) => { calls.push(args); return unlocked.current; },
 }));
 const { default: Editor } = await import('./Editor.jsx');
+const { default: SlideEditor } = await import('./SlideEditor.jsx');
+const { sharedPaintEnv } = await import('@stagecraft/renderer/canvas/assets.js');
 
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => { globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; });
@@ -38,7 +40,7 @@ function unlockWith(result) {
 }
 
 describe('Editor: Unlock layout', () => {
-  beforeEach(() => { unlocked.current = null; calls.length = 0; metrics.current = {}; });
+  beforeEach(() => { unlocked.current = null; calls.length = 0; envs.length = 0; metrics.current = {}; });
 
   it('replaces the slide with the unlocked Blank slide as its own undo step', async () => {
     const { onDeckChange, press } = unlockWith(good);
@@ -49,6 +51,13 @@ describe('Editor: Unlock layout', () => {
     expect(update(deck()).slides).toEqual([good]);
     // The slide in its place in the deck, at the deck's height.
     expect(calls).toEqual([[expect.objectContaining({ id: 'c', layout: 'cover' }), { deck: expect.objectContaining({ title: 'Deck' }), sectionName: 'Sec', num: 1, total: 1, height: 1080 }, metrics.current]]);
+  });
+
+  it('measures text afresh each time, in the fonts there are by then', async () => {
+    const { press } = unlockWith(null);
+    await press();
+    await press();
+    expect(new Set([...envs, sharedPaintEnv]).size).toBe(3);
   });
 
   it('changes nothing where there is no canvas to measure text on', async () => {
@@ -74,6 +83,11 @@ describe('Editor: Unlock layout', () => {
 });
 
 describe('Editor: where Unlock layout is offered', () => {
+  it.each([[true, 1], [undefined, 0]])('is offered by SlideEditor only where the slides are Stagecraft\'s own (canvasStage %s)', (canvasStage, offered) => {
+    render(<div className="stagecraft-editor"><SlideEditor deck={deck()} renderSlide={() => <p>Mine</p>} canvasStage={canvasStage} callbacks={{ onUnlockLayout: vi.fn() }} /></div>);
+    expect(screen.queryAllByRole('button', { name: 'Unlock layout' })).toHaveLength(offered);
+  });
+
   it.each(['chart', 'roadmap', 'blank'])('is not offered on a %s slide', (layout) => {
     const onDeckChange = vi.fn();
     const one = { ...deck(), slides: [{ id: 'c', layout, title: 'Hello' }] };

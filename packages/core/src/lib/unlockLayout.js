@@ -34,12 +34,14 @@ export function unlockSlide(slide, context, metrics) {
   // Ids already on the slide (a slide unlocked before, then given a layout again) are never handed out twice.
   const taken = new Set(kept.map((el) => el?.id));
   let serial = 0;
-  const unlocked = elements.map(({ nowrap, ...el }) => {
+  const unlocked = elements.map(({ nowrap, open, ...el }) => {
     do serial += 1; while (taken.has(`${slide.id}-u${serial}`));
     const id = `${slide.id}-u${serial}`;
     if (el.type === 'grid') return { id, type: 'table', x: el.x, y: el.y, w: el.w, h: el.h, ...table };
-    // A pixel of slack, so that a line measured to fit does not wrap where type runs a hair wider.
-    return { ...el, id, ...(nowrap && { w: el.w + 1 }) };
+    // A pixel of slack, so that a line measured to fit does not wrap where type runs a hair wider. A box with no edge
+    // of its own is made to fit its line too, or it would reach across the slide, with no room to move it in.
+    const w = nowrap ? el.w + 1 : open && metrics.lines(el) === 1 ? Math.min(el.w, Math.ceil(metrics.lastLineWidth(el)) + 1) : el.w;
+    return { ...el, id, w, ...(el.align === 'right' && { x: el.x + el.w - w }) };
   });
   const keeps = Object.fromEntries(SLIDE_KEEPS.filter((k) => slide[k] !== undefined).map((k) => [k, slide[k]]));
   return { ...keeps, layout: 'blank', bgColor: layoutBackground(slide), elements: [...unlocked, ...kept] };

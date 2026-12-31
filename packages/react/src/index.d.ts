@@ -65,7 +65,7 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
   /** A slide as a thumbnail, at its frame's width; without it, `renderSlide`'s slide is scaled to fit. */
   renderThumb?: (slide: unknown, ctx: unknown) => ReactNode;
   renderCanvasSlide?: (slide: unknown, ctx: unknown) => ReactNode;
-  /** Edit on the canvas stage, which draws what `Slide` does. Leave it out when `renderSlide` draws slides of your own. */
+  /** Edit on the canvas stage, which draws what `Slide` does, and offer Unlock layout. Leave it out when `renderSlide` draws slides of your own. */
   canvasStage?: boolean;
   comments?: readonly unknown[];
   layoutVariant?: string;

@@ -30,7 +30,7 @@ describe('unlockSlide', () => {
   });
 
   it('has the elements the layout compiles to, at the slide\'s height', () => {
-    const strip = (els) => els.map(({ id, w, ...el }) => el);
+    const strip = (els) => els.map(({ id, x, w, ...el }) => el);
     for (const height of [1080, 1440]) {
       const ctx = { ...context, height };
       expect(strip(unlock(sample('cover'), ctx).elements)).toEqual(strip(layoutElements(sample('cover'), ctx, metrics)));
@@ -40,6 +40,29 @@ describe('unlockSlide', () => {
   it.each([['text', sample('text')], ['a table no element can hold', { ...sample('table'), columns: [] }]])('gives a label as wide as its one line a pixel of slack, so that it does not wrap: %s', (_, slide) => {
     const page = (els) => els.find((el) => el.content === '03 / 14');
     expect(page(unlock(slide).elements).w).toBe(page(layoutElements(slide, context, metrics)).w + 1);
+  });
+
+  it('makes a text with no right edge of its own as wide as its line, so that there is room to move it', () => {
+    const byContent = (slide) => Object.fromEntries(unlock(slide).elements.filter((el) => el.type === 'text').map((el) => [el.content, el]));
+    for (const [slide, content] of [
+      [{ ...sample('thanks'), title: 'Bye' }, 'Bye.'], [{ ...sample('thanks'), subtitle: 'So long' }, 'So long'], [{ ...sample('thanks'), eyebrow: 'END' }, 'END'],
+      [{ ...sample('divider'), title: 'Part' }, 'Part'], [{ ...sample('divider'), chapter: '07' }, '07'],
+      [{ ...sample('cover'), title: 'Hi' }, 'Hi'], [{ ...sample('cover'), subtitle: 'Sub' }, 'Sub'], [{ ...sample('cover'), eyebrow: 'Eye' }, 'Eye'],
+    ]) {
+      const el = byContent(slide)[content];
+      expect(el.x, content).toBe(80);
+      expect(el.w, content).toBe(Math.ceil(metrics.lastLineWidth({ ...el, w: 1840 })) + 1);
+    }
+    // The divider's page number ends at the margin.
+    const page = byContent(sample('divider'))['03 / 14'];
+    expect(page.w).toBeLessThan(100);
+    expect(page.x + page.w).toBeCloseTo(1840, 1);
+  });
+
+  it('keeps the width of such a text where it wraps, and of one in a column', () => {
+    const long = 'A title long enough that it has to wrap onto a second line at this size';
+    expect(unlock({ ...sample('cover'), title: long }).elements.find((el) => el.content === long).w).toBe(1500);
+    expect(unlock({ ...sample('text'), title: 'Hi' }).elements.find((el) => el.content === 'Hi').w).toBe(1500);
   });
 
   it('keeps a title formatted in part as one text box of runs', () => {
