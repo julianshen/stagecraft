@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { elementAt, handleCount, pressAt, stageReady } from './helpers/slideStage.js';
+import { elementAt, handleCount, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -37,8 +37,7 @@ async function open(deck, { width = 1280, height = 800 } = {}) {
   const view = render(<Live ref={live} deck={deck} width={width} height={height} />);
   await stageReady();
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
-  const at = (sx, sy) => { const f = frame(); const s = f.width / 1920; return { x: f.left + sx * s, y: f.top + sy * s }; };
-  return { ...view, live: () => live.current, frame, at, root: () => view.container.querySelector('.stagecraft-editor') };
+  return { ...view, live: () => live.current, frame, at: slidePoint, root: () => view.container.querySelector('.stagecraft-editor') };
 }
 const el = (view, slide, id) => view.live().deck.slides.find((s) => s.id === slide).elements.find((e) => e.id === id);
 const cellField = () => screen.queryByRole('textbox', { name: /^Cell, row/ });

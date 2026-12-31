@@ -121,7 +121,7 @@ const ownValidate = (table, k, v) =>
 
 // A free-form canvas element (`slide.elements[]`, the overlay layer). An AI
 // patch may set the whole array; each entry must be renderable, so validate it
-// against exactly what ElementView draws. Type single-sources through the shared
+// against exactly what the canvas draws. Type single-sources through the shared
 // shape registry (`shapeDef`) — a line/shape the renderer knows, plus text/image
 // — so the gate can't drift from the renderer. Every key must be known and
 // correctly typed (an unknown/wrong-typed field would persist as dead data or

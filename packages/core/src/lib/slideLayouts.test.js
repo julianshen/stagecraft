@@ -1,5 +1,5 @@
 // The layout compilers' rules, with fake text metrics (tests/helpers/fakeTextMetrics.js). Where each block lands
-// against the DOM renderer is pinned in headless Chromium by tests/layout-scene.browser.test.jsx.
+// is recorded by slideLayouts.golden.test.js.
 import { describe, it, expect } from 'vitest';
 import { compileLayout, layoutElements, layoutBackground, COMPILED_LAYOUTS, GRAPHIC_LAYOUTS } from './slideLayouts.js';
 import { fieldSlide, openField } from './slideFmt.js';

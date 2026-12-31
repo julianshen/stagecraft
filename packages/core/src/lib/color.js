@@ -42,7 +42,7 @@ function readCss(value) {
 }
 
 // A stored colour as the lowercase #rrggbb that <input type=color>, the canvas and the export need. A deck an agent or
-// a host wrote can hold any CSS colour, which the HTML slide shows; indigo stands in for what is no colour.
+// a host wrote can hold any CSS colour; indigo stands in for what is no colour.
 export const toHex = (fill) => (typeof fill === 'string' && readCss(fill)) || FALLBACK;
 
 /** How opaque a stored colour is, 0–1, which `toHex` leaves out: 1 unless it says otherwise, 0 for `transparent`. */

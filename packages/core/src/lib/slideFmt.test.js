@@ -1,14 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { roadmapModel } from './roadmapSpec.js';
-import { fmtKey, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
+import { fmtKey, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
 
-// The formattable vocabulary, validated as both a render path (array, indices
-// are numbers — used by the fields typed in) and a stored key (string, indices
-// are digits — used by the patch gate). Both must agree on exactly the fields
-// the renderer formats: top-level fields + per-item index paths.
-describe('isFormattablePath / isFormattableKey', () => {
+// The formattable vocabulary, as stored keys: exactly the fields the layouts
+// format, top-level fields + per-item index paths.
+describe('isFormattableKey', () => {
   const both = (path, key, expected) => {
-    expect(isFormattablePath(path)).toBe(expected);
+    expect(fmtKey(path)).toBe(key);
     expect(isFormattableKey(key)).toBe(expected);
   };
 
@@ -36,10 +34,7 @@ describe('isFormattablePath / isFormattableKey', () => {
     both(['stats', 0], 'stats.0', false);                // stats items aren't primitives — need a leaf
     expect(isFormattableKey('items.x.t')).toBe(false);   // non-numeric index
     expect(isFormattableKey('rows.1.x')).toBe(false);    // non-numeric column (key side)
-    expect(isFormattablePath(['rows', 1, 'x'])).toBe(false); // and the path side: a cell's column must be a real number
-    expect(isFormattablePath(['items', '2'])).toBe(false); // a path index must be a number, not a string
-    expect(isFormattablePath(['items', 0, 't', 'x'])).toBe(false); // too deep — no field that deep
-    expect(isFormattableKey('items.0.t.x')).toBe(false);
+    expect(isFormattableKey('items.0.t.x')).toBe(false); // too deep — no field that deep
   });
 
   it('rejects prototype-chain collection names without throwing', () => {

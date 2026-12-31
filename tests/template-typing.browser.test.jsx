@@ -15,7 +15,7 @@ import { IS_MAC } from '../packages/react/src/lib/commands.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { press, pressAt, stageReady } from './helpers/slideStage.js';
+import { press, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -39,14 +39,13 @@ async function open(slide, size) {
   const view = render(<Live ref={live} deck={deck} {...size} />);
   await stageReady();
   const now = () => live.current.deck.slides[0];
-  const at = (x, y) => { const f = view.container.querySelector('.slide-frame').getBoundingClientRect(), s = f.width / 1920; return { x: f.left + x * s, y: f.top + y * s }; };
   const elOf = (key) => buildScene(now(), undefined, { deck: live.current.deck, sectionName: 'Main', num: 1, total: 1, metrics: envMetrics(sharedPaintEnv) }).fields.find((f) => f.path.join('.') === key).el;
   // Where on the screen the caret stands at an offset of a field.
   const point = (key, offset) => {
     const el = elOf(key), c = caretMap(elementNode({ ...el, x: 0, y: 0 }), sharedPaintEnv).caretAt(offset);
-    return at(el.x + Math.max(3, Math.min(c.x + 2, el.w - 3)), el.y + c.y + c.height / 2);
+    return slidePoint(el.x + Math.max(3, Math.min(c.x + 2, el.w - 3)), el.y + c.y + c.height / 2);
   };
-  return { ...view, live: () => live.current, now, at, elOf, point };
+  return { ...view, live: () => live.current, now, at: slidePoint, elOf, point };
 }
 const field = () => document.querySelector('.slide-text-editor textarea');
 const box = () => { const s = document.querySelector('.slide-frame').getBoundingClientRect().width / 1920, { style } = document.querySelector('.slide-text-editor'); return Object.fromEntries(['left', 'top', 'width', 'height'].map((k) => [k, parseFloat(style[k]) / s])); };

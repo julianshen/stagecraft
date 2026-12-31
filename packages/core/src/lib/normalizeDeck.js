@@ -24,7 +24,7 @@ import { estimatedTextHeight } from './estimatedMetrics.js';
 import { isRichText, withParagraphs } from './richText.js';
 import { shapeDef } from './shapes.js';
 
-const SHAPE_FILL = cssHex('oklch(0.62 0.17 265)'); // what the HTML slide shows a shape without one in
+const SHAPE_FILL = cssHex('oklch(0.62 0.17 265)'); // for a shape without one
 
 function upgradeInk(el) {
   if (el.fill === undefined) return el;
@@ -41,7 +41,7 @@ function deriveContent(el) {
 const withWords = (el) => (typeof el.content === 'number' ? { ...el, content: String(el.content) } : el);
 
 // The size of a text box or picture that lacks some: a text box goes to the slide's right edge, as tall as its lines; a
-// picture is 16:9, and whole in it. (A shape without one shows nothing in HTML either.)
+// picture is 16:9, and whole in it. (A shape without one shows nothing.)
 function sizeOf(el, x) {
   const w = Number.isFinite(el.w) ? el.w : null, h = Number.isFinite(el.h) ? el.h : null;
   if (w !== null && h !== null) return null;

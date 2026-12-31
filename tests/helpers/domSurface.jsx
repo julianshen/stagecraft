@@ -47,8 +47,8 @@ export default function DomSurface({ slide, deckCtx, selectedIds = [], drawTool 
         {guides.map((g) => <div key={g.axis} className="align-guide" />)}
         {marquee && <div className="marquee-rect" />}
         {penStroke?.length >= 2 && <svg><polyline points={penStroke.map((p) => `${p.x},${p.y}`).join(' ')} /></svg>}
-        {edited && <SlideField edited={edited} field={field} scale={SCALE} frame={frameRef.current} />}
       </div>
+      {edited && <SlideField edited={edited} field={field} scale={SCALE} frame={frameRef.current} />}
     </div>
   );
 }

@@ -147,7 +147,6 @@ export default defineConfig({
         'packages/react/src/hooks/useToasts.js',
         'packages/react/src/hooks/useDeckHistory.js',
         'packages/core/src/data/deck.js',
-        'packages/react/src/components/editor/SlideSurface.jsx',
         'apps/playground/src/components/TopBar.jsx',
         'packages/react/src/components/editor/ThumbsPane.jsx',
         'packages/react/src/components/editor/StatusBar.jsx',

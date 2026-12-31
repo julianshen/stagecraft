@@ -38,26 +38,15 @@ const ITEM_FIELDS = {
   kpis: ['label', 'delta', 'val', 'target'],
   stats: ['lbl', 'val'],
 };
-const isIndexNum = (v) => Number.isInteger(v) && v >= 0;
 const isIndexStr = (v) => /^(0|[1-9]\d*)$/.test(v);
 
 // Is `leaf` a formattable sub-field of the object collection `coll`? Own-property
 // guard before the lookup: `coll` can be an untrusted key (a stored fmt key is
 // JSON-parsed, so `__proto__`/`constructor`/`toString`/`hasOwnProperty` arrive as
 // own keys), and indexing ITEM_FIELDS with one would resolve up its prototype
-// chain to a non-array and throw on `.includes`. Shared by both validators below.
+// chain to a non-array and throw on `.includes`.
 const isItemLeaf = (coll, leaf) =>
   Object.prototype.hasOwnProperty.call(ITEM_FIELDS, coll) && ITEM_FIELDS[coll].includes(leaf);
-
-// Is `path` (a render path — indices are NUMBERS) a formattable field?
-export function isFormattablePath(path) {
-  if (path.length === 1) return FORMATTABLE_FIELDS.has(path[0]);
-  const [coll, i, leaf] = path;
-  if (!isIndexNum(i)) return false;
-  if (path.length === 2) return coll === 'items' || coll === 'columns'; // primitive item / header
-  if (path.length === 3) return coll === 'rows' ? isIndexNum(leaf) : isItemLeaf(coll, leaf);
-  return false;
-}
 
 // Is `key` (a stored fmt key — `path.join('.')`, indices are DIGIT strings) a
 // formattable field? Used by the patch gate so it accepts exactly what the
@@ -236,7 +225,7 @@ export function openField(given, { path, words, closed, exact }) {
   const { color, ...others } = whole;
   const drawn = isHexColor(color) ? whole : others;
   const paragraphs = [{ runs: closed ? runs.map((r) => ({ ...drawn, ...r })) : runs }];
-  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: !isFormattablePath(path), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), lists: itemsOf(slide, path).map(({ list }) => list) };
+  return { path, paragraphs, initial: toPlain(paragraphs), record: closed ? {} : whole, closed: Boolean(closed), plain: !isFormattableKey(fmtKey(path)), exact: Boolean(exact), layout: slide.layout, place: placeIn(slide, path), lists: itemsOf(slide, path).map(({ list }) => list) };
 }
 
 // How much of an item (or a row) another one has: the parts that are the same, blank ones aside but for the field's own.

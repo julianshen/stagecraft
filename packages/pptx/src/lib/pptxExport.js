@@ -128,7 +128,7 @@ function addTableElement(sld, el, objectName) {
 // A text element's type as pptx options: size, weight, colour, face, tracking and opacity.
 const textStyle = (el) => ({
   fontSize: PT(num(el.fontSize, 48)), bold: !!el.bold, italic: !!el.italic,
-  // Match ElementView's DEFAULT_INK text default (not the deck theme's white
+  // Match the canvas's DEFAULT_INK text default (not the deck theme's white
   // ink) so a colour-less text element isn't invisible.
   color: pptxHex(el.color || DEFAULT_INK), fontFace: el.fontFamily || 'Inter',
   // Letter spacing (slide px, from an unlocked layout) as PowerPoint's character spacing in points.

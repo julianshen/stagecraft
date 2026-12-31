@@ -24,12 +24,13 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const snap = (v, grid = GRID) => Math.round(v / grid) * grid;
 
 // Drop shadow: a per-element `{ color, blur, x, y }` (absent = no shadow). The
-// softness is a fixed opacity shared by the canvas filter (an 8-digit hex alpha)
+// softness is a fixed opacity shared by the canvas
 // and the PPTX export (a 0–1 opacity), so the two surfaces match. DEFAULT_SHADOW
 // seeds the Properties toggle.
 export const SHADOW_OPACITY = 0.35;
 export const DEFAULT_SHADOW = Object.freeze({ color: '#000000', blur: 16, x: 0, y: 8 });
-export const dropShadowCss = (s, px = (v) => `${v}px`) => {
+/** As a CSS filter, for a picture the browser plays; `px` writes a length of it. */
+export const dropShadowCss = (s, px) => {
   const a = Math.round(SHADOW_OPACITY * 255).toString(16).padStart(2, '0');
   // toHex expands a shorthand (#abc → #aabbcc) so appending the 2-digit alpha
   // yields a valid 8-digit hex, not an invalid 5-digit one the browser ignores.

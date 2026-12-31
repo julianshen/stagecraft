@@ -16,7 +16,7 @@ import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { handleCount, press, pressAt, stageReady } from './helpers/slideStage.js';
+import { handleCount, press, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -46,11 +46,10 @@ async function open(el, { width = 1280, height = 800 } = {}) {
   const view = render(<Live ref={live} deck={deck} width={width} height={height} />);
   await stageReady();
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
-  const at = (x, y) => { const f = frame(), s = f.width / 1920; return { x: f.left + x * s, y: f.top + y * s }; };
   const map = caretMap(elementNode(el), sharedPaintEnv);
   // Where on the screen the caret stands at an offset of the text, just past it, in a box that is not turned.
-  const caretPoint = (offset) => { const c = map.caretAt(offset); return at(el.x + Math.min(c.x + 2, el.w - 3), el.y + c.y + c.height / 2); };
-  return { ...view, frame, at, caretPoint, live: () => live.current, text: () => live.current.deck.slides[0].elements[0] };
+  const caretPoint = (offset) => { const c = map.caretAt(offset); return slidePoint(el.x + Math.min(c.x + 2, el.w - 3), el.y + c.y + c.height / 2); };
+  return { ...view, frame, at: slidePoint, caretPoint, live: () => live.current, text: () => live.current.deck.slides[0].elements[0] };
 }
 const field = () => screen.queryByRole('textbox', { name: 'Text box' });
 const editor = () => document.querySelector('.slide-text-editor');

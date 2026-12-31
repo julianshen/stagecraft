@@ -7,7 +7,7 @@ import { StagecraftEditor } from '@stagecraft/react';
 import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
-import { elementAt, stageReady } from './helpers/slideStage.js';
+import { elementAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 useDesktopPage();
 afterEach(cleanup);
@@ -24,7 +24,7 @@ it.each([[1440, 420], [1080, 340]])('a slide of %i px has its elements and ruler
   const f = await settledRect(() => container.querySelector('.slide-frame').getBoundingClientRect());
   const k = f.height / h;
   expect(f.width - 1920 * k).toBeGreaterThan(20); // the frame is wider than the slide needs
-  const at = (x, y) => elementAt({ x: f.left + x * k, y: f.top + y * k });
+  const at = (x, y) => elementAt(slidePoint(x, y, { w: 1920, h }));
   expect([at(210, h - 230), at(590, h - 50), at(180, h - 100), at(620, h - 100)]).toEqual(['low', 'low', null, null]);
   const tick = container.querySelector('[data-ruler-x="1000"]').getBoundingClientRect();
   expect(tick.left - f.left).toBeCloseTo(1000 * k, 0);

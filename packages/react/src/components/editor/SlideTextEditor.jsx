@@ -373,7 +373,6 @@ export default function SlideTextEditor({ edited, field, scale, frame }) {
           defaultValue={draft.initial}
           aria-label={draft.label}
           wrap="off"
-          onPointerDown={undefined} onDoubleClick={undefined} // the editor's
           onChange={onChange}
           onKeyDown={onKeyDown}
           onCompositionStart={(e) => { props.onCompositionStart(e); history.pause(); setComposed({ from: e.target.selectionStart, length: 0 }); }}

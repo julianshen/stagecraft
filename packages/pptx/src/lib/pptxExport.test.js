@@ -372,7 +372,7 @@ describe('exportToPPTX — free-form elements overlay', () => {
   it('defaults a fill-less text element to the canvas ink colour, not the theme white', async () => {
     await exportToPPTX(elemDeck([{ id: 't', type: 'text', x: 0, y: 0, w: 200, h: 80, content: 'X' }]));
     const t = last().texts.find((x) => x.t === 'X');
-    expect(t.o.color).toBe('15171C'); // matches ElementView's var(--ink, #15171C) default, not FFFFFF
+    expect(t.o.color).toBe('15171C'); // the canvas's default, not FFFFFF
   });
 
   // A 640×480 PNG header — enough for dataImageSize to read its natural size.

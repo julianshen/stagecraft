@@ -4,6 +4,8 @@ import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { userEvent as browserEvent } from 'vitest/browser';
 import Konva from 'konva/lib/Core.js';
+import { slideDims } from '@stagecraft/core/lib/slideDims.js';
+import { slideScale } from '@stagecraft/react/hooks/useSlideFrame.js';
 
 const stage = () => Konva.stages.find((s) => s.container().isConnected);
 
@@ -20,9 +22,9 @@ export function elementAt({ x, y }) {
 }
 
 // Where a point of the slide, in slide px, is in the viewport.
-export function slidePoint(x, y) {
-  const { left, top, width } = document.querySelector('.slide-frame').getBoundingClientRect();
-  return { x: left + (x * width) / 1920, y: top + (y * width) / 1920 };
+export function slidePoint(x, y, size = slideDims()) {
+  const frame = document.querySelector('.slide-frame').getBoundingClientRect(), scale = slideScale(frame, size);
+  return { x: frame.left + x * scale, y: frame.top + y * scale };
 }
 
 // The same, once a press there would find the element `id`: an editor fits its slide after the first paint.

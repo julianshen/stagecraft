@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 import type { Density } from './EditorProvider.d.ts';
 import type { EditorSurfaceProps } from './EditorProvider.js';
 

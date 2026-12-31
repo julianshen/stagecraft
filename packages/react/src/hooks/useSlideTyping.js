@@ -218,12 +218,6 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
       setFieldEdit(null);
     },
   };
-  // A press inside the field is the field's own (the caret, a selection): it neither starts a canvas gesture
-  // nor reaches the slide text underneath.
-  const keepPressInField = {
-    onPointerDown: (e) => e.stopPropagation(),
-    onDoubleClick: (e) => e.stopPropagation(),
-  };
   // Leaving the field from the keyboard (Escape, or past the last cell) gives focus back to the editor, so its
   // shortcuts and Enter work again.
   const doneFromKeyboard = () => {
@@ -327,7 +321,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     edited, hiddenId: inCell ? null : element?.id ?? null, beginTyping, typeInField, typedField, onPressOver, onDoublePress,
     field: {
       draft: fieldEdit, typed: fieldTyped, cell, setTyped, formatted, typePlainly, areaRef, barProps, toSlide, touch,
-      props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur, onChange: typeText, ...compositionProps, ...keepPressInField },
+      props: { ref: fieldRef, onKeyDown: onFieldKeyDown, onBlur, onChange: typeText, ...compositionProps },
     },
   };
 }

@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { handleCount, pressAt, stageReady } from './helpers/slideStage.js';
+import { handleCount, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -37,7 +37,7 @@ async function open({ width = 1280, height = 800 } = {}) {
   await stageReady();
   const text = () => live.current.deck.slides[0].elements[0];
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
-  const middle = () => { const f = frame(); const s = f.width / 1920; return { x: f.left + (box.x + box.w / 2) * s, y: f.top + (box.y + box.h / 2) * s }; };
+  const middle = () => slidePoint(box.x + box.w / 2, box.y + box.h / 2);
   return { ...view, text, frame, middle, history: () => live.current };
 }
 const field = () => screen.queryByRole('textbox', { name: 'Text box' });
