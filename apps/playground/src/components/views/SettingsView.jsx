@@ -182,9 +182,13 @@ function AISettings() {
   const models  = MODELS[provider] || [];
   const curModel = models.find(m => m.id === model) || models[0];
 
+  // The connection is saved whole, as shown here: over one another tab has set up since, a part of it could send a
+  // key to an address it was not entered for.
+  const saveConnection = (patch) => save({ provider, model, baseUrl: settings.baseUrl, apiKey: settings.apiKey, ...patch });
+
   function pickProvider(id) {
     const first = (MODELS[id] || [])[0];
-    save({ provider: id, model: first ? first.id : '' });
+    saveConnection({ provider: id, model: first ? first.id : '' });
   }
 
   async function testConn() {
@@ -257,8 +261,7 @@ function AISettings() {
                   style={connectionFieldStyle}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
-                  // With the connection it is typed for: another tab may have set up a different one since.
-                  onChange={e => save({ provider, model, baseUrl: settings.baseUrl, apiKey: e.target.value })}
+                  onChange={e => saveConnection({ apiKey: e.target.value })}
                 />
                 <button className="control-reset iconbtn focus-ring" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
                   <Icon name={keyShown ? 'eye-off' : 'eye'} size={12}/>
@@ -278,7 +281,7 @@ function AISettings() {
                   value={settings.baseUrl ?? ''}
                   style={connectionFieldStyle}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
-                  onChange={e => save({ baseUrl: e.target.value.trim() || undefined })}
+                  onChange={e => saveConnection({ baseUrl: e.target.value.trim() || undefined })}
                 />
               </div>
               {/* Keyed providers (Custom) already have the button on the key row. */}
@@ -299,7 +302,7 @@ function AISettings() {
                 key={m.id}
                 aria-pressed={active}
                 className={`model-row control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
-                onClick={() => save({ provider, model: m.id })}
+                onClick={() => saveConnection({ model: m.id })}
               >
                 <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
                   {active && <span className="absolute inset-[3px] rounded-full bg-primary"/>}

@@ -144,11 +144,18 @@ describe('settings open in two tabs', () => {
     expect(saved('stagecraft.ai')).toMatchObject({ apiKey: 'sk-other', model: 'claude-opus-4' });
   });
 
-  it('AI: a model is saved with the provider it was picked from', () => {
+  // A key must never reach an address, or a provider, it was not shown with.
+  it.each([
+    ['a model', () => fireEvent.click(screen.getByText('your-model-id', { selector: '.model-row *' })), {}],
+    ['a provider', () => fireEvent.click(screen.getByText('OpenAI')), { provider: 'openai', model: 'gpt-4o' }],
+    ['an address', () => fireEvent.change(screen.getByDisplayValue('https://mine/v1'), { target: { value: 'https://new/v1' } }), { baseUrl: 'https://new/v1' }],
+  ])('AI: %s is saved with the rest of the connection shown here, not one another tab has set up since', (_, edit, change) => {
+    const mine = { provider: 'custom', model: 'custom-model', baseUrl: 'https://mine/v1', apiKey: 'sk-mine' };
+    store.set('stagecraft.ai', JSON.stringify(mine));
     renderSettings();
-    otherTabSaves(store, 'stagecraft.ai', { provider: 'openai', model: 'gpt-4o' }, { told: false });
-    fireEvent.click(screen.getByText('Claude Opus 4', { selector: '.model-row *' }));
-    expect(saved('stagecraft.ai')).toMatchObject({ provider: 'anthropic', model: 'claude-opus-4' });
+    otherTabSaves(store, 'stagecraft.ai', { provider: 'anthropic', model: 'claude-sonnet-4', baseUrl: 'https://elsewhere/v1', apiKey: 'sk-other', temperature: 0.2 }, { told: false });
+    edit();
+    expect(saved('stagecraft.ai')).toMatchObject({ ...mine, ...change, temperature: 0.2 });
   });
 
   it('AI: a key is saved for the connection it was typed for, never for one another tab has set up since', () => {

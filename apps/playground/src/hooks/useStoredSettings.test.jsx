@@ -29,6 +29,18 @@ describe('useStoredSettings', () => {
     expect(hook.current[0]).toEqual({ a: 1, b: 1 });
   });
 
+  it('keeps or gives up a refused change whole, the last one of the same values', () => {
+    const hook = use();
+    const { setItem } = localStorage;
+    localStorage.setItem = () => { throw new Error('full'); };
+    save(hook, { a: 2, b: 2 });
+    save(hook, { a: 3, b: 3 });
+    expect(hook.current[0]).toEqual({ a: 3, b: 3 });
+    localStorage.setItem = setItem;
+    otherTabSaves(store, 'k', { a: 9 });
+    expect(hook.current[0]).toEqual({ a: 9, b: 1 }); // not the other tab's `a` with the `b` that went with this one's
+  });
+
   it('takes no notice of other keys, nor of anything once unmounted', () => {
     const { result, unmount } = renderHook(() => useStoredSettings(settings));
     const before = result.current[0];

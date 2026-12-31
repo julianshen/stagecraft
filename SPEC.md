@@ -336,7 +336,7 @@ Left nav: General / Appearance / AI & Co-pilot / Export defaults / Shortcuts.
 | **Export defaults** | 🟢 **Default format** (PPTX / PDF) and **Speaker notes** persist to `localStorage['stagecraft.export']` (`lib/exportSettings.js`) and preselect the export dialog; 🔴 Quality, Live data snapshot and Slide numbers are disabled `Soon` rows (as are the dialog's QUALITY / COMMENTS fields). |
 | **Shortcuts** | 🔴 reference list, display-only. |
 
-Persistence: `localStorage['stagecraft.ai']` (AI), `localStorage['stagecraft.general']` (General). Tabs share their settings (`hooks/useStoredSettings.js`, Appearance's `stagecraft.tw` too): a change is saved over what is stored by then, not over the tab's own copy, and an open Settings page shows what another tab saves. Reset-to-defaults 🟢 (AI); General has no explicit reset button yet.
+Persistence: `localStorage['stagecraft.ai']` (AI), `localStorage['stagecraft.general']` (General). Tabs share their settings (`hooks/useStoredSettings.js`, Appearance's `stagecraft.tw` too): a change is saved over what is stored by then, not over the tab's own copy (an AI connection — provider, model, key and address — is saved whole, so a key never goes to an address it wasn't shown with), and an open Settings page shows what another tab saves. Reset-to-defaults 🟢 (AI); General has no explicit reset button yet.
 
 ### 7.5 Presenter — `PresenterView.jsx` 🟢
 - 🟢 Current + next slide (scaled), section label, speaker notes from `SPEAKER_NOTES`, elapsed clock from 00:00 with **Reset**, and an optional talk target from Settings → General → Presenting (`presentTarget`, minutes; none by default) — the clock turns amber once it's passed, progress dots, prev/next, keyboard (`← → space Esc`, `B` blackout).
