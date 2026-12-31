@@ -26,9 +26,10 @@ export const slideLabel = (scene, slide) => sceneText(scene) || (typeof slide?.t
 
 const CONTAIN = Object.freeze({ height: '100%', objectFit: 'contain' });
 
-/** How wide, in CSS px, a slide is shown in an element: `width`, or what its container makes it. And whether that is near the screen. */
+/** How wide, in CSS px, a slide is shown in an element: `width`, or what its container makes it. And whether that is near the screen, and leaves room beside the slide. */
 export function useShown(boxRef, { w: slideW, h: slideH }, width, fit) {
   const [measured, setMeasured] = useState(0);
+  const [roomBeside, setRoomBeside] = useState(false); // the slide is of another shape than the box it is fitted in
   const near = useNearScreen(boxRef);
   // Track the width the slide is shown at (unless one was given): the container's, or less in a frame too low for it.
   useLayoutEffect(() => {
@@ -36,7 +37,9 @@ export function useShown(boxRef, { w: slideW, h: slideH }, width, fit) {
     if (width != null) return undefined;
     const measure = (w, h) => {
       const byHeight = (h * slideW) / slideH;
-      setMeasured(fit === 'contain' && byHeight < w - 1 ? byHeight : w); // under a pixel is rounding
+      const beside = fit === 'contain' && Math.abs(byHeight - w) > 1; // under a pixel is rounding
+      setRoomBeside(beside);
+      setMeasured(beside ? Math.min(byHeight, w) : w);
     };
     measure(box.offsetWidth, box.offsetHeight); // the layout size, as the observer's contentRect (untransformed by a scaled ancestor)
     if (typeof ResizeObserver === 'undefined') return undefined;
@@ -44,7 +47,7 @@ export function useShown(boxRef, { w: slideW, h: slideH }, width, fit) {
     ro.observe(box);
     return () => ro.disconnect();
   }, [boxRef, width, fit, slideW, slideH]);
-  return { cssW: width ?? measured, near };
+  return { cssW: width ?? measured, near, roomBeside };
 }
 
 // Paints a scene on the canvas, as large as it is shown, and again when any of these changes.
@@ -88,13 +91,15 @@ export default function SlideCanvas({ slide, deck, sectionName, num, total, widt
   const shown = useShown(canvasRef, scene, width, fit);
   const assetsRev = useSceneAssets(scene, env, shown.cssW, shown.near);
   usePainted(canvasRef, scene, env, shown, assetsRev);
+  // The slide's colour is behind it too: in a box of part pixels its picture can end a pixel short (WebKit), and what
+  // is under the canvas would show there as a line.
   return (
     <canvas
       ref={canvasRef}
       role="img"
       aria-label={label ?? slideLabel(scene, slide)}
       className={className}
-      style={{ ...canvasStyle(scene, width), ...(fit === 'contain' && CONTAIN), ...style }}
+      style={{ ...canvasStyle(scene, width), ...(!shown.roomBeside && { backgroundColor: scene.background }), ...(fit === 'contain' && CONTAIN), ...style }}
     />
   );
 }

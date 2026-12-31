@@ -1061,8 +1061,8 @@
       font-weight: 600;
     }
     & .thumb-slide {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent);
+      outline-width: 3px;
+      outline-color: var(--accent);
     }
   }
 }
@@ -1078,9 +1078,12 @@
 @utility thumb-slide {
   aspect-ratio: 16 / 9;
   background-color: var(--panel);
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--line);
+  /* The line around it is outside the box, which is then the slide's own shape: the slide fills it, with nothing of
+     the frame beside it. WebKit counts a border in the height of what fills the box, and set the slide too low. */
+  margin: 1px;
+  outline-width: 1px;
+  outline-style: solid;
+  outline-color: var(--line);
   border-radius: var(--radius-s);
   overflow-x: hidden;
   overflow-y: hidden;
