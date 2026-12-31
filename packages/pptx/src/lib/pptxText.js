@@ -2,7 +2,7 @@
 // pptxImport.js.
 import { textParagraphs } from '@stagecraft/core/lib/richText.js';
 import { INK as DEFAULT_INK, SINGLE_LINE, lineSpacingOf, opacityOf } from '@stagecraft/core/lib/elements.js';
-import { pptxHex } from '@stagecraft/core/lib/color.js';
+import { alphaOf, pptxHex } from '@stagecraft/core/lib/color.js';
 import { kids, node, writable, A } from './ooxml.js';
 import { PT, EMU } from './units.js';
 
@@ -19,7 +19,10 @@ export function writeParagraphs(doc, txBody, el) {
   const a = (tag, attrs, children) => node(doc, A, `a:${tag}`, attrs, children);
   const { paragraphs, ...box } = el;
   const opacity = opacityOf(el);
-  const color = (hex) => a('srgbClr', { val: pptxHex(hex) }, [opacity < 1 && a('alpha', { val: Math.round(opacity * 100000) })]);
+  const color = (css) => {
+    const alpha = opacity * alphaOf(css);
+    return a('srgbClr', { val: pptxHex(css) }, [alpha < 1 && a('alpha', { val: Math.round(alpha * 100000) })]);
+  };
   const runProps = (tag, run) => {
     const { bold, italic, underline, strike, baseline, letterSpacing, highlight, fontSize = 48, fontFamily } = { ...box, ...run };
     const typeface = writable(fontFamily || '') || 'Inter';

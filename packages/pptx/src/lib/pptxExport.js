@@ -6,7 +6,7 @@ import { layoutElements, layoutBackground, hasLayout } from '@stagecraft/core/li
 import { estimatedMetrics } from '@stagecraft/core/lib/estimatedMetrics.js';
 import { resolveNotes } from '@stagecraft/core/data/deck.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
-import { pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
+import { alphaOf, pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { formattedCell } from '@stagecraft/core/lib/tableText.js';
@@ -135,6 +135,8 @@ function addElement(pptx, sld, el, objectName) {
   const geo = elementGeo(el, objectName);
   const transparency = Number.isFinite(el.opacity) ? clampPct(100 - el.opacity) : undefined;
   const withOpacity = transparency != null ? { transparency } : {};
+  // What is drawn in a colour that is not solid itself is as transparent as the two make it.
+  const fadeOf = (color) => (alphaOf(color) < 1 ? { transparency: 100 - (100 - (transparency ?? 0)) * alphaOf(color) } : withOpacity);
   // A drop shadow (any element type) → a pptx outer shadow. x/y px offset →
   // polar offset/angle; blur px → pt. Its opacity is the shared soft alpha
   // dimmed by the element opacity, since the canvas opacity dims the whole
@@ -162,7 +164,7 @@ function addElement(pptx, sld, el, objectName) {
       // The canvas sets text to the box's edges, and PowerPoint's single line (100 %) is the canvas's 1.2 em.
       margin: 0, lineSpacingMultiple: lineSpacingOf(el) / SINGLE_LINE,
       ...(el.nowrap && { wrap: false }), // a compiled box as wide as its words
-      ...withOpacity, ...withShadow,
+      ...fadeOf(el.color), ...withShadow,
     });
     return;
   }
@@ -183,12 +185,12 @@ function addElement(pptx, sld, el, objectName) {
     const dt = dashType(el.strokeDash);
     // No `fill` key → pptxgen emits <a:noFill/> (pptxgen.cjs.js:5471), i.e. an
     // open stroke matching the canvas polyline ({type:'none'} would instead emit
-    // an empty fill and inherit a theme fill). A 0/negative width draws no line —
+    // an empty fill and inherit a theme fill). A 0/negative width or a clear colour draws no line —
     // pptxgen would otherwise emit <a:ln> + colour (a default ~0.75pt line) that
     // the canvas's zero-width stroke does not draw.
     sld.addShape(ST.custGeom, {
       ...geo, points: pts,
-      ...(lw > 0 ? { line: { color: pptxHex(el.stroke || DEFAULT_INK), width: lw, ...withOpacity, ...(dt ? { dashType: dt } : {}) } } : {}),
+      ...(lw > 0 && alphaOf(el.stroke) > 0 ? { line: { color: pptxHex(el.stroke || DEFAULT_INK), width: lw, ...fadeOf(el.stroke), ...(dt ? { dashType: dt } : {}) } } : {}),
       ...withShadow,
     });
     return;
@@ -202,16 +204,16 @@ function addElement(pptx, sld, el, objectName) {
   // a:gradFill (planFor). A malformed gradient falls back to the solid
   // `fill`, matching the canvas.
   const fillColor = isRenderableGradient(el.gradient) ? mixHex(el.gradient.from, el.gradient.to) : (el.fill || DEFAULT_INK);
-  const fill = { color: pptxHex(fillColor), ...withOpacity };
-  const opts = { ...geo, fill, ...withShadow };
+  // Without a `fill`, for a clear one, pptxgenjs writes <a:noFill/>.
+  const opts = { ...geo, ...(alphaOf(fillColor) > 0 && { fill: { color: pptxHex(fillColor), ...fadeOf(fillColor) } }), ...withShadow };
   // A box shape's stroke → a pptx line (colour + pt width), matching the
   // canvas CSS border. Only the box shapes carry it (clip shapes don't stroke
   // on the canvas, so they don't here either — parity). See isStrokeableShape.
-  if (hasVisibleStroke(el)) {
-    // ...withOpacity so a translucent shape's outline matches its canvas border
+  if (hasVisibleStroke(el) && alphaOf(el.stroke) > 0) {
+    // fadeOf so a translucent shape's outline matches its canvas border
     // (the canvas applies the element opacity to the whole div, border included).
     const dt = dashType(el.strokeDash);
-    opts.line = { color: pptxHex(el.stroke), width: PT(el.strokeWidth), ...withOpacity, ...(dt ? { dashType: dt } : {}) };
+    opts.line = { color: pptxHex(el.stroke), width: PT(el.strokeWidth), ...fadeOf(el.stroke), ...(dt ? { dashType: dt } : {}) };
   }
   // A rounded box keeps the canvas's corner radius (px), up to half its shorter side.
   if (def?.radius) opts.rectRadius = Math.min(def.radius / PX_PER_IN, geo.w / 2, geo.h / 2);

@@ -193,6 +193,11 @@ describe('exporting formatted text', () => {
     expect(all(all(doc, 'a:r')[0], 'a:alpha').map((n) => n.getAttribute('val'))).toEqual(['40000', '40000']);
   });
 
+  it('writes the transparency of the box\'s colour, for the runs without one of their own', async () => {
+    const doc = await xmlOf(rich([{ runs: [{ text: 'a' }, { text: 'b', color: '#ff0000' }] }], { color: 'rgba(0, 0, 0, 0.5)', opacity: 40 }));
+    expect(all(doc, 'a:r').map((r) => [all(r, 'a:srgbClr')[0].getAttribute('val'), all(r, 'a:alpha')[0].getAttribute('val')])).toEqual([['000000', '20000'], ['FF0000', '40000']]);
+  });
+
   it('leaves the box around it, and plain text beside it, as they were', async () => {
     const doc = await xmlOf(rich([{ runs: [{ text: 'a', bold: true }] }]), { ...BOX, id: 'u', content: 'x\ny' });
     const [one, two] = all(doc, 'p:txBody');
