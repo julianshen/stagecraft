@@ -1,5 +1,5 @@
-// The chart and roadmap graphics as drawing primitives — one geometry that the DOM's SVG (SlideRenderer) and the
-// canvas painter (Phase K, docs/CANVAS-EDITOR.md) both draw, so the two cannot drift. Pure: no React, no DOM.
+// The chart and roadmap graphics as drawing primitives, for the canvas painter and (a roadmap) the PPTX export.
+// Pure: no React, no DOM.
 //
 // A graphic is { w, h, items }: its own coordinate box (an SVG viewBox, scaled to the width it is shown at) and its
 // primitives in paint order, every coordinate absolute in that box:

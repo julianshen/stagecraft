@@ -37,7 +37,7 @@ export const headingPx = (layout, deck) =>
 
 // The px the current slide's title actually renders at: an absolute per-title
 // `fmt.title.fontSize` (set via the format toolbar) overrides the deck heading
-// scale, mirroring the renderer (fmtStyle wins over the scaled <h1>). The Design
+// scale, as the layouts have it. The Design
 // panel H1 readout uses this so it reflects the real title size, not just the
 // scale's baseline result (a resized title would otherwise read misleadingly).
 export const effectiveTitlePx = (slide, deck) => {

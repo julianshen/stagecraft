@@ -138,7 +138,7 @@ describe('ListItemsEditor', () => {
 
   it('coerces a non-string (object) list item to a blank field, matching the renderer', () => {
     // A layout switch (agenda→list via changeLayout) leaves object items on a
-    // list slide; the canvas renders those blank (SlideRenderer coerces object→''),
+    // list slide; the canvas renders those blank,
     // so the inspector must too — never show the string "[object Object]".
     const { container } = render(
       <ListItemsEditor slide={{ id: 's', layout: 'list', items: [{ n: '01', t: 'x', d: 'y' }, 'B'] }} onApply={vi.fn()} />,

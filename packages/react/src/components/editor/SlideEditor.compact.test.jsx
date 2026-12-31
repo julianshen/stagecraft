@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event';
 import SlideEditor from './SlideEditor.jsx';
 import { LayoutSizeProvider, layoutSizeFor } from '../../ui/layoutSize.jsx';
 
+vi.mock('./SlideSurface.jsx', () => import('../../../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 afterEach(cleanup);
 
 const deck = {
@@ -15,13 +17,12 @@ const deck = {
   slides: [{ id: 'sl1', layout: 'text', title: 'One', elements: [] }, { id: 'sl2', layout: 'text', title: 'Two', elements: [] }],
 };
 const table = { id: 't1', type: 'table', x: 0, y: 0, w: 400, h: 128, columns: ['A', 'B'], rows: [['1', '2']] };
-const renderSlide = () => <div data-testid="slide" />;
 const SIZES = { phone: [390, 844], landscape: [844, 390], tablet: [768, 1024], desktop: [1440, 900] };
 
 const editorAt = (size, callbacks = {}, extra = {}) => (
   <LayoutSizeProvider layout={layoutSizeFor(...SIZES[size])}>
     <div className="stagecraft-editor">
-      <SlideEditor deck={deck} renderSlide={renderSlide} callbacks={callbacks} currentSlideId="sl1" {...extra} />
+      <SlideEditor deck={deck} callbacks={callbacks} currentSlideId="sl1" {...extra} />
     </div>
   </LayoutSizeProvider>
 );
@@ -121,7 +122,7 @@ describe('the phone editor', () => {
     const view = render(
       <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
         <div className="stagecraft-editor">
-          <SlideEditor deck={dark} renderSlide={renderSlide} callbacks={{ onAddElement }} currentSlideId="sl1" />
+          <SlideEditor deck={dark} callbacks={{ onAddElement }} currentSlideId="sl1" />
         </div>
       </LayoutSizeProvider>
     );
@@ -201,7 +202,7 @@ describe('the phone editor', () => {
     const withTable = (
       <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
         <div className="stagecraft-editor">
-          <SlideEditor deck={deck} renderSlide={renderSlide} callbacks={{}} currentSlideId="sl1" selectedElement={table} selectedElementCount={1} />
+          <SlideEditor deck={deck} callbacks={{}} currentSlideId="sl1" selectedElement={table} selectedElementCount={1} />
         </div>
       </LayoutSizeProvider>
     );
@@ -522,7 +523,7 @@ describe('leaving a field typed on the slide', () => {
     render(
       <LayoutSizeProvider layout={layoutSizeFor(...SIZES.phone)}>
         <div className="stagecraft-editor">
-          <SlideEditor deck={slideDeck} renderSlide={renderSlide} callbacks={{ onUpdateElement }} currentSlideId="sl1"
+          <SlideEditor deck={slideDeck} callbacks={{ onUpdateElement }} currentSlideId="sl1"
             selectedElement={element} selectedElementCount={1} selectedElementIds={[element.id]} />
         </div>
       </LayoutSizeProvider>

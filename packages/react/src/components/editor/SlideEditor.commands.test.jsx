@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
 import SlideEditor from './SlideEditor.jsx';
 
+vi.mock('./SlideSurface.jsx', () => import('../../../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 // The command registry (lib/commands.js) drives the editor's keys, its
 // context menus and the ⌘K palette. jsdom reports a non-Mac platform, so
 // shortcut labels read Ctrl+….
@@ -19,13 +21,11 @@ const deck = {
     { id: 'sl2', layout: 'blank', bgColor: '#FFFFFF', elements: [] },
   ],
 };
-const renderSlide = () => <div data-testid="slide" />;
 
 function renderEditor(callbacks = {}, { sel = [], current = 'sl1', ...extra } = {}) {
   return render(
     <SlideEditor
       deck={deck}
-      renderSlide={renderSlide}
       callbacks={callbacks}
       currentSlideId={current}
       selectedElementIds={sel}

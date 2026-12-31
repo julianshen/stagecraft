@@ -9,13 +9,19 @@ import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { RIGHT_TO_LEFT } from '../lib/words.js';
 import { inputMethodHas } from '../lib/domEvents.js';
-import { caretAt } from '../lib/editableText.js';
 import { fieldName } from '../lib/fieldName.js';
 import { createRetyper } from '../lib/retyper.js';
 import { useTouchTyping } from './useTouchTyping.js';
 
+// Puts the caret of a textarea at a point it was pressed at, or after its words where the browser does not tell which place that is.
+function caretAt(field, { clientX, clientY }) {
+  const place = document.caretPositionFromPoint?.(clientX, clientY);
+  const offset = place?.offsetNode === field ? place.offset : field.value.length;
+  field.setSelectionRange(offset, offset);
+}
+
 /**
- * Typing in a table's cell, a text box or a template's own text on the slide being edited, for both surfaces: which field is open, how it
+ * Typing in a table's cell, a text box or a template's own text on the slide being edited: which field is open, how it
  * opens, moves on and closes, and what it writes back. It draws nothing (components/editor/SlideField.jsx does).
  *
  * `toSlide`, `baseElements` and `single` are useSlideGestures'. `onChangeElement(element, options)` writes an
@@ -24,9 +30,8 @@ import { useTouchTyping } from './useTouchTyping.js';
  * (SlideTextEditor), but for that from right to left, which its caret map does not follow, and by touch: those have a
  * plain field, over the element that draws it.
  *
- * A template's text is typed here only on a surface that draws it (the stage), which gives `fieldsRef`, the fields of the
- * layout as it drew them (core compileLayout), and `onTypeField(slideId, edit)`, which writes one (typedFieldPatch's edit).
- * The HTML surface, whose slide has fields of its own, gives `typeInFirst(onDone)`, which types in the first.
+ * `fieldsRef` has the fields of the layout as they were drawn (core compileLayout), and `onTypeField(slideId, edit)` writes
+ * one (typedFieldPatch's edit).
  *
  * Returns `beginTyping(el, point)`; `typeInField(field, point)`, the same for a template's field, false if there is
  * none; `typedField`, the field being typed in, or null: its `key`, and the `slide` with what is typed in it; `edited`, the text box being typed in, or a cell as one (core tableCellText), or null; `hiddenId`, the element whose own
@@ -35,7 +40,7 @@ import { useTouchTyping } from './useTouchTyping.js';
  * takes them, and `onDoublePress(event, elementAt, typeInSlideText)`, which types in the element `elementAt(event)`
  * or, where there is none to type in, calls `typeInSlideText(event)`.
  */
-export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef, fieldsRef, onTypeField, typeInFirst }) {
+export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef, onChangeElement, onKeyboardDone, editRef, fieldsRef, onTypeField }) {
   const touch = useTouchTyping();
   // Typing on the slide (see beginTyping): the open field's draft, or null.
   // Each has { kind, slideId, id, label, initial, paragraphs, drawn, opened, point? }: what a screen reader is told it is,
@@ -141,7 +146,7 @@ export function useSlideTyping({ slide, baseElements, single, toSlide, frameRef,
     return true;
   }
   // Enter or F2 on the selected table or text box (the editor's `edit.text` command) opens it from the keyboard.
-  const editSelected = () => { if (single) beginTyping(single); else if (!typeInField(fieldsRef?.current[0])) typeInFirst?.(onKeyboardDone); };
+  const editSelected = () => { if (single) beginTyping(single); else typeInField(fieldsRef.current[0]); };
   useEffect(() => {
     if (!editRef) return undefined;
     editRef.current = editSelected;

@@ -5,6 +5,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createEditor } from '@stagecraft/core';
 import { EditorProvider, EditorSurface } from './EditorProvider.jsx';
 
+vi.mock('./components/editor/SlideSurface.jsx', () => import('../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => { globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; });
 afterAll(() => { globalThis.ResizeObserver = origRO; });

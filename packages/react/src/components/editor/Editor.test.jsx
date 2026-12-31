@@ -3,12 +3,14 @@ import { render, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Editor from './Editor.jsx';
 
+vi.mock('./SlideSurface.jsx', () => import('../../../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 // Interactions use user-event. The Layout menu is queried by class (.select /
 // .menu-pop): LayoutMenu has no ARIA roles, and its 'Agenda' label collides with
 // a DesignPanel preset, so role/text queries can't uniquely target it without
 // adding ARIA to LayoutMenu (out of scope for this changeLayout fix).
 
-// CanvasSlide (rendered deep inside Editor) needs ResizeObserver, which jsdom
+// The thumbnails need ResizeObserver, which jsdom
 // lacks. Stub it for this file and restore after.
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => {
@@ -67,7 +69,7 @@ describe('Editor changeLayout', () => {
 
 describe('Editor element grouping', () => {
   // jsdom drops shiftKey on PointerEvent; a MouseEvent typed as a pointer event
-  // carries it and still triggers CanvasSlide's onPointerDown (see CanvasSlide.test).
+  // carries it and still triggers the surface's onPointerDown.
   const fire = (node, type, init) => fireEvent(node, new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
   const click = (node, shiftKey = false) => { fire(node, 'pointerdown', { clientX: 0, clientY: 0, shiftKey }); fire(window, 'pointerup', {}); };
   const deckWith = (elements) => ({

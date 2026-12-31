@@ -1,7 +1,7 @@
-/* Slide content and presenter mode.
+/* Presenter mode.
  *
- * These draw the slide itself and the fullscreen presenter overlay, not editor chrome — which is why they are a
- * sheet of their own: chrome is being migrated to utilities, and none of this is.
+ * The fullscreen presenter overlay, not editor chrome — which is why it is a sheet of its own: chrome is being
+ * migrated to utilities, and none of this is. (Slides themselves are drawn on canvas.)
  */
 
 /* ============================================================
@@ -40,8 +40,7 @@
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
 }
 /* Slide-transition entrances (the keyframes themselves) live in `apps/playground/src/host.css`: the
-   presenter plays them on advance and they apply to the <ScaledSlide> root, so an entrance must not
-   use `transform: scale` — the root sizes itself from its own rect, transform included. */
+   presenter plays them on advance. */
 /* Laser: a transparent capture layer over the slide; the dot follows the
    pointer (positioned in % by LaserPointer). */
 .stagecraft-editor .laser-layer { position: absolute; inset: 0; z-index: 1; }
@@ -196,55 +195,3 @@
 }
 .stagecraft-editor .progress-dots .dot.done { background: rgba(255,255,255,0.6); }
 .stagecraft-editor .progress-dots .dot.current { background: var(--accent); width: 16px; }
-
-/* ============================================================
-   SLIDE CONTENT STYLES
-   all rendered inside 1920×1080 canvas; scaled via transform
-   ============================================================ */
-.stagecraft-editor .slide {
-  width: 1920px;
-  height: var(--sc-slide-h, 1080px); /* the deck's, from ScaledSlide */
-  background: white;
-  color: #0a0a0b;
-  font-family: var(--f-sans);
-  position: relative;
-  overflow: hidden;
-}
-.stagecraft-editor .slide.dark { background: #0c0e12; color: #f0f2f5; }
-.stagecraft-editor .slide.cream { background: #f5f1ea; color: #1a1a1a; }
-.stagecraft-editor .slide.ink { background: #15171c; color: #f8f8f6; }
-.stagecraft-editor .slide.accent { background: oklch(0.62 0.17 265); color: white; }
-
-.stagecraft-editor .slide-chrome {
-  position: absolute;
-  top: 40px; left: 60px; right: 60px;
-  display: flex; align-items: center; justify-content: space-between;
-  font-family: var(--f-mono);
-  font-size: 16px;
-  color: rgba(10,10,11,0.45);
-}
-.stagecraft-editor .slide.dark .slide-chrome, .stagecraft-editor .slide.ink .slide-chrome { color: rgba(255,255,255,0.45); }
-.stagecraft-editor .slide.accent .slide-chrome { color: rgba(255,255,255,0.7); }
-
-.stagecraft-editor .slide-foot {
-  position: absolute;
-  bottom: 40px; left: 60px; right: 60px;
-  display: flex; align-items: center; justify-content: space-between;
-  font-family: var(--f-mono);
-  font-size: 14px;
-  color: rgba(10,10,11,0.35);
-}
-.stagecraft-editor .slide.dark .slide-foot, .stagecraft-editor .slide.ink .slide-foot { color: rgba(255,255,255,0.35); }
-.stagecraft-editor .slide.accent .slide-foot { color: rgba(255,255,255,0.55); }
-
-.stagecraft-editor .slide-eyebrow {
-  font-family: var(--f-mono);
-  font-size: 18px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: oklch(0.62 0.17 265);
-  font-weight: 500;
-  margin-bottom: 24px;
-}
-.stagecraft-editor .slide.dark .slide-eyebrow, .stagecraft-editor .slide.ink .slide-eyebrow { color: oklch(0.72 0.16 265); }
-.stagecraft-editor .slide.accent .slide-eyebrow { color: rgba(255,255,255,0.75); }

@@ -63,13 +63,6 @@ export function orientation(el) {
   };
 }
 
-// The CSS transform that draws it. CSS applies the right-most function first,
-// so `rotate(r) scale(sx, sy)` mirrors and then turns.
-export function elementTransform(el) {
-  const { rot, sx, sy } = orientation(el);
-  return [rot && `rotate(${rot}deg)`, (sx < 0 || sy < 0) && `scale(${sx}, ${sy})`].filter(Boolean).join(' ') || undefined;
-}
-
 // The direction its drop shadow points on the canvas, in degrees clockwise
 // from +x (y-down), [0, 360): the filter shares the transformed node, so the
 // local x/y offset turns and mirrors with the element.
@@ -79,7 +72,6 @@ export function shadowAngle(el) {
   return ((deg % 360) + 360) % 360;
 }
 
-export const linearGradientCss = (g) => `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`;
 /** A CSS `linear-gradient` angle (0° = up, clockwise) as DrawingML `a:lin ang` (0° = rightward, clockwise; 60000ths) — the export's gradient patch and the canvas painter share it. */
 export const linAngle = (cssDeg) => Math.round(((((cssDeg - 90) % 360) + 360) % 360) * 60000);
 // Is this gradient safe for both surfaces? Same gate-bypass reasoning as
@@ -114,10 +106,9 @@ export function turnedBounds({ x, y, w, h, rot }) {
 }
 
 // The default ink: what a colour-less text element, line or pen stroke renders
-// and exports with (the canvas's `var(--ink, …)` fallback), and the new-text and
+// and exports with, and the new-text and
 // new-pen default — one value so canvas and export can't drift.
 export const INK = '#15171C';
-export const INK_CSS = `var(--ink, ${INK})`;
 
 const DEFAULTS = {
   text: { w: 480, h: 120, content: 'Text', color: INK }, // text is coloured by its ink `color`
@@ -134,7 +125,7 @@ const DEFAULTS = {
 // `opts.grid` overrides the snap grid (canvas draws pass 1 when the snap-to-grid
 // setting is off, so the raw pointer point survives this factory re-snap);
 // absent → the default 8px GRID, unchanged for every other caller. It rides in
-// `opts` because the draw commit (CanvasSlide → Editor's addElement) forwards
+// `opts` because the draw commit (useSlideGestures → Editor's addElement) forwards
 // opts verbatim; it is read here, never stamped onto the element. Nor is
 // `opts.bounds`, the slide's size (slideDims; 1920×1080 when absent).
 export function createElement(type, opts = {}) {
@@ -328,7 +319,7 @@ export const textTypeStyle = (el) => ({
   textDecoration: el.underline ? 'underline' : 'none',
   textAlign: el.align || 'left',
   fontFamily: fontStack(el.fontFamily),
-  color: el.color || INK_CSS,
+  color: el.color || INK,
   lineHeight: lineSpacingOf(el),
 });
 

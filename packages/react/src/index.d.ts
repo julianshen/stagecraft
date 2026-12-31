@@ -61,12 +61,6 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
   deck: Deck;
   currentSlideId?: string;
   onCurrentSlideChange?: (id: string) => void;
-  renderSlide: (slide: unknown, ctx: unknown) => ReactNode;
-  /** A slide as a thumbnail, at its frame's width; without it, `renderSlide`'s slide is scaled to fit. */
-  renderThumb?: (slide: unknown, ctx: unknown) => ReactNode;
-  renderCanvasSlide?: (slide: unknown, ctx: unknown) => ReactNode;
-  /** Edit on the canvas stage, which draws what `Slide` does, and offer Unlock layout. Leave it out when `renderSlide` draws slides of your own. */
-  canvasStage?: boolean;
   comments?: readonly unknown[];
   layoutVariant?: string;
   showCollabCursors?: boolean;
@@ -87,17 +81,6 @@ export interface SlideEditorProps<Deck = Record<string, unknown>> {
 }
 
 export function SlideEditor<Deck = Record<string, unknown>>(props: SlideEditorProps<Deck>): ReactElement;
-
-export function Slide(props: {
-  slide: unknown;
-  deck: unknown;
-  sectionName?: string;
-  num?: number;
-  total?: number;
-  editable?: boolean;
-  onEditField?: (path: readonly (string | number)[], value: unknown, shown: unknown, runs?: readonly Record<string, unknown>[]) => void;
-  onApplyPatch?: (patch: Record<string, unknown>) => void;
-}): ReactElement;
 
 /** Mutable asset caches used by the canvas painter and asset loader. */
 export interface SlideCanvasPaintEnvironment {

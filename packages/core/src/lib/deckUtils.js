@@ -166,9 +166,9 @@ const isGradient = (v) => isPlainObject(v)
   && Object.entries(GRADIENT_FIELD_OK).every(([k, ok]) => ok(v[k]))         // all present + valid
   && Object.keys(v).every((k) => Object.prototype.hasOwnProperty.call(GRADIENT_FIELD_OK, k)); // no extras
 // The element FIELD vocabulary. Unlike `type` (single-sourced via shapeDef),
-// these keys are scattered across the renderer's style object and the exporter's
+// these keys are scattered across the renderer's draw nodes and the exporter's
 // options, so there's no registry to derive from — keep this in sync with the
-// fields `ElementView` (SlideRenderer.jsx) reads, `addElements` (pptxExport.js)
+// fields `elementNode` (renderer canvas/scene.js) reads, `addElements` (pptxExport.js)
 // exports, and `clampElement` (elements.js) normalizes. A new author-facing field
 // also belongs in the `editSlide` prompt (llmClient.js) so the Co-pilot can author
 // it. A field missing here is silently stripped from AI patches (manual edits bypass this gate). `fill` is

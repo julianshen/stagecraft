@@ -1,5 +1,5 @@
 // Presenter laser geometry. The slide is drawn into a container whose on-screen
-// size varies with the viewport (ScaledSlide), so the laser dot is positioned in
+// size varies with the viewport, so the laser dot is positioned in
 // PERCENT of that container rather than absolute px — the same fraction lands on
 // the same point at any scale. Pure so it can be unit-tested without layout.
 

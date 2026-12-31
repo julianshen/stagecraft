@@ -69,7 +69,7 @@ export default function ListItemsEditor({ slide, onApply }) {
             {primitive
               ? (
                 // A layout switch can leave object items on a list slide; show them
-                // blank like the canvas (SlideRenderer coerces object→''), not "[object Object]".
+                // blank like the canvas, not "[object Object]".
                 <input className={cellInputClass} title="Item text"
                   value={typeof it === 'object' && it !== null ? '' : (it ?? '')}
                   onChange={(e) => editItem(i, e.target.value)} />

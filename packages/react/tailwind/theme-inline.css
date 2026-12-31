@@ -437,17 +437,6 @@
   }
 }
 
-@utility sel-handle {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background-color: white;
-  border-width: 1.5px;
-  border-style: solid;
-  border-color: var(--accent);
-  border-radius: 1px;
-}
-
 @utility cursor {
   position: absolute;
   pointer-events: none;

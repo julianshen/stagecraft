@@ -16,7 +16,7 @@ import { stubLocalStorage } from '../../../tests/helpers/localStorage.js';
 // a stubbed fetch, proving the save badge is wired end-to-end — not just that
 // the hook and the badge each work in isolation.
 
-// CanvasSlide (rendered deep inside Editor) needs ResizeObserver, which jsdom
+// The thumbnails need ResizeObserver, which jsdom
 // lacks. Stub it for this file and restore after (same as Editor.test.jsx).
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => {

@@ -1,13 +1,13 @@
 // Per-field text formatting overrides for template slide fields (titles, bullets,
 // …). A slide carries `fmt`, a map from a field's path-key to a flat record of
 // formatting props; the renderer merges these over the field's template style.
-// Single source of truth for the key encoding and the prop→CSS mapping, shared
-// by the renderer, the floating toolbar, and the validation gate.
+// Single source of truth for the key encoding, shared by the layouts, the
+// editor, and the validation gate.
 //
 // Part of a field is formatted by its record's `runs`, a text box's (richText.js): the field's words, each run with the
 // props it has of its own over the record's. The words themselves stay in the field, and the runs count only while they
 // spell them, so whoever changes a field without knowing of its runs leaves plain words, not old ones.
-import { isParagraphs, normalizeParagraphs, retypeText, setBoxStyle, toPlain, withParagraphs } from './richText.js';
+import { isParagraphs, normalizeParagraphs, retypeText, toPlain, withParagraphs } from './richText.js';
 import { shown, squeeze } from './chartGraphic.js';
 import { chartData } from './chartSpec.js';
 import { isHexColor } from './color.js';
@@ -17,20 +17,20 @@ import { roadmapModel } from './roadmapSpec.js';
 import { oneLineRuns } from './tableData.js';
 
 // The fixed top-level text fields that can carry formatting — the single-segment
-// fields the renderer edits via E(). One part of the "what is formattable"
-// vocabulary (the other is the per-item fields below), shared by the renderer
-// (which tags/styles these) and the patch gate (which rejects fmt for anything
+// fields that are typed in on the slide. One part of the "what is formattable"
+// vocabulary (the other is the per-item fields below), shared by the layouts
+// (which style these) and the patch gate (which rejects fmt for anything
 // else, so an AI patch can't report an unrenderable fmt key as applied).
 export const FORMATTABLE_FIELDS = new Set([
   'title', 'subtitle', 'sub', 'body', 'eyebrow', 'kicker', 'note',
 ]);
 
-// Per-item formattable fields: collection → the object sub-fields the renderer
-// formats per item (exactly the per-item paths `E()` emits). `items` is special
+// Per-item formattable fields: collection → the object sub-fields the layouts
+// format per item (the `path`s they give). `items` is special
 // — agenda items are objects with these leaves, list items are primitives
 // (`items.N`, no leaf). `columns.N` (table header) and `rows.N.M` (table cell)
-// are index-only. Keep this in lockstep with the renderer's per-item `E([...])`
-// calls and the patch gate (which validates fmt keys against it). Per-item fmt
+// are index-only. Keep this in lockstep with the layouts
+// (slideLayouts.js) and the patch gate (which validates fmt keys against it). Per-item fmt
 // is index-keyed: stable through inline edits (no item reorder/add UI), and an
 // AI wholesale item replacement re-applies it by position (acceptable).
 const ITEM_FIELDS = {
@@ -49,9 +49,7 @@ const isIndexStr = (v) => /^(0|[1-9]\d*)$/.test(v);
 const isItemLeaf = (coll, leaf) =>
   Object.prototype.hasOwnProperty.call(ITEM_FIELDS, coll) && ITEM_FIELDS[coll].includes(leaf);
 
-// Is `path` (a render path — indices are NUMBERS) a formattable field? Used by
-// the renderer's `E()`; works on the array so the hot read-only render needn't
-// build the dotted key.
+// Is `path` (a render path — indices are NUMBERS) a formattable field?
 export function isFormattablePath(path) {
   if (path.length === 1) return FORMATTABLE_FIELDS.has(path[0]);
   const [coll, i, leaf] = path;
@@ -81,7 +79,7 @@ export function fmtKey(path) {
 }
 
 // A valid formatting record: a plain object carrying only the known props, each
-// with the right type — the validation analog of `fmtStyle`'s reads below. The
+// with the right type — the validation analog of what the layouts read. The
 // own-property guard before the lookup keeps a prototype key (`__proto__`,
 // `toString`) from a JSON-parsed fmt out of the table. Single source for "what is
 // a valid fmt value", shared by the patch gate (`isFmtMap`) and the remappers
@@ -125,12 +123,6 @@ export function fmtRuns(record, value) {
 /** A record with these runs, or none if nothing in them is formatted. */
 export const withFmtRuns = ({ runs: _, ...whole } = {}, runs) => asRecord(withParagraphs(whole, [{ runs }]));
 
-/** A slide's `fmt` with a prop set for a whole field: no run of it keeps its own. */
-export function setFieldFmt(fmt, key, prop, value) {
-  const record = isPlainObject(fmt?.[key]) ? fmt[key] : {};
-  return { ...fmt, [key]: isRuns(record.runs) ? asRecord(setBoxStyle(asText(record), { [prop]: value })) : { ...record, [prop]: value } };
-}
-
 /** What a record says of a whole field, as far as it can be drawn. */
 export const drawnFmt = (record) => (!isPlainObject(record) ? {} : {
   ...(Number.isFinite(record.fontSize) && record.fontSize > 0 && { fontSize: record.fontSize }),
@@ -169,19 +161,17 @@ function withRecord(fmt, key, record) {
 /**
  * A slide patch from someone typing in its fields, with the formatting of what they typed in: the runs take the new
  * words as formatted text does (retypeText). The same patch if no formatted field changes, or it has a `fmt` of its own.
- * `before` is what the field typed in showed, which one with no words of its own takes from elsewhere, and `typed` the
- * runs its edits left one by one, if they are known.
  */
-export function retypeFmt(slide, patch, before, typed) {
+export function retypeFmt(slide, patch) {
   if (!patch || 'fmt' in patch || !isPlainObject(slide.fmt)) return patch;
   const next = { ...slide, ...patch };
   let fmt = soundFmt(slide), changed = false;
   for (const [key, record] of Object.entries(fmt)) {
     const was = wordsAt(slide, key), now = wordsAt(next, key);
     if (now === was || typeof now !== 'string') continue;
-    const runs = fmtRuns(record, was == null || was === '' ? before ?? was : was);
+    const runs = fmtRuns(record, was);
     if (!runs) continue;
-    fmt = withRecord(fmt, key, withFmtRuns(record, fmtRuns({ runs: typed }, now) ?? retypeRuns(runs, now)));
+    fmt = withRecord(fmt, key, withFmtRuns(record, retypeRuns(runs, now)));
     changed = true;
   }
   return changed ? { ...patch, fmt } : patch;
@@ -375,21 +365,4 @@ export function remapTableFmt(fmt, rowOrder, colOrder) {
     } // else: a malformed/unrenderable key — drop, keeping the output gate-valid
   }
   return out;
-}
-
-// Translate a formatting record into a CSS style object, emitting ONLY the props
-// that are set. A toggle stored as `false` (or absent) contributes nothing, so
-// un-bolding a field returns it to the template's baseline weight rather than
-// forcing 400 — formatting is relative to the field, not absolute.
-export function fmtStyle(fmt) {
-  if (!fmt || typeof fmt !== 'object') return {}; // a string has a `bold` of its own: String.prototype.bold
-  const style = {};
-  if (fmt.bold) style.fontWeight = 700;
-  if (fmt.italic) style.fontStyle = 'italic';
-  if (fmt.underline) style.textDecoration = 'underline';
-  // A bare number renders as px — matching the slide's fixed 1920×1080 px space
-  // (a future PPTX consumer will need px→pt at the export boundary).
-  if (fmt.fontSize != null) style.fontSize = fmt.fontSize;
-  if (fmt.color != null) style.color = fmt.color;
-  return style;
 }

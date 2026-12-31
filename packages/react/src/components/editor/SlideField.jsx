@@ -19,8 +19,7 @@ const definedOf = (style) => Object.fromEntries(Object.entries(style).filter(([,
 
 /**
  * The field that types in `edited`, a text box, a table's cell or the element that draws a template's field (`field`, from useSlideTyping), over the slide in
- * `frame`, at `scale` screen px per slide px. `inset` is how far into it a template's field has its first line. `themed` says
- * that the slide draws text with no colour in the app theme's ink.
+ * `frame`, at `scale` screen px per slide px. `inset` is how far into it a template's field has its first line.
  */
 export default function SlideField(props) {
   const { draft, cell } = props.field;

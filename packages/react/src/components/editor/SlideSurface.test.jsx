@@ -1,29 +1,32 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import SlideSurface from './SlideSurface.jsx';
-import { generalSettings } from '../../lib/generalSettings.js';
-import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
 
-// How the stage works is tests/canvas-editor.browser.test.jsx's; here, that a slide can be edited without it.
-stubLocalStorage();
+// How the stage works is tests/canvas-editor.browser.test.jsx's; here, what stands in for it.
 const asked = vi.hoisted(() => vi.fn());
 vi.mock('./stage/StageSlide.jsx', () => { asked(); throw new Error('offline'); });
-vi.mock('../../lib/drawsOnCanvas.js', () => ({ canDrawOnCanvas: () => true }));
+afterEach(() => vi.restoreAllMocks());
 
-const show = () => render(<SlideSurface stage slide={{ id: 's', layout: 'blank', elements: [] }} deckCtx={{}} zoom={62} renderSlide={() => <p>the slide</p>} />);
+const slide = { id: 's', layout: 'blank', elements: [{ id: 't', type: 'text', x: 0, y: 0, w: 500, h: 100, content: 'Words', color: '#000000' }] };
+const show = () => render(<SlideSurface slide={slide} deckCtx={{ deck: { size: { h: 1440 } }, num: 1, total: 1 }} zoom={62} />);
 
-it('does not fetch the stage with the setting off', () => {
-  generalSettings.write({ ...generalSettings.defaults, editOnCanvas: false });
-  expect(show().getByText('the slide')).toBeInTheDocument();
+it('says that a browser without a canvas cannot edit, asking for no stage', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const { getByRole } = show();
+  expect(getByRole('status')).toHaveTextContent('can’t be edited');
   expect(asked).not.toHaveBeenCalled();
 });
 
-it('edits the slide as HTML while the stage loads, and when it cannot be loaded', async () => {
-  localStorage.clear(); // on by default
-  const { getByText, container } = show();
-  expect(getByText('the slide')).toBeInTheDocument();
-  expect(container.querySelector('.slide-frame')).toHaveAttribute('inert'); // what is begun here would be lost to the stage
-  await waitFor(() => expect(asked).toHaveBeenCalled());
-  await waitFor(() => expect(container.querySelector('.slide-frame')).not.toHaveAttribute('inert'));
-  expect(getByText('the slide')).toBeInTheDocument();
+it('shows the slide while the stage loads, and says so when it cannot be loaded', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((kind) => (kind === '2d' ? {
+    measureText: () => ({ width: 1 }), setTransform() {}, save() { throw new Error('painted'); },
+  } : null));
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const { getByRole, queryByRole, container } = show();
+  expect(getByRole('img', { name: 'Words' }).closest('.slide-frame').style.aspectRatio).toBe('1920/1440');
+  expect(queryByRole('status')).toBeNull();
+  await waitFor(() => expect(getByRole('status')).toHaveTextContent('Reload the page'));
+  expect(asked).toHaveBeenCalled();
+  expect(container.querySelector('.slide-frame canvas')).not.toBeNull();
+  vi.unstubAllGlobals();
 });

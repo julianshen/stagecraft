@@ -8,7 +8,7 @@
 // floored at MIN_LINE_THICKNESS in lib/elements.js); text & image aren't shapes.
 
 // Frozen (incl. each nested def) — a shared global registry, matching the
-// codebase's exported-constant convention (riskSpec/chartSpec/DECK_CHROME_FIELDS).
+// codebase's exported-constant convention (riskSpec/chartSpec/DECK_FIELDS).
 export const SHAPES = Object.freeze({
   shape: { pptx: 'roundRect', radius: 8 },
   // A sharp-cornered rectangle — PowerPoint's plain `rect` (imported shapes, table cells).

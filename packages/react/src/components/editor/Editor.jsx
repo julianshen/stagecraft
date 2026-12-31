@@ -1,15 +1,13 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import SlideEditor from './SlideEditor.jsx';
-import { Slide } from '../slides/SlideRenderer.jsx';
-import SlidePicture from '../ui/SlidePicture.jsx';
 import { createChartSlide, createTextSlide, createComponentSlide } from '@stagecraft/core/lib/slideFactories.js';
 import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { getFlatSlideIds, reconcileCurId, applySlidePatch, isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 import { isHexColor } from '@stagecraft/core/lib/color.js';
 import { createElement, geometryOf, updateSlideElements, alignElements, distributeElements, autoArrangeElements, reorderElement, duplicateElements, cloneElements, moveElement, expandToGroups, groupElements, ungroupElements, GRID } from '@stagecraft/core/lib/elements.js';
 import { moveSlide, duplicateSlide, appendSlide, addSection, renameSection, deleteSection } from '@stagecraft/core/lib/deckOrder.js';
-import { retypeFmt, typedFieldPatch, setFieldFmt } from '@stagecraft/core/lib/slideFmt.js';
-import { fieldPatch, prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
+import { retypeFmt, typedFieldPatch } from '@stagecraft/core/lib/slideFmt.js';
+import { prepareAIPatch, applyPreparedPatch } from '@stagecraft/core/lib/slideEdit.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
 import { mergeElementPatch } from '@stagecraft/core/lib/tableElement.js';
 
@@ -117,8 +115,8 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   // slide (deckRef) — its current layout decides which fields survive, and a
   // slide deleted mid-request yields [] (no false success). The apply is
   // re-guarded inside the updater against `prev` so a removed slide is a no-op.
-  // `typed` is a patch from someone typing in the slide's fields, whose formatting follows (retypeFmt): { shown }, what
-  // the field showed, and the `runs` its edits left. `isolated` makes it an undo step of its own.
+  // `typed` is a patch from someone typing in the slide's fields, whose formatting follows (retypeFmt). `isolated` makes it
+  // an undo step of its own.
   function applyAIPatch(patch, targetId = curId, { typed, isolated } = {}) {
     if (!targetId || !patch) return [];
     const target = (deckRef.current?.slides || []).find(s => s.id === targetId);
@@ -128,7 +126,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     // the freshest deck — preserving the slide's existing images (applyPreparedPatch).
     const { patch: p, applied } = prepareAIPatch(withTextEdits(deckRef.current.slides, patch, targetId), target.layout, genElId, { bounds: slideDims(deckRef.current) });
     if (applied.length) {
-      const written = typed ? retypeFmt(target, p, typed.shown, typed.runs) : p; // words that were refused are not in `p`
+      const written = typed ? retypeFmt(target, p) : p; // words that were refused are not in `p`
       onDeckChange(prev => applyPreparedPatch(prev, targetId, written), { isolated });
     }
     return applied;
@@ -151,15 +149,6 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
   const selectedElements = slideElements.filter(e => selElIds.includes(e.id));
   // PropsPanel binds to a single element; expose the one selected (else null).
   const selectedElement = selectedElements.length === 1 ? selectedElements[0] : null;
-
-  // Format a template text field on the current slide: set one fmt prop for the
-  // field's path-key. Routes through the validated patch path (setFieldFmt builds
-  // the new `fmt` map; applyAIPatch sanitizes + merges it) so formatting
-  // shares the same gate as inline edits and Co-pilot patches.
-  function formatField(fmtKey, prop, value) {
-    if (!currentSlide) return;
-    applyAIPatch({ fmt: setFieldFmt(currentSlide.fmt, fmtKey, prop, value) }, currentSlide.id);
-  }
 
   // Drop ids whose elements vanished (e.g. removed by a live edit).
   useEffect(() => {
@@ -327,33 +316,11 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     onDeckChange(prev => updateSlideElements(prev, curId, els => reorderElement(els, id, op)));
   }
 
-  const renderSlide = useCallback((slide, ctx) => (
-    <Slide slide={slide} deck={ctx.deck} sectionName={ctx.sectionName} num={ctx.num} total={ctx.total} />
-  ), []);
-
-  const renderThumb = useCallback((slide, ctx) => <SlidePicture slide={slide} {...ctx} />, []);
-
-  // Canvas-only variant: slide text is editable in place. A commit emits the
-  // field's path + value; we build the patch here (fieldPatch) and route it
-  // through applyAIPatch (the Co-pilot's validated path), tagged to the exact
-  // slide rendered. Thumbnails/sorter/presenter keep the read-only render.
-  const renderCanvasSlide = (slide, ctx) => (
-    <Slide
-      slide={slide} deck={ctx.deck} sectionName={ctx.sectionName} num={ctx.num} total={ctx.total}
-      editable onEditField={(path, value, shown, runs) => applyAIPatch(fieldPatch(slide, path, value), slide.id, { typed: { shown, runs } })}
-      onApplyPatch={(patch) => applyAIPatch(patch, slide.id)}
-    />
-  );
-
   return (
     <SlideEditor
       deck={deck}
       currentSlideId={curId || undefined}
       onCurrentSlideChange={setCurId}
-      renderSlide={renderSlide}
-      renderThumb={renderThumb}
-      renderCanvasSlide={renderCanvasSlide}
-      canvasStage
       layoutVariant={layoutVariant}
       theme={{ accent, density }}
       selectedElement={selectedElement}
@@ -405,7 +372,6 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
         onDuplicateSlide: duplicateCurrentSlide,
         onReorderSlide: (slideId, toSectionId, toIndex) => onDeckChange(prev => moveSlide(prev, slideId, toSectionId, toIndex)),
         onApplyAIPatch: applyAIPatch,
-        onFormatField: formatField,
       }}
     />
   );

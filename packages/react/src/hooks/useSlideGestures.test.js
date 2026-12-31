@@ -4,8 +4,7 @@ import { useSlideGestures } from './useSlideGestures.js';
 import { GENERAL_STORAGE_KEY } from '../lib/generalSettings.js';
 import { stubLocalStorage } from '../../../../tests/helpers/localStorage.js';
 
-// The gestures as a surface without React events uses them (the canvas stage): plain browser events, the frame at
-// (10, 20) and half size. How they behave on the HTML surface is CanvasSlide.test.jsx's.
+// The gestures as the canvas stage uses them: plain browser events, the frame at (10, 20) and half size.
 const store = stubLocalStorage();
 const RECT = { left: 10, top: 20, width: 960, height: 540 };
 const A = { id: 'a', type: 'rect', x: 96, y: 96, w: 200, h: 104 };

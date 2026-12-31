@@ -1,5 +1,5 @@
-// A deck's cover on its Home card: its first slide if asked for one (`picture`), else a tile in the deck's colour,
-// which also stands in until the slide arrives and where there is none to draw.
+// A deck's cover on its Home card: its first slide, or a tile in the deck's colour until that arrives and where there is
+// none to draw.
 import { Component, useEffect, useRef, useState } from 'react';
 import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
 import { useNearScreen } from '@stagecraft/react/lib/useNearScreen.js';
@@ -26,7 +26,7 @@ class Guard extends Component {
 }
 
 // A slide as Home may show it: without the pictures it would fetch from elsewhere, since looking through the library
-// must not tell another site about it. (Nor is it shown as HTML, below: a fill there can name a picture too.)
+// must not tell another site about it.
 const safeSlide = (slide) => (Array.isArray(slide?.elements)
   ? { ...slide, elements: slide.elements.filter((el) => el?.type !== 'image' || isDataImage(el.src)) }
   : slide);
@@ -45,19 +45,15 @@ function useCover({ id, updatedAt }, near) {
   return cover;
 }
 
-function FirstSlide({ deck, tile }) {
+export default function DeckCover({ deck }) {
+  const tile = <Tile deck={deck}/>;
   const ref = useRef(null);
   const cover = useCover(deck, useNearScreen(ref));
   return (
     <div ref={ref} style={{ width: '100%', height: '100%' }}>
       {cover?.slide
-        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.slide.sectionName} num={1} total={cover.total} fallback={tile}/></Guard>
+        ? <Guard key={cover.stamp} fallback={tile}><SlidePicture slide={cover.slide} deck={cover.deck} sectionName={cover.slide.sectionName} num={1} total={cover.total}/></Guard>
         : tile}
     </div>
   );
-}
-
-export default function DeckCover({ deck, picture = false }) {
-  const tile = <Tile deck={deck}/>;
-  return picture ? <FirstSlide deck={deck} tile={tile}/> : tile;
 }

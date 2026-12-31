@@ -6,6 +6,8 @@ import Editor from './Editor.jsx';
 import { useDeckHistory } from '../../hooks/useDeckHistory.js';
 import { isValidElement } from '@stagecraft/core/lib/deckUtils.js';
 
+vi.mock('./SlideSurface.jsx', () => import('../../../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => { globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; });
 afterAll(() => { globalThis.ResizeObserver = origRO; });

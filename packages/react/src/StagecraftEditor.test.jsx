@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
 import StagecraftEditor from './StagecraftEditor.jsx';
 
+vi.mock('./components/editor/SlideSurface.jsx', () => import('../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };

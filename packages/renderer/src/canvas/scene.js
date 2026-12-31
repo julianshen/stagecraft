@@ -1,20 +1,16 @@
 // The scene builder (Phase K, docs/CANVAS-EDITOR.md §6): a slide → plain,
 // serialisable draw nodes in slide px. Pure: no canvas, no React, no officeview,
-// so it is unit-tested in jsdom and shared by every surface (the painter, later
-// the Konva stage and the PPTX export, decision 8).
+// so it is unit-tested in jsdom and shared by every surface: read-only slides,
+// the Konva stage and the PDF export.
 //
-// Each node resolves the element exactly as the canvas renders and the export
-// writes it today — the same defaults, validity checks and fallbacks, read from
-// the same helpers — so switching a surface to the canvas changes no deck.
-// Where the DOM renderer only approximated PowerPoint, the node follows
-// PowerPoint (the export): preset geometry for the clip-path shapes, and
-// outlines centred on the edge.
+// Each node resolves the element as the PPTX export writes it: the same
+// defaults, validity checks and fallbacks, read from the same helpers, with
+// preset geometry for the shapes and outlines centred on the edge.
 //
-// K1 covers the `elements` overlay, which is the whole of a `blank` slide.
-// K3 compiles template layouts' own content to elements (core lib/slideLayouts.js);
-// a layout not compiled yet is flagged `template: true`.
+// A template layout's own content is elements too (core lib/slideLayouts.js),
+// under the slide's own, which are the whole of a `blank` slide.
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { COMPILED_LAYOUTS, compileLayout, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
+import { compileLayout, hasLayout, layoutBackground } from '@stagecraft/core/lib/slideLayouts.js';
 import { completeElement } from '@stagecraft/core/lib/normalizeDeck.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
 import { alphaOf, isHexColor, toHex } from '@stagecraft/core/lib/color.js';
@@ -140,27 +136,22 @@ const layoutNode = (el) => (el.type === 'graphic'
   ? { id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, ...UPRIGHT, kind: 'graphic', graphic: el.graphic }
   : elementNode(el));
 
-/** Whether a scene draws all of a slide: its layout is Blank or compiled. A layout it does not know is left to HTML. */
-export const canvasDraws = (slide) => slide?.layout === 'blank' || COMPILED_LAYOUTS.has(slide?.layout);
-
 /**
  * A slide's scene at `dims` (the deck's slideDims): its size, background, and
- * draw nodes in z-order. A layout core lib/slideLayouts.js compiles draws its own
+ * draw nodes in z-order. A template layout draws its own
  * content (as elements, under the slide's own) on its layout background, given
  * `layout`: the slide's context ({ deck, sectionName, num, total }) and the
- * text `metrics` its blocks are stacked with. `template` marks a layout whose
- * content is not drawn (not compiled yet, or no metrics): white plus elements. `fields` are the layout's (compileLayout),
+ * text `metrics` its blocks are stacked with, without which there is only white
+ * under the elements. `fields` are the layout's (compileLayout),
  * and `layout.typing` is the key of one being typed in.
  */
 export function buildScene(slide, { w, h } = slideDims(), { metrics, ...context } = {}) {
-  const blank = slide?.layout === 'blank';
-  const compiled = !!metrics && COMPILED_LAYOUTS.has(slide?.layout);
+  const compiled = !!metrics && hasLayout(slide);
   const elements = Array.isArray(slide?.elements) ? slide.elements : [];
   const { elements: content, fields } = compiled ? compileLayout(slide, { ...context, height: h }, metrics) : { elements: [], fields: [] };
   return {
     w, h,
-    background: blank && isHexColor(slide.bgColor) ? slide.bgColor : compiled ? layoutBackground(slide) : '#ffffff',
-    template: !blank && !compiled,
+    background: compiled ? layoutBackground(slide) : slide?.layout === 'blank' && isHexColor(slide.bgColor) ? slide.bgColor : '#ffffff',
     fields,
     nodes: [...content.map(layoutNode), ...elements.map(elementNode)].filter(Boolean),
   };

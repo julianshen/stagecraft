@@ -1,8 +1,8 @@
 // K3 layout compilers (docs/CANVAS-EDITOR.md §9): a template layout's own content — chrome, titles, items,
 // decorative circles — as ordinary elements (text boxes and shapes), so the canvas draws a layout slide with the
-// element painter and no DOM, and the PPTX export writes the same ones. The DOM renderer (SlideRenderer + slides.css) is the reference: each compiler places
-// its blocks where that CSS flows them, and tests/layout-scene.browser.test.jsx holds every word to within 3 px of
-// it. "Unlock layout" (lib/unlockLayout.js) makes a slide of the same elements.
+// element painter, and the PPTX export writes the same ones. "Unlock layout" (lib/unlockLayout.js) makes a slide of them.
+// The layouts were HTML first, so each compiler places its blocks where that CSS flowed them (hence the CSS terms below);
+// slideLayouts.golden.test.js holds them there.
 //
 // Pure: text measurement comes in as `metrics` (canvas/paint.js `textMetrics`), so the compilers run anywhere and
 // re-run when fonts arrive (a title's line count moves everything under it).
@@ -23,10 +23,10 @@ import { chartTypeOf, CHART_TYPE_LABELS } from './chartSpec.js';
 import { ROADMAP_STATES, ROADMAP_LABELS, ROADMAP_OKLCH } from './roadmapSpec.js';
 import { chartGraphic, roadmapGraphic, shown, collapse } from './chartGraphic.js';
 
-// A bare family: the painter and the DOM build the fallback stack from it.
+// A bare family: the painter builds the fallback stack from it.
 const MONO = 'JetBrains Mono';
 const ACCENT = `#${SLIDE_ACCENT.toLowerCase()}`;
-// SlideRenderer's inline colours on the white layouts (oklch(0.72 0.14 75) as hex for the amber dot).
+// The colours on the white layouts (oklch(0.72 0.14 75) as hex for the amber dot).
 const AMBER = '#d79628', BODY = '#333333', MUTED = '#666666', RULE = '#eeeeee';
 // …and on the boxed layouts: labels, the cream fill, a stat or table number that goes up or down (oklch(0.45 0.14 155)
 // and oklch(0.55 0.18 25)), and a kpi delta's pill and ink by whether it is good.
@@ -38,7 +38,7 @@ const schemeOf = (slide, accent = ACCENT) => {
   return { bg: bg === SLIDE_ACCENT ? accent : `#${bg.toLowerCase()}`, ink: `#${ink.toLowerCase()}` };
 };
 
-/** The background a compiled layout slide paints (its `.slide*` class's colour), `accent` standing in for the slide accent. */
+/** The background a layout slide paints (its class's colour, lib/slideScheme.js), `accent` standing in for the slide accent. */
 export const layoutBackground = (slide, accent) => schemeOf(slide, accent).bg;
 
 // A colour seen through `alpha` over the background, as the opaque colour it shows.
@@ -636,9 +636,22 @@ const COMPILERS = {
   },
 };
 
+// A layout not in COMPILERS (a deck can come with one that this version does not know): its title, in the middle.
+function untitled(c, slide, context, { ink }) {
+  chrome(c, ink, context);
+  const title = c.block(slide.title || 'Untitled', { x: 80, w: 1760, size: 96, weight: 600, color: ink, path: ['title'] });
+  c.place(title, (c.h - title.h) / 2);
+}
+
+/** Whether a slide has a layout's content under its elements, whichever layout: all have but Blank. */
+export const hasLayout = (slide) => Boolean(slide) && slide.layout !== 'blank';
+
+/** What of the deck a layout prints or is sized by: nothing else in it changes how a slide looks. */
+export const DECK_FIELDS = Object.freeze(['title', 'author', 'subtitle', 'headingScale']);
+
 /**
- * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a layout not
- * compiled here. `context` is what the DOM renderer is given besides the slide, { deck, sectionName, num, total },
+ * A layout slide's own content as elements in drawing order (under the slide's `elements`), or [] for a Blank one.
+ * `context` is the slide's place in the deck, { deck, sectionName, num, total },
  * and the slide's `height` (slideDims; 1080 by default), which bottom-anchored and centred blocks follow. The PPTX
  * export also gives an `accent` (hex, the deck theme's) in place of the slide accent. The export and Unlock layout ask
  * for `marks`, text boxes sized to their one line marked `nowrap` and those with no edge of their own `open`, and `grid`, the Table layout as one
@@ -653,15 +666,15 @@ export const layoutElements = (slide, context, metrics) => compileLayout(slide, 
  * for letter, with every space, so that a place in its words is that place in what is drawn, and has a line even when empty.
  */
 export function compileLayout(slide, context = {}, metrics) {
-  const compile = Object.hasOwn(COMPILERS, slide?.layout) ? COMPILERS[slide.layout] : null;
-  if (!compile) return { elements: [], fields: [] };
+  if (!hasLayout(slide)) return { elements: [], fields: [] };
+  const compile = Object.hasOwn(COMPILERS, slide.layout) ? COMPILERS[slide.layout] : untitled;
   const accent = context?.accent ?? ACCENT;
   const c = compiler(slide, metrics, Number.isFinite(context?.height) && context.height > 0 ? context.height : SLIDE_H, accent, context?.marks, context?.typing);
   compile(c, slide, context ?? {}, schemeOf(slide, accent));
   return { elements: c.elements, fields: [...c.fields.values()] };
 }
 
-/** The layouts compiled here; the rest draw as white plus their elements until K3 compiles them. */
+/** The layouts there are, but Blank. */
 export const COMPILED_LAYOUTS = new Set(Object.keys(COMPILERS));
 
 /** Those with a `graphic` among their elements, which is not an element a deck can hold. */

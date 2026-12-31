@@ -109,6 +109,8 @@
     --color-black: #000;
     --color-white: #fff;
     --spacing: 0.25rem;
+    --text-xs: 0.75rem;
+    --text-xs--line-height: calc(1 / 0.75);
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -438,16 +440,6 @@
     overflow-x: hidden;
     overflow-y: hidden;
     position: relative;
-  }
-.stagecraft-editor .sel-handle, .stagecraft-presentation .sel-handle {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    background-color: white;
-    border-width: 1.5px;
-    border-style: solid;
-    border-color: var(--accent);
-    border-radius: 1px;
   }
 .stagecraft-editor .canvas-ruler-h, .stagecraft-presentation .canvas-ruler-h {
     position: relative;
@@ -1126,9 +1118,6 @@
   }
 .stagecraft-editor .inline, .stagecraft-presentation .inline {
     display: inline;
-  }
-.stagecraft-editor .inline-block, .stagecraft-presentation .inline-block {
-    display: inline-block;
   }
 .stagecraft-editor .inline-flex, .stagecraft-presentation .inline-flex {
     display: inline-flex;
@@ -1832,6 +1821,10 @@
 .stagecraft-editor .font-mono, .stagecraft-presentation .font-mono {
     font-family: var(--sc-font-mono);
   }
+.stagecraft-editor .text-xs, .stagecraft-presentation .text-xs {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
 .stagecraft-editor .text-\[10\.5px\], .stagecraft-presentation .text-\[10\.5px\] {
     font-size: 10.5px;
   }
@@ -1953,9 +1946,6 @@
 .stagecraft-editor .tabular-nums, .stagecraft-presentation .tabular-nums {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
-  }
-.stagecraft-editor .line-through, .stagecraft-presentation .line-through {
-    text-decoration-line: line-through;
   }
 .stagecraft-editor .underline, .stagecraft-presentation .underline {
     text-decoration-line: underline;

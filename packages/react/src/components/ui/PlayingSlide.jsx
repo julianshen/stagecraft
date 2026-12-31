@@ -9,7 +9,7 @@ import { useSlideScene } from '../../hooks/useSlideScene.js';
 import { mayMove } from '../../lib/movingPictures.js';
 import { SceneCanvas, slideLabel, useShown } from './SlideCanvas.jsx';
 
-/** The props are SlideCanvas's; `align` places the slide in room it does not fill, as ScaledSlide's. */
+/** The props are SlideCanvas's; `align` places the slide in room it does not fill, as SlidePicture's. */
 export function PlayingSlide({ slide, deck, sectionName, num, total, align = 'start', style }) {
   const env = sharedPaintEnv, boxRef = useRef(null);
   const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);

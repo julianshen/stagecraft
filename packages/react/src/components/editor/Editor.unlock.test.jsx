@@ -13,6 +13,9 @@ vi.mock('@stagecraft/core/lib/unlockLayout.js', async (original) => ({
   ...(await original()),
   unlockSlide: (...args) => { calls.push(args); return unlocked.current; },
 }));
+// (What draws the slide would use the same stand-in for metrics.)
+vi.mock('../ui/SlidePicture.jsx', () => ({ default: () => null }));
+vi.mock('./SlideSurface.jsx', () => ({ default: () => null }));
 const { default: Editor } = await import('./Editor.jsx');
 const { default: SlideEditor } = await import('./SlideEditor.jsx');
 const { sharedPaintEnv } = await import('@stagecraft/renderer/canvas/assets.js');
@@ -83,8 +86,8 @@ describe('Editor: Unlock layout', () => {
 });
 
 describe('Editor: where Unlock layout is offered', () => {
-  it.each([[true, 1], [undefined, 0]])('is offered by SlideEditor only where the slides are Stagecraft\'s own (canvasStage %s)', (canvasStage, offered) => {
-    render(<div className="stagecraft-editor"><SlideEditor deck={deck()} renderSlide={() => <p>Mine</p>} canvasStage={canvasStage} callbacks={{ onUnlockLayout: vi.fn() }} /></div>);
+  it.each([[vi.fn(), 1], [undefined, 0]])('is offered by SlideEditor where the host takes the unlocked slide', (onUnlockLayout, offered) => {
+    render(<div className="stagecraft-editor"><SlideEditor deck={deck()} callbacks={{ onUnlockLayout }} /></div>);
     expect(screen.queryAllByRole('button', { name: 'Unlock layout' })).toHaveLength(offered);
   });
 

@@ -30,7 +30,7 @@ export function fieldPatch(slide, path, value) {
 }
 // NB: a rebuilt array keeps any null/undefined holes from the source. For the
 // independent-item arrays (items/kpis/stats) that just means the schema gate
-// rejects the patch and EditableText reverts the edit (non-corrupting) — we do
+// rejects the patch (non-corrupting) — we do
 // NOT compact holes, because `columns` runs parallel to every row's cells, so
 // dropping a column hole without dropping the matching cell would misalign the
 // table. Holey arrays are a malformed edge; well-formed decks never hit this.

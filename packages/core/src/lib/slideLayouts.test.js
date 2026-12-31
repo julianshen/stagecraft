@@ -14,9 +14,21 @@ const texts = (els) => els.filter((el) => el.type === 'text');
 const byContent = (els, content) => els.find((el) => el.content === content);
 
 describe('layoutElements', () => {
-  it('compiles nothing for a layout it does not cover, or for no slide', () => {
-    for (const layout of ['blank', 'nope']) expect(compile({ layout })).toEqual([]);
+  it('compiles nothing for a Blank slide, or for no slide', () => {
+    expect(compile({ layout: 'blank' })).toEqual([]);
     expect(layoutElements(undefined, context, metrics)).toEqual([]);
+  });
+
+  it('draws a layout it does not know as its title, in the middle of a slide like the others', () => {
+    for (const layout of ['nope', 'toString', undefined]) {
+      const els = compile({ layout, title: 'Strange' }, { ...context, height: 1440 });
+      expect(texts(els).map((el) => el.content)).toEqual(['DECK', 'Intro', 'Ada', '03 / 12', 'Strange']);
+      const title = byContent(els, 'Strange');
+      expect(title).toMatchObject({ x: 80, w: 1760, fontSize: 96, bold: true });
+      expect(title.y + title.h / 2).toBeCloseTo(720, 1);
+    }
+    expect(byContent(compile({ layout: 'nope' }), 'Untitled')).toBeTruthy();
+    expect(compileLayout({ layout: 'nope', title: 'T' }, context, metrics).fields.map((f) => f.key)).toEqual(['title']);
   });
 
   it('turns every sample slide of a compiled layout into valid elements with their own ids', () => {

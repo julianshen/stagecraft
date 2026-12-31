@@ -1,7 +1,6 @@
-// The background class a slide renders with on the canvas — '' is the white
-// `.slide` default; 'ink' / 'accent' (and the cover's other `.slide.*` variants)
-// are the dark ones (styles/slides.css). The single source for SlideRenderer's className
-// and the PPTX export's per-slide colour scheme, so the two can't drift.
+// The background class a slide is drawn with — '' is the white default;
+// 'ink' / 'accent' (and the cover's other variants) are the dark ones.
+// The canvas layouts and the PPTX export's per-slide colour scheme read it.
 export function slideBgClass(slide) {
   switch (slide?.layout) {
     case 'cover': return slide.bg || '';
@@ -15,11 +14,11 @@ export function slideBgClass(slide) {
 // colour a new text box takes there.
 export const LIGHT_INK = Object.freeze({ ink: 'F8F8F6', dark: 'F0F2F5', accent: 'FFFFFF' });
 
-// The slide accent, oklch(0.62 0.17 265) in styles/slides.css (eyebrows, the `.slide.accent` background), as hex.
+// The slide accent, oklch(0.62 0.17 265) (eyebrows, the accent background), as hex.
 export const SLIDE_ACCENT = '537FEB';
 
-// Each background class's background and ink (hex, no '#'), as `.slide*` in styles/slides.css draws them: the
-// canvas layout compilers and the PPTX export read this one table. (The export tints an accent slide with the deck
+// Each background class's background and ink (hex, no '#'), the one table the
+// canvas layout compilers and the PPTX export read. (The export tints an accent slide with the deck
 // theme's accent instead of SLIDE_ACCENT.)
 export const SCHEME_COLORS = Object.freeze({
   '': Object.freeze({ bg: 'FFFFFF', ink: '0A0A0B' }),

@@ -39,5 +39,3 @@ export function applyPreparedPatch(deck, targetId, patch) {
     : patch;
   return applySlidePatch(deck, targetId, merged);
 }
-
-export { fieldPatch } from './fieldPatch.js';
