@@ -27,7 +27,7 @@ describe('AI settings — Base URL persistence', () => {
     // Unset state shows the effective default as a placeholder, not a value.
     const input = screen.getByPlaceholderText(LOCAL_DEFAULT_BASE);
     fireEvent.change(input, { target: { value: 'http://lmstudio:1234/v1' } });
-    expect(JSON.parse(store.get('stagecraft.ai')).baseUrl).toBe('http://lmstudio:1234/v1');
+    expect(JSON.parse(store.get('stagecraft.ai'))['baseUrl.local']).toBe('http://lmstudio:1234/v1');
   });
 
   it('shows the stored Base URL instead of the default', () => {
@@ -40,7 +40,7 @@ describe('AI settings — Base URL persistence', () => {
     store.set('stagecraft.ai', JSON.stringify({ provider: 'local', model: 'llama-3.3-70b', baseUrl: 'http://lmstudio:1234/v1' }));
     renderSettings();
     fireEvent.change(screen.getByDisplayValue('http://lmstudio:1234/v1'), { target: { value: '   ' } });
-    expect(JSON.parse(store.get('stagecraft.ai'))).not.toHaveProperty('baseUrl');
+    expect(JSON.parse(store.get('stagecraft.ai'))).not.toHaveProperty(['baseUrl.local']);
   });
 
   it('offers the Base URL field for the Custom provider too (it needs a key AND an endpoint)', () => {
@@ -54,7 +54,39 @@ describe('AI settings — Base URL persistence', () => {
     store.set('stagecraft.ai', JSON.stringify({ provider: 'local', model: 'llama-3.3-70b', baseUrl: 'http://lmstudio:1234/v1' }));
     renderSettings();
     fireEvent.click(screen.getByText('Reset to defaults'));
-    expect(JSON.parse(store.get('stagecraft.ai'))).not.toHaveProperty('baseUrl');
+    expect(store.get('stagecraft.ai')).not.toContain('lmstudio');
+  });
+});
+
+describe('AI settings — a key for each provider', () => {
+  const keyInput = () => screen.getByPlaceholderText('sk-…');
+
+  it('shows and saves the key of the provider picked, and keeps the others', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('OpenAI'));
+    fireEvent.change(keyInput(), { target: { value: 'sk-openai' } });
+    fireEvent.click(screen.getByText('Custom'));
+    expect(keyInput()).toHaveValue('');
+    fireEvent.change(keyInput(), { target: { value: 'sk-custom' } });
+    fireEvent.click(screen.getByText('OpenAI'));
+    expect(keyInput()).toHaveValue('sk-openai');
+    expect(JSON.parse(store.get('stagecraft.ai'))).toMatchObject({ 'apiKey.openai': 'sk-openai', 'apiKey.custom': 'sk-custom' });
+  });
+
+  it('does not take an address typed for Local as the Custom one', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('Local'));
+    fireEvent.change(screen.getByPlaceholderText(LOCAL_DEFAULT_BASE), { target: { value: 'http://box/v1' } });
+    fireEvent.click(screen.getByText('Custom'));
+    expect(screen.getByPlaceholderText('https://your-endpoint/v1')).toHaveValue('');
+  });
+
+  it('shows the key an earlier version saved for the provider in use only', () => {
+    store.set('stagecraft.ai', JSON.stringify({ provider: 'openai', model: 'gpt-4o', apiKey: 'sk-old' }));
+    renderSettings();
+    expect(keyInput()).toHaveValue('sk-old');
+    fireEvent.click(screen.getByText('Custom'));
+    expect(keyInput()).toHaveValue('');
   });
 });
 
@@ -138,33 +170,36 @@ describe('settings open in two tabs', () => {
 
   it('AI: a change here keeps the other tab\'s, and shows it', () => {
     renderSettings();
-    otherTabSaves(store, 'stagecraft.ai', { apiKey: 'sk-other' });
+    otherTabSaves(store, 'stagecraft.ai', { 'apiKey.anthropic': 'sk-other' });
     expect(screen.getByDisplayValue('sk-other')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Claude Opus 4', { selector: '.model-row *' }));
-    expect(saved('stagecraft.ai')).toMatchObject({ apiKey: 'sk-other', model: 'claude-opus-4' });
+    expect(saved('stagecraft.ai')).toMatchObject({ 'apiKey.anthropic': 'sk-other', model: 'claude-opus-4' });
   });
 
-  // A key must never reach an address, or a provider, it was not shown with.
+  // A key must never reach an address it was not shown with: the two are saved together.
+  const mine = { provider: 'custom', model: 'custom-model', 'baseUrl.custom': 'https://mine/v1', 'apiKey.custom': 'sk-mine' };
+  const theirs = { 'baseUrl.custom': 'https://elsewhere/v1', 'apiKey.custom': 'sk-other', 'apiKey.openai': 'sk-openai', temperature: 0.2 };
   it.each([
-    ['a model', () => fireEvent.click(screen.getByText('your-model-id', { selector: '.model-row *' })), {}],
-    ['a provider', () => fireEvent.click(screen.getByText('OpenAI')), { provider: 'openai', model: 'gpt-4o' }],
-    ['an address', () => fireEvent.change(screen.getByDisplayValue('https://mine/v1'), { target: { value: 'https://new/v1' } }), { baseUrl: 'https://new/v1' }],
-  ])('AI: %s is saved with the rest of the connection shown here, not one another tab has set up since', (_, edit, change) => {
-    const mine = { provider: 'custom', model: 'custom-model', baseUrl: 'https://mine/v1', apiKey: 'sk-mine' };
+    ['a key', 'sk-mine', { 'apiKey.custom': 'sk-new' }],
+    ['an address', 'https://mine/v1', { 'baseUrl.custom': 'https://new/v1' }],
+  ])('AI: %s is saved with the rest of the connection shown here, not one another tab has set up since', (_, shown, change) => {
     store.set('stagecraft.ai', JSON.stringify(mine));
     renderSettings();
-    otherTabSaves(store, 'stagecraft.ai', { provider: 'anthropic', model: 'claude-sonnet-4', baseUrl: 'https://elsewhere/v1', apiKey: 'sk-other', temperature: 0.2 }, { told: false });
-    edit();
-    expect(saved('stagecraft.ai')).toMatchObject({ ...mine, ...change, temperature: 0.2 });
+    otherTabSaves(store, 'stagecraft.ai', { ...theirs, provider: 'anthropic', model: 'claude-sonnet-4' }, { told: false });
+    fireEvent.change(screen.getByDisplayValue(shown), { target: { value: Object.values(change)[0] } });
+    // The other providers' keys are none of this connection's: the other tab's stay.
+    expect(saved('stagecraft.ai')).toMatchObject({ ...mine, ...change, 'apiKey.openai': 'sk-openai', temperature: 0.2 });
   });
 
-  it('AI: a key is saved for the connection it was typed for, never for one another tab has set up since', () => {
-    store.set('stagecraft.ai', JSON.stringify({ provider: 'openai', model: 'gpt-4o' }));
+  it.each([
+    ['a model', () => screen.getByText('your-model-id', { selector: '.model-row *' }), {}],
+    ['a provider', () => screen.getByText('OpenAI'), { provider: 'openai', model: 'gpt-4o' }],
+  ])('AI: picking %s leaves every key and address the other tab has saved', (_, target, change) => {
+    store.set('stagecraft.ai', JSON.stringify(mine));
     renderSettings();
-    otherTabSaves(store, 'stagecraft.ai', { provider: 'custom', model: 'custom-model', baseUrl: 'https://elsewhere/v1', temperature: 0.2 }, { told: false });
-    fireEvent.change(screen.getByPlaceholderText('sk-…'), { target: { value: 'sk-mine' } });
-    expect(saved('stagecraft.ai')).toMatchObject({ provider: 'openai', model: 'gpt-4o', apiKey: 'sk-mine', temperature: 0.2 });
-    expect(saved('stagecraft.ai')).not.toHaveProperty('baseUrl');
+    otherTabSaves(store, 'stagecraft.ai', { ...theirs, provider: 'anthropic', model: 'claude-sonnet-4' }, { told: false });
+    fireEvent.click(target());
+    expect(saved('stagecraft.ai')).toMatchObject({ ...theirs, provider: 'custom', model: 'custom-model', ...change });
   });
 
   it('AI: the other tab\'s change retires a connection test\'s result', async () => {
@@ -172,7 +207,7 @@ describe('settings open in two tabs', () => {
     renderSettings();
     fireEvent.click(screen.getByText('Test connection'));
     expect(await screen.findByText('Connected')).toBeInTheDocument();
-    otherTabSaves(store, 'stagecraft.ai', { apiKey: 'sk-other' });
+    otherTabSaves(store, 'stagecraft.ai', { 'apiKey.anthropic': 'sk-other' });
     expect(screen.queryByText('Connected')).toBeNull();
   });
 
@@ -228,7 +263,7 @@ describe('settings interactions', () => {
     const { container } = renderSettings();
     fireEvent.click(container.querySelector('.input-group .iconbtn')); // show/hide key
     fireEvent.change(screen.getByPlaceholderText('sk-…'), { target: { value: 'sk-test' } });
-    expect(JSON.parse(store.get('stagecraft.ai')).apiKey).toBe('sk-test');
+    expect(JSON.parse(store.get('stagecraft.ai'))['apiKey.anthropic']).toBe('sk-test');
     fireEvent.click(within(container.querySelector('.model-list')).getByText('Claude Opus 4'));
     expect(JSON.parse(store.get('stagecraft.ai')).model).toBe('claude-opus-4');
     const ranges = container.querySelectorAll('input[type="range"]');
@@ -251,7 +286,7 @@ describe('settings interactions', () => {
     fireEvent.click(screen.getByText('Log prompts locally')); // privacy toggle
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(JSON.parse(store.get('stagecraft.ai')).provider).toBe('anthropic');
-    expect(JSON.parse(store.get('stagecraft.ai')).apiKey).toBe('');
+    expect(JSON.parse(store.get('stagecraft.ai'))['apiKey.anthropic']).toBe('');
     expect(JSON.parse(store.get('stagecraft.ai'))).not.toHaveProperty('topP'); // the 0.5 set above is wiped
   });
 
