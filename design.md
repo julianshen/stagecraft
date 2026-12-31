@@ -195,7 +195,7 @@ On a touch screen (`@media (pointer: coarse)`) the **Touch** sizes replace which
 
 ## Slide canvas
 
-Slides render at **1920 × 1080** coordinate space and are scaled down via CSS `transform: scale()` inside `<ScaledSlide>`. Never apply media queries or viewport-relative units inside slide content.
+Slides render at **1920 × 1080** coordinate space (a deck may have another height) and are drawn on `<canvas>` at the size they are shown (`core/lib/slideLayouts.js` places a layout's content, in slide px).
 
 ### Slide color scheme (inside slide canvas)
 
@@ -303,7 +303,7 @@ Deck themes change the accent used inside slide content:
 | `table` | Title + data table with header row |
 | `text` | Title + paragraph body copy |
 | `list` | Title + bullet list |
-| `roadmap` | Swimlane roadmap timeline (SVG) |
+| `roadmap` | Swimlane roadmap timeline |
 | `risks` | Risk matrix — severity + title + description |
 | `thanks` | Closing slide — thanks + contact |
 

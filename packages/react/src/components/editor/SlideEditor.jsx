@@ -9,7 +9,6 @@ import StatusBar, { ZOOM_FIT, ZOOM_MAX, ZOOM_MIN } from './StatusBar.jsx';
 import CollabLayer from './CollabLayer.jsx';
 import ThumbsPane from './ThumbsPane.jsx';
 import SlideSurface from './SlideSurface.jsx';
-import FormatToolbar from './FormatToolbar.jsx';
 import Toaster from '../ui/Toaster.jsx';
 import { useToasts } from '../../hooks/useToasts.js';
 import { clampElement, GRID } from '@stagecraft/core/lib/elements.js';
@@ -33,6 +32,7 @@ import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
 import { usePinchZoom } from '../../hooks/usePinchZoom.js';
+import { hasLayout } from '@stagecraft/core/lib/slideLayouts.js';
 import { canUnlock, unlockSlide } from '@stagecraft/core/lib/unlockLayout.js';
 import { createPaintEnv, envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { Sheet } from '../../ui/sheet.jsx';
@@ -84,10 +84,6 @@ const subMenuItems = (kind, callbacks) => {
 export default function SlideEditor(props) {
   const {
     deck,
-    renderSlide,
-    renderThumb, // a slide as a thumbnail; falls back to renderSlide, scaled
-    renderCanvasSlide, // canvas-only variant with inline text editing; falls back to renderSlide
-    canvasStage, // edits on the canvas stage: for a host whose renderSlide draws Stagecraft's own <Slide>; offers Unlock layout
     comments = [],
     layoutVariant = 'default',
     showCollabCursors = false,
@@ -158,7 +154,6 @@ export default function SlideEditor(props) {
 
   // Transient notifications (image-insert errors today; reusable surface).
   const { toasts, notify, dismiss } = useToasts();
-  const canvasAreaRef = useRef(null);
   // The canvas's way to open the selected table or text box for typing (Enter, F2, the palette).
   const canvasEditRef = useRef(null);
 
@@ -187,7 +182,7 @@ export default function SlideEditor(props) {
   // The editors emit gate-valid payloads, so a dropped field means the editor
   // and the schema gate have drifted — warn loudly.
   const applyPatchToCurrent = !callbacks.onApplyAIPatch ? undefined : (patch) => {
-    const applied = callbacks.onApplyAIPatch(patch, cur?.id, { typed: {} });
+    const applied = callbacks.onApplyAIPatch(patch, cur?.id, { typed: true });
     if (applied) {
       const dropped = Object.keys(patch).filter((k) => !applied.includes(k));
       if (dropped.length) console.warn('Inspector patch fields not applied (schema-gate drift, or the slide was removed):', dropped);
@@ -295,7 +290,7 @@ export default function SlideEditor(props) {
     sel: selCount,
     selType: selCount === 1 ? selectedElement?.type : undefined,
     els: cur?.elements?.length || 0,
-    slideText: Boolean(cur && renderCanvasSlide && cur.layout !== 'blank'), // a template's own
+    slideText: Boolean(callbacks.onTypeField && hasLayout(cur)), // a template's own
     act: {
       // App-scope actions, for the palette (their keys are bound by App).
       undo: canUndo ? cb.onUndo : undefined,
@@ -406,16 +401,13 @@ export default function SlideEditor(props) {
     onChangeLayout: callbacks.onChangeLayout,
     onAddComponent: callbacks.onAddComponent,
     onChangeHeadingScale: callbacks.onChangeHeadingScale,
-    // It makes the slide Stagecraft draws, so not of a slide the host draws in its own way.
-    onUnlockLayout: canvasStage && callbacks.onUnlockLayout && canUnlock(cur) ? unlockCurrent : undefined,
+    onUnlockLayout: callbacks.onUnlockLayout && canUnlock(cur) ? unlockCurrent : undefined,
   };
   const thumbsProps = {
     flat,
     sections: deck.sections,
     curId,
     onPick: setCurId,
-    renderSlide,
-    renderThumb,
     deckCtx,
     comments,
     onNewSlide: callbacks.onNewSlide,
@@ -464,7 +456,7 @@ export default function SlideEditor(props) {
           <ThumbsPane {...thumbsProps} />
         )}
 
-        <section ref={canvasAreaRef} className="canvas-area" onContextMenu={(e) => {
+        <section className="canvas-area" onContextMenu={(e) => {
           setSubMenu(null);
           // In a text field, the browser's menu (Cut, Copy, Paste, spelling), and not this one beside it.
           if (isTextEditingTarget(e.target)) { setCtxMenu(null); return; }
@@ -484,10 +476,8 @@ export default function SlideEditor(props) {
             <div className="canvas-backdrop"/>
             {cur && (
               <SlideSurface
-                stage={canvasStage}
                 slide={cur}
                 deckCtx={{ ...deckCtx, num: curIdx + 1 }}
-                renderSlide={renderCanvasSlide || renderSlide}
                 selectedIds={props.selectedElementIds}
                 onSelectElement={onSelectElement}
                 onUpdateElements={callbacks.onUpdateElements}
@@ -512,7 +502,6 @@ export default function SlideEditor(props) {
               <Icon name="expand" size={14} /><span aria-hidden="true">{Math.round(magnify * 100)}%</span>
             </button>
           )}
-          {callbacks.onFormatField && <FormatToolbar currentSlide={cur} onFormat={callbacks.onFormatField} rootRef={canvasAreaRef} />}
           <StatusBar zoom={zoom} setZoom={setZoom} selected={selectedElement}/>
 
           {showAI && hasAIDrawer && (

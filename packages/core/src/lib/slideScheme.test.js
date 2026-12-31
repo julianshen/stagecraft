@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { oklchToHex } from './color.js';
 import { slideBgClass, textInkOn, SCHEME_COLORS, SLIDE_ACCENT, schemeColors } from './slideScheme.js';
 
@@ -31,18 +29,14 @@ describe('textInkOn', () => {
 });
 
 describe('SCHEME_COLORS', () => {
-  // The `.slide` rules in the slide sheet, as { class: { bg, ink } } in hex.
-  const css = readFileSync(path.resolve(import.meta.dirname, '../../../react/src/styles/slides.css'), 'utf8');
-  const hexOf = (v) => (v === 'white' ? 'FFFFFF' : v.startsWith('oklch(') ? oklchToHex(v) : v.replace('#', '').toUpperCase());
-  const rule = (selector) => {
-    const body = css.match(new RegExp(`\\.stagecraft-editor ${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`))[1];
-    const prop = (name) => hexOf(body.match(new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+);`))[1].trim());
-    return { bg: prop('background'), ink: prop('color') };
-  };
-
-  it('is the background and ink each `.slide` class draws with in the slide sheet', () => {
-    expect(SCHEME_COLORS['']).toEqual(rule('.slide'));
-    for (const cls of ['dark', 'cream', 'ink', 'accent']) expect(SCHEME_COLORS[cls], cls).toEqual(rule(`.slide.${cls}`));
+  it('is the background and ink of each class', () => {
+    expect(SCHEME_COLORS).toEqual({
+      '': { bg: 'FFFFFF', ink: '0A0A0B' },
+      ink: { bg: '15171C', ink: 'F8F8F6' },
+      dark: { bg: '0C0E12', ink: 'F0F2F5' },
+      cream: { bg: 'F5F1EA', ink: '1A1A1A' },
+      accent: { bg: SLIDE_ACCENT, ink: 'FFFFFF' },
+    });
   });
 
   it('names the slide accent', () => expect(SLIDE_ACCENT).toBe(oklchToHex('oklch(0.62 0.17 265)')));

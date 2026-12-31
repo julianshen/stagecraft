@@ -24,12 +24,13 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const snap = (v, grid = GRID) => Math.round(v / grid) * grid;
 
 // Drop shadow: a per-element `{ color, blur, x, y }` (absent = no shadow). The
-// softness is a fixed opacity shared by the canvas filter (an 8-digit hex alpha)
+// softness is a fixed opacity shared by the canvas
 // and the PPTX export (a 0–1 opacity), so the two surfaces match. DEFAULT_SHADOW
 // seeds the Properties toggle.
 export const SHADOW_OPACITY = 0.35;
 export const DEFAULT_SHADOW = Object.freeze({ color: '#000000', blur: 16, x: 0, y: 8 });
-export const dropShadowCss = (s, px = (v) => `${v}px`) => {
+/** As a CSS filter, for a picture the browser plays; `px` writes a length of it. */
+export const dropShadowCss = (s, px) => {
   const a = Math.round(SHADOW_OPACITY * 255).toString(16).padStart(2, '0');
   // toHex expands a shorthand (#abc → #aabbcc) so appending the 2-digit alpha
   // yields a valid 8-digit hex, not an invalid 5-digit one the browser ignores.
@@ -63,13 +64,6 @@ export function orientation(el) {
   };
 }
 
-// The CSS transform that draws it. CSS applies the right-most function first,
-// so `rotate(r) scale(sx, sy)` mirrors and then turns.
-export function elementTransform(el) {
-  const { rot, sx, sy } = orientation(el);
-  return [rot && `rotate(${rot}deg)`, (sx < 0 || sy < 0) && `scale(${sx}, ${sy})`].filter(Boolean).join(' ') || undefined;
-}
-
 // The direction its drop shadow points on the canvas, in degrees clockwise
 // from +x (y-down), [0, 360): the filter shares the transformed node, so the
 // local x/y offset turns and mirrors with the element.
@@ -79,7 +73,6 @@ export function shadowAngle(el) {
   return ((deg % 360) + 360) % 360;
 }
 
-export const linearGradientCss = (g) => `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`;
 /** A CSS `linear-gradient` angle (0° = up, clockwise) as DrawingML `a:lin ang` (0° = rightward, clockwise; 60000ths) — the export's gradient patch and the canvas painter share it. */
 export const linAngle = (cssDeg) => Math.round(((((cssDeg - 90) % 360) + 360) % 360) * 60000);
 // Is this gradient safe for both surfaces? Same gate-bypass reasoning as
@@ -114,10 +107,9 @@ export function turnedBounds({ x, y, w, h, rot }) {
 }
 
 // The default ink: what a colour-less text element, line or pen stroke renders
-// and exports with (the canvas's `var(--ink, …)` fallback), and the new-text and
+// and exports with, and the new-text and
 // new-pen default — one value so canvas and export can't drift.
 export const INK = '#15171C';
-export const INK_CSS = `var(--ink, ${INK})`;
 
 const DEFAULTS = {
   text: { w: 480, h: 120, content: 'Text', color: INK }, // text is coloured by its ink `color`
@@ -134,7 +126,7 @@ const DEFAULTS = {
 // `opts.grid` overrides the snap grid (canvas draws pass 1 when the snap-to-grid
 // setting is off, so the raw pointer point survives this factory re-snap);
 // absent → the default 8px GRID, unchanged for every other caller. It rides in
-// `opts` because the draw commit (CanvasSlide → Editor's addElement) forwards
+// `opts` because the draw commit (useSlideGestures → Editor's addElement) forwards
 // opts verbatim; it is read here, never stamped onto the element. Nor is
 // `opts.bounds`, the slide's size (slideDims; 1920×1080 when absent).
 export function createElement(type, opts = {}) {
@@ -328,7 +320,7 @@ export const textTypeStyle = (el) => ({
   textDecoration: el.underline ? 'underline' : 'none',
   textAlign: el.align || 'left',
   fontFamily: fontStack(el.fontFamily),
-  color: el.color || INK_CSS,
+  color: el.color || INK,
   lineHeight: lineSpacingOf(el),
 });
 

@@ -1,11 +1,10 @@
-// The slide being edited, on a Konva stage (docs/CANVAS-EDITOR.md, K5; the `editOnCanvas` setting). Loaded
+// The slide being edited, on a Konva stage (docs/CANVAS-EDITOR.md, K5). Loaded
 // only when it is used: it is what brings Konva in (see SlideSurface).
 //
 // Three layers, each one canvas: the background with a template layout's own content, the slide's elements (one shape
-// each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures', as on
-// the HTML surface, and so is the field that types in a text box or a table's cell (useSlideTyping, SlideField), over
-// the stage: a template layout's own text and the labels of its chart or roadmap too, which the background is drawn
-// without meanwhile.
+// each, which is also what a press hits), and the editor's marks over them. The gestures are useSlideGestures'. The field
+// that types in a text box or a table's cell is over the stage (useSlideTyping, SlideField): in a template layout's own
+// text and the labels of its chart or roadmap too, which the background is drawn without meanwhile.
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Layer, Shape, Stage } from 'react-konva/es/ReactKonvaCore';
 import { hitBox, turnedBounds } from '@stagecraft/core/lib/elements.js';
@@ -103,7 +102,7 @@ const onlyPlaced = (a, b) => shallowEqual(placeless(a), placeless(b));
 const elementOf = (target) => target?.getAttr('element') ?? null;
 
 /**
- * The same props as CanvasSlide, and the same answers in `surfaceRef`: `elementAt(event)`, the id of the element under
+ * `surfaceRef` is given what the editor asks about a pointer: `elementAt(event)`, the id of the element under
  * a pointer or mouse event, and `covers(event)`, whether it is on the slide or on what an element has beyond it.
  */
 export default function StageSlide({ slide, deckCtx, zoom, fit, magnify, selectedIds = NONE, onSelectElement, onUpdateElements, onChangeElement, onTypeField, onKeyboardDone, onMarqueeSelect, drawTool = null, onDrawElement, editRef, gestureRef, surfaceRef }) {

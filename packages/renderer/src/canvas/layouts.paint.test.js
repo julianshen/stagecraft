@@ -1,6 +1,6 @@
 // Pixel probes for compiled layouts (the `chromium` project): the text metrics the compilers stack blocks with are
 // the painter's own, letter spacing paints, and a compiled slide paints each text block inside the box it was given.
-// (Where those boxes sit against the DOM renderer: tests/layout-scene.browser.test.jsx.)
+// (Where those boxes sit: core's slideLayouts.golden.test.js.)
 import { describe, it, expect } from 'vitest';
 import { buildScene } from './scene.js';
 import { paintSlide, createPaintEnv, textMetrics, canvasFont } from './paint.js';
@@ -99,7 +99,6 @@ describe('painting a compiled layout', () => {
       const env = createPaintEnv();
       const metrics = textMetrics(env);
       const scene = buildScene(slide, undefined, { ...context, metrics });
-      expect(scene.template).toBe(false);
       for (const el of scene.nodes.filter((n) => n.kind === 'text')) {
         // Alone on the slide's background, opaque, so its ink shows wherever it lands (looking a box-height around it).
         const ink = inkBox({ ...scene, nodes: [{ ...el, opacity: 1 }] }, { x: el.x - 40, y: el.y - el.h, w: el.w + 80, h: 3 * el.h }, env);

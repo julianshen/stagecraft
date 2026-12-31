@@ -59,23 +59,3 @@ export function roadmapModel(slide) {
     : (usingDefaultLanes ? clamp(DEFAULT_TODAY, 0, span) : null);
   return { months, lanes, todayIndex };
 }
-
-// Inline-edit patches for the roadmap labels. Each materializes the whole model
-// and returns the FULL { months, lanes, todayIndex } patch (the shape the
-// Data-tab editor commits) — so editing one label on a demo roadmap (which has
-// no slide.lanes/months/todayIndex) can't flip `usingDefaultLanes` and drop the
-// default lanes, months, or TODAY marker. An out-of-range index is a no-op.
-const editRoadmap = (slide, edit) => {
-  const model = roadmapModel(slide);
-  return { ...model, ...edit(model) };
-};
-export const renameLane = (slide, li, name) =>
-  editRoadmap(slide, (m) => ({ lanes: m.lanes.map((l, i) => (i === li ? { ...l, name } : l)) }));
-export const renameMonth = (slide, mi, label) =>
-  editRoadmap(slide, (m) => ({ months: m.months.map((mo, i) => (i === mi ? label : mo)) }));
-export const relabelMilestone = (slide, li, ii, lbl) =>
-  editRoadmap(slide, (m) => ({
-    lanes: m.lanes.map((l, i) => (i === li
-      ? { ...l, items: l.items.map((it, j) => (j === ii ? { ...it, lbl } : it)) }
-      : l)),
-  }));

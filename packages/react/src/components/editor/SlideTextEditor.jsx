@@ -18,7 +18,6 @@ import { useSceneAssets } from '../../hooks/useSceneAssets.js';
 import { followPointer, inputMethodHas } from '../../lib/domEvents.js';
 import { useCanvasPixelRatio } from '../../lib/useDevicePixelRatio.js';
 import { IS_MAC, commandById, dispatchKey, matchesCombo } from '../../lib/commands.js';
-import { themeInk } from '../../lib/themeInk.js';
 import { RIGHT_TO_LEFT, characterAfter, characterBefore, lineAround, wordAt } from '../../lib/words.js';
 import FieldFormatBar from './FieldFormatBar.jsx';
 import { TOGGLES } from './StyleToggles.jsx';
@@ -92,11 +91,11 @@ function scrollInto(area, box) {
 
 /**
  * `field` is useSlideTyping's. The editor lies over the box, unturned within it, at `scale` screen px per slide px, in
- * `frame`, the slide's element in the area that scrolls. `themed` is SlideField's. For a template's field, `edited` is the
+ * `frame`, the slide's element in the area that scrolls. For a template's field, `edited` is the
  * element that draws it, with what is typed in it so far. A `cell` is typed in on one line, which goes over the cells
  * beside it when it is longer.
  */
-export default function SlideTextEditor({ edited, field, scale, frame, themed }) {
+export default function SlideTextEditor({ edited, field, scale, frame }) {
   const { draft, cell, setTyped, formatted, typePlainly, areaRef, toSlide, props } = field;
   const env = sharedPaintEnv;
   const { rot } = orientation(edited);
@@ -109,12 +108,9 @@ export default function SlideTextEditor({ edited, field, scale, frame, themed })
   const [selection, setSelection] = useState({ from: 0, to: 0, back: false, early: false });
   const [composed, setComposed] = useState(null); // { from, length }
   const { from, to, early } = selection;
-  // The box in the colour the slide shows it in.
-  const ink = themed && !edited.color ? themeInk(frame) : undefined;
-  const shown = useMemo(() => (ink ? { ...edited, color: ink } : edited), [edited, ink]);
   const node = useMemo(
-    () => elementNode({ ...(inTemplate ? shown : withParagraphs(shown, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
-    [shown, inTemplate ? null : paragraphs],
+    () => elementNode({ ...(inTemplate ? edited : withParagraphs(edited, paragraphs)), x: 0, y: 0, rot: 0, flipH: false, flipV: false }),
+    [edited, inTemplate ? null : paragraphs],
   );
   const scene = useMemo(() => ({ nodes: [node] }), [node]);
   const assetsRev = useSceneAssets(scene, env, scale);
@@ -181,7 +177,7 @@ export default function SlideTextEditor({ edited, field, scale, frame, themed })
     select(next.from, next.to);
     if (next.style) setSelection((sel) => ({ ...sel, style: next.style }));
   }
-  const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
+  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
     if (composed || draft.plain) return;
@@ -191,7 +187,7 @@ export default function SlideTextEditor({ edited, field, scale, frame, themed })
       setSelection({ ...now, style: { ...now.style, ...change(styleOf(now)) } });
       return;
     }
-    const next = styleRange(shown, paragraphs, rangeIn(paragraphs, now), change);
+    const next = styleRange(edited, paragraphs, rangeIn(paragraphs, now), change);
     setTyped(next, true);
     setParagraphs(next);
   }
@@ -238,7 +234,7 @@ export default function SlideTextEditor({ edited, field, scale, frame, themed })
     const { value, selectionStart, selectionEnd } = e.target;
     const { style: chosen } = editing.current;
     if (chosen && selectionEnd > before.from) {
-      next = styleRange(shown, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
+      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
       setTyped(next, true);
     }
     // It stays for what is typed next while there was nothing to format: a new line, or a deletion after the caret.
@@ -377,7 +373,6 @@ export default function SlideTextEditor({ edited, field, scale, frame, themed })
           defaultValue={draft.initial}
           aria-label={draft.label}
           wrap="off"
-          onPointerDown={undefined} onDoubleClick={undefined} // the editor's
           onChange={onChange}
           onKeyDown={onKeyDown}
           onCompositionStart={(e) => { props.onCompositionStart(e); history.pause(); setComposed({ from: e.target.selectionStart, length: 0 }); }}

@@ -286,7 +286,7 @@ describe('Editor chrome style sweep', () => {
     }
     const slide = SAMPLE_DECK.slides[0];
     const sections = [{ id: 'section', name: 'Main', slides: [slide.id] }];
-    await visit(<ThumbsPane flat={[slide]} sections={sections} curId={slide.id} renderSlide={() => null}
+    await visit(<ThumbsPane flat={[slide]} sections={sections} curId={slide.id}
       onRenameSection={vi.fn()} />, async root => {
       checkControls(root, 'Slide rail', { theme });
       fireEvent.click(screen.getByRole('button', { name: 'Rename: Main' }));

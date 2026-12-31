@@ -1,7 +1,7 @@
 // Maps a chart slide to a pptxgenjs addChart() spec (chart type + data series).
 // Pure and unit-tested; the actual sld.addChart() call lives in pptxExport.js.
 
-// Mirror the canvas renderer (ChartByType in SlideRenderer.jsx) so the exported
+// Mirror the canvas renderer (chartGraphic.js) so the exported
 // chart matches what's on screen: bar → vertical columns (pptxgenjs 'bar' is
 // horizontal by default, so barDir 'col'); donut AND pie both draw as a donut;
 // anything else — including a missing chartType — falls through to a line chart.
@@ -57,20 +57,6 @@ export function chartData(slide) {
   });
   return { categories, series };
 }
-
-// Inline-edit patch for a chart category label: materialize the whole model
-// (so a data-less chart keeps its default series — a sparse {chart:{categories}}
-// would replace slide.chart and drop them) and rename category `ci`. Out-of-range
-// is a no-op. Committed as a full {chart:{categories,series}} patch through the
-// same gate the Data-tab editor uses. (See the roadmap renameLane/etc. analogue.)
-const editChart = (slide, edit) => {
-  const d = chartData(slide);
-  return { chart: { ...d, ...edit(d) } };
-};
-export const renameCategory = (slide, ci, label) =>
-  editChart(slide, (d) => ({ categories: d.categories.map((c, i) => (i === ci ? label : c)) }));
-export const renameSeries = (slide, si, name) =>
-  editChart(slide, (d) => ({ series: d.series.map((s, i) => (i === si ? { ...s, name } : s)) }));
 
 export function chartSpec(slide) {
   const m = TYPE_MAP[chartTypeOf(slide)];

@@ -43,7 +43,7 @@ body { overflow: hidden; }
   padding-top: env(safe-area-inset-top);
 }
 
-/* Avoid scale: ScaledSlide measures its root during the entrance. */
+/* The slide show's entrances (lib/transitions.js). */
 @keyframes present-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes present-slide { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes present-morph { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: blur(0); } }

@@ -1,9 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { buildScene } from '@stagecraft/renderer/canvas/scene.js';
 import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
-import { COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
+import { DECK_FIELDS, hasLayout } from '@stagecraft/core/lib/slideLayouts.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
-import { DECK_CHROME_FIELDS } from '../components/slides/SlideRenderer.jsx';
 import { shallowEqual } from '../lib/shallowEqual.js';
 
 const NONE = Object.freeze({});
@@ -23,8 +22,8 @@ function useSteady(value) {
  */
 export function useSlideScene(givenSlide, { deck, sectionName, num, total }, env, typing) {
   const slide = useSteady(givenSlide);
-  const prints = COMPILED_LAYOUTS.has(slide?.layout);
-  const chrome = useSteady(prints ? Object.fromEntries(DECK_CHROME_FIELDS.map((field) => [field, deck?.[field]])) : NONE);
+  const prints = hasLayout(slide);
+  const chrome = useSteady(prints ? Object.fromEntries(DECK_FIELDS.map((field) => [field, deck?.[field]])) : NONE);
   const place = useSteady(prints ? { sectionName, num, total } : NONE);
   const { w, h } = slideDims(deck);
   const fontEpoch = prints ? env.fontEpoch : 0; // not read by the memo: the metrics follow the env's fonts

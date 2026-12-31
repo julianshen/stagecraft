@@ -151,7 +151,7 @@ describe('PresenterView', () => {
 
   it('plays the entering slide\'s transition on advance, and nothing when the slide has none', () => {
     const { container } = render(<PresenterView deck={deck} onExit={vi.fn()} />);
-    const stageStyle = () => container.querySelector('.presenter-current > div').getAttribute('style') || '';
+    const stageStyle = () => container.querySelector('.presenter-current > canvas').getAttribute('style') || '';
     expect(stageStyle()).toContain('present-fade 480ms ease both'); // slide a (cover) has a fade transition
     fireEvent.keyDown(window, { key: 'ArrowRight' });                // advance → slide b has no transition
     expect(stageStyle()).not.toContain('animation');                 // instant cut, no animation

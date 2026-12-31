@@ -1,4 +1,4 @@
-// A deck's cover on Home: its first slide where asked for one, else (and until it arrives) the coloured tile.
+// A deck's cover on Home: its first slide, or the coloured tile until that arrives.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { stubLocalStorage } from '../../../../tests/helpers/localStorage.js';
@@ -16,10 +16,10 @@ stubLocalStorage();
 const card = { id: 'd 1', name: 'Plan', slides: 3, tint: 'red', cover: 'P', updatedAt: 1 };
 const coverOf = (title) => ({ slide: { id: 'a', layout: 'text', title, body: 'B', sectionName: 'Intro' }, total: 3, deck: { title: 'Plan', author: 'Ada' } });
 const answer = (body, ok = true) => vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => body }));
-const show = async (deck = card, picture = true) => {
-  const view = render(<DeckCover deck={deck} picture={picture} />);
+const show = async (deck = card) => {
+  const view = render(<DeckCover deck={deck} />);
   await act(async () => {});
-  return { ...view, update: async (next) => { view.rerender(<DeckCover deck={next} picture={picture} />); await act(async () => {}); } };
+  return { ...view, update: async (next) => { view.rerender(<DeckCover deck={next} />); await act(async () => {}); } };
 };
 
 beforeEach(() => {
@@ -28,10 +28,10 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('<DeckCover>', () => {
-  it('shows the tile, and asks for nothing, unless asked for the picture', async () => {
-    vi.stubGlobal('fetch', answer(coverOf('First')));
-    const { container } = await show(card, false);
-    expect(fetch).not.toHaveBeenCalled();
+  it('shows the tile until the slide arrives', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const { container } = await show();
+    expect(fetch).toHaveBeenCalled();
     expect(container.textContent).toContain('3 slides');
   });
 
@@ -52,14 +52,6 @@ describe('<DeckCover>', () => {
     const { container } = await show();
     const shown = JSON.parse(container.querySelector('[data-elements]').dataset.elements);
     expect(shown.map((el) => el?.id)).toEqual([undefined, 'c', 't']);
-  });
-
-  it('keeps the tile where the slide would show as HTML, whose fills can name a picture elsewhere', async () => {
-    const elements = [{ id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 100, fill: 'url(https://example.com/a.png)' }];
-    vi.stubGlobal('fetch', answer({ ...coverOf('x'), slide: { id: 's', layout: 'mystery', title: 'Strange', elements } }));
-    const { container } = await show();
-    expect(container.textContent).toContain('3 slides');
-    expect(container.textContent).not.toContain('Strange');
   });
 
   it('asks again when the deck was edited, and not for another render', async () => {

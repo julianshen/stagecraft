@@ -1,25 +1,15 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+// The gestures of a pointer on what the slide shows: pressed, dragged and released on a surface of plain elements
+// (tests/helpers/domSurface.jsx) that uses the hook as the canvas stage does. What the hook gives is useSlideGestures.test.js's.
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
-import CanvasSlide from './CanvasSlide.jsx';
 import { MIN_SIZE } from '@stagecraft/core/lib/elements.js';
-import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
+import { stubLocalStorage } from '../../../../tests/helpers/localStorage.js';
+import DomSurface from '../../../../tests/helpers/domSurface.jsx';
 
-// Map-backed localStorage (fresh per test): CanvasSlide reads Settings→General
+// Map-backed localStorage (fresh per test): the gestures read Settings→General
 // from it on mount; with nothing stored the defaults (snap + rulers on) apply,
 // so every pre-existing test runs against today's behavior.
 const store = stubLocalStorage();
-
-// jsdom has no ResizeObserver; CanvasSlide measures its frame with one. Restore
-// the original afterwards so the stub can't leak across test files.
-const origRO = globalThis.ResizeObserver;
-beforeAll(() => {
-  globalThis.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-});
-afterAll(() => { globalThis.ResizeObserver = origRO; });
 
 const slide = {
   id: 's1',
@@ -28,7 +18,6 @@ const slide = {
     { id: 'b', type: 'rect', x: 500, y: 100, w: 200, h: 100 },
   ],
 };
-const renderSlide = () => <div data-testid="rendered" />;
 const hits = (c) => c.querySelectorAll('.el-hit');
 
 // jsdom's PointerEvent drops shiftKey/clientX; a MouseEvent typed as a pointer
@@ -42,11 +31,11 @@ function drag(target, { dx = 0, dy = 0, shiftKey = false } = {}) {
   fire(window, 'pointerup', { clientX: dx, clientY: dy }); // release at the end, like a real pointerup (not the origin)
 }
 
-describe('CanvasSlide alignment guides', () => {
+describe('alignment guides', () => {
   it('snaps a single dragged element to another element and shows a guide, cleared on drop', () => {
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const [hitA] = hits(container);
@@ -63,7 +52,7 @@ describe('CanvasSlide alignment guides', () => {
     const onUpdateElements = vi.fn();
     const low = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 104, y: 1000, w: 200, h: 200 }] };
     const { container } = render(
-      <CanvasSlide slide={low} deckCtx={{ deck: { size: { h: 1440 } } }} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={low} deckCtx={{ deck: { size: { h: 1440 } } }}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     drag(hits(container)[0], { dx: 80 });
@@ -71,7 +60,7 @@ describe('CanvasSlide alignment guides', () => {
   });
 
   it('draws without a deck context', () => {
-    const { container } = render(<CanvasSlide slide={slide} renderSlide={renderSlide} zoom={62} selectedIds={[]} />);
+    const { container } = render(<DomSurface slide={slide} selectedIds={[]} />);
     expect(hits(container)).toHaveLength(2);
   });
 
@@ -81,7 +70,7 @@ describe('CanvasSlide alignment guides', () => {
     // grid-snap it to 104 (or alignSnap would nudge it) and commit on a click.
     const ng = { id: 's', elements: [{ id: 'c', type: 'rect', x: 103, y: 200, w: 100, h: 50 }] };
     const { container } = render(
-      <CanvasSlide slide={ng} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={ng} deckCtx={{}}
         selectedIds={['c']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const [hit] = hits(container);
@@ -93,7 +82,7 @@ describe('CanvasSlide alignment guides', () => {
 
   it('does not snap a multi-element drag (guides only for a lone element)', () => {
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a', 'b']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} />,
     );
     const [hitA] = hits(container);
@@ -104,11 +93,11 @@ describe('CanvasSlide alignment guides', () => {
   });
 });
 
-describe('CanvasSlide drag', () => {
+describe('drag', () => {
   it('commits a multi-element drag as a single batch update', () => {
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a', 'b']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const [hitA] = hits(container);
@@ -122,7 +111,7 @@ describe('CanvasSlide drag', () => {
   it('commits a fast flick whose only pointermove was sub-threshold, from the release position', () => {
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['b']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const [, hitB] = hits(container);
@@ -140,7 +129,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const onSelectElement = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={onUpdateElements} />,
     );
     const [, hitB] = hits(container);
@@ -159,7 +148,7 @@ describe('CanvasSlide drag', () => {
       { id: 'b', type: 'rect', x: 500, y: 100, w: 200, h: 100, groupId: 'g1' },
     ] };
     const { container } = render(
-      <CanvasSlide slide={gslide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={gslide} deckCtx={{}}
         selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     drag(hits(container)[0], { dy: 30 }); // grab 'a', nothing selected yet
@@ -170,7 +159,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const onSelectElement = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={onUpdateElements} />,
     );
     const [, hitB] = hits(container);
@@ -184,7 +173,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const onSelectElement = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a', 'b']} onSelectElement={onSelectElement} onUpdateElements={onUpdateElements} />,
     );
     const [hitA] = hits(container);
@@ -198,7 +187,7 @@ describe('CanvasSlide drag', () => {
   it('aborts a drag on pointercancel and detaches its listeners', () => {
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const [hitA] = hits(container);
@@ -216,7 +205,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const handle = container.querySelector('.rotate-handle');
@@ -232,7 +221,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     fire(container.querySelector('.rotate-handle'), 'pointerdown', { clientX: 50, clientY: 0 });
@@ -244,7 +233,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100, rot: 90 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     fire(container.querySelector('.rotate-handle'), 'pointerdown', { clientX: 50, clientY: 0 });
@@ -256,7 +245,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100, rot: 90 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     fire(container.querySelector('.rotate-handle'), 'pointerdown', { clientX: 50, clientY: 0 });
@@ -269,7 +258,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100 }] }; // rot undefined
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     fire(container.querySelector('.rotate-handle'), 'pointerdown', { clientX: 50, clientY: 0 });
@@ -282,7 +271,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     fire(container.querySelector('.rotate-handle'), 'pointerdown', { clientX: 50, clientY: 0, button: 2 });
@@ -295,7 +284,7 @@ describe('CanvasSlide drag', () => {
     // Was "no handles for 2+"; the group-transform feature now frames the whole
     // selection. The single-element frame still requires exactly one selected.
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a', 'b']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} />,
     );
     expect(container.querySelector('.rotate-handle')).toBeTruthy();
@@ -305,7 +294,7 @@ describe('CanvasSlide drag', () => {
   it('rotates the selection frame and hit box with a rotated element', () => {
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100, rot: 45 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} />,
     );
     // the handle frame (a handle's parent) carries the element's rotation
@@ -318,7 +307,7 @@ describe('CanvasSlide drag', () => {
     const onUpdateElements = vi.fn();
     const oneSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 100, y: 100, w: 200, h: 100, rot: 90 }] };
     const { container } = render(
-      <CanvasSlide slide={oneSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={oneSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     const eHandle = container.querySelector('.sel-handle[data-handle="e"]');
@@ -334,7 +323,7 @@ describe('CanvasSlide drag', () => {
     const gridSlide = { id: 's1', elements: [{ id: 'a', type: 'rect', x: 104, y: 104, w: 200, h: 96 }] };
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={gridSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={gridSlide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
     );
     drag(hits(container)[0], { dx: 1, dy: 1 });
@@ -344,7 +333,7 @@ describe('CanvasSlide drag', () => {
   it('marquee-drag over empty canvas selects the overlapping elements', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -358,7 +347,7 @@ describe('CanvasSlide drag', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
       <div style={{ width: 300, height: 180, overflow: 'auto' }}>
-        <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={100}
+        <DomSurface slide={slide} deckCtx={{}}
           selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />
       </div>,
     );
@@ -379,7 +368,7 @@ describe('CanvasSlide drag', () => {
   it('shift-marquee adds the swept elements to the current selection (does not replace)', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['b']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -392,7 +381,7 @@ describe('CanvasSlide drag', () => {
   it('plain marquee (no shift) replaces the current selection', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['b']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -405,7 +394,7 @@ describe('CanvasSlide drag', () => {
   it('treats a null selectedIds as empty on a shift-marquee (defensive, no crash)', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={null} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -419,7 +408,7 @@ describe('CanvasSlide drag', () => {
     const onSelectElement = vi.fn();
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -432,7 +421,7 @@ describe('CanvasSlide drag', () => {
   it('uses the pointerup position when a fast flick delivers no qualifying pointermove', () => {
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -445,7 +434,7 @@ describe('CanvasSlide drag', () => {
     const onSelectElement = vi.fn();
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -459,7 +448,7 @@ describe('CanvasSlide drag', () => {
     const onSelectElement = vi.fn();
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -473,7 +462,7 @@ describe('CanvasSlide drag', () => {
     const onSelectElement = vi.fn();
     const onMarqueeSelect = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={['a']} onSelectElement={onSelectElement} onUpdateElements={vi.fn()} onMarqueeSelect={onMarqueeSelect} />,
     );
     const overlay = container.querySelector('.elements-overlay');
@@ -485,66 +474,13 @@ describe('CanvasSlide drag', () => {
   });
 });
 
-describe('CanvasSlide inline-text focus', () => {
-  const baseSlide = { id: 's', layout: 'text', elements: [] };
-  // jsdom has no elementFromPoint; define it so the hit-test path runs.
-  const withHit = (el, fn) => {
-    const orig = document.elementFromPoint;
-    document.elementFromPoint = () => el;
-    try { fn(); } finally { document.elementFromPoint = orig; }
-  };
-  it('double-click focuses an editable text field under the overlay', () => {
-    const field = document.createElement('div');
-    field.setAttribute('contenteditable', 'true');
-    const focusSpy = vi.spyOn(field, 'focus');
-    const { container } = render(<CanvasSlide slide={baseSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62} />);
-    withHit(field, () => fireEvent.doubleClick(container.querySelector('.elements-overlay'), { clientX: 20, clientY: 20 }));
-    expect(focusSpy).toHaveBeenCalled();
-  });
-  it('keeps the overlay click-through while editing, then restores it on blur', () => {
-    const field = document.createElement('div');
-    field.setAttribute('contenteditable', 'true');
-    document.body.appendChild(field);
-    const { container } = render(<CanvasSlide slide={baseSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62} />);
-    const overlay = container.querySelector('.elements-overlay');
-    try {
-      withHit(field, () => fireEvent.doubleClick(overlay, { clientX: 30, clientY: 30 }));
-      expect(overlay.style.pointerEvents).toBe('none'); // editing → pointer reaches the text
-      fireEvent.blur(field);
-      expect(overlay.style.pointerEvents).toBe('');      // restored when the edit ends
-    } finally {
-      field.remove();
-    }
-  });
-
-  it('double-click on a non-editable hit focuses nothing and does not throw', () => {
-    const { container } = render(<CanvasSlide slide={baseSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62} />);
-    expect(() => withHit(document.createElement('div'), () => fireEvent.doubleClick(container.querySelector('.elements-overlay'), { clientX: 5, clientY: 5 }))).not.toThrow();
-  });
-
-  it('drops the caret at the click point when caretRangeFromPoint is available', () => {
-    const field = document.createElement('div');
-    field.setAttribute('contenteditable', 'true');
-    document.body.appendChild(field);
-    const origCaret = document.caretRangeFromPoint;
-    document.caretRangeFromPoint = () => { const r = document.createRange(); r.selectNodeContents(field); return r; };
-    const { container } = render(<CanvasSlide slide={baseSlide} deckCtx={{}} renderSlide={renderSlide} zoom={62} />);
-    try {
-      expect(() => withHit(field, () => fireEvent.doubleClick(container.querySelector('.elements-overlay'), { clientX: 9, clientY: 9 }))).not.toThrow();
-    } finally {
-      document.caretRangeFromPoint = origCaret;
-      field.remove();
-    }
-  });
-});
-
-describe('CanvasSlide malformed elements', () => {
+describe('malformed elements', () => {
   it('drops falsy entries (a malformed deck) and renders only real hit boxes — no crash', () => {
     const malformed = { id: 's1', elements: [null, slide.elements[0], undefined, slide.elements[1]] };
     let container;
     expect(() => {
       ({ container } = render(
-        <CanvasSlide slide={malformed} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+        <DomSurface slide={malformed} deckCtx={{}}
           selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} />,
       ));
     }).not.toThrow();
@@ -552,11 +488,11 @@ describe('CanvasSlide malformed elements', () => {
   });
 });
 
-describe('CanvasSlide draw tool', () => {
+describe('draw tool', () => {
   // With a drawTool active, a drag on the canvas draws a new element of that type
   // at the swept rect (slide coords = clientX/Y here: scale 1, frame rect at 0,0).
   const renderDraw = (onDrawElement, extra = {}) => render(
-    <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+    <DomSurface slide={slide} deckCtx={{}}
       selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={vi.fn()}
       drawTool="rect" onDrawElement={onDrawElement} {...extra} />,
   );
@@ -630,13 +566,13 @@ describe('CanvasSlide draw tool', () => {
   });
 });
 
-describe('CanvasSlide group transform (2+ selection)', () => {
+describe('group transform (2+ selection)', () => {
   const gslide = () => ({ id: 's1', elements: [
     { id: 'a', type: 'rect', x: 0, y: 0, w: 100, h: 100 },
     { id: 'b', type: 'rect', x: 200, y: 0, w: 100, h: 100 },
   ] });
   const renderGroup = (onUpdateElements) => render(
-    <CanvasSlide slide={gslide()} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+    <DomSurface slide={gslide()} deckCtx={{}}
       selectedIds={['a', 'b']} onSelectElement={vi.fn()} onUpdateElements={onUpdateElements} />,
   );
 
@@ -743,13 +679,13 @@ describe('CanvasSlide group transform (2+ selection)', () => {
 });
 
 // Task 5: Settings→General's "Snap to grid" governs the pointer gestures. The
-// setting is read once per CanvasSlide mount (Settings and the editor are
+// setting is read once per mount (Settings and the editor are
 // different views, so a toggle flip is picked up by the remount on view switch).
-describe('CanvasSlide snap-to-grid setting (AC-5.2)', () => {
+describe('snap-to-grid setting (AC-5.2)', () => {
   const setGeneral = (v) => store.set('stagecraft.general', JSON.stringify(v));
 
   const renderCanvas = (extra = {}) => render(
-    <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+    <DomSurface slide={slide} deckCtx={{}}
       selectedIds={['a']} onSelectElement={vi.fn()} onUpdateElements={vi.fn()}
       onMarqueeSelect={vi.fn()} {...extra} />,
   );
@@ -811,11 +747,11 @@ describe('CanvasSlide snap-to-grid setting (AC-5.2)', () => {
   });
 });
 
-describe('CanvasSlide pen tool', () => {
+describe('pen tool', () => {
   // With drawTool="pen", a freehand sweep on the canvas captures a polyline and
   // commits it as a `path` element via onDrawElement (slide coords = clientX/Y: scale 1).
   const renderPen = (onDrawElement) => render(
-    <CanvasSlide slide={slide} deckCtx={{}} renderSlide={renderSlide} zoom={62}
+    <DomSurface slide={slide} deckCtx={{}}
       selectedIds={[]} onSelectElement={vi.fn()} onUpdateElements={vi.fn()} onMarqueeSelect={vi.fn()}
       drawTool="pen" onDrawElement={onDrawElement} />,
   );
@@ -907,12 +843,12 @@ describe('CanvasSlide pen tool', () => {
   });
 });
 
-describe('CanvasSlide — right button', () => {
+describe('the right button', () => {
   it('a right-button press on an element neither selects nor drags it (the context menu handles it)', () => {
     const onSelectElement = vi.fn();
     const onUpdateElements = vi.fn();
     const { container } = render(
-      <CanvasSlide slide={slide} renderSlide={renderSlide} deckCtx={{}}
+      <DomSurface slide={slide} deckCtx={{}}
         selectedIds={[]} onSelectElement={onSelectElement} onUpdateElements={onUpdateElements} />,
     );
     const el = hits(container)[0];

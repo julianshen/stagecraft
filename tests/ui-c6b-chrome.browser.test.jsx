@@ -9,13 +9,12 @@ import '../packages/react/test/presentationSheets.js';
 import DefaultAIDrawer from '../apps/playground/src/components/editor/drawers/DefaultAIDrawer.jsx';
 import { EditorProvider } from '../packages/react/src/EditorProvider.jsx';
 import { PresentationEditor } from '../packages/react/src/PresentationEditor.jsx';
-import CanvasSlide from '../packages/react/src/components/editor/CanvasSlide.jsx';
 import CollabLayer from '../packages/react/src/components/editor/CollabLayer.jsx';
-import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import { CommandPalette } from '../packages/react/src/components/ui/CommandPalette.jsx';
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import ShownFormatBar from './helpers/ShownFormatBar.jsx';
 import { expectAccentRing, injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
@@ -66,18 +65,11 @@ describe('C6b chrome', () => {
     expect(getComputedStyle(backdrop).pointerEvents).toBe('none');
 
     const overlay = renderChrome(<>
-      <CanvasSlide slide={{ id: 's1', elements: [{ id: 'a', type: 'rect', x: 100, y: 100, w: 200, h: 100 }] }}
-        zoom={80} selectedIds={['a']} renderSlide={() => null} />
+      <div className="slide-frame" />
       <CollabLayer collaborators={[{ name: 'Ada', color: '#1542ab', pos: { x: '30%', y: '40%' } }]} />
     </>, { theme: null, hostTheme: 'dark' });
     const frame = overlay.container.querySelector('.slide-frame');
     expect(getComputedStyle(frame).color).toBe('rgb(17, 17, 17)');
-    const handle = frame.querySelector('[data-handle="nw"]');
-    expect(geometry(handle)).toEqual([8, 8]);
-    const handleStyle = getComputedStyle(handle);
-    // Chromium snaps the 1.5px border down to one physical pixel at DPR 1.
-    expect(parseFloat(handleStyle.borderTopWidth)).toBe(Math.floor(1.5 * window.devicePixelRatio) / window.devicePixelRatio);
-    expect(handleStyle.borderTopColor).toBe(tokenColor(handle, '--accent'));
     const cursor = overlay.container.querySelector('.cursor');
     expect(getComputedStyle(cursor).zIndex).toBe('30');
     expect(getComputedStyle(cursor).pointerEvents).toBe('none');
@@ -119,8 +111,8 @@ describe('C6b chrome', () => {
   it.each([['compact', 20], ['default', 24], ['cozy', 26]])('keeps toolbar control sizes and outset focus at %s density', async (density, size) => {
     const user = userEvent.setup();
     const { container } = renderChrome(<>
-      <input data-fmt-key="title" aria-label="Slide title field" />
-      <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+      <input aria-label="Slide title field" />
+      <ShownFormatBar />
     </>, { density });
     act(() => screen.getByRole('textbox', { name: 'Slide title field' }).focus());
     const toolbar = container.querySelector('.format-toolbar');

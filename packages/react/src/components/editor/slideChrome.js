@@ -1,4 +1,4 @@
-// What the editor draws over the slide being edited, on the HTML surface and on the canvas stage.
+// What the editor draws over the slide being edited.
 
 /** The selection: outlines, handles, the marquee and the field typing on the slide. */
 export const SELECTION = 'oklch(0.62 0.2 265)';
@@ -15,7 +15,7 @@ export const HANDLES = Object.freeze([
   { id: 'w', at: [0, 0.5], cursor: 'ew-resize' }, { id: 'e', at: [1, 0.5], cursor: 'ew-resize' },
   { id: 'sw', at: [0, 1], cursor: 'nesw-resize' }, { id: 's', at: [0.5, 1], cursor: 'ns-resize' }, { id: 'se', at: [1, 1], cursor: 'nwse-resize' },
 ]);
-// Screen px: the line round the selection and its handles, a handle's side (`sel-handle` in theme-inline.css has both), the rotate knob's diameter, and how far its middle stands above the frame.
+// Screen px: the line round the selection and its handles, a handle's side, the rotate knob's diameter, and how far its middle stands above the frame.
 export const SELECTION_PX = 1.5;
 export const HANDLE_PX = 8;
 export const KNOB_PX = 12;

@@ -3,7 +3,9 @@ import { render, fireEvent, cleanup, within } from '@testing-library/react';
 import SlideEditor from './SlideEditor.jsx';
 import { GRID } from '@stagecraft/core/lib/elements.js';
 
-// jsdom has no ResizeObserver; CanvasSlide (rendered inside SlideEditor) needs
+vi.mock('./SlideSurface.jsx', () => import('../../../../../tests/helpers/domSurface.jsx')); // jsdom has no canvas to edit on
+
+// jsdom has no ResizeObserver; the thumbnails need
 // one. Restore the original afterwards so the stub can't leak across files.
 const origRO = globalThis.ResizeObserver;
 beforeAll(() => {
@@ -20,11 +22,10 @@ const deck = {
   sections: [{ id: 'sec1', name: 'Intro', slides: ['sl1'] }],
   slides: [{ id: 'sl1', layout: 'text', elements: [] }],
 };
-const renderSlide = () => <div data-testid="slide" />;
 
 // Default count of 3 enables every Arrange button (align needs 2+, distribute 3+).
 function renderEditor(callbacks = {}, selectedElementCount = 3, extra = {}) {
-  return render(<SlideEditor deck={deck} renderSlide={renderSlide} callbacks={callbacks} selectedElementCount={selectedElementCount} {...extra} />);
+  return render(<SlideEditor deck={deck} callbacks={callbacks} selectedElementCount={selectedElementCount} {...extra} />);
 }
 
 describe('SlideEditor align toolbar', () => {

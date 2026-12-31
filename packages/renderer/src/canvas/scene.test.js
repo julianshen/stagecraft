@@ -24,7 +24,7 @@ describe('buildScene', () => {
   it('lays a blank slide out at the deck size with its background and every element, in z-order', () => {
     const slide = { layout: 'blank', bgColor: '#FFEEDD', elements: [{ id: 'a', type: 'rect', ...box, fill: '#ff0000' }, null, { id: 'b', type: 'text', ...box, content: 'Hi', color: '#000000' }] };
     const scene = buildScene(slide, slideDims({ size: { h: 1440 } }));
-    expect(scene).toMatchObject({ w: 1920, h: 1440, background: '#FFEEDD', template: false });
+    expect(scene).toMatchObject({ w: 1920, h: 1440, background: '#FFEEDD' });
     expect(scene.nodes.map((n) => n.id)).toEqual(['a', 'b']);
   });
 
@@ -33,11 +33,16 @@ describe('buildScene', () => {
     expect(buildScene({ layout: 'blank', bgColor: 'red' }).background).toBe('#ffffff');
   });
 
-  it('marks a layout it cannot compile (unknown, or without text metrics) a template, and still draws its elements', () => {
-    const scene = buildScene({ layout: 'nope', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
-    expect(scene).toMatchObject({ template: true, background: '#ffffff' });
-    expect(scene.nodes).toHaveLength(1);
-    expect(buildScene({ layout: 'text' }).template).toBe(true);
+  it('draws the elements alone, on white, of a layout there are no text metrics for, and of no slide', () => {
+    const slide = { layout: 'thanks', title: 'T', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] };
+    expect(buildScene(slide)).toMatchObject({ background: '#ffffff', nodes: [{ id: 'a' }] });
+    expect(buildScene(undefined, undefined, { metrics })).toMatchObject({ background: '#ffffff', nodes: [], fields: [] });
+  });
+
+  it('draws the title of a layout it does not know, under its elements', () => {
+    const { background, nodes } = buildScene({ id: 's', layout: 'nope', title: 'Strange', elements: [{ id: 'a', type: 'rect', ...box, fill: '#00ff00' }] }, undefined, { metrics });
+    expect(background).toBe('#ffffff');
+    expect(nodes.map((n) => n.content ?? n.id).slice(-2)).toEqual(['Strange', 'a']);
   });
 
   it('draws a compiled layout as its background and content, under the slide\'s own elements', () => {
@@ -45,7 +50,7 @@ describe('buildScene', () => {
     const context = { deck: { title: 'Deck' }, num: 2, total: 9 };
     const scene = buildScene(slide, undefined, { ...context, metrics });
     const content = layoutElements(slide, context, metrics);
-    expect(scene).toMatchObject({ template: false, background: layoutBackground(slide) });
+    expect(scene).toMatchObject({ background: layoutBackground(slide) });
     expect(scene.background).toBe('#15171c');
     expect(scene.nodes.map((n) => n.id)).toEqual([...content.map((el) => el.id), 'mine']);
     expect(scene.nodes.find((n) => n.kind === 'text')).toMatchObject({ content: 'END OF REVIEW', letterSpacing: 4 });

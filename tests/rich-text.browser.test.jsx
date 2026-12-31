@@ -1,23 +1,20 @@
-// Formatted text in a text box: the two surfaces set it alike.
+// Formatted text in a text box and a table's cell: the canvas sets it as a page does (helpers/htmlSlide.jsx).
 import React from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 
 import { buildScene } from '../packages/renderer/src/canvas/scene.js';
 import { createPaintEnv, paintSlide } from '../packages/renderer/src/canvas/paint.js';
-import { ElementsLayer } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { toPlain } from '../packages/core/src/lib/richText.js';
-import { injectChromeSheets } from './helpers/chromeCss.js';
+import { HtmlElement } from './helpers/htmlSlide.jsx';
 import { useDesktopPage } from './helpers/desktopPage.js';
-import slidesCss from '../packages/react/src/styles/slides.css?raw';
 
-beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
 afterEach(cleanup);
 
 const textBox = (paragraphs, extra) => ({ id: 'x1', type: 'text', x: 400, y: 300, w: 800, h: 400, color: '#000000', fontSize: 48, valign: 'top', content: toPlain(paragraphs), paragraphs, ...extra });
 
-describe('the HTML slide and the canvas', () => {
+describe('a page and the canvas', () => {
   // Each run is one 'H' of a colour of its own, whose ink on the canvas is held to where the page sets the letter.
   const COLOURS = ['#ff0000', '#0000ff', '#00aa00', '#aa00aa'];
   const H = (i, style) => ({ text: 'H', color: COLOURS[i], ...style });
@@ -40,9 +37,9 @@ describe('the HTML slide and the canvas', () => {
     });
   };
   const onCanvas = (el) => inkOf((ctx) => paintSlide(ctx, buildScene({ layout: 'blank', elements: [el] }), createPaintEnv()));
-  // The page's letters, drawn where the page sets them. (No editor around them, so its font variable is given here.)
+  // The page's letters, drawn where the page sets them. (Its font variable is the editor's, so it is given here.)
   const onPage = (el) => {
-    const { container } = render(<div className="slide" style={{ '--f-sans': 'Arial', position: 'fixed', left: 0, top: 0, width: 1920, height: 1080 }}><ElementsLayer elements={[el]} /></div>);
+    const { container } = render(<div style={{ '--f-sans': 'Arial', position: 'fixed', left: 0, top: 0, width: 1920, height: 1080 }}><HtmlElement el={el} /></div>);
     const origin = container.firstChild.getBoundingClientRect();
     return inkOf((ctx) => {
       for (const span of container.querySelectorAll('span')) {

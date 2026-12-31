@@ -12,7 +12,7 @@ const MAX_PIXELS = 4096 * 4096;
 // this size, or took 12 s to pack again, against 3 MB in a second.
 const QUALITY = 0.95;
 
-const IMAGE_WAIT = 30_000; // ms, as the HTML screenshots wait
+const IMAGE_WAIT = 30_000; // ms
 
 // Asked for as another site's picture must be for its pixels to be read back. A site that doesn't allow that leaves the
 // placeholder in the export, where drawing it anyway would fail the whole of it. So does one that stalls. The browser may

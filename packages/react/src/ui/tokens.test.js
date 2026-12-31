@@ -217,7 +217,7 @@ describe('token-only rule', () => {
     const counts = {};
     for (const literal of found) counts[literal] = (counts[literal] ?? 0) + 1;
     expect(counts).toEqual({
-      white: 3, // slide-frame background, sel-handle fill, cursor-label text
+      white: 2, // slide-frame background, cursor-label text
       '#111': 1, // slide-frame editor-dark ink on always-white slide paper
       'oklch(0 0 0 / 0.1)': 1, // swatch subtle light-mode border
       'oklch(1 0 0 / 0.18)': 2, // swatch editor-dark border, theme-sw border

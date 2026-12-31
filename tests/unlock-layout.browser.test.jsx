@@ -10,7 +10,7 @@ import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
 import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressableOn, useSurface } from './helpers/slideSurfaces.js';
+import { pressableOn } from './helpers/slideStage.js';
 import { mismatch } from './helpers/pixels.js';
 
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
@@ -76,8 +76,7 @@ function openEditor(width, height) {
   return { ...view, slide: () => live.current.deck.slides[0], history: () => live.current };
 }
 
-describe.each(SURFACES)('Unlock layout in the editor, the slide %s', (_, surface) => {
-  useSurface(surface);
+describe('Unlock layout in the editor', () => {
   useDesktopPage();
 
   it('turns the slide into Blank with its content as elements, in one undo step', async () => {
@@ -100,7 +99,7 @@ describe.each(SURFACES)('Unlock layout in the editor, the slide %s', (_, surface
     await user.click(screen.getByRole('button', { name: 'Close Edit' }));
     const title = view.slide().elements.find((el) => el.content === 'Meet Stagecraft');
     await settledRect(() => document.querySelector('.slide-frame').getBoundingClientRect());
-    const at = await pressableOn(surface, title.id, title.x + 100, title.y + title.h / 2);
+    const at = await pressableOn(title.id, title.x + 100, title.y + title.h / 2);
     await commands.touchGesture([at, { x: at.x + 20, y: at.y - 10 }, { x: at.x + 40, y: at.y - 30 }]);
     await waitFor(() => expect(view.slide().elements.find((el) => el.id === title.id).y).toBeLessThan(title.y - 50));
   });

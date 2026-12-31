@@ -34,7 +34,7 @@ export default function Ruler({ area, slide }) {
   // Settings→General "Show rulers" (AC-5.1), read ONCE per mount: the Settings
   // and editor views never coexist, so a toggle flip is picked up by the
   // remount on the next view switch — no storage listener needed (same policy
-  // as CanvasSlide's snap-to-grid read).
+  // as useSlideGestures' snap-to-grid read).
   const [{ showRulers }] = useState(readGeneralSettings);
   const [view, setView] = useState(UNMEASURED);
   const across = useRef(null);

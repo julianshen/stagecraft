@@ -75,7 +75,6 @@ describe('C6a chrome', () => {
               sections={[{ id: 's1', name: 'Main', slides: SAMPLE_DECK.slides.slice(0, 2).map(s => s.id) }]}
               curId={SAMPLE_DECK.slides[0].id}
               onPick={vi.fn()}
-              renderSlide={() => <div />}
               comments={[{ slide: SAMPLE_DECK.slides[0].id, text: 'hi' }]}
             />
           </div>

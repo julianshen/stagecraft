@@ -9,7 +9,7 @@ import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { usePageSize } from './helpers/desktopPage.js';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, pressableOn, slidePoint, useSurface } from './helpers/slideSurfaces.js';
+import { pressAt, pressableOn, slidePoint, stageReady } from './helpers/slideStage.js';
 
 const far = { id: 'far', type: 'text', x: 1500, y: 500, w: 400, h: 120, size: 60, content: 'Far', paragraphs: [{ runs: [{ text: 'Far', bold: true }] }] };
 const deck = {
@@ -23,22 +23,20 @@ const bar = () => document.querySelector('.format-toolbar');
 
 afterEach(cleanup);
 
-describe.each(SURFACES)('the format bar over text being typed %s', (_, surface) => {
-  useSurface(surface);
+describe('the format bar over text being typed', () => {
   usePageSize(1194, 760);
-  // The title: its field in the HTML slide, or what draws it while it is typed in on the stage.
-  const title = () => document.querySelector(surface.canvas ? '.slide-text-editor' : '.slide-frame [data-fmt-key="title"]');
+  // What draws the title while it is typed in.
+  const title = () => document.querySelector('.slide-text-editor');
   const gap = () => title().getBoundingClientRect().top - bar().getBoundingClientRect().bottom;
 
   async function open() {
     render(<div style={{ position: 'fixed', inset: 0 }}><StagecraftEditor defaultDeck={deck} /></div>);
-    await surface.ready();
+    await stageReady();
     await settledRect(frame);
   }
   async function typeTitle() {
     await open();
-    if (surface.canvas) await pressAt(slidePoint(titleBox.x + 40, titleBox.y + titleBox.h / 2), 2);
-    else act(() => title().focus());
+    await pressAt(slidePoint(titleBox.x + 40, titleBox.y + titleBox.h / 2), 2);
     await waitFor(() => expect(bar()).not.toBeNull());
   }
   async function expectAboveTheText() {
@@ -74,7 +72,7 @@ describe.each(SURFACES)('the format bar over text being typed %s', (_, surface) 
   it('stays on the screen when the text starts near the right edge', async () => {
     await page.viewport(804, 760);
     await open();
-    await pressAt(await pressableOn(surface, 'far', 1620, 560), 2); // clear of the handles, which the first press brings
+    await pressAt(await pressableOn('far', 1620, 560), 2); // clear of the handles, which the first press brings
     await waitFor(() => expect(bar()).not.toBeNull());
     await waitFor(() => {
       expect(bar().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);

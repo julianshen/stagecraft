@@ -12,8 +12,8 @@ import { useDeckHistory } from '../packages/react/src/hooks/useDeckHistory.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { pressablePoint, settledRect } from './helpers/settled.js';
-import { SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { settledRect } from './helpers/settled.js';
+import { handleCount, press, pressAt, pressableOn, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -32,28 +32,22 @@ const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
     </div>
   );
 });
-let surface;
 async function open({ width = 1280, height = 800 } = {}) {
   const live = React.createRef();
   const view = render(<Live ref={live} deck={deckWith([table])} width={width} height={height} />);
-  await surface.ready();
+  await stageReady();
   const cells = () => live.current.deck.slides[0].elements[0];
   return { ...view, cells, history: () => live.current, canvas: () => view.container.querySelector('.canvas-area') };
 }
-// The middle of a cell on screen, from the table's own box on the slide (row 0 is the header).
-function cellPoint(view, row, column) {
-  const frame = view.canvas().querySelector('.slide-frame').getBoundingClientRect();
-  const scale = frame.width / 1920;
+// The middle of a cell on the slide, from the table's own box (row 0 is the header), and on screen.
+function cellMiddle(view, row, column) {
   const t = view.cells();
-  const rowH = t.h / (t.rows.length + 1), colW = t.w / t.columns.length;
-  return { x: frame.left + (t.x + colW * (column + 0.5)) * scale, y: frame.top + (t.y + rowH * (row + 0.5)) * scale };
+  return [t.x + (t.w / t.columns.length) * (column + 0.5), t.y + (t.h / (t.rows.length + 1)) * (row + 0.5)];
 }
+const cellPoint = (view, row, column) => slidePoint(...cellMiddle(view, row, column));
 const field = () => screen.queryByRole('textbox', { name: /^Cell, row \d+, column \d+$/ });
 
-describe.each(SURFACES)('%s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
-
+describe('on the slide', () => {
   describe('typing in a table cell on the slide, with a mouse and the keyboard', () => {
     it('opens the field on a press on a cell of the selected table, and Enter keeps the text and goes down a row', async () => {
       const view = await open();
@@ -99,7 +93,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       await userEvent.setup().keyboard('{Control>}a{/Control}Never{Escape}');
       expect(field()).toBeNull();
       expect(view.cells().rows[1][2]).toBe('Fri');
-      expect(surface.handles()).toBeGreaterThan(0);
+      expect(handleCount()).toBeGreaterThan(0);
     });
 
     it('keeps what was typed when the field is left by a press elsewhere', async () => {
@@ -240,9 +234,9 @@ describe.each(SURFACES)('%s', (_, given) => {
       const fmt = { 'rows.0.1': { runs: [{ text: 'A', bold: true }, { text: 'na' }] } };
       act(() => view.history().commit((deck) => ({ ...deck, slides: [{ ...deck.slides[0], elements: [{ ...table, fmt }] }] })));
       await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
-      const point = await pressablePoint(() => cellPoint(view, 1, 1), () => surface.elementAt(cellPoint(view, 1, 1)) === 't1');
+      const point = await pressableOn('t1', ...cellMiddle(view, 1, 1));
       await commands.touchGesture([point]);
-      await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+      await waitFor(() => expect(handleCount()).toBeGreaterThan(0));
       await commands.touchGesture([point]);
       await waitFor(() => expect(field()).toHaveFocus());
       field().setSelectionRange(3, 3);
@@ -255,10 +249,10 @@ describe.each(SURFACES)('%s', (_, given) => {
     it('opens the field on a tap on the selected table, 16 px and large enough to type in, with no sheet over it', async () => {
       const view = await open({ width: 390, height: 844 });
       await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
-      const point = await pressablePoint(() => cellPoint(view, 1, 1), () => surface.elementAt(cellPoint(view, 1, 1)) === 't1');
+      const point = await pressableOn('t1', ...cellMiddle(view, 1, 1));
       await commands.touchGesture([point]);
       // The second tap is on the selected table: it is pressed once the first tap's selection is drawn.
-      await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+      await waitFor(() => expect(handleCount()).toBeGreaterThan(0));
       await commands.touchGesture([point]);
       const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
       expect(screen.queryByRole('dialog')).toBeNull();

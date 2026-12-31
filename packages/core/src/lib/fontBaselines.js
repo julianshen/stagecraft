@@ -1,5 +1,5 @@
 // Per-(layout, field) canvas default font size, in px of the 1920×1080 authoring
-// space. Single-sourced between the DOM renderer and the layout compilers
+// space. For the layout compilers
 // (lib/slideLayouts.js), which the canvas and the PPTX export draw from.
 export const CANVAS_BASELINE_PX = Object.freeze({
   cover: Object.freeze({ title: 140, subtitle: 18 }),

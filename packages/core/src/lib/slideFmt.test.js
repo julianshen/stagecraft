@@ -1,14 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { relabelMilestone, renameLane, renameMonth } from './roadmapSpec.js';
-import { fmtKey, fmtStyle, isFormattablePath, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, setFieldFmt, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
+import { roadmapModel } from './roadmapSpec.js';
+import { fmtKey, isFormattableKey, remapCollectionFmt, remapTableFmt, isFmtRecord, fmtRuns, withFmtRuns, retypeFmt, retireRuns, openField, fieldSlide, typedFieldPatch } from './slideFmt.js';
 
-// The formattable vocabulary, validated as both a render path (array, indices
-// are numbers — used by the renderer's E()) and a stored key (string, indices
-// are digits — used by the patch gate). Both must agree on exactly the fields
-// the renderer formats: top-level fields + per-item index paths.
-describe('isFormattablePath / isFormattableKey', () => {
+// The formattable vocabulary, as stored keys: exactly the fields the layouts
+// format, top-level fields + per-item index paths.
+describe('isFormattableKey', () => {
   const both = (path, key, expected) => {
-    expect(isFormattablePath(path)).toBe(expected);
+    expect(fmtKey(path)).toBe(key);
     expect(isFormattableKey(key)).toBe(expected);
   };
 
@@ -36,10 +34,7 @@ describe('isFormattablePath / isFormattableKey', () => {
     both(['stats', 0], 'stats.0', false);                // stats items aren't primitives — need a leaf
     expect(isFormattableKey('items.x.t')).toBe(false);   // non-numeric index
     expect(isFormattableKey('rows.1.x')).toBe(false);    // non-numeric column (key side)
-    expect(isFormattablePath(['rows', 1, 'x'])).toBe(false); // and the path side: a cell's column must be a real number
-    expect(isFormattablePath(['items', '2'])).toBe(false); // a path index must be a number, not a string
-    expect(isFormattablePath(['items', 0, 't', 'x'])).toBe(false); // too deep — no field that deep
-    expect(isFormattableKey('items.0.t.x')).toBe(false);
+    expect(isFormattableKey('items.0.t.x')).toBe(false); // too deep — no field that deep
   });
 
   it('rejects prototype-chain collection names without throwing', () => {
@@ -79,34 +74,6 @@ describe('fmtKey', () => {
   });
 });
 
-describe('fmtStyle', () => {
-  it('returns an empty object for no formatting', () => {
-    expect(fmtStyle(undefined)).toEqual({});
-    expect(fmtStyle({})).toEqual({});
-  });
-  it('maps bold to fontWeight 700, and omits it when false', () => {
-    expect(fmtStyle({ bold: true })).toEqual({ fontWeight: 700 });
-    expect(fmtStyle({ bold: false })).toEqual({}); // false ⇒ no override, keep template baseline
-  });
-  it('maps italic and underline only when set', () => {
-    expect(fmtStyle({ italic: true })).toEqual({ fontStyle: 'italic' });
-    expect(fmtStyle({ underline: true })).toEqual({ textDecoration: 'underline' });
-  });
-  it('passes fontSize and color through', () => {
-    expect(fmtStyle({ fontSize: 64 })).toEqual({ fontSize: 64 });
-    expect(fmtStyle({ color: '#ff0000' })).toEqual({ color: '#ff0000' });
-  });
-  it('merges every set property', () => {
-    expect(fmtStyle({ bold: true, italic: true, underline: true, fontSize: 32, color: '#08f' }))
-      .toEqual({ fontWeight: 700, fontStyle: 'italic', textDecoration: 'underline', fontSize: 32, color: '#08f' });
-  });
-});
-
-// When a per-item collection is reordered or an item is deleted, the index-keyed
-// fmt must follow its item. `newOrder[newIndex] = oldIndex`; an old index missing
-// from newOrder was deleted (its fmt is dropped). Keeps formatting aligned without
-// stable item ids — the slide-patch merge replaces `fmt` wholesale, so the editor
-// sends the remapped map alongside the reordered collection.
 describe('remapCollectionFmt', () => {
   it('returns a falsy fmt unchanged (nothing to remap)', () => {
     expect(remapCollectionFmt(undefined, 'items', [0])).toBeUndefined();
@@ -218,10 +185,6 @@ describe('remapTableFmt', () => {
   });
 });
 
-it('fmtStyle ignores a format that is not an object (a string has a `bold` method)', () => {
-  expect(fmtStyle('bold')).toEqual({});
-});
-
 describe('formatting part of a field (runs)', () => {
   const runs = [{ text: 'Big ' }, { text: 'news', color: '#ff0000' }];
 
@@ -244,13 +207,6 @@ describe('formatting part of a field (runs)', () => {
   it('is kept joined up, and not at all when nothing in it is formatted', () => {
     expect(withFmtRuns({ bold: true, runs }, [{ text: 'a' }, { text: 'b' }])).toEqual({ bold: true });
     expect(withFmtRuns(undefined, [{ text: 'a', bold: true }, { text: 'b', bold: true }])).toEqual({ runs: [{ text: 'ab', bold: true }] });
-  });
-
-  it('gives way to what is set for the whole field', () => {
-    const fmt = { title: { bold: true, runs }, body: { italic: true } };
-    expect(setFieldFmt(fmt, 'title', 'italic', true)).toEqual({ title: { bold: true, italic: true, runs }, body: { italic: true } });
-    expect(setFieldFmt(fmt, 'title', 'color', '#00ff00')).toEqual({ title: { bold: true, color: '#00ff00' }, body: { italic: true } });
-    expect(setFieldFmt(undefined, 'title', 'bold', true)).toEqual({ title: { bold: true } });
   });
 
   it('follows an edit of the words it formats', () => {
@@ -278,23 +234,11 @@ describe('formatting part of a field (runs)', () => {
     const stale = { title: 'Else', fmt: { title: { runs } } }, patch = { title: 'Elsewhere' };
     expect(retypeFmt(stale, patch)).toBe(patch);
     expect(retypeFmt({ title: 'x' }, patch)).toBe(patch);
-    // A field that shows a word of the deck's or the layout's in place of none of its own.
-    expect(retypeFmt({ fmt: { title: { runs } } }, { title: 'Big news!' }, 'Big news').fmt.title.runs.at(-1).text).toBe('news!');
-    const emptied = { title: 'Fresh' };
-    expect(retypeFmt({ title: '', fmt: { title: { runs } } }, emptied, '')).toBe(emptied);
   });
 
   it('spells what the field shows: nothing for true or false, as the page has it', () => {
     expect(fmtRuns({ runs: [{ text: 'false', bold: true }] }, false)).toBeUndefined();
     expect(fmtRuns({ runs: [{ text: '0', bold: true }] }, 0)).toEqual([{ text: '0', bold: true }]);
-  });
-
-  it('follows the edits made in the field one by one, where it is given the runs they left', () => {
-    const slide = { title: 'A B C', fmt: { title: { runs: [{ text: 'A', color: '#ff0000' }, { text: ' B ' }, { text: 'C', color: '#0000ff' }] } } };
-    const typed = [{ text: 'A!', color: '#ff0000' }, { text: ' B ' }, { text: 'C!', color: '#0000ff' }];
-    expect(retypeFmt(slide, { title: 'A! B C!' }, 'A B C', typed).fmt.title.runs).toEqual(typed);
-    // Runs that spell something else are not its.
-    expect(retypeFmt(slide, { title: 'A! B C' }, 'A B C', typed).fmt.title.runs[0]).toEqual({ text: 'A!', color: '#ff0000' });
   });
 
   it('does not keep the old words once somebody writes others without knowing of the runs', () => {
@@ -387,10 +331,11 @@ describe('typing in a field as it is drawn', () => {
       expect(typeIn({ id: 's', layout: 'chart' }, ['chart', 'categories', 1], 'Q2', 'Spring')).toEqual({ chart: { categories: ['Q1', 'Spring', 'Q3', 'Q4'], series: [{ name: 'Coverage', values: [112, 131, 149, 184] }] } });
       const chart = { categories: ['a'], series: [{ name: 'A', values: [1] }] };
       expect(typeIn({ layout: 'chart', chart }, ['chart', 'series', 0, 'name'], 'A', 'B')).toEqual({ chart: { ...chart, series: [{ name: 'B', values: [1] }] } });
-      const slide = { layout: 'roadmap' }, patch = typeIn(slide, ['lanes', 1, 'name'], 'Growth', 'Sales');
-      expect(patch).toEqual(renameLane(slide, 1, 'Sales'));
-      expect(typeIn(slide, ['months', 0], 'Jul', 'July')).toEqual(renameMonth(slide, 0, 'July'));
-      expect(typeIn(slide, ['lanes', 0, 'items', 1, 'lbl'], 'Audit v2', 'Audit')).toEqual(relabelMilestone(slide, 0, 1, 'Audit'));
+      const slide = { layout: 'roadmap' }, model = roadmapModel(slide);
+      expect(typeIn(slide, ['lanes', 1, 'name'], 'Growth', 'Sales')).toEqual({ ...model, lanes: model.lanes.map((lane, i) => (i === 1 ? { ...lane, name: 'Sales' } : lane)) });
+      expect(typeIn(slide, ['months', 0], 'Jul', 'July')).toEqual({ ...model, months: ['July', ...model.months.slice(1)] });
+      const [first, ...others] = model.lanes, items = first.items.map((item, i) => (i === 1 ? { ...item, lbl: 'Audit' } : item));
+      expect(typeIn(slide, ['lanes', 0, 'items', 1, 'lbl'], 'Audit v2', 'Audit')).toEqual({ ...model, lanes: [{ ...first, items }, ...others] });
       expect(typeIn(slide, ['months', 0], 'Jul', 'Jul')).toBeNull();
     });
 

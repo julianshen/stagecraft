@@ -14,7 +14,9 @@ const deck = {
   ],
   slides: [{ id: 'a', layout: 'cover' }, { id: 'b', layout: 'text' }, { id: 'c', layout: 'thanks' }],
 };
-const renderSlide = () => <div data-testid="slide" />;
+// Each drawing of a thumbnail, by its props.
+const drawn = vi.hoisted(() => vi.fn(() => null));
+vi.mock('../ui/SlidePicture.jsx', () => ({ default: drawn }));
 
 function renderPane(onReorder) {
   return render(
@@ -23,7 +25,6 @@ function renderPane(onReorder) {
       sections={deck.sections}
       curId="a"
       onPick={() => {}}
-      renderSlide={renderSlide}
       deckCtx={{ deck }}
       onReorder={onReorder}
     />,
@@ -80,74 +81,64 @@ describe('ThumbsPane memoization', () => {
   const memoDeck = { title: 'D', author: 'Me', theme: 'indigo', slides: baseSlides, sections: oneSection };
 
   function renderMemoPane(overrides = {}) {
-    const renderSlide = vi.fn(() => <div data-testid="mini" />);
     const props = {
       flat: flattenDeck(memoDeck),
       sections: oneSection,
       curId: 'a',
       onPick: vi.fn(),
-      renderSlide,
       deckCtx: { deck: memoDeck },
       onNewSlide: vi.fn(),
       onReorder: vi.fn(),
       ...overrides,
     };
     const utils = render(<ThumbsPane {...props} />);
-    return { ...utils, renderSlide, props };
+    return { ...utils, props };
   }
 
   it('re-renders only the edited slide thumbnail on a content edit', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     const editedSlides = baseSlides.map((s) => (s.id === 'b' ? { ...s, title: 'B2' } : s));
     const editedDeck = { ...memoDeck, slides: editedSlides };
     rerender(<ThumbsPane {...props} flat={flattenDeck(editedDeck)} deckCtx={{ deck: editedDeck }} />);
-    expect(renderSlide).toHaveBeenCalledTimes(1);
-    expect(renderSlide.mock.calls[0][0].title).toBe('B2');
+    expect(drawn).toHaveBeenCalledTimes(1);
+    expect(drawn.mock.calls[0][0]).toMatchObject({ slide: { title: 'B2' }, sectionName: 'Main', num: 2, total: 3 });
   });
 
   it('re-renders at most the two affected thumbs when the selection moves', () => {
-    const { rerender, renderSlide, props, container } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props, container } = renderMemoPane();
+    drawn.mockClear();
     rerender(<ThumbsPane {...props} curId="b" />);
-    expect(renderSlide.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(drawn.mock.calls.length).toBeLessThanOrEqual(2);
     expect(container.querySelector('[data-sid="b"]').className).toContain('active');
   });
 
   it('re-renders every thumb when deck chrome (title) changes', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     rerender(<ThumbsPane {...props} deckCtx={{ deck: { ...memoDeck, title: 'Renamed' } }} />);
-    expect(renderSlide).toHaveBeenCalledTimes(3);
-  });
-
-  it('follows a renderThumb that is added, replaced or taken away', () => {
-    const { rerender, props, container } = renderMemoPane();
-    const show = (extra) => { rerender(<ThumbsPane {...props} {...extra} />); return container.querySelector('.thumb-slide').textContent; };
-    expect(show({ renderThumb: () => 'one' })).toBe('one');
-    expect(show({ renderThumb: () => 'two' })).toBe('two');
-    expect(show({})).not.toBe('two');
+    expect(drawn).toHaveBeenCalledTimes(3);
   });
 
   it('re-renders every thumb when the slide size changes', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     rerender(<ThumbsPane {...props} deckCtx={{ deck: { ...memoDeck, size: { h: 1440 } } }} />);
-    expect(renderSlide).toHaveBeenCalledTimes(memoDeck.slides.length);
+    expect(drawn).toHaveBeenCalledTimes(memoDeck.slides.length);
   });
 
   it('re-renders every thumb on a heading-scale change — the renderer reads deck.headingScale for title size', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     rerender(<ThumbsPane {...props} deckCtx={{ deck: { ...memoDeck, headingScale: 1.3 } }} />);
-    expect(renderSlide).toHaveBeenCalledTimes(3); // every title resizes, so no thumb stays stale
+    expect(drawn).toHaveBeenCalledTimes(3); // every title resizes, so no thumb stays stale
   });
 
   it('does NOT re-render thumbs on a theme change — the renderer reads no deck.theme', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     rerender(<ThumbsPane {...props} deckCtx={{ deck: { ...memoDeck, theme: 'coral' } }} />);
-    expect(renderSlide).not.toHaveBeenCalled();
+    expect(drawn).not.toHaveBeenCalled();
   });
 
   it('counts comments per slide and drops section ids with no pool slide', () => {
@@ -165,13 +156,13 @@ describe('ThumbsPane memoization', () => {
   });
 
   it('re-renders every thumb on a section-order change (drop handlers must refresh)', () => {
-    const { rerender, renderSlide, props } = renderMemoPane();
-    renderSlide.mockClear();
+    const { rerender, props } = renderMemoPane();
+    drawn.mockClear();
     const reordered = [{ id: 's1', name: 'Main', slides: ['a', 'c', 'b'] }];
     rerender(<ThumbsPane {...props} sections={reordered} flat={flattenDeck({ ...memoDeck, sections: reordered })} />);
     // b/c swapped positions; a's number is unchanged but its section's order
     // changed, so its (closure-captured) drop handler must be rebuilt too.
-    expect(renderSlide).toHaveBeenCalledTimes(3);
+    expect(drawn).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -212,7 +203,6 @@ describe('section rename and delete', () => {
         sections={deck.sections}
         curId="a"
         onPick={() => {}}
-        renderSlide={renderSlide}
         deckCtx={{ deck }}
         onReorder={() => {}}
         onRenameSection={vi.fn()}
@@ -286,7 +276,6 @@ describe('section rename and delete', () => {
         sections={oneSectionDeck.sections}
         curId="a"
         onPick={() => {}}
-        renderSlide={renderSlide}
         deckCtx={{ deck: oneSectionDeck }}
         onReorder={() => {}}
         onRenameSection={vi.fn()}
@@ -303,7 +292,6 @@ describe('section rename and delete', () => {
         sections={deck.sections}
         curId="a"
         onPick={() => {}}
-        renderSlide={renderSlide}
         deckCtx={{ deck }}
         onReorder={() => {}}
       />,
@@ -322,7 +310,6 @@ describe('new section', () => {
         sections={deck.sections}
         curId="a"
         onPick={() => {}}
-        renderSlide={renderSlide}
         deckCtx={{ deck }}
         onReorder={() => {}}
         onAddSection={onAddSection}
@@ -339,7 +326,6 @@ describe('new section', () => {
         sections={deck.sections}
         curId="a"
         onPick={() => {}}
-        renderSlide={renderSlide}
         deckCtx={{ deck }}
         onReorder={() => {}}
       />,

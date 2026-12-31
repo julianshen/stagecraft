@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
-import { IconButton, ScaledSlide } from '../ui/Primitives.jsx';
-import { DECK_CHROME_FIELDS } from '../slides/SlideRenderer.jsx';
+import { IconButton } from '../ui/Primitives.jsx';
+import SlidePicture from '../ui/SlidePicture.jsx';
 import { useReorderDrag } from '../../hooks/useReorderDrag.js';
 import { useSectionRename } from '../../hooks/useSectionRename.js';
 import { slideDims } from '@stagecraft/core/lib/slideDims.js';
+import { DECK_FIELDS } from '@stagecraft/core/lib/slideLayouts.js';
 import { shallowEqual } from '../../lib/shallowEqual.js';
 
 // flattenDeck rebuilds every slide wrapper per render, so wrapper identity
 // can't drive the memo — compare the wrapper's own values instead (untouched
 // slides keep field identity through applySlidePatch). The deck object also
-// changes identity per edit; only DECK_CHROME_FIELDS (the renderer's memo
-// contract) and the slide size matter for a thumb's pixels.
+// changes identity per edit; only DECK_FIELDS (what the layouts read)
+// and the slide size matter for a thumb's pixels.
 //
-// Handler and `renderSlide` identity is deliberately skipped (`renderThumb` is compared). That's safe on two
+// Handler identity is deliberately skipped. That's safe on two
 // conditions: (1) everything their closures READ is part of this comparison —
 // the drag closure captures `sec`, whose `.slides` rides along as the
 // `secSlides` sentinel prop, so a section-order change trips the comparator and
@@ -25,7 +26,7 @@ import { shallowEqual } from '../../lib/shallowEqual.js';
 // Unknown props fail CLOSED: anything not explicitly skipped is compared with
 // ===, so a future Thumb prop participates by default (worst case it defeats
 // the memo, never staleness).
-const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick', 'renderSlide']);
+const SKIP_IDENTITY = new Set(['slide', 'deck', 'dragHandlers', 'onPick']);
 function thumbPropsEqual(prev, next) {
   const keys = Object.keys(next);
   if (keys.length !== Object.keys(prev).length) return false;
@@ -34,15 +35,14 @@ function thumbPropsEqual(prev, next) {
     if (prev[k] !== next[k]) return false;
   }
   return shallowEqual(prev.slide, next.slide)
-    && DECK_CHROME_FIELDS.every((f) => prev.deck?.[f] === next.deck?.[f])
+    && DECK_FIELDS.every((f) => prev.deck?.[f] === next.deck?.[f])
     && slideDims(prev.deck).h === slideDims(next.deck).h;
 }
 
 // One thumbnail card. Memoized so a per-keystroke deck edit (Data tab,
 // Co-pilot) re-renders only the edited slide's thumb instead of all N —
-// each thumb is a full <Slide> render behind a ResizeObserver.
-const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, renderSlide, renderThumb, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
-  const place = { deck, sectionName: slide.sectionName, num: idx + 1, total };
+// each thumb is a canvas to paint.
+const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments, deck, onPick, onContextMenu, dragHandlers, tabIndex, onFocusThumb }) {
   return (
     <button
       type="button"
@@ -69,15 +69,14 @@ const Thumb = React.memo(function Thumb({ slide, idx, total, isActive, nComments
     >
       <div className="thumb-num">{String(idx + 1).padStart(2, '0')}</div>
       <div className="thumb-slide">
-        {renderThumb ? renderThumb(slide, place) : <ScaledSlide>{renderSlide(slide, place)}</ScaledSlide>}
+        <SlidePicture slide={slide} deck={deck} sectionName={slide.sectionName} num={idx + 1} total={total} />
         {nComments > 0 && <div className="thumb-comments">{nComments}</div>}
       </div>
     </button>
   );
 }, thumbPropsEqual);
 
-// `renderThumb` draws a whole thumbnail at its frame's width; without it, `renderSlide`'s slide is scaled to fit.
-export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide, renderThumb, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
+export default function ThumbsPane({ flat, sections, curId, onPick, deckCtx = {}, comments = [], onNewSlide, newSlideTitle = 'New slide', onThumbContextMenu, onReorder, onAddSection, onRenameSection, onDeleteSection }) {
   const [collapsed, setCollapsed] = useState(new Set());
   const [rovingId, setRovingId] = useState(curId || flat[0]?.id);
   const idxById = new Map(flat.map((slide, index) => [slide.id, index]));
@@ -168,8 +167,6 @@ export default function ThumbsPane({ flat, sections, curId, onPick, renderSlide,
                   isActive={sid === curId}
                   nComments={commentCounts.get(sid) || 0}
                   deck={deckCtx.deck}
-                  renderSlide={renderSlide}
-                  renderThumb={renderThumb}
                   onPick={onPick}
                   tabIndex={sid === rovingTarget ? 0 : -1}
                   onFocusThumb={setRovingId}

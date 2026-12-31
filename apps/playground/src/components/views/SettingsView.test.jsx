@@ -292,31 +292,15 @@ describe('General section honesty (Task 4)', () => {
     fireEvent.click(screen.getByText('Snap to grid').closest('.toggle-row'));
 
     const persisted = JSON.parse(store.get('stagecraft.general'));
-    expect(Object.keys(persisted).sort()).toEqual(['drawOnCanvas', 'editOnCanvas', 'presentTarget', 'showRulers', 'snapToGrid']);
+    expect(Object.keys(persisted).sort()).toEqual(['presentTarget', 'showRulers', 'snapToGrid']);
     expect(persisted.snapToGrid).toBe(false);
     expect(persisted.showRulers).toBe(true);
   });
 
-  it('turns the canvas renderer off and on; it is on until turned off', () => {
+  it('has no switch for how slides are drawn', () => {
     renderSettings();
     openGeneral();
-    const row = screen.getByRole('switch', { name: 'Canvas renderer' });
-    expect(row).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).drawOnCanvas).toBe(false);
-    fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).drawOnCanvas).toBe(true);
-  });
-
-  it('turns the canvas editor off and on; it is on until turned off', () => {
-    renderSettings();
-    openGeneral();
-    const row = screen.getByRole('switch', { name: 'Canvas editor' });
-    expect(row).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).editOnCanvas).toBe(false);
-    fireEvent.click(row);
-    expect(JSON.parse(store.get('stagecraft.general')).editOnCanvas).toBe(true);
+    expect(screen.queryByRole('switch', { name: /canvas/i })).toBeNull();
   });
 
   it('persists showRulers back to true when toggled twice', () => {

@@ -10,7 +10,6 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { HTML, useSurface } from './helpers/slideSurfaces.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -152,22 +151,5 @@ describe('the rulers', () => {
     for (const [x, y] of [[h.left + 4, h.top + 10], [h.left + 16, h.top + 10]]) {
       expect(document.elementFromPoint(x, y)?.closest('[data-ruler-x], [data-ruler-y]')).toBeNull();
     }
-  });
-});
-
-describe('the slide frame, as HTML', () => {
-  useSurface(HTML);
-
-  // The box the slide is drawn in must be the frame, no more: WebKit made it a few px taller, so a double tap just
-  // under a zoomed slide did not fit it again, and the area scrolled past the slide's end.
-  it('is filled exactly by the box the slide is drawn in, whatever else it holds', async () => {
-    const view = await open();
-    const other = document.createElement('div');
-    other.style.height = '40px';
-    view.frame().prepend(other);
-    const box = view.frame().querySelector('[data-scaled-slide]').parentElement;
-    const { left, top, width, height } = rectOf(view.frame());
-    expect(rectOf(box)).toMatchObject({ left, top, width, height });
-    other.remove();
   });
 });

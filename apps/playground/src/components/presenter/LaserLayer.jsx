@@ -3,8 +3,7 @@ import { pointerToPct } from '../../lib/laser.js';
 import LaserPointer from './LaserPointer.jsx';
 
 // Owns the laser's pointer-tracking state so a mouse move re-renders only the
-// dot — NOT the whole presenter and its (un-memoized) <Slide>, which would
-// otherwise reconcile the entire slide tree on every pointermove. The parent
+// dot, NOT the whole presenter, on every pointermove. The parent
 // mounts this only while the laser is live (`laser && !blackout`), so toggling
 // the laser off unmounts it and discards `pos` — re-enabling starts clean
 // rather than flashing the dot at its last position.

@@ -1,0 +1,1005 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a layout's content stays where it is > agenda (agenda) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1760x24 "OVERVIEW · 4 PARTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,238 1760x116 "What we'll cover" {"color":"#0a0a0b","fontSize":96,"weight":600,"bold":true,"letterSpacing":-2.88,"lineSpacing":1,"valign":"middle"}",
+  "text 80,424 80x48 "01" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 180,424 710x46 "Why Stagecraft" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 180,478 710x28.6 "What it is and who it is for" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "text 970,424 80x48 "02" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 1070,424 710x46 "What's inside" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 1070,478 710x28.6 "Twelve layouts, charts, theming" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "rect 80,530.6 810x1 {"fill":"#eeeeee"}",
+  "rect 970,530.6 810x1 {"fill":"#eeeeee"}",
+  "text 80,571.6 80x48 "03" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 180,571.6 710x46 "How it's built" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 180,625.6 710x28.6 "Vite + React, MCP, Co-pilot" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "text 970,571.6 80x48 "04" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 1070,571.6 710x46 "Honest limits" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 1070,625.6 710x28.6 "What's shipped vs. what's next" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "rect 80,678.2 810x1 {"fill":"#eeeeee"}",
+  "rect 970,678.2 810x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > agenda (agenda-fmt) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1760x24 "OVERVIEW · 4 PARTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,238 1760x116 "What we'll cover" {"color":"#ff0000","fontSize":96,"weight":600,"bold":true,"letterSpacing":-2.88,"lineSpacing":1,"valign":"middle"}",
+  "text 80,424 80x48 "01" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 180,423.5 710x59 "Why Stagecraft" {"color":"#0a0a0b","fontSize":48,"weight":600,"bold":true,"italic":true,"letterSpacing":-0.48,"lineSpacing":1.2083,"valign":"middle"}",
+  "text 180,490 710x28.6 "What it is and who it is for" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "text 970,424 80x48 "02" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 1070,424 710x46 "What's inside" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 1070,478 710x28.6 "Twelve layouts, charts, theming" {"color":"#666666","fontSize":22,"weight":700,"bold":true,"lineSpacing":1.3,"valign":"top"}",
+  "rect 80,542.6 810x1 {"fill":"#eeeeee"}",
+  "rect 970,542.6 810x1 {"fill":"#eeeeee"}",
+  "text 80,583.6 80x48 "03" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 180,583.6 710x46 "How it's built" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 180,637.6 710x28.6 "Vite + React, MCP, Co-pilot" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "text 970,583.6 80x48 "04" {"color":"#537feb","fontSize":36,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "text 1070,583.6 710x46 "Honest limits" {"color":"#0a0a0b","fontSize":38,"weight":600,"bold":true,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "text 1070,637.6 710x28.6 "What's shipped vs. what's next" {"color":"#666666","fontSize":22,"weight":400,"bold":false,"lineSpacing":1.3,"valign":"top"}",
+  "rect 80,690.2 810x1 {"fill":"#eeeeee"}",
+  "rect 970,690.2 810x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > chart (chart-bar-fmt) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "MINE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Prototype → production" {"color":"#0a0a0b","fontSize":72,"weight":700,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 80,283 1760x53 "Every prototype surface, ported and then extended" {"color":"#ff0000","fontSize":40,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.325,"valign":"top"}",
+  "shape 80,376 1760x656.3 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "graphic 111,407 1698x594.3",
+]
+`;
+
+exports[`a layout's content stays where it is > chart (chart-coverage) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "COVERAGE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Prototype → production" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 80,283 1760x29 "Every prototype surface, ported and then extended" {"color":"#888888","fontSize":22,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3182,"valign":"top"}",
+  "shape 80,352 1760x656.3 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "graphic 111,383 1698x594.3",
+]
+`;
+
+exports[`a layout's content stays where it is > chart (chart-donut) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "COVERAGE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x174 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 80,370 1760x29 "A subtitle of its own" {"color":"#888888","fontSize":22,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3182,"valign":"top"}",
+  "shape 80,439 1760x854.4 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "graphic 111,470 1698x792.4",
+]
+`;
+
+exports[`a layout's content stays where it is > chart (chart-untitled) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "COVERAGE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x29 "Every prototype surface, ported and then extended" {"color":"#888888","fontSize":22,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3182,"valign":"top"}",
+  "shape 80,257 1760x656.3 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "graphic 111,288 1698x594.3",
+]
+`;
+
+exports[`a layout's content stays where it is > cover (cover) 1`] = `
+[
+  "#15171c",
+  "circle 1480,370 340x340 {"fill":"#15171c","stroke":"#383a3e","strokeWidth":2}",
+  "text 80,60 162.01x24 "MEET STAGECRAFT" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1710.4,60 129.6x24 "CONFIDENTIAL" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,768.5 1500x170 "Meet Stagecraft" {"color":"#f8f8f6","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":0.95,"valign":"middle"}",
+  "text 80,976 1840x24 "A dense, pro presentation editor · Built with Claude" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":55.00000000000001,"lineSpacing":1.3333,"valign":"top"}",
+  "circle 1560,450 180x180 {"fill":"#4d75d6"}",
+  "circle 1600,524 80x80 {"fill":"#d79628"}",
+]
+`;
+
+exports[`a layout's content stays where it is > cover (cover-accent) 1`] = `
+[
+  "#537feb",
+  "circle 1480,370 340x340 {"fill":"#537feb","stroke":"#6d92ee","strokeWidth":2}",
+  "text 80,60 162.01x24 "MEET STAGECRAFT" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1710.4,60 129.6x24 "CONFIDENTIAL" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,467 1840x26 "Board review" {"color":"#ffffff","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":60,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,502.5 1500x436 "A title long enough that it has to wrap onto a second line at this size" {"color":"#ffffff","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":0.95,"valign":"middle"}",
+  "text 80,976 1840x24 "A dense, pro presentation editor · Built with Claude" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":55.00000000000001,"lineSpacing":1.3333,"valign":"top"}",
+  "circle 1560,450 180x180 {"fill":"#537feb"}",
+  "circle 1600,524 80x80 {"fill":"#d79628"}",
+]
+`;
+
+exports[`a layout's content stays where it is > cover (cover-cream) 1`] = `
+[
+  "#f5f1ea",
+  "circle 1480,370 340x340 {"fill":"#f5f1ea","stroke":"#f7f3ed","strokeWidth":2}",
+  "text 80,60 162.01x24 "MEET STAGECRAFT" {"color":"#1a1a1a","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1710.4,60 129.6x24 "CONFIDENTIAL" {"color":"#1a1a1a","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,768.5 1500x170 "Meet Stagecraft" {"color":"#1a1a1a","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":0.95,"valign":"middle"}",
+  "text 80,976 1840x24 "A dense, pro presentation editor" {"color":"#1a1a1a","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":55.00000000000001,"lineSpacing":1.3333,"valign":"top"}",
+  "circle 1560,450 180x180 {"fill":"#638aeb"}",
+  "circle 1600,524 80x80 {"fill":"#d79628"}",
+]
+`;
+
+exports[`a layout's content stays where it is > cover (cover-long-kicker) 1`] = `
+[
+  "#15171c",
+  "circle 1480,370 340x340 {"fill":"#15171c","stroke":"#383a3e","strokeWidth":2}",
+  "text 80,60 162.01x24 "MEET STAGECRAFT" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 857.2,60 982.8x24 "A kicker long enough to run well past the middle of the row, as the short title leaves room" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,768.5 1500x170 "Meet Stagecraft" {"color":"#f8f8f6","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":0.95,"valign":"middle"}",
+  "text 80,976 1840x24 "A dense, pro presentation editor · Built with Claude" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":55.00000000000001,"lineSpacing":1.3333,"valign":"top"}",
+  "circle 1560,450 180x180 {"fill":"#4d75d6"}",
+  "circle 1600,524 80x80 {"fill":"#d79628"}",
+]
+`;
+
+exports[`a layout's content stays where it is > cover, on a 4:3 slide 1`] = `
+[
+  "#15171c",
+  "circle 1480,550 340x340 {"fill":"#15171c","stroke":"#383a3e","strokeWidth":2}",
+  "text 80,60 162.01x24 "MEET STAGECRAFT" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1710.4,60 129.6x24 "CONFIDENTIAL" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,1128.5 1500x170 "Meet Stagecraft" {"color":"#f8f8f6","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":0.95,"valign":"middle"}",
+  "text 80,1336 1840x24 "A dense, pro presentation editor · Built with Claude" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":55.00000000000001,"lineSpacing":1.3333,"valign":"top"}",
+  "circle 1560,630 180x180 {"fill":"#4d75d6"}",
+  "circle 1600,704 80x80 {"fill":"#d79628"}",
+]
+`;
+
+exports[`a layout's content stays where it is > divider (div-build) 1`] = `
+[
+  "#15171c",
+  "text 80,60 108x24 "CHAPTER 03" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1677.99,60 162.01x24 "MEET STAGECRAFT" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,327 1840x317 "03" {"color":"#f8f8f6","fontSize":240,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":-9.6,"opacity":15,"lineSpacing":0.8,"valign":"middle"}",
+  "text 80,521 1840x170 "How it's built" {"color":"#f8f8f6","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":1.2071,"valign":"middle"}",
+  "text 960,979 880x21 "03 / 14" {"color":"#f8f8f6","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","align":"right","opacity":50,"lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > divider (div-inside) 1`] = `
+[
+  "#15171c",
+  "text 80,60 108x24 "CHAPTER 02" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1677.99,60 162.01x24 "MEET STAGECRAFT" {"color":"#f8f8f6","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,327 1840x317 "02" {"color":"#f8f8f6","fontSize":240,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":-9.6,"opacity":15,"lineSpacing":0.8,"valign":"middle"}",
+  "text 80,521 1840x170 "What's inside" {"color":"#f8f8f6","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":1.2071,"valign":"middle"}",
+  "text 960,979 880x21 "03 / 14" {"color":"#f8f8f6","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","align":"right","opacity":50,"lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > divider (div-why) 1`] = `
+[
+  "#537feb",
+  "text 80,60 108x24 "CHAPTER 01" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1677.99,60 162.01x24 "MEET STAGECRAFT" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,327 1840x317 "01" {"color":"#ffffff","fontSize":240,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":-9.6,"opacity":15,"lineSpacing":0.8,"valign":"middle"}",
+  "text 80,521 1840x170 "Why Stagecraft" {"color":"#ffffff","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":1.2071,"valign":"middle"}",
+  "text 960,979 880x21 "03 / 14" {"color":"#ffffff","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","align":"right","opacity":50,"lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > divider (divider-long) 1`] = `
+[
+  "#0c0e12",
+  "text 80,60 108x24 "CHAPTER 01" {"color":"#f0f2f5","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1677.99,60 162.01x24 "MEET STAGECRAFT" {"color":"#f0f2f5","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,158 1840x317 "01" {"color":"#f0f2f5","fontSize":240,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":-9.6,"opacity":15,"lineSpacing":0.8,"valign":"middle"}",
+  "text 80,352 1840x508 "A title long enough that it has to wrap onto a second line at this size" {"color":"#f0f2f5","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":1.2071,"valign":"middle"}",
+  "text 960,979 880x21 "03 / 14" {"color":"#f0f2f5","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","align":"right","opacity":50,"lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > divider, on a 4:3 slide 1`] = `
+[
+  "#537feb",
+  "text 80,60 108x24 "CHAPTER 01" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1677.99,60 162.01x24 "MEET STAGECRAFT" {"color":"#ffffff","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":50,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,507 1840x317 "01" {"color":"#ffffff","fontSize":240,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":-9.6,"opacity":15,"lineSpacing":0.8,"valign":"middle"}",
+  "text 80,701 1840x170 "Why Stagecraft" {"color":"#ffffff","fontSize":140,"weight":600,"bold":true,"letterSpacing":-5.6,"lineSpacing":1.2071,"valign":"middle"}",
+  "text 960,1339 880x21 "03 / 14" {"color":"#ffffff","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","align":"right","opacity":50,"lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > kpi (kpi-fmt) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "BY THE NUMBERS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 887.05x87 "Stagecraft by the numbers" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,335 570.67x225 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,364.5 141.44x21 "SLIDE LAYOUTS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 526.07,364 91.6x22 {"fill":"#daf7e3"}",
+  "text 534.07,366 75.6x18 "all wired" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,396.5 504.67x109 "12" {"color":"#ff0000","fontSize":90,"weight":600,"bold":true,"letterSpacing":-2.7,"lineSpacing":1,"valign":"middle"}",
+  "text 113,510 504.67x21 "cover → thanks" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 674.67,335 570.67x225 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 707.67,364.5 119.68x21 "CHART TYPES" {"color":"#888888","fontSize":16,"weight":700,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1171.13,364 41.2x22 {"fill":"#daf7e3"}",
+  "text 1179.13,366 25.2x18 "SVG" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 707.67,399 504.67x82 "4" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 707.67,488 504.67x21 "line · bar · area · donut" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 1269.33,335 570.67x225 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 1302.33,364.5 76.16x21 "ACCENTS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1757.4,364 49.6x22 {"fill":"#daf7e3"}",
+  "text 1765.4,366 33.6x18 "live" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 1302.33,399 504.67x82 "5" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 1302.33,488 504.67x21 "+ light / dark" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 80,584 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,613.5 97.92x21 "MCP TOOLS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 509.26,613 108.41x22 {"fill":"#daf7e3"}",
+  "text 517.26,615 92.41x18 "agent-ready" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,648 504.67x82 "6" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 113,737 504.67x21 "CRUD + set_theme" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 674.67,584 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 707.67,613.5 141.44x21 "LLM PROVIDERS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1137.53,613 74.8x22 {"fill":"#daf7e3"}",
+  "text 1145.53,615 58.8x18 "BYO key" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 707.67,648 504.67x82 "6" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 707.67,737 504.67x21 "Anthropic → local" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 1269.33,584 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 1302.33,613.5 108.8x21 "COLD BUILD" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1732.2,613 74.8x22 {"fill":"#daf7e3"}",
+  "text 1740.2,615 58.8x18 "50 mods" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 1302.33,648 504.67x82 "2.3s" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 1302.33,737 504.67x21 "vite build" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > kpi (kpi-numbers) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "BY THE NUMBERS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 887.05x87 "Stagecraft by the numbers" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 1648,238 192x26 "as shipped today" {"color":"#888888","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3,"valign":"top"}",
+  "shape 80,335 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,364.5 141.44x21 "SLIDE LAYOUTS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 526.07,364 91.6x22 {"fill":"#daf7e3"}",
+  "text 534.07,366 75.6x18 "all wired" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,399 504.67x82 "12" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 113,488 504.67x21 "cover → thanks" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 674.67,335 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 707.67,364.5 119.68x21 "CHART TYPES" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1171.13,364 41.2x22 {"fill":"#daf7e3"}",
+  "text 1179.13,366 25.2x18 "SVG" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 707.67,399 504.67x82 "4" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 707.67,488 504.67x21 "line · bar · area · donut" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 1269.33,335 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 1302.33,364.5 76.16x21 "ACCENTS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1757.4,364 49.6x22 {"fill":"#daf7e3"}",
+  "text 1765.4,366 33.6x18 "live" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 1302.33,399 504.67x82 "5" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 1302.33,488 504.67x21 "+ light / dark" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 80,562 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,591.5 97.92x21 "MCP TOOLS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 509.26,591 108.41x22 {"fill":"#daf7e3"}",
+  "text 517.26,593 92.41x18 "agent-ready" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,626 504.67x82 "6" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 113,715 504.67x21 "CRUD + set_theme" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 674.67,562 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 707.67,591.5 141.44x21 "LLM PROVIDERS" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1137.53,591 74.8x22 {"fill":"#daf7e3"}",
+  "text 1145.53,593 58.8x18 "BYO key" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 707.67,626 504.67x82 "6" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 707.67,715 504.67x21 "Anthropic → local" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 1269.33,562 570.67x203 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 1302.33,591.5 108.8x21 "COLD BUILD" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1732.2,591 74.8x22 {"fill":"#daf7e3"}",
+  "text 1740.2,593 58.8x18 "50 mods" {"color":"#006a2f","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 1302.33,626 504.67x82 "2.3s" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 1302.33,715 504.67x21 "vite build" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > kpi (kpi-odd) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "BY THE NUMBERS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1704.4x174 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 1784.4,238 55.61x52 "a note" {"color":"#888888","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3,"valign":"top"}",
+  "shape 80,422 570.67x202 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,451.5 32.64x21 "BAD" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 568.07,451 49.6x22 {"fill":"#ffe5e1"}",
+  "text 576.07,453 33.6x18 "down" {"color":"#b32228","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,486 504.67x82 "-3" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "shape 674.67,422 570.67x202 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 707.67,451 54.4x21 "PLAIN" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "circle 1196.33,459.5 16x4 {"fill":"#f0ede8"}",
+  "text 707.67,485 504.67x82 "7" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+  "text 707.67,574 504.67x21 "no colour" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3125,"valign":"top"}",
+  "shape 1269.33,422 570.67x202 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 1302.33,451 364.65x42 "A LABEL LONG ENOUGH TO SHARE THE ROW" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 1666.98,452 140.02x40 {"fill":"#f0ede8"}",
+  "text 1674.98,454 124.02x36 "a long delta too" {"color":"#666666","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 1302.33,506 504.67x82 "12" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"valign":"middle"}",
+]
+`;
+
+exports[`a layout's content stays where it is > kpi (kpi-runs) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "BY THE NUMBERS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 887.05x87 "Stagecraft by the numbers" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "text 1648,238 192x26 "as shipped today" {"color":"#888888","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3,"valign":"top"}",
+  "shape 80,335 570.67x182 {"fill":"#ffffff","stroke":"#e8e5df","strokeWidth":1}",
+  "text 113,364.5 32.64x21 "BAD" {"color":"#888888","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1.28,"lineSpacing":1.3125,"valign":"top"}",
+  "shape 568.07,364 49.6x22 {"fill":"#ffe5e1"}",
+  "text 576.07,366 33.6x18 "down" {"color":"#b32228","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.2857,"valign":"top"}",
+  "text 113,399 504.67x82 "-3 pt" {"color":"#0a0a0b","fontSize":68,"weight":600,"bold":true,"letterSpacing":-2.04,"lineSpacing":1,"paragraphs":[{"runs":[{"text":"-3"},{"text":" pt","fontSize":24}]}],"valign":"middle"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-next) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "ROADMAP" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x102 "What's next" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1.2143,"valign":"top"}",
+  "text 80,388 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,380 1372x46 "Wire the export modal options (range, quality, and notes are mocked)" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,454 1500x1 {"fill":"#eeeeee"}",
+  "text 80,491 100x37 "02" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,483 1372x46 "Code-split the bundle (pptxgenjs is the heavy bit)" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,557 1500x1 {"fill":"#eeeeee"}",
+  "text 80,594 100x37 "03" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,586 1372x46 "Persist decks to a backend instead of in-memory state" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,660 1500x1 {"fill":"#eeeeee"}",
+  "text 80,697 100x37 "04" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,689 1372x46 "Collaborative cursors and live comments" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,763 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-no-title) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "ROADMAP" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,262 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,254 1372x46 "Wire the export modal options (range, quality, and notes are mocked)" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,328 1500x1 {"fill":"#eeeeee"}",
+  "text 80,365 100x37 "02" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,357 1372x46 "Code-split the bundle (pptxgenjs is the heavy bit)" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,431 1500x1 {"fill":"#eeeeee"}",
+  "text 80,468 100x37 "03" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,460 1372x46 "Persist decks to a backend instead of in-memory state" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,534 1500x1 {"fill":"#eeeeee"}",
+  "text 80,571 100x37 "04" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,563 1372x46 "Collaborative cursors and live comments" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,637 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-odd) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "ROADMAP" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x102 "What's next" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1.2143,"valign":"top"}",
+  "text 80,388 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,380 1372x46 "One" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,454 1500x1 {"fill":"#eeeeee"}",
+  "text 80,483 100x37 "02" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "rect 80,548 1500x1 {"fill":"#eeeeee"}",
+  "text 80,585 100x37 "04" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,577 1372x92 "A list item long enough that it has to wrap onto a second line when it is set at this size" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,697 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-runs) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "OUT LOOK" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"paragraphs":[{"runs":[{"text":"OUT "},{"text":"LOOK","color":"#ff0000"}]}],"valign":"top"}",
+  "text 80,208 1760x102 "What's next" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1.2143,"valign":"top"}",
+  "text 80,409 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,380 1372x73 "One two" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"paragraphs":[{"runs":[{"text":"One ","fontSize":20},{"text":"two","fontSize":60}]}],"valign":"top"}",
+  "rect 80,481 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-runs-end) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "ROADMAP" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x102 "What's next" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1.2143,"valign":"top"}",
+  "text 80,388 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,380 1372x46 "Big small" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"paragraphs":[{"runs":[{"text":"Big "},{"text":"small","fontSize":20}]}],"valign":"top"}",
+  "rect 80,454 1500x1 {"fill":"#eeeeee"}",
+  "text 80,491 100x37 "02" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,483 1372x46 "Plain" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,557 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > list (list-small-item) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "ROADMAP" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x102 "What's next" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1.2143,"valign":"top"}",
+  "text 80,380 100x37 "01" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,392 1372x22 "Wire the export modal options (range, quality, and notes are mocked)" {"color":"#0a0a0b","fontSize":18,"weight":500,"bold":false,"letterSpacing":-0.18,"lineSpacing":1.2222,"valign":"top"}",
+  "rect 80,445 1500x1 {"fill":"#eeeeee"}",
+  "text 80,482 100x37 "02" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,474 1372x46 "Code-split the bundle (pptxgenjs is the heavy bit)" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,548 1500x1 {"fill":"#eeeeee"}",
+  "text 80,585 100x37 "03" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,577 1372x46 "Persist decks to a backend instead of in-memory state" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,651 1500x1 {"fill":"#eeeeee"}",
+  "text 80,688 100x37 "04" {"color":"#537feb","fontSize":28,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3214,"valign":"top"}",
+  "text 208,680 1372x46 "Collaborative cursors and live comments" {"color":"#0a0a0b","fontSize":38,"weight":500,"bold":false,"letterSpacing":-0.38,"lineSpacing":1.2105,"valign":"top"}",
+  "rect 80,754 1500x1 {"fill":"#eeeeee"}",
+]
+`;
+
+exports[`a layout's content stays where it is > risks (risks-limits) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "HONEST TAKE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x87 "Honest limitations" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,355 1760x178 {"fill":"#ffffff"}",
+  "rect 80,355 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,355 1x178 {"fill":"#eeeeee"}",
+  "rect 80,532 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,355 6x178 {"fill":"#2e9e52"}",
+  "text 122,394 160x24 "LOW RISK" {"color":"#2e9e52","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,388 1481x44 "Design/Animate panels are mocked" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,442 1481x58 "Chart series and roadmap lanes are editable in-app via the inspector Data tab (and MCP/Co-pilot); the Design and Animate panels remain display-only" {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,561 1760x149 {"fill":"#ffffff"}",
+  "rect 80,561 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,561 1x149 {"fill":"#eeeeee"}",
+  "rect 80,709 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,561 6x149 {"fill":"#2e9e52"}",
+  "text 122,600 160x24 "LOW RISK" {"color":"#2e9e52","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,594 1481x44 "Single JS bundle" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,648 1481x29 "647 KB (pptxgenjs) — code-splitting is pending" {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,738 1760x149 {"fill":"#ffffff"}",
+  "rect 80,738 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,738 1x149 {"fill":"#eeeeee"}",
+  "rect 80,886 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,738 6x149 {"fill":"#2e9e52"}",
+  "text 122,777 160x24 "LOW RISK" {"color":"#2e9e52","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,771 1481x44 "No persistence" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,825 1481x29 "Deck state is in-memory; a backend store is on the roadmap" {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > risks (risks-odd) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 1760x24 "HONEST TAKE" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,208 1760x87 "Honest limitations" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,355 1760x178 {"fill":"#ffffff"}",
+  "rect 80,355 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,355 1x178 {"fill":"#eeeeee"}",
+  "rect 80,532 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,355 6x178 {"fill":"#cc272e"}",
+  "text 122,394 160x24 "HIGH RISK" {"color":"#cc272e","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,388 1481x44 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,442 1481x58 "A title long enough that it has to wrap onto a second line at this size. A title long enough that it has to wrap onto a second line at this size." {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,561 1760x120 {"fill":"#ffffff"}",
+  "rect 80,561 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,561 1x120 {"fill":"#eeeeee"}",
+  "rect 80,680 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,561 6x120 {"fill":"#c37f00"}",
+  "text 122,600 160x24 "MED RISK" {"color":"#c37f00","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,594 1481x44 "No description" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "shape 80,709 1760x149 {"fill":"#ffffff"}",
+  "rect 80,709 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,709 1x149 {"fill":"#eeeeee"}",
+  "rect 80,857 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,709 6x149 {"fill":"#aaaaaa"}",
+  "text 122,748 160x24 "RISK" {"color":"#aaaaaa","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,742 1481x44 "No severity" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,796 1481x29 "d" {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,886 1760x149 {"fill":"#ffffff"}",
+  "rect 80,886 1760x1 {"fill":"#eeeeee"}",
+  "rect 1839,886 1x149 {"fill":"#eeeeee"}",
+  "rect 80,1034 1760x1 {"fill":"#eeeeee"}",
+  "rect 80,886 6x149 {"fill":"#aaaaaa"}",
+  "text 122,925 160x24 "ODD RISK" {"color":"#aaaaaa","fontSize":18,"weight":600,"bold":true,"fontFamily":"JetBrains Mono","letterSpacing":1.44,"lineSpacing":1.3333,"valign":"top"}",
+  "text 322,919 1481x44 "Unknown severity" {"color":"#0a0a0b","fontSize":36,"weight":600,"bold":true,"lineSpacing":1.2222,"valign":"top"}",
+  "text 322,973 1481x29 "d" {"color":"#555555","fontSize":24,"weight":400,"bold":false,"lineSpacing":1.2083,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > roadmap (roadmap-built) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "PRODUCT" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Built in a single session" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "graphic 80,325 1760x594",
+  "rect 80,948 14x14 {"fill":"#349d62"}",
+  "text 104,943 75.6x24 "Shipped" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 207.6,948 14x14 {"fill":"#537feb"}",
+  "text 231.6,943 97.2x24 "In-flight" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 356.8,948 14x14 {"fill":"#e85854"}",
+  "text 380.8,943 75.6x24 "At risk" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 484.4,948 14x14 {"fill":"#dddddd"}",
+  "text 508.4,943 75.6x24 "Planned" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > roadmap (roadmap-long) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "PRODUCT" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x174 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "graphic 80,412 1760x594",
+  "rect 80,1035 14x14 {"fill":"#349d62"}",
+  "text 104,1030 75.6x24 "Shipped" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 207.6,1035 14x14 {"fill":"#537feb"}",
+  "text 231.6,1030 97.2x24 "In-flight" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 356.8,1035 14x14 {"fill":"#e85854"}",
+  "text 380.8,1030 75.6x24 "At risk" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+  "rect 484.4,1035 14x14 {"fill":"#dddddd"}",
+  "text 508.4,1030 75.6x24 "Planned" {"color":"#0a0a0b","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3333,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > split (split-ds) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 840x24 "DESIGN SYSTEM" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,200.5 840x87 "One design system" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1,"valign":"middle"}",
+  "text 80,320 760x168 "Every color, size, and shadow is a token. Light and dark themes, five accent palettes, and three densities all flow from the same variables — no hard-coded colors in the UI." {"color":"#333333","fontSize":28,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+  "shape 1000,160 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,246 169x26 "DESIGN TOKENS" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1662.48,196 137.52x87 "60+" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 1000,343 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,429 117x26 "SVG ICONS" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1662.48,379 137.52x87 "90+" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 1000,526 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,612 117x26 "CSS LINES" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1666.8,562 133.2x87 "2.1k" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > split (split-fmt) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 840x24 "DESIGN SYSTEM" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,200.5 840x87 "One design system" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1,"valign":"middle"}",
+  "text 80,320 760x300 "Every color, size, and shadow is a token. Light and dark themes, five accent palettes, and three densities all flow from the same variables — no hard-coded colors in the UI." {"color":"#333333","fontSize":40,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+  "shape 1000,160 840x120 {"fill":"#f8f5ee"}",
+  "text 1040,214.5 169x26 "DESIGN TOKENS" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1723.59,195.5 76.41x49 "60+" {"color":"#006a2f","fontSize":40,"weight":600,"bold":true,"letterSpacing":-1.2,"lineSpacing":1.2,"valign":"middle"}",
+  "shape 1000,304 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,390 117x26 "SVG ICONS" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1662.48,340 137.52x87 "90+" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 1000,487 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,573 117x26 "CSS LINES" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1666.8,523 133.2x87 "2.1k" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > split (split-odd) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,160 840x24 "DESIGN SYSTEM" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,200.5 840x231 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1,"valign":"middle"}",
+  "text 80,464 760x126 "A title long enough that it has to wrap onto a second line at this size. A title long enough that it has to wrap onto a second line at this size." {"color":"#333333","fontSize":28,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+  "shape 1000,160 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,246 52x26 "DOWN" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1625.04,196 174.96x87 "-12%" {"color":"#c53637","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 1000,343 840x159 {"fill":"#f8f5ee"}",
+  "text 1040,429 572x26 "A LABEL LONG ENOUGH TO WRAP BESIDE ITS VALUE" {"color":"#555555","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":1,"lineSpacing":1.3,"valign":"top"}",
+  "text 1666.8,379 133.2x87 "1.2k" {"color":"#006a2f","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > table (table-fmt) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "LAYOUTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Twelve layouts, one renderer" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,325 1760x544 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "rect 81,326 1758x69 {"fill":"#f8f5ee"}",
+  "rect 81,394 1758x1 {"fill":"#eeeeee"}",
+  "text 111,348 424.5x24 "LAYOUT" {"color":"#ff0000","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 535.5,348 424.5x24 "BEST FOR" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 960,348 424.5x24 "FAMILY" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1384.5,348 424.5x24 "STATUS" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "rect 81,504 1758x1 {"fill":"#eeeeee"}",
+  "text 111,434 424.5x31 "Cover · Divider" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,423 424.5x53 "Openers & breaks" {"color":"#0a0a0b","fontSize":40,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.325,"valign":"top"}",
+  "text 960,432 424.5x35 "Structure" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,432 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,595 1758x1 {"fill":"#eeeeee"}",
+  "text 111,534.5 424.5x31 "KPI · Table" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,532.5 424.5x35 "Numbers" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,537.5 424.5x34 "Data" {"color":"#0a0a0b","fontSize":14,"weight":700,"bold":true,"fontFamily":"JetBrains Mono","lineSpacing":2.4286,"valign":"top"}",
+  "text 1384.5,532.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,686 1758x1 {"fill":"#eeeeee"}",
+  "text 111,625.5 424.5x31 "Chart" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,623.5 424.5x35 "Trends" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,623.5 424.5x35 "Data" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,623.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,777 1758x1 {"fill":"#eeeeee"}",
+  "text 111,716.5 424.5x31 "Agenda · List" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,714.5 424.5x35 "Outlines" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,714.5 424.5x35 "Text" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,714.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 111,807.5 424.5x31 "Roadmap · Risks" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,805.5 424.5x35 "Planning" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,805.5 424.5x35 "Narrative" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,805.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+]
+`;
+
+exports[`a layout's content stays where it is > table (table-layouts) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "LAYOUTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Twelve layouts, one renderer" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,325 1760x525 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "rect 81,326 1758x69 {"fill":"#f8f5ee"}",
+  "rect 81,394 1758x1 {"fill":"#eeeeee"}",
+  "text 111,348 424.5x24 "LAYOUT" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 535.5,348 424.5x24 "BEST FOR" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 960,348 424.5x24 "FAMILY" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1384.5,348 424.5x24 "STATUS" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "rect 81,485 1758x1 {"fill":"#eeeeee"}",
+  "text 111,424.5 424.5x31 "Cover · Divider" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,422.5 424.5x35 "Openers & breaks" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,422.5 424.5x35 "Structure" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,422.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,576 1758x1 {"fill":"#eeeeee"}",
+  "text 111,515.5 424.5x31 "KPI · Table" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,513.5 424.5x35 "Numbers" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,513.5 424.5x35 "Data" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,513.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,667 1758x1 {"fill":"#eeeeee"}",
+  "text 111,606.5 424.5x31 "Chart" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,604.5 424.5x35 "Trends" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,604.5 424.5x35 "Data" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,604.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,758 1758x1 {"fill":"#eeeeee"}",
+  "text 111,697.5 424.5x31 "Agenda · List" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,695.5 424.5x35 "Outlines" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,695.5 424.5x35 "Text" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,695.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 111,788.5 424.5x31 "Roadmap · Risks" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 535.5,786.5 424.5x35 "Planning" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 960,786.5 424.5x35 "Narrative" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1384.5,786.5 424.5x35 "Ready" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+]
+`;
+
+exports[`a layout's content stays where it is > table (table-odd) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "LAYOUTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "shape 80,214 1760x371 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "rect 81,215 1758x69 {"fill":"#f8f5ee"}",
+  "rect 81,283 1758x1 {"fill":"#eeeeee"}",
+  "text 111,237 849x24 "ONE" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 960,237 849x24 "TWO" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "rect 81,408 1758x1 {"fill":"#eeeeee"}",
+  "text 111,313.5 849x31 "a" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 960,311.5 849x35 "b" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 111,345.5 849x35 "an extra cell" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "rect 81,465 1758x1 {"fill":"#eeeeee"}",
+  "text 111,494 849x62 "A cell long enough that it has to wrap onto a second line, and then onto a third, in a column half the table wide" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 960,507.5 849x35 "+1" {"color":"#006a2f","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+]
+`;
+
+exports[`a layout's content stays where it is > table (table-runs) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "LAYOUTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Twelve layouts, one renderer" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,325 1760x180 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "rect 81,326 1758x69 {"fill":"#f8f5ee"}",
+  "rect 81,394 1758x1 {"fill":"#eeeeee"}",
+  "text 111,348 849x24 "ONE" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"paragraphs":[{"runs":[{"text":"O","color":"#ff0000"},{"text":"NE"}]}],"valign":"top"}",
+  "text 960,348 849x24 "TWO" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 111,434 849x31 "a b" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 960,423 849x53 "c d" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"paragraphs":[{"runs":[{"text":"c "},{"text":"d","fontSize":40}]}],"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > table (table-six) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,140 1760x24 "LAYOUTS" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,188 1760x87 "Twelve layouts, one renderer" {"color":"#0a0a0b","fontSize":72,"weight":600,"bold":true,"letterSpacing":-2.16,"lineSpacing":1.2083,"valign":"top"}",
+  "shape 80,325 1760x252 {"fill":"#ffffff","stroke":"#eeeeee","strokeWidth":1}",
+  "rect 81,326 1758x69 {"fill":"#f8f5ee"}",
+  "rect 81,394 1758x1 {"fill":"#eeeeee"}",
+  "text 111,348 457.15x24 "SEGMENT" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 568.15,348 326.54x24 "REVENUE" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 894.69,348 228.58x24 "GROWTH" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1123.27,348 195.92x24 "SHARE" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1319.19,348 228.58x24 "MARGIN" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "text 1547.77,348 261.23x24 "STATUS" {"color":"#666666","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":0.9,"lineSpacing":1.3333,"valign":"top"}",
+  "rect 81,485 1758x1 {"fill":"#eeeeee"}",
+  "text 111,424.5 457.15x31 "Enterprise" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 568.15,422.5 326.54x35 "$4.2M" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 894.69,422.5 228.58x35 "+18%" {"color":"#006a2f","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1123.27,422.5 195.92x35 "42%" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1319.19,422.5 228.58x35 "31%" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "shape 1547.77,427.5 110.4x31 {"fill":"#f5eee0"}",
+  "text 1559.77,426 237.23x34 "On track" {"color":"#555555","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.8889,"valign":"top"}",
+  "text 111,515.5 457.15x31 "SMB" {"color":"#0a0a0b","fontSize":26,"weight":600,"bold":true,"lineSpacing":1.1923,"valign":"top"}",
+  "text 568.15,513.5 326.54x35 "$1.1M" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 894.69,513.5 228.58x35 "-4%" {"color":"#c53637","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1123.27,513.5 195.92x35 "11%" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "text 1319.19,513.5 228.58x35 "12%" {"color":"#0a0a0b","fontSize":26,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.3077,"valign":"middle"}",
+  "shape 1547.77,518.5 99.6x31 {"fill":"#f5eee0"}",
+  "text 1559.77,517 237.23x34 "At risk" {"color":"#555555","fontSize":18,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","lineSpacing":1.8889,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text (text-big-body) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,239.5 1500x101 "Agent-controllable by design" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1,"valign":"middle"}",
+  "text 80,404 1500x756 "Every deck operation is exposed over an MCP HTTP API at /api/mcp — agents can add, update, reorder, and re-theme slides using the same endpoints the editor uses. The Co-pilot routes LLM calls through /api/llm so your API keys never touch the browser." {"color":"#333333","fontSize":72,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text (text-long) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,239.5 1500x185 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1,"valign":"middle"}",
+  "text 80,466 1500x96 "A title long enough that it has to wrap onto a second line at this size. A title long enough that it has to wrap onto a second line at this size. A second paragraph." {"color":"#333333","fontSize":32,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text (text-mcp) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,239.5 1500x101 "Agent-controllable by design" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1,"valign":"middle"}",
+  "text 80,382 1500x144 "Every deck operation is exposed over an MCP HTTP API at /api/mcp — agents can add, update, reorder, and re-theme slides using the same endpoints the editor uses. The Co-pilot routes LLM calls through /api/llm so your API keys never touch the browser." {"color":"#333333","fontSize":32,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text (text-no-title) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,274 1500x144 "Every deck operation is exposed over an MCP HTTP API at /api/mcp — agents can add, update, reorder, and re-theme slides using the same endpoints the editor uses. The Co-pilot routes LLM calls through /api/llm so your API keys never touch the browser." {"color":"#333333","fontSize":32,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text (text-runs) 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1022 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1022 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,235.5 1500x229 "A title long enough that it has to wrap onto a second line at this size" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"underline":true,"letterSpacing":-2.52,"lineSpacing":1,"paragraphs":[{"runs":[{"text":"A title "},{"text":"long enough ","color":"#ff0000","fontSize":120,"underline":false},{"text":"that it has to wrap onto a second line at this size"}]}],"valign":"middle"}",
+  "text 80,502 1500x78 "A title long enough that it has to wrap onto a second line at this size. A title long enough that it has to wrap onto a second line at this size." {"color":"#333333","fontSize":32,"weight":400,"bold":false,"lineSpacing":1.5,"paragraphs":[{"runs":[{"text":"A title long enough that it ha","italic":true},{"text":"s to wrap onto a second line at this size. "},{"text":"A title long enough that it has to wrap onto a second line at this size.","fontSize":20}]}],"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > text, on a 4:3 slide 1`] = `
+[
+  "#ffffff",
+  "text 60,40 144x21 "MEET STAGECRAFT" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 1802.4,40 57.6x21 "Market" {"color":"#0a0a0b","fontSize":16,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":45,"lineSpacing":1.3125,"valign":"top"}",
+  "text 60,1382 201.61x18 "Built with Claude · 2026" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 1801.2,1382 58.8x18 "03 / 14" {"color":"#0a0a0b","fontSize":14,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","opacity":35,"lineSpacing":1.2857,"valign":"top"}",
+  "text 80,200 1500x24 "MARKET" {"color":"#537feb","fontSize":18,"weight":500,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":2.7,"lineSpacing":1.3333,"valign":"top"}",
+  "text 80,239.5 1500x101 "Agent-controllable by design" {"color":"#0a0a0b","fontSize":84,"weight":600,"bold":true,"letterSpacing":-2.52,"lineSpacing":1,"valign":"middle"}",
+  "text 80,382 1500x144 "Every deck operation is exposed over an MCP HTTP API at /api/mcp — agents can add, update, reorder, and re-theme slides using the same endpoints the editor uses. The Co-pilot routes LLM calls through /api/llm so your API keys never touch the browser." {"color":"#333333","fontSize":32,"weight":400,"bold":false,"lineSpacing":1.5,"valign":"top"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,368.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,400.5 1840x266 "Thanks." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"valign":"middle"}",
+  "text 80,672.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks-fmt) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,368.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,400.5 1840x266 "Hi." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"paragraphs":[{"runs":[{"fontSize":58,"color":"#ff0000","text":"Hi"},{"text":"."}]}],"valign":"middle"}",
+  "text 80,672.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks-fmt-blank) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,368.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,400.5 1840x266 "." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"valign":"middle"}",
+  "text 80,672.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks-fmt-wrap) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,269.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,301.5 1840x464 "Thank you all so much." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"paragraphs":[{"runs":[{"color":"#ff0000","text":"Thank you all so much"},{"text":"."}]}],"valign":"middle"}",
+  "text 80,771.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks-plain) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,388 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,420 1840x266 "Thanks." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"valign":"middle"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks (thanks-runs) 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,368.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,400.5 1840x266 "Thank you." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"paragraphs":[{"runs":[{"text":"Thank "},{"text":"you","color":"#ff0000","fontSize":120},{"text":"."}]}],"valign":"middle"}",
+  "text 80,672.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;
+
+exports[`a layout's content stays where it is > thanks, on a 4:3 slide 1`] = `
+[
+  "#15171c",
+  "circle 1500,100 320x320 {"fill":"#15171c","stroke":"#2c2e33","strokeWidth":2}",
+  "text 80,548.5 1840x26 "END OF REVIEW" {"color":"#f8f8f6","fontSize":20,"weight":400,"bold":false,"fontFamily":"JetBrains Mono","letterSpacing":4,"opacity":50,"lineSpacing":1.3,"valign":"top"}",
+  "text 80,580.5 1840x266 "Thanks." {"color":"#f8f8f6","fontSize":220,"weight":600,"bold":true,"letterSpacing":-11,"lineSpacing":0.9,"valign":"middle"}",
+  "text 80,852.5 1840x39 "Stagecraft · built with Claude · try /api/mcp" {"color":"#f8f8f6","fontSize":32,"weight":400,"bold":false,"opacity":70,"lineSpacing":1.2188,"valign":"top"}",
+  "circle 1600,200 120x120 {"fill":"#537feb"}",
+]
+`;

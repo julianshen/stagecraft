@@ -1,13 +1,11 @@
-// The `drawOnCanvas` setting (docs/CANVAS-EDITOR.md, K4): the read-only slides drawn on canvas in the real views,
-// as they are unless it is turned off.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// The read-only slides (docs/CANVAS-EDITOR.md, K4) in the real views.
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import '@stagecraft/react/styles.css';
 import { SAMPLE_DECK } from '@stagecraft/core/data/deck.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { StagecraftEditor } from '@stagecraft/react';
 import SlidePicture from '@stagecraft/react/components/ui/SlidePicture.jsx';
-import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 import SorterView from '../apps/playground/src/components/views/SorterView.jsx';
 import PresenterView from '../apps/playground/src/components/views/PresenterView.jsx';
 import HomeView from '../apps/playground/src/components/views/HomeView.jsx';
@@ -19,20 +17,11 @@ import { pixelAt, solidPng } from './helpers/pixels.js';
 
 useDesktopPage();
 const count = flattenDeck(SAMPLE_DECK).length;
-const turnOff = () => generalSettings.write({ ...generalSettings.defaults, drawOnCanvas: false });
 const shapeOf = (node) => { const { width, height } = node.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; };
-afterEach(() => localStorage.clear());
 
-describe('the canvas renderer setting', () => {
+describe('the slides the views show', () => {
   const editor = () => render(<div style={{ height: 800 }}><StagecraftEditor defaultDeck={SAMPLE_DECK} /></div>).container;
   const sorter = () => render(<div className="stagecraft-editor" style={{ height: 800 }}><SorterView deck={SAMPLE_DECK} onOpenSlide={() => {}} /></div>).container;
-
-  it('draws every slide as HTML while it is off', () => {
-    turnOff();
-    expect(editor().querySelectorAll('.thumb canvas')).toHaveLength(0);
-    expect(sorter().querySelectorAll('.sorter-card canvas')).toHaveLength(0);
-    expect(present().querySelectorAll('canvas')).toHaveLength(0);
-  });
 
   it('draws the editor\'s thumbnails on canvas, filling their frames', () => {
     const root = editor();
@@ -40,7 +29,6 @@ describe('the canvas renderer setting', () => {
     expect(thumbs).toHaveLength(count);
     for (const thumb of thumbs) {
       expect(thumb.querySelectorAll('canvas')).toHaveLength(1);
-      expect(thumb.querySelector('[data-scaled-slide]')).toBeNull();
       const frame = thumb.querySelector('.thumb-slide');
       expect(Math.abs(shapeOf(thumb.querySelector('canvas'))[0] - frame.clientWidth)).toBeLessThanOrEqual(1);
     }
@@ -51,7 +39,6 @@ describe('the canvas renderer setting', () => {
     expect(cards).toHaveLength(count);
     for (const card of cards) {
       expect(shapeOf(card.querySelector('canvas'))).toEqual(shapeOf(card.querySelector('.cover')));
-      expect(card.querySelector('[data-scaled-slide]')).toBeNull();
     }
   });
 
@@ -69,10 +56,9 @@ describe('the canvas renderer setting', () => {
     }
   });
 
-  it('keeps HTML for a layout the canvas does not draw', () => {
+  it('draws the title of a layout it does not know', () => {
     const { container } = render(<div className="stagecraft-editor" style={{ width: 400, height: 225 }}><SlidePicture slide={{ id: 'x', layout: 'mystery', title: 'T' }} deck={SAMPLE_DECK} num={1} total={1} /></div>);
-    expect(container.querySelector('canvas')).toBeNull();
-    expect(container.querySelector('[data-scaled-slide]')).not.toBeNull();
+    expect(container.querySelector('canvas').getAttribute('aria-label')).toContain('T');
   });
 
   const present = (deck = SAMPLE_DECK, layout = layoutSizeFor(1440, 900), style = { width: 1200, height: 700 }) => render(
@@ -84,7 +70,6 @@ describe('the canvas renderer setting', () => {
     const root = present();
     for (const place of ['.presenter-current', '.presenter-next']) {
       expect(root.querySelectorAll(`${place} canvas`), place).toHaveLength(1);
-      expect(root.querySelector(`${place} [data-scaled-slide]`), place).toBeNull();
     }
     const label = () => root.querySelector('.presenter-current canvas').getAttribute('aria-label');
     const next = root.querySelector('.presenter-next canvas').getAttribute('aria-label');
@@ -92,7 +77,7 @@ describe('the canvas renderer setting', () => {
     expect(label()).toBe(next);
   });
 
-  it('puts the slide where the HTML show does: top left on a desktop, in the middle on a phone', () => {
+  it('puts the slide top left on a desktop, in the middle on a phone', () => {
     const position = (root) => getComputedStyle(root.querySelector('.presenter-current canvas')).objectPosition;
     expect(position(present())).toBe('0% 0%');
     expect(position(present(SAMPLE_DECK, layoutSizeFor(390, 844), { width: 390, height: 800 }))).toBe('50% 50%');

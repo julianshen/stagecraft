@@ -41,7 +41,7 @@ export function frameBox(selected) {
 
 /**
  * The pointer gestures of the slide being edited: move, resize, rotate, the same for a group, marquee, shape
- * drawing and the pen. It draws nothing: a surface (CanvasSlide's HTML, the canvas stage) starts a gesture with the
+ * drawing and the pen. It draws nothing: the surface (the canvas stage) starts a gesture with the
  * pointerdown it got, React's or the browser's, and draws what comes back, all in slide px.
  *
  * A gesture previews in state and commits once, on release: an `onUpdateElements` Map of the elements that changed,

@@ -277,8 +277,7 @@ part of the "chrome should shrink, canvas should grow" principle, not fixed chro
 
 ### 5.2 Home / Files
 
-- **Primary object: the deck card.** The deck's first slide (cover tint + initials
-  with the Canvas renderer off), less any picture it would load from the web (derived, not uploaded — no image
+- **Primary object: the deck card.** The deck's first slide, less any picture it would load from the web (derived, not uploaded — no image
   upload flow exists or is planned for deck covers), title, relative edited time, LIVE badge.
   This is deliberately lightweight — no deck-level metadata form, because the product's
   stance is a deck's identity *is* its title and its content, not a separate record.
@@ -300,7 +299,7 @@ The core surface; four coordinated regions that share one deck object.
 ┌─ Toolbar (History | Tools | Insert | Slide | Arrange | Misc | Co-pilot/Export/Present) ─┐
 ├──────────┬─────────────────────────────────────────────┬──────────────────────────────┤
 │  Thumbs  │                  Canvas                       │        Inspector             │
-│  (left)  │        (ScaledSlide, 1920×1080 space)         │  Design/Properties/Data/     │
+│  (left)  │        (slide, 1920×1080 space)               │  Design/Properties/Data/     │
 │          │      Ruler + StatusBar (zoom, dims)           │  Notes/Animate tabs           │
 └──────────┴─────────────────────────────────────────────┴──────────────────────────────┘
 ```

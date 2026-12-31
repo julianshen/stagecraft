@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { snap, SHADOW_OPACITY, dropShadowCss, isRenderableShadow, DEFAULT_GRADIENT, linearGradientCss, isRenderableGradient, expandToGroups, groupElements, ungroupElements, resizeGroup, rotateGroup, createElement, moveElement, resizeElement, updateSlideElements, clampElement, alignElements, distributeElements, autoArrangeElements, elementsInMarquee, rotateElement, reorderElement, duplicateElements, cloneElements, assignElementIds, mergeOverlay, hitBox, snapDrawnBox, pathFromStroke, dashArray, dashType, borderStyle, STROKE_DASHES, lineSpacingOf, textWeightOf, textTypeStyle, SLIDE_W, SLIDE_H, GRID, MIN_SIZE, MIN_LINE_THICKNESS, HIT_MIN } from './elements.js';
-import { turnedBounds, fontStack, elementTransform, shadowAngle, opacityOf, FONT_SANS } from './elements.js';
+import { snap, SHADOW_OPACITY, dropShadowCss, isRenderableShadow, DEFAULT_GRADIENT, isRenderableGradient, expandToGroups, groupElements, ungroupElements, resizeGroup, rotateGroup, createElement, moveElement, resizeElement, updateSlideElements, clampElement, alignElements, distributeElements, autoArrangeElements, elementsInMarquee, rotateElement, reorderElement, duplicateElements, cloneElements, assignElementIds, mergeOverlay, hitBox, snapDrawnBox, pathFromStroke, dashArray, dashType, borderStyle, STROKE_DASHES, lineSpacingOf, textWeightOf, textTypeStyle, SLIDE_W, SLIDE_H, GRID, MIN_SIZE, MIN_LINE_THICKNESS, HIT_MIN } from './elements.js';
+import { turnedBounds, fontStack, orientation, shadowAngle, opacityOf, FONT_SANS } from './elements.js';
 
 describe('snap', () => {
   it('snaps to the nearest grid multiple', () => {
@@ -922,14 +922,15 @@ describe('lineSpacingOf', () => {
 });
 
 describe('dropShadowCss', () => {
+  const px = (v) => `${v}px`;
   const alpha = Math.round(SHADOW_OPACITY * 255).toString(16).padStart(2, '0');
   it('builds a drop-shadow filter from a shadow object at the fixed soft opacity', () => {
     // The canvas filter and the export shadow share SHADOW_OPACITY (a soft alpha),
     // appended as an 8-digit hex so the same value reaches both surfaces.
-    expect(dropShadowCss({ color: '#112233', blur: 16, x: 4, y: 8 })).toBe(`drop-shadow(4px 8px 16px #112233${alpha})`);
+    expect(dropShadowCss({ color: '#112233', blur: 16, x: 4, y: 8 }, px)).toBe(`drop-shadow(4px 8px 16px #112233${alpha})`);
   });
   it('expands a shorthand hex colour first (#abc + alpha would be an invalid 5-digit hex)', () => {
-    expect(dropShadowCss({ color: '#abc', blur: 8, x: 0, y: 4 })).toBe(`drop-shadow(0px 4px 8px #aabbcc${alpha})`);
+    expect(dropShadowCss({ color: '#abc', blur: 8, x: 0, y: 4 }, px)).toBe(`drop-shadow(0px 4px 8px #aabbcc${alpha})`);
   });
 });
 
@@ -967,10 +968,7 @@ describe('isRenderableShadow', () => {
   });
 });
 
-describe('linearGradientCss', () => {
-  it('builds a CSS linear-gradient from a 2-stop gradient', () => {
-    expect(linearGradientCss({ from: '#4f46e5', to: '#06b6d4', angle: 135 })).toBe('linear-gradient(135deg, #4f46e5, #06b6d4)');
-  });
+describe('DEFAULT_GRADIENT', () => {
   it('seeds a frozen { from, to, angle } default', () => {
     expect(DEFAULT_GRADIENT).toEqual({ from: '#4f46e5', to: '#06b6d4', angle: 135 });
     expect(Object.isFrozen(DEFAULT_GRADIENT)).toBe(true);
@@ -1193,23 +1191,19 @@ describe('fontStack (Office font fallbacks on the canvas)', () => {
   });
 });
 
-describe('elementTransform (rotation + flips, as the canvas draws them)', () => {
-  it('is undefined for an unrotated, unflipped element', () => {
-    expect(elementTransform({ type: 'rect' })).toBeUndefined();
-    expect(elementTransform({ type: 'rect', rot: 0, flipH: false })).toBeUndefined();
+describe('orientation (rotation + flips, as they are drawn: mirrored, then turned)', () => {
+  it('is upright for an element without any', () => {
+    expect(orientation({ type: 'rect' })).toEqual({ rot: 0, sx: 1, sy: 1 });
   });
 
-  it('rotates, then mirrors in the element\'s own frame (CSS applies the right-most first, like OOXML)', () => {
-    expect(elementTransform({ type: 'rect', rot: 30 })).toBe('rotate(30deg)');
-    expect(elementTransform({ type: 'rect', flipH: true })).toBe('scale(-1, 1)');
-    expect(elementTransform({ type: 'image', rot: 30, flipV: true })).toBe('rotate(30deg) scale(1, -1)');
-    expect(elementTransform({ type: 'path', flipH: true, flipV: true })).toBe('scale(-1, -1)');
+  it('turns and mirrors what is not text', () => {
+    expect(orientation({ type: 'image', rot: 30, flipV: true })).toEqual({ rot: 30, sx: 1, sy: -1 });
+    expect(orientation({ type: 'path', flipH: true, flipV: true })).toEqual({ rot: 0, sx: -1, sy: -1 });
   });
 
   it('follows PowerPoint for text: flipH leaves it readable, flipV turns it 180°', () => {
-    expect(elementTransform({ type: 'text', flipH: true })).toBeUndefined();
-    expect(elementTransform({ type: 'text', flipV: true })).toBe('rotate(180deg)');
-    expect(elementTransform({ type: 'text', rot: 30, flipH: true, flipV: true })).toBe('rotate(210deg)');
+    expect(orientation({ type: 'text', flipH: true })).toEqual({ rot: 0, sx: 1, sy: 1 });
+    expect(orientation({ type: 'text', rot: 30, flipH: true, flipV: true })).toEqual({ rot: 210, sx: 1, sy: 1 });
   });
 });
 

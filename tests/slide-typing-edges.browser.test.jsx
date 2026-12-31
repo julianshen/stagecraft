@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { elementAt, handleCount, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -32,14 +32,12 @@ const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
     </div>
   );
 });
-let surface;
 async function open(deck, { width = 1280, height = 800 } = {}) {
   const live = React.createRef();
   const view = render(<Live ref={live} deck={deck} width={width} height={height} />);
-  await surface.ready();
+  await stageReady();
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
-  const at = (sx, sy) => { const f = frame(); const s = f.width / 1920; return { x: f.left + sx * s, y: f.top + sy * s }; };
-  return { ...view, live: () => live.current, frame, at, root: () => view.container.querySelector('.stagecraft-editor') };
+  return { ...view, live: () => live.current, frame, at: slidePoint, root: () => view.container.querySelector('.stagecraft-editor') };
 }
 const el = (view, slide, id) => view.live().deck.slides.find((s) => s.id === slide).elements.find((e) => e.id === id);
 const cellField = () => screen.queryByRole('textbox', { name: /^Cell, row/ });
@@ -53,15 +51,11 @@ async function openCell(view, row, column, t) {
   await waitFor(() => expect(cellField()).toHaveFocus());
 }
 const cover = { id: 'one', layout: 'cover', title: 'Annual plan', elements: [] };
-// (On the stage a title is typed in as it is drawn, as a text box is.)
-const titleField = () => screen.queryByRole('textbox', { name: 'Title' }) ?? document.querySelector('.slide-frame h1[contenteditable="true"]');
+const titleField = () => screen.queryByRole('textbox', { name: 'Title' });
 async function openTitle(view) { await pressAt(view.at(200, 860), 2); await waitFor(() => expect(titleField()).toHaveFocus()); }
 async function openText(view, x) { await pressAt(textMiddle(view, x)); await pressAt(textMiddle(view, x)); await waitFor(() => expect(textField()).toHaveFocus()); }
 
-describe.each(SURFACES)('%s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
-
+describe('on the slide', () => {
 
   it('leaves a title formatted in part when Enter writes it', async () => {
     const runs = [{ text: 'Big ' }, { text: 'news', color: '#ff0000' }];
@@ -134,7 +128,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       await pressAt({ x: box.left + 4, y: box.top + box.height / 2 });
       expect(field()).toBe(input);
       expect(input).toHaveFocus();
-      expect(surface.handles()).toBeGreaterThan(0);
+      expect(handleCount()).toBeGreaterThan(0);
     });
   });
 
@@ -246,7 +240,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       const cell = what === 'the bottom-right cell';
       // …and its element is pressable there (the hit areas follow the fitted size a moment later).
       const point = cell ? tableCell(view, 2, 2, low) : textMiddle(view, lowText);
-      await waitFor(() => expect(surface.elementAt(point)).toBe(cell ? 't' : 'x'));
+      await waitFor(() => expect(elementAt(point)).toBe(cell ? 't' : 'x'));
       if (cell) await openCell(view, 2, 2, low); else await openText(view, lowText);
       const field = cell ? cellField() : textField();
       const box = field.getBoundingClientRect();

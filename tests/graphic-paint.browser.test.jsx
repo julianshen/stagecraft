@@ -1,12 +1,12 @@
-// K3.3: a chart or roadmap is one geometry (core lib/chartGraphic.js) that the DOM draws as SVG and the canvas paints
-// (renderer canvas/paint.js). Here both draw the same graphic, the SVG rasterised by the browser and the canvas by the
+// K3.3: a chart or roadmap is one geometry (core lib/chartGraphic.js) of SVG's primitives that the canvas paints
+// (renderer canvas/paint.js). Here the browser draws the same graphic as SVG (helpers/htmlSlide.jsx), and the canvas by the
 // painter, and the two pictures must agree: every primitive, colour, gradient and label where the SVG puts it.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { ChartByType, RoadmapGraphic } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { chartGraphic, roadmapGraphic } from '../packages/core/src/lib/chartGraphic.js';
 import { createPaintEnv, paintNode, paintSlide } from '../packages/renderer/src/canvas/paint.js';
+import { GraphicSvg } from './helpers/htmlSlide.jsx';
 import { mismatch } from './helpers/pixels.js';
 
 // Room left round the graphic in both pictures, so one that draws outside its box (the SVG clips to its own) shows it.
@@ -63,9 +63,8 @@ const ROADMAPS = [
 describe('the canvas paints a chart as its SVG draws it', () => {
   for (const [type, chart] of CHARTS) {
     it(`${type}, ${chart.series.length} series, ${chart.categories.length} categories`, async () => {
-      const slide = { chartType: type, chart };
-      const graphic = chartGraphic(slide);
-      const svg = await svgPixels(renderToStaticMarkup(<ChartByType type={type} slide={slide} />), graphic);
+      const graphic = chartGraphic({ chartType: type, chart });
+      const svg = await svgPixels(renderToStaticMarkup(<GraphicSvg graphic={graphic} />), graphic);
       expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(EXACT);
     });
   }
@@ -75,7 +74,7 @@ describe('the canvas paints a roadmap as its SVG draws it', () => {
   for (const [name, slide] of ROADMAPS) {
     it(name, async () => {
       const graphic = roadmapGraphic(slide);
-      const svg = await svgPixels(renderToStaticMarkup(<RoadmapGraphic slide={slide} />), graphic);
+      const svg = await svgPixels(renderToStaticMarkup(<GraphicSvg graphic={graphic} />), graphic);
       expect(mismatch(svg, canvasPixels(graphic))).toBeLessThanOrEqual(EXACT);
     });
   }
