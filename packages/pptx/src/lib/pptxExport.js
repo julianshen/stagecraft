@@ -2,18 +2,16 @@ import pptxgen from 'pptxgenjs';
 import { throwIfAborted } from '@stagecraft/io';
 import { chartSpec, CHART_SERIES_HEX } from '@stagecraft/core/lib/chartSpec.js';
 import { CHART_FONTS } from '@stagecraft/core/lib/chartGraphic.js';
-import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from '@stagecraft/core/lib/slideLayouts.js';
+import { layoutElements, layoutBackground, hasLayout } from '@stagecraft/core/lib/slideLayouts.js';
 import { estimatedMetrics } from '@stagecraft/core/lib/estimatedMetrics.js';
 import { resolveNotes } from '@stagecraft/core/data/deck.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
-import { resolveHeadingScale } from '@stagecraft/core/lib/headingScale.js';
 import { pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
 import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { formattedCell } from '@stagecraft/core/lib/tableText.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics, tableRowStyle } from '@stagecraft/core/lib/tableData.js';
 import { shapeDef, hasVisibleStroke } from '@stagecraft/core/lib/shapes.js';
-import { SCHEME_COLORS } from '@stagecraft/core/lib/slideScheme.js';
 import { uprightSlides } from '@stagecraft/core/lib/imageOrientation.js';
 import { PX_PER_IN, PT } from './units.js';
 import { writable } from './ooxml.js';
@@ -48,22 +46,6 @@ const keepZero = (v) => (v === 0 ? 1e-6 : v);
 // non-finite coord/size would otherwise write NaN into the .pptx and corrupt it.
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 
-// The generic builder's per-field formatting (slide.fmt) as pptx text options: only set props override. (A compiled
-// layout's text carries its formatting already.) Its fmt.fontSize, in canvas px, does not translate to that builder's
-// own pt sizes, so it is left out.
-function fmtOpts(fmt) {
-  if (!fmt || typeof fmt !== 'object') return undefined;
-  const o = {};
-  if (fmt.bold) o.bold = true;
-  if (fmt.italic) o.italic = true;
-  if (fmt.underline) o.underline = true;
-  // Only a #hex colour exports faithfully. The patch gate allows any string for
-  // fmt.color and the toolbar emits #rrggbb, but an AI patch could set a named/
-  // oklch colour toHex can't convert (it would fall back to indigo) — leave the
-  // field's own colour rather than export a wrong one.
-  if (isHexColor(fmt.color)) o.color = pptxHex(fmt.color);
-  return o;
-}
 function elementGeo(el, objectName) {
   const g = { x: IN(num(el.x)), y: IN(num(el.y)), w: IN(num(el.w)), h: IN(num(el.h)) };
   const rot = num(el.rot);
@@ -348,15 +330,6 @@ function addGraphic(pptx, sld, el, metrics) {
   }
 }
 
-// A slide whose layout nothing here knows: its title and body, on white.
-function addGenericSlide(sld, slide, headingScale) {
-  const add = (key, value, opts) => sld.addText(value, { x: 0.5, w: 9, fontFace: 'Inter', ...opts, ...fmtOpts(slide.fmt?.[key]) });
-  add('title', slide.title || slide.layout || '', { y: 0.4, h: 0.7, fontSize: 24 * headingScale, bold: true, color: SCHEME_COLORS[''].ink });
-  if (slide.body || slide.subtitle) {
-    add(slide.body ? 'body' : 'subtitle', slide.body || slide.subtitle, { y: 1.3, h: 4, fontSize: 14, color: '333333', wrap: true, valign: 'top' });
-  }
-}
-
 // ---- main export function ----
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
@@ -435,12 +408,12 @@ export async function writePptx(deck, { includeNotes = true, range = null, xml, 
     // The slide is created here, filed in its PowerPoint section and painted, so the builders only draw.
     const sld = pptx.addSlide({ sectionTitle: sectionTitles.get(slide.sectionId) });
     // A blank slide is its own hex bgColor (white fallback, like the canvas), with no template to draw.
-    sld.background = { color: pptxHex(slide.layout !== 'blank' ? layoutBackground(slide, accent) : isHexColor(slide.bgColor) ? slide.bgColor : '#ffffff') };
+    sld.background = { color: pptxHex(hasLayout(slide) ? layoutBackground(slide, accent) : isHexColor(slide.bgColor) ? slide.bgColor : '#ffffff') };
     const objectNames = slideObjectNames(slide);
     const plan = planFor(slide, objectNames);
-    if (COMPILED_LAYOUTS.has(slide.layout)) {
+    if (hasLayout(slide)) {
       plan.runs = addLayout(pptx, sld, slide, { deck, accent, sectionName: slide.sectionName, num: start + index + 1, total: flat.length }, textMetrics);
-    } else if (slide.layout !== 'blank') addGenericSlide(sld, slide, resolveHeadingScale(deck));
+    }
     // Overlay the free-form elements layer (any layout may carry it).
     addElements(pptx, sld, slide, objectNames);
     // The cells of a table element are written in runs too, if they are formatted.

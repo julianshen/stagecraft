@@ -29,11 +29,11 @@ export const resolveHeadingScale = (deck) => {
 };
 
 // The rendered title px for a layout under the deck's heading scale — the single
-// source the canvas renderer (its <h1> size) and the Design panel readout share, so
-// the editor's reported size can't drift from what the slide actually renders. Unknown layouts fall
-// back to the 72px the renderer's own default uses.
+// source the layouts and the Design panel readout share, so
+// the editor's reported size can't drift from what the slide actually renders. An unknown
+// layout is drawn as a Text slide.
 export const headingPx = (layout, deck) =>
-  Math.round((CANVAS_BASELINE_PX[layout]?.title ?? 72) * resolveHeadingScale(deck));
+  Math.round((CANVAS_BASELINE_PX[layout]?.title ?? CANVAS_BASELINE_PX.text.title) * resolveHeadingScale(deck));
 
 // The px the current slide's title actually renders at: an absolute per-title
 // `fmt.title.fontSize` (set via the format toolbar) overrides the deck heading

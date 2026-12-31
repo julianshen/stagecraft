@@ -19,16 +19,16 @@ describe('layoutElements', () => {
     expect(layoutElements(undefined, context, metrics)).toEqual([]);
   });
 
-  it('draws a layout it does not know as its title, in the middle of a slide like the others', () => {
+  it('draws a layout it does not know as a Text slide', () => {
+    const words = { title: 'Gen', body: 'The body' };
     for (const layout of ['nope', 'toString', undefined]) {
-      const els = compile({ layout, title: 'Strange' }, { ...context, height: 1440 });
-      expect(texts(els).map((el) => el.content)).toEqual(['DECK', 'Intro', 'Ada', '03 / 12', 'Strange']);
-      const title = byContent(els, 'Strange');
-      expect(title).toMatchObject({ x: 80, w: 1760, fontSize: 96, bold: true });
-      expect(title.y + title.h / 2).toBeCloseTo(720, 1);
+      expect(compile({ layout, ...words })).toEqual(compile({ layout: 'text', ...words }));
     }
+    expect(compile({ layout: 'nope', title: 'Gen', subtitle: 'The body' })).toEqual(compile({ layout: 'text', ...words }));
+    expect(compile({ layout: 'nope', ...words, subtitle: 'Sub' })).toEqual(compile({ layout: 'text', ...words }));
     expect(byContent(compile({ layout: 'nope' }), 'Untitled')).toBeTruthy();
-    expect(compileLayout({ layout: 'nope', title: 'T' }, context, metrics).fields.map((f) => f.key)).toEqual(['title']);
+    expect(compileLayout({ layout: 'nope', title: 'T' }, context, metrics).fields.map((f) => f.key)).toEqual(['title', 'body']);
+    expect(compileLayout({ layout: 'nope', subtitle: 'S' }, context, metrics).fields.map((f) => f.key)).toEqual(['title', 'subtitle']);
   });
 
   it('turns every sample slide of a compiled layout into valid elements with their own ids', () => {
