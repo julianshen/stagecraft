@@ -5,13 +5,7 @@ import { ACCENTS } from '@stagecraft/core/data/deck.js';
 
 const TWEAK_ROW = 'flex items-center justify-between border-0 border-b border-dashed border-border py-1.5 last:border-b-0';
 
-export const TWEAK_DEFAULTS = {
-  theme:   'light',
-  accent:  'indigo',
-  layout:  'default',
-  density: 'default',
-};
-
+// `setState` takes a patch: the axis that changed.
 export default function TweaksPanel({ state, setState }) {
   const [open, setOpen] = useState(false);
 
@@ -27,8 +21,7 @@ export default function TweaksPanel({ state, setState }) {
   }, []);
 
   function update(patch) {
-    const next = { ...state, ...patch };
-    setState(next);
+    setState(patch);
     try { window.parent.postMessage({ type: '__edit_mode_set_keys', edits: patch }, '*'); } catch {}
   }
 

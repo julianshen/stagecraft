@@ -17,7 +17,8 @@ import NumberCell from '../packages/react/src/components/editor/inspector/Number
 import RoadmapLanesEditor from '../packages/react/src/components/editor/inspector/RoadmapLanesEditor.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
-import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
+import TweaksPanel from '../apps/playground/src/components/TweaksPanel.jsx';
+import { TWEAK_DEFAULTS } from '../apps/playground/src/lib/tweakSettings.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 
