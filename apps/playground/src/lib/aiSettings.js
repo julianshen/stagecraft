@@ -1,11 +1,12 @@
 // Settings → AI & Co-pilot: SettingsView writes it; llmClient reads what is stored, with fallbacks of its own.
-// Addresses and `topP` are stored only once set. Node-import-safe, as llmClient must be.
+// Addresses and `topP` are stored only once set.
 import { createSettingsStore } from '@stagecraft/react/lib/storedSettings.js';
+import { PROVIDERS } from './aiProviders.js';
 
 // Each provider has a key of its own, and each that can be pointed at an address has its own address, in a field of
 // their own: a key is only ever sent for the provider, and to the address, it was entered with.
-const KEYED = ['anthropic', 'openai', 'google', 'openrouter', 'custom'];
-const ADDRESSED = ['local', 'custom'];
+const KEYED = PROVIDERS.filter((p) => p.needsKey).map((p) => p.id);
+const ADDRESSED = PROVIDERS.filter((p) => p.hasBaseUrl).map((p) => p.id);
 /** The setting that holds a provider's key; undefined for one that takes none. */
 export const keyField = (provider) => (KEYED.includes(provider) ? `apiKey.${provider}` : undefined);
 /** The setting that holds a provider's address; undefined for one whose address is fixed. */

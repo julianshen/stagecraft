@@ -5,7 +5,7 @@
 // in-memory store: given a request, it returns { status, body } or null when the
 // route is unhandled (the caller then falls through to next()).
 
-import { LOCAL_DEFAULT_BASE } from '../lib/llmClient.js';
+import { LOCAL_DEFAULT_BASE } from '../lib/aiProviders.js';
 import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
 import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { retireRuns } from '@stagecraft/core/lib/slideFmt.js';

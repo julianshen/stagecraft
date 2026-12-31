@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SettingsView from './SettingsView.jsx';
-import { callLLM, LLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
+import { callLLM, LLMError } from '../../lib/llmClient.js';
+import { LOCAL_DEFAULT_BASE } from '../../lib/aiProviders.js';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
 import { otherTabSaves } from '../../../../../tests/helpers/otherTab.js';
 

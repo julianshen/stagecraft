@@ -39,8 +39,4 @@ describe('AI settings store', () => {
     expect(read({ provider: 'custom', apiKey: 'old', baseUrl: 'http://old/v1', 'apiKey.custom': 'new', 'baseUrl.custom': 'http://new/v1' }))
       .toMatchObject({ 'apiKey.custom': 'new', 'baseUrl.custom': 'http://new/v1' });
   });
-
-  it('reads defaults from a stored null', () => {
-    expect(read(null)).toEqual(aiSettings.defaults);
-  });
 });

@@ -3,7 +3,8 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
-import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
+import { callLLM, describeLLMError } from '../../lib/llmClient.js';
+import { LOCAL_DEFAULT_BASE, PROVIDERS } from '../../lib/aiProviders.js';
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
@@ -13,16 +14,7 @@ import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 
-// ---- provider + model catalog ----
-const PROVIDERS = [
-  { id: 'anthropic',  name: 'Anthropic',  mark: 'A',   hint: 'Claude family',                      endpoint: 'api.anthropic.com' },
-  { id: 'openai',     name: 'OpenAI',     mark: 'O',   hint: 'GPT family',                         endpoint: 'api.openai.com' },
-  { id: 'google',     name: 'Google',     mark: 'G',   hint: 'Gemini family',                      endpoint: 'generativelanguage.googleapis.com' },
-  { id: 'openrouter', name: 'OpenRouter', mark: 'OR',  hint: '400+ models, one key',               endpoint: 'openrouter.ai/api/v1' },
-  { id: 'local',      name: 'Local',      mark: '·',   hint: 'Ollama / LM Studio',                 endpoint: new URL(LOCAL_DEFAULT_BASE).host },
-  { id: 'custom',     name: 'Custom',     mark: '{}',  hint: 'OpenAI / Anthropic-compatible',      endpoint: 'your-endpoint' },
-];
-
+// ---- model catalog ----
 const MODELS = {
   anthropic: [
     { id: 'claude-opus-4',    name: 'Claude Opus 4',   ctx: '200K', tier: 'Frontier', speed: 2, cost: '$$$' },
