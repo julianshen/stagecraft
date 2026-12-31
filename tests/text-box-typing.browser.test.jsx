@@ -12,7 +12,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { handleCount, pressAt, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -31,11 +31,10 @@ const Live = React.forwardRef(function Live({ width, height }, ref) {
     </div>
   );
 });
-let surface;
 async function open({ width = 1280, height = 800 } = {}) {
   const live = React.createRef();
   const view = render(<Live ref={live} width={width} height={height} />);
-  await surface.ready();
+  await stageReady();
   const text = () => live.current.deck.slides[0].elements[0];
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
   const middle = () => { const f = frame(); const s = f.width / 1920; return { x: f.left + (box.x + box.w / 2) * s, y: f.top + (box.y + box.h / 2) * s }; };
@@ -43,10 +42,7 @@ async function open({ width = 1280, height = 800 } = {}) {
 }
 const field = () => screen.queryByRole('textbox', { name: 'Text box' });
 
-describe.each(SURFACES)('%s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
-
+describe('on the slide', () => {
   describe('typing in a text box on the slide', () => {
     it('opens the text in place on a press on the selected box, and keeps the typing when left', async () => {
       const view = await open();
@@ -101,7 +97,7 @@ describe.each(SURFACES)('%s', (_, given) => {
       const view = await open({ width: 390, height: 844 });
       await commands.touchGesture([view.middle()]);
       // The second tap is on the selected box: it is pressed once the first tap's selection is drawn.
-      await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+      await waitFor(() => expect(handleCount()).toBeGreaterThan(0));
       await commands.touchGesture([view.middle()]);
       const input = await waitFor(() => { const node = field(); expect(node).not.toBeNull(); return node; });
       expect(input).toHaveFocus();
@@ -132,12 +128,12 @@ describe.each(SURFACES)('%s', (_, given) => {
     it('puts the caret in the title on a tap, as a double press does with a mouse', async () => {
       const live = React.createRef();
       const view = render(<Cover ref={live} />);
-      await surface.ready();
+      await stageReady();
       const frame = await settledRect(() => view.container.querySelector('.slide-frame').getBoundingClientRect());
       const scale = frame.width / 1920;
       // The cover's title stands 160 px above the foot, 80 px from the left.
       await commands.touchGesture([{ x: frame.left + 200 * scale, y: frame.top + 850 * scale }]);
-      await waitFor(() => expect(surface.canvas ? screen.getByRole('textbox', { name: 'Title' }) : view.container.querySelector('.slide-frame h1')).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus());
       await userEvent.setup().keyboard('{Control>}a{/Control}Year in review');
       await commands.touchGesture([{ x: view.container.querySelector('.slide-frame').getBoundingClientRect().left + 6, y: view.container.querySelector('.slide-frame').getBoundingClientRect().top + 6 }]);
       await waitFor(() => expect(live.current.deck.slides[0].title).toBe('Year in review'));

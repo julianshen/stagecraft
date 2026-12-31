@@ -177,7 +177,7 @@ export default function SlideTextEditor({ edited, field, scale, frame }) {
     select(next.from, next.to);
     if (next.style) setSelection((sel) => ({ ...sel, style: next.style }));
   }
-  const styleOf = (sel) => ({ ...rangeStyle(shown, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
+  const styleOf = (sel) => ({ ...rangeStyle(edited, paragraphs, rangeIn(paragraphs, sel)), ...sel.style });
   // `change` is styleRange's; `name` is what it changes.
   function format(name, change) {
     if (composed || draft.plain) return;
@@ -187,7 +187,7 @@ export default function SlideTextEditor({ edited, field, scale, frame }) {
       setSelection({ ...now, style: { ...now.style, ...change(styleOf(now)) } });
       return;
     }
-    const next = styleRange(shown, paragraphs, rangeIn(paragraphs, now), change);
+    const next = styleRange(edited, paragraphs, rangeIn(paragraphs, now), change);
     setTyped(next, true);
     setParagraphs(next);
   }
@@ -234,7 +234,7 @@ export default function SlideTextEditor({ edited, field, scale, frame }) {
     const { value, selectionStart, selectionEnd } = e.target;
     const { style: chosen } = editing.current;
     if (chosen && selectionEnd > before.from) {
-      next = styleRange(shown, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
+      next = styleRange(edited, next, rangeIn(next, { from: before.from, to: selectionEnd }), () => chosen);
       setTyped(next, true);
     }
     // It stays for what is typed next while there was nothing to format: a new line, or a deletion after the caret.

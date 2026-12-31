@@ -102,7 +102,6 @@ describe('keyboard reachability on the Files and template surfaces', () => {
       sections={[{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }]}
       curId="slide-1"
       onPick={onPick}
-      renderSlide={slide => <div>{slide.id} preview</div>}
     /></div>);
     const first = screen.getByRole('button', { name: 'Slide 1' });
     first.focus();
@@ -123,7 +122,7 @@ describe('keyboard reachability on the Files and template surfaces', () => {
       const [curId, setCurId] = React.useState('slide-2');
       const sections = [{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }];
       return <>
-        <ThumbsPane flat={flat} sections={sections} curId={curId} onPick={setCurId} renderSlide={slide => <div>{slide.id}</div>} />
+        <ThumbsPane flat={flat} sections={sections} curId={curId} onPick={setCurId} />
         <button type="button" onClick={() => { setFlat(slides => slides.filter(slide => slide.id !== curId)); setCurId('slide-1'); }}>
           Delete current slide
         </button>
@@ -152,7 +151,6 @@ describe('keyboard reachability on the Files and template surfaces', () => {
       sections={[{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }]}
       curId="slide-1"
       onPick={() => {}}
-      renderSlide={slide => <div>{slide.id}</div>}
     /></div>);
 
     const first = screen.getByRole('button', { name: 'Slide 1' });
@@ -172,7 +170,6 @@ describe('keyboard reachability on the Files and template surfaces', () => {
         sections={[{ id: 'section-1', name: 'Section 1', slides: flat.map(slide => slide.id) }]}
         curId="slide-1"
         onPick={() => {}}
-        renderSlide={slide => <div>{slide.id}</div>}
       />
     </div>);
     const rail = container.querySelector('[aria-label="Slide navigation"]');
@@ -215,7 +212,6 @@ describe('keyboard reachability on the Files and template surfaces', () => {
       ]}
       curId="slide-2"
       onPick={() => {}}
-      renderSlide={slide => <div>{slide.id}</div>}
     /></div>);
 
     const lastInFirstSection = screen.getByRole('button', { name: 'Slide 2' });
@@ -245,7 +241,6 @@ describe('keyboard reachability on the Files and template surfaces', () => {
       ]}
       curId="slide-2"
       onPick={() => {}}
-      renderSlide={slide => <div>{slide.id}</div>}
     /></div>);
 
     await user.click(document.querySelector('button[data-section-id="section-1"]'));

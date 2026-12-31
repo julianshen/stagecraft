@@ -38,7 +38,7 @@ Each finding links to the feature spec (§3) that resolves it.
 | U2 | P1 | **Text boxes can't be edited on the canvas.** Overlay text elements render plain `content`; the only way to change their text is the Properties → Content textarea. (Template fields *are* inline-editable.) | F-TXT-1 |
 | U3 | P1 | **Context menu ignores context, and its shortcut labels are wrong.** Right-clicking an element shows the canvas menu: Paste, Generate, Change layout, Apply theme, Duplicate/Delete slide. There is no Cut/Copy/Delete/Arrange/Group for the element. "Duplicate slide ⌘D" and "Delete slide ⌫" are labelled with keys that act on *elements*. ⌘K is shown but not bound. | F-UI-1 command registry |
 | U4 | P1 | **Insert means "add a slide", not "add an object".** The toolbar Text/Chart menus add a *slide* with that layout. PowerPoint's Insert → Chart drops an object on the current slide; there is no chart *element*. ✅ Table: the size picker now inserts a `table` element on the current slide (TABLE-EL). | F-OBJ-1, F-OBJ-2, F-UI-2 |
-| U5 | P1 | **Text formatting splits by where the text lives.** Template fields get the floating FormatToolbar (B/I/U, size, colour, per field). Text boxes get the Properties panel (per element). 🟡 Text boxes have the floating bar too since K6.4, for a part of their text, and on the canvas stage template fields are formatted in part as well (K6.5b); bullets, strikethrough, highlight, etc. have no control. | F-TXT-3 rich text |
+| U5 | P1 | **Text formatting splits by where the text lives.** 🟡 Template fields (K6.5b), table cells (K6.5c) and text boxes (K6.4) have one floating bar (B/I/U, size, colour) for a part of their text; text boxes have the Properties panel too. Bullets, strikethrough, highlight, etc. have no control. | F-TXT-3 rich text |
 | U6 | P1 | **The Animate panel promises builds that never play.** Builds are stored as `{type}` with no target element and no timing, and the presenter never plays them. The Timeline drawer is a hard-coded mock. | F-MOT-2 |
 | U7 | P1 | **Text colour is labelled "Fill".** The Properties panel shows a text element's colour as FILL, and text boxes have no box fill or outline, though PowerPoint text boxes have both. | F-TXT-2, F-UI-3 |
 | U8 | P2 | **Mocked or lying controls are still visible.** Examples:<br>• Version history button (no handler)<br>• Timeline drawer<br>• Thumbs "outline" and "more"<br>• Sorter "All sections / By order"<br>• Export QUALITY/COMMENTS and the "~6.4 MB · est 4s" estimate<br>• Settings → Export defaults<br>• Presenter clock starts at 6:52 with a fixed "target 40:00"<br>• Status-bar "Grid 8px / Guides on / en-US" are static<br>• "Fit" zoom resets to 62%, and zoom above 92% has no visible effect<br>• Hard-coded greeting<br>• "Start with AI" creates a blank deck | F-UI-4 honesty pass 2 |
@@ -151,7 +151,7 @@ Every control in U8 is either wired or hidden behind the shared `SoonTag`:
 - ✅ Status-bar values bind to the real settings.
 - ✅ Export shows no invented size; its footer states the format and slide count. Export defaults (format, notes) are wired; the rest are `SoonTag`ged.
 - ✅ **Start with AI** opens a "make a deck about…" dialog that drafts an outline (reviewable) and then generates the slides into a new deck.
-- ✅ Home cards render slide 1 through `<SlideCanvas>` unless the Canvas renderer setting is off. *(K4.2, on by default since K7.1.)*
+- ✅ Home cards render slide 1 through `<SlideCanvas>`. *(K4.2.)*
 
 ---
 
@@ -159,7 +159,7 @@ Every control in U8 is either wired or hidden behind the shared `SoonTag`:
 
 Conventions for every feature below:
 - **Model** — the fields and validator added to `deckUtils.js` (gate), plus the MCP/Co-pilot schema.
-- **Canvas** — `SlideRenderer`/`ElementView`.
+- **Canvas** — the scene builder and painters (`renderer/canvas/`).
 - **Export** — `pptxExport.js`, plus `pptxPost.js` (F-EXP-1) where pptxgenjs lacks an API.
 - **Import** — `pptxImport.js`. A feature isn't done until a `.pptx` round-trip test passes.
 
@@ -168,7 +168,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
 ### 3.1 Text — `F-TXT`
 
 **F-TXT-1 · In-place editing for text boxes.**
-- Double-click a text element (or press Enter with it selected) to edit in place, using the same `EditableText` engine as template fields.
+- Double-click a text element (or press Enter with it selected) to edit in place, using the same engine as template fields (`useSlideTyping`).
 - The Properties textarea stays as a fallback.
 - **Acceptance criteria:**
   - Typing on the canvas updates `content` through the gate with undo coalescing.
@@ -227,7 +227,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
   - Ranges are `{start:{p,o}, end:{p,o}}`. All functions are unit-tested and contain no DOM.
 - **Editing:**
   - The canvas caret adapter (K6) maps pointer/keyboard/IME input ↔ range, and every edit goes through `richText.js` and then the gate.
-  - The FormatToolbar becomes the single text toolbar for **both** template fields and elements. It adds:
+  - The FormatBar becomes the single text toolbar for **both** template fields and elements. It adds:
     - font family;
     - strike, sub/superscript;
     - highlight;
@@ -320,7 +320,7 @@ Colours stay hex unless F-DES-1 says otherwise. Lengths are canvas px (1920 wide
   - Canvas: `scale(-1)` composed with rotation.
   - Export: pptxgenjs `flipH`/`flipV`. ✅ (A4)
   - Import: map directly and remove the flip warning. ✅ (A4; flipped tables keep a warning — their cells mirror, their text stays upright)
-  - Canvas: ✅ (A4) `elementTransform` — shapes, pictures and paths mirror; text follows PowerPoint (flipH leaves it readable, flipV turns it 180°).
+  - Canvas: ✅ (A4) `orientation` — shapes, pictures and paths mirror; text follows PowerPoint (flipH leaves it readable, flipV turns it 180°).
   - UI: Arrange ▸ Rotate/Flip (Rotate 90° left/right, Flip H/V).
 - **Arrowheads:** `arrowStart`/`arrowEnd` on `line`/`path`/connectors, each `none|triangle|stealth|oval|diamond|arrow`, with sizes S/M/L.
   - Canvas: SVG markers.
@@ -575,7 +575,7 @@ Full design, options and test strategy: [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md). 
 | K4 | Read-only surfaces on canvas, behind a setting: K4.1 ✅ thumbnails/sorter (scene memoised by a render key that includes deck-wide inputs), K4.2 ✅ presenter and **Home slide-1 cards (U13)**, K4.3 ✅ PDF export via canvas | M | K3 |
 | K5 | Konva editor stage: select/drag/guides/Transformer/marquee/draw/pen/context-menu/collab, **zoom + Fit + pan (U8)**; text via DOM overlay for plain-string text only (multi-run text is read-only until K6, [`CANVAS-EDITOR.md`](CANVAS-EDITOR.md) §7) | L | K4 |
 | K6 | Canvas-native text editing: caret map, hidden-textarea input + IME, selection, `lib/richText.js` edit operations, rich-run editing (F-TXT-1, editing half of F-TXT-3) | L | K5 |
-| K7 | Cut-over: remove DOM renderer, overlay, `modern-screenshot`, flags; update SPEC/CLAUDE.md | S | K6 |
+| K7 ✅ | Cut-over: remove DOM renderer, overlay, `modern-screenshot`, flags; update SPEC/CLAUDE.md | S | K6 |
 
 ### Phase B — Object model fidelity (round-trip for typical decks)
 All B milestones paint and edit through the Phase K engine. B1/B2 shrink because the rich-text model and its export/import (K2), autofit (K2) and in-place editing with `richText.js` (K6) land in Phase K; what remains is text-in-shapes and the full text toolbar.
@@ -654,7 +654,7 @@ Long-tail features remain out of scope: SmartArt editing, equations, media playb
 ## 5. Definition of done, risks, open questions
 
 ### Definition of done (every milestone)
-1. **One gate, one model.** New fields land in `deckUtils.js` validators, the canvas scene builder/painters (`SlideRenderer` until K7), `pptxExport.js` (and `pptxPost.js`), `pptxImport.js`, the MCP tool schemas and the Co-pilot prompts (`llmClient.js`) **in the same PR**.
+1. **One gate, one model.** New fields land in `deckUtils.js` validators, the canvas scene builder/painters, `pptxExport.js` (and `pptxPost.js`), `pptxImport.js`, the MCP tool schemas and the Co-pilot prompts (`llmClient.js`) **in the same PR**.
 2. **Round-trip test.** model → export → import gives the same model, within geometry tolerance, for every new field (fixture-driven, `src/test/pptxFixture.js`).
 3. **TDD and coverage.** Red → green → refactor. New modules (`commands.js`, `richText.js`, `pptxPost.js`, …) are added to `coverage.include`, and the 90% gate holds.
 4. **Migration.** `normalizeDeck` upgrades persisted decks. Legacy shapes stay readable for one release.

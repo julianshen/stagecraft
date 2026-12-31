@@ -14,7 +14,7 @@ import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressableOn, useSurface } from './helpers/slideSurfaces.js';
+import { handleCount, pressableOn, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -33,18 +33,18 @@ const Live = React.forwardRef(function Live({ width, height, tokens }, ref) {
     </div>
   );
 });
-async function open(surface, width, height, tokens) {
+async function open(width, height, tokens) {
   const live = React.createRef();
   const view = render(<Live ref={live} width={width} height={height} tokens={tokens} />);
   const inner = () => view.container.querySelector('.canvas-inner');
   const frame = () => view.container.querySelector('.slide-frame');
-  await surface.ready();
+  await stageReady();
   await settledRect(() => frame().getBoundingClientRect());
   return { ...view, inner, frame, el: () => live.current.deck.slides[0].elements[0], history: () => live.current };
 }
 const rectOf = (node) => node.getBoundingClientRect();
 // The middle of the box.
-const shapePoint = (surface) => pressableOn(surface, 'b1', 960, 540);
+const shapePoint = () => pressableOn('b1', 960, 540);
 // Two fingers either side of (x, y), `gap` apart, spread to `to` apart, then lifted.
 const pinch = (x, y, gap, to) => [
   { down: 'a', x: x - gap / 2, y }, { down: 'b', x: x + gap / 2, y },
@@ -53,11 +53,9 @@ const pinch = (x, y, gap, to) => [
   { up: 'a' }, { up: 'b' },
 ];
 
-describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
-  useSurface(surface);
-
+describe('zooming on a phone (390 × 844)', () => {
   it('zooms the slide by the spread of two fingers, about the point between them, and the area scrolls', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const before = rectOf(view.frame());
     const x = before.left + before.width * 0.3;
     const y = before.top + before.height * 0.5;
@@ -70,7 +68,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('keeps the zoom between fit and 400 %', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const fit = rectOf(view.frame()).width;
     const mid = rectOf(view.frame());
     const x = mid.left + mid.width / 2, y = mid.top + mid.height / 2;
@@ -81,7 +79,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('pans the zoomed slide with two fingers moved together', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const r = rectOf(view.frame());
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     await commands.touchGesture(pinch(x, y, 60, 180));
@@ -96,7 +94,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('keeps the zoom while two fingers moved together in each sample pan the slide', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const r = rectOf(view.frame());
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     await commands.touchGesture(pinch(x, y, 80, 160));
@@ -114,7 +112,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('offers Fit while zoomed, which returns the slide to fit', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const fit = rectOf(view.frame()).width;
     expect(screen.queryByRole('button', { name: /Fit slide/ })).toBeNull();
     const r = rectOf(view.frame());
@@ -131,7 +129,7 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
     ['the default sizes', undefined, 36],
     ['touch sizes', { '--ctrl-h': '44px' }, 44],
   ])('draws Fit tall enough to press at %s, on the slide area and pressable', async (_name, tokens, height) => {
-    const view = await open(surface, 390, 844, tokens);
+    const view = await open(390, 844, tokens);
     const r = rectOf(view.frame());
     await commands.touchGesture(pinch(r.left + r.width / 2, r.top + r.height / 2, 60, 180));
     const button = await screen.findByRole('button', { name: /Fit slide/ });
@@ -145,8 +143,8 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('ends a one-finger drag when a second finger lands, and commits nothing', async () => {
-    const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface);
+    const view = await open(390, 844);
+    const on = await shapePoint();
     await commands.touchGesture([
       { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
       { down: 'b', x: on.x + 40, y: on.y + 80 },
@@ -157,21 +155,19 @@ describe.each(SURFACES)('zooming on a phone (390 × 844), %s', (_, surface) => {
   });
 
   it('still moves an element with one finger', async () => {
-    const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface);
+    const view = await open(390, 844);
+    const on = await shapePoint();
     await commands.touchGesture([on, { x: on.x + 20, y: on.y }, { x: on.x + 40, y: on.y }]);
     await waitFor(() => expect(view.el().x).toBeGreaterThan(box.x + 100));
   });
 });
 
-describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 × 844), %s', (_, surface) => {
-  useSurface(surface);
-
+describe('fingers that join or leave a gesture on a phone (390 × 844)', () => {
   it.each([['the second finger', ['b', 'a']], ['the first finger', ['a', 'b']]])(
     'ends a drag when a second finger lands outside the slide area, lifting %s first, and commits nothing',
     async (_name, order) => {
-      const view = await open(surface, 390, 844);
-      const on = await shapePoint(surface);
+      const view = await open(390, 844);
+      const on = await shapePoint();
       const undo = rectOf(screen.getByTitle('Undo'));
       await commands.touchGesture([
         { down: 'a', x: on.x, y: on.y }, { move: 'a', x: on.x + 20, y: on.y }, { move: 'a', x: on.x + 40, y: on.y },
@@ -187,7 +183,7 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
   );
 
   it('keeps the zoom when a third finger joins and one of the first two leaves', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const r = rectOf(view.frame());
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     await commands.touchGesture([
@@ -202,7 +198,7 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
   });
 
   it('keeps the zoom when the two fingers left after a third joined move together in one sample', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const r = rectOf(view.frame());
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     await commands.touchGesture(pinch(x, y, 80, 160));
@@ -221,7 +217,7 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
   });
 
   it('fits the slide again on a double tap on the area around it', async () => {
-    const view = await open(surface, 390, 844);
+    const view = await open(390, 844);
     const fit = rectOf(view.frame()).width;
     const r = rectOf(view.frame());
     await commands.touchGesture(pinch(r.left + r.width / 2, r.top + r.height / 2, 80, 160));
@@ -237,23 +233,21 @@ describe.each(SURFACES)('fingers that join or leave a gesture on a phone (390 ×
   });
 
   it('leaves the selection as it was when a pinch starts on an element', async () => {
-    const view = await open(surface, 390, 844);
-    const on = await shapePoint(surface);
+    const view = await open(390, 844);
+    const on = await shapePoint();
     await commands.touchGesture([
       { down: 'a', x: on.x, y: on.y }, { down: 'b', x: on.x + 60, y: on.y + 60 },
       { move: 'a', x: on.x - 20, y: on.y - 20 }, { move: 'b', x: on.x + 80, y: on.y + 80 },
     ]);
-    expect(surface.handles()).toBe(0);
+    expect(handleCount()).toBe(0);
   });
 });
 
-describe.each(SURFACES)('zooming on a desktop (1280 × 800), %s', (_, surface) => {
-  useSurface(surface);
-
+describe('zooming on a desktop (1280 × 800)', () => {
   const zoomLabel = () => within(document.querySelector('.statusbar')).getByText(/^\d+%$/).textContent;
 
   it('lets Zoom in pass the width of the area, and the area scrolls to the rest of the slide', async () => {
-    const view = await open(surface, 1280, 800);
+    const view = await open(1280, 800);
     const user = userEvent.setup();
     for (let i = 0; i < 8; i += 1) await user.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(zoomLabel()).toBe('126%');
@@ -263,7 +257,7 @@ describe.each(SURFACES)('zooming on a desktop (1280 × 800), %s', (_, surface) =
 
   // The rulers frame the slide area: a zoomed slide scrolled to its far side goes under them, not over.
   it('keeps the rulers above a zoomed slide scrolled past them', async () => {
-    const view = await open(surface, 1280, 800);
+    const view = await open(1280, 800);
     const user = userEvent.setup();
     for (let i = 0; i < 8; i += 1) await user.click(screen.getByRole('button', { name: 'Zoom in' }));
     await waitFor(() => expect(view.inner().scrollWidth).toBeGreaterThan(view.inner().clientWidth));
@@ -283,7 +277,7 @@ describe.each(SURFACES)('zooming on a desktop (1280 × 800), %s', (_, surface) =
   });
 
   it('zooms with a trackpad pinch over the slide', async () => {
-    const view = await open(surface, 1280, 800);
+    const view = await open(1280, 800);
     const r = rectOf(view.frame());
     const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true };
     const event = new WheelEvent('wheel', { ...at, deltaY: -50, ctrlKey: true });

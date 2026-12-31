@@ -353,7 +353,7 @@ describe('shell stylesheet focus-visible, dark-mode contrast, and ancestor selec
     }
     // `.input-group`, `.seg`, `.cell-input`, and `.inspector-body` moved to utilities in Primitives /
     // inspector/classes.js / InspectorBody and are verified at computed density heights in ui-inspector.browser.test.jsx.
-    // FormatToolbar controls are verified at computed density sizes in ui-c6b-chrome.browser.test.jsx.
+    // The format bar's controls are verified at computed density sizes in ui-c6b-chrome.browser.test.jsx.
     // The inspector tab strip moved to utilities (h-8, accent underline); its height is asserted on the
     // component below. `.pane-header` and `.pane-section` moved to `@utility` in theme-inline.css (C6a)
     // and are verified at computed density heights in ui-c6a-chrome.browser.test.jsx.

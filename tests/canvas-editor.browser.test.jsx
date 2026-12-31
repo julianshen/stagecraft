@@ -12,11 +12,10 @@ import { HIT_MIN, SLIDE_W } from '@stagecraft/core/lib/elements.js';
 import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
 import { StagecraftEditor } from '@stagecraft/react';
 import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
-import { generalSettings } from '@stagecraft/react/lib/generalSettings.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import { cssRgba, near, solidPng } from './helpers/pixels.js';
 import { settledRect } from './helpers/settled.js';
-import { pressAt } from './helpers/slideSurfaces.js';
+import { pressAt } from './helpers/slideStage.js';
 
 useDesktopPage();
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -114,27 +113,10 @@ async function open(elements, { width = 1440, height = 900, slide, deck } = {}) 
 }
 const shows = (view, x, y, colour) => waitFor(() => expect(near(view.colour(x, y) ?? [NaN, NaN, NaN], colour), `${view.colour(x, y)} at ${x}, ${y}`).toBe(true));
 
-describe('the canvas editor setting', () => {
-  it('edits the slide as HTML while it is off', () => {
-    generalSettings.write({ ...generalSettings.defaults, editOnCanvas: false });
-    const { container } = render(<Live deck={deckOf([A])} width={1440} height={900} />);
-    expect(container.querySelector('.slide-frame [data-scaled-slide]')).not.toBeNull();
-    expect(container.querySelector('.slide-stage')).toBeNull();
-  });
-
-  it('keeps HTML for a layout the canvas does not draw', async () => {
-    const { container } = render(<Live deck={deckOf([A], { layout: 'mystery' })} width={1440} height={900} />);
-    await new Promise((resolve) => { setTimeout(resolve, 300); });
-    expect(container.querySelector('.slide-frame [data-scaled-slide]')).not.toBeNull();
-    expect(container.querySelector('.slide-stage')).toBeNull();
-  });
-});
-
 describe('the slide on the stage', () => {
   it('draws the background and the elements where they are, on three canvases', async () => {
     const view = await open([A, B], { slide: { bgColor: '#ffff00' } });
     expect(view.canvases()).toHaveLength(3);
-    expect(view.find('.slide-frame [data-scaled-slide]')).toBeNull();
     await shows(view, 400, 300, RED);
     await shows(view, 1200, 700, BLUE);
     await shows(view, 800, 100, [255, 255, 0]);
@@ -499,7 +481,7 @@ describe('a slide taller than 16:9', () => {
 
 describe('typing on the stage', () => {
   const textBox = { id: 't', type: 'text', x: 200, y: 200, w: 800, h: 200, content: '████', color: '#ff0000', fontSize: 100 };
-  // Text from right to left is typed in the HTML slide; other text as it is drawn (template-typing.browser.test.jsx).
+  // Text from right to left is typed in a plain field over the stage; other text as it is drawn (template-typing.browser.test.jsx).
   const RTL = 'סקירה רבעונית';
   const cover = { layout: 'cover', title: RTL, eyebrow: 'Q3' };
   const field = () => document.querySelector('.slide-frame textarea');

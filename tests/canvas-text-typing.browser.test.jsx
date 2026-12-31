@@ -16,7 +16,7 @@ import { toPlain } from '../packages/core/src/lib/richText.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
-import { HTML, SURFACES, press, pressAt, useSurface } from './helpers/slideSurfaces.js';
+import { handleCount, press, pressAt, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 useDesktopPage();
@@ -40,12 +40,11 @@ const Live = React.forwardRef(function Live({ deck, width, height }, ref) {
     </div>
   );
 });
-let surface;
 async function open(el, { width = 1280, height = 800 } = {}) {
   const live = React.createRef();
   const deck = { theme: 'indigo', title: 'Deck', sections: [{ id: 'sec', name: 'Main', slides: ['one'] }], slides: [{ id: 'one', layout: 'blank', elements: [el] }] };
   const view = render(<Live ref={live} deck={deck} width={width} height={height} />);
-  await surface.ready();
+  await stageReady();
   const frame = () => view.container.querySelector('.slide-frame').getBoundingClientRect();
   const at = (x, y) => { const f = frame(), s = f.width / 1920; return { x: f.left + x * s, y: f.top + y * s }; };
   const map = caretMap(elementNode(el), sharedPaintEnv);
@@ -89,10 +88,7 @@ const sweep = (from, to) => {
   fireEvent.pointerUp(window, { ...of(to), buttons: 0 });
 };
 
-describe.each(SURFACES)('formatted text %s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
-
+describe('formatted text', () => {
   it('types where it was pressed, in the style there, and keeps the rest as it was, as one undo step', async () => {
     const view = await open(box());
     await typeAt(view, 6);
@@ -301,7 +297,7 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     const view = await open(box(), { width: 390, height: 844 });
     const point = view.at(800, 450);
     await commands.touchGesture([point]);
-    await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+    await waitFor(() => expect(handleCount()).toBeGreaterThan(0));
     await commands.touchGesture([point]);
     await waitFor(() => expect(field()).toHaveFocus());
     act(() => field().setSelectionRange(4, 8));
@@ -318,7 +314,7 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
     const view = await open(box(), { width: 390, height: 844 });
     const point = view.at(800, 450);
     await commands.touchGesture([point]);
-    await waitFor(() => expect(surface.handles()).toBeGreaterThan(0));
+    await waitFor(() => expect(handleCount()).toBeGreaterThan(0));
     await commands.touchGesture([point]);
     await waitFor(() => expect(field()).toHaveFocus());
     expect(editor()).toBeNull();
@@ -330,9 +326,7 @@ describe.each(SURFACES)('formatted text %s', (_, given) => {
   });
 });
 
-describe.each(SURFACES)('plain text %s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
+describe('plain text', () => {
   const plain = box({ paragraphs: undefined, content: 'aaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
 
   it('is typed on the canvas, by the lines it is drawn in, and stays plain', async () => {
@@ -378,9 +372,7 @@ describe.each(SURFACES)('plain text %s', (_, given) => {
   });
 });
 
-describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
-  useSurface(given);
-  beforeAll(() => { surface = given; });
+describe('formatting part of a text', () => {
   const plain = (props) => box({ paragraphs: undefined, content: 'One two three', ...props });
   const bar = () => document.querySelector('.format-toolbar');
   const button = (name) => screen.getByRole('button', { name });
@@ -587,22 +579,5 @@ describe.each(SURFACES)('formatting part of a text %s', (_, given) => {
     await press('x');
     await leave(view);
     expect(runs(view)).toEqual([{ text: 'xOne two ' }, { text: 'three', color: '#FF0000' }]);
-  });
-});
-
-describe('a box with no colour of its own', () => {
-  useSurface(HTML);
-  beforeAll(() => { surface = HTML; });
-
-  it('is typed in the ink the slide shows it in', async () => {
-    const view = await open(box({ paragraphs: undefined, content: 'Note', color: undefined }));
-    view.container.querySelector('.stagecraft-editor').style.setProperty('--ink', '#ff0000');
-    await typeAt(view, 2);
-    expect(getComputedStyle(caret()).backgroundColor).toBe('rgb(255, 0, 0)');
-    const { width, height } = editor().querySelector('canvas'), { data } = editor().querySelector('canvas').getContext('2d').getImageData(0, 0, width, height);
-    expect(data.some((v, i) => i % 4 === 0 && v > 200 && data[i + 1] < 60 && data[i + 3] > 200)).toBe(true);
-    await press('x');
-    await leave(view);
-    expect(view.text().color).toBeUndefined();
   });
 });

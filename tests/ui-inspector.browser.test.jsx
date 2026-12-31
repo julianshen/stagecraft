@@ -8,13 +8,13 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
+import ShownFormatBar from './helpers/ShownFormatBar.jsx';
 import { expectAccentRing, expectCompoundSelectRing, injectChromeSheets, renderChrome, tokenColor } from './helpers/chromeCss.js';
 import DesignPanel from '../packages/react/src/components/editor/inspector/DesignPanel.jsx';
 import InspectorBody from '../packages/react/src/components/editor/inspector/InspectorBody.jsx';
 import PropsPanel from '../packages/react/src/components/editor/inspector/PropsPanel.jsx';
 import NumberCell from '../packages/react/src/components/editor/inspector/NumberCell.jsx';
 import RoadmapLanesEditor from '../packages/react/src/components/editor/inspector/RoadmapLanesEditor.jsx';
-import FormatToolbar from '../packages/react/src/components/editor/FormatToolbar.jsx';
 import TopBar from '../apps/playground/src/components/TopBar.jsx';
 import SettingsView from '../apps/playground/src/components/views/SettingsView.jsx';
 import TweaksPanel, { TWEAK_DEFAULTS } from '../apps/playground/src/components/TweaksPanel.jsx';
@@ -167,17 +167,13 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(getComputedStyle(cell).boxShadow).toContain('0px 0px 0px 2px');
   });
 
-  it('renders FormatToolbar .seg with flex, 1px border/padding, active shadow, and structural button width', async () => {
+  it('renders the format bar\'s .seg with flex, 1px border/padding, active shadow, and structural button width', async () => {
     const user = userEvent.setup();
     const { container } = render(
       <div className="stagecraft-editor" data-theme="light">
-        <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
-          Editable heading
-        </div>
-        <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+        <ShownFormatBar />
       </div>,
     );
-    await user.click(container.querySelector('[data-fmt-key="title"]'));
 
     const toolbar = container.querySelector('.format-toolbar');
     expect(toolbar).toBeTruthy();
@@ -253,15 +249,11 @@ describe('inspector layout geometry (review V1/V2)', () => {
           />
           <NumberCell value={42} onCommit={() => {}} title="Metric" />
         </aside>
-        <div data-fmt-key="title" contentEditable suppressContentEditableWarning style={{ fontSize: 24 }}>
-          Editable heading
-        </div>
-        <FormatToolbar currentSlide={{ fmt: { title: { bold: true } } }} onFormat={() => {}} />
+        <ShownFormatBar />
       </>,
       { style: { width: 288 } },
     );
 
-    await user.click(container.querySelector('[data-fmt-key="title"]'));
     const fmtBtn = container.querySelector('.format-toolbar .seg button');
     expect(fmtBtn).toBeTruthy();
 
@@ -315,7 +307,7 @@ describe('inspector layout geometry (review V1/V2)', () => {
     expect(segBtnStyle.fontSize).toBe('12.5px');
     expectAccentRing(inactiveSegBtn);
 
-    // 6. FormatToolbar button (inactive): reset + single >=2px outset accent ring
+    // 6. Format bar button (inactive): reset + single >=2px outset accent ring
     const inactiveFmtBtn = container.querySelector('.format-toolbar .seg button:not(.active)');
     inactiveFmtBtn.focus();
     const fmtBtnStyle = getComputedStyle(inactiveFmtBtn);

@@ -2,7 +2,7 @@
 // being edited, with a mouse, the keyboard and a finger, and the table is then edited and resized there.
 import React, { useImperativeHandle } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { commands } from 'vitest/browser';
 
@@ -13,7 +13,7 @@ import { injectChromeSheets, parkPointer } from './helpers/chromeCss.js';
 import { useDesktopPage } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { settledRect } from './helpers/settled.js';
-import { SURFACES, pressAt, slidePoint, useSurface } from './helpers/slideSurfaces.js';
+import { handleCount, pressAt, slidePoint, stageReady } from './helpers/slideStage.js';
 
 beforeAll(() => injectChromeSheets(slidesCss));
 // A desktop-sized page: the whole toolbar is on screen, as it is for a user.
@@ -47,7 +47,7 @@ function open(ids = ['one', 'two', 'three']) {
     canvas: () => view.container.querySelector('.canvas-area'),
   };
 }
-// What a drawing of the slide says: its text as HTML, its label on canvas.
+// What a drawing of the slide says: its label.
 const shown = (part) => part.textContent + [...part.querySelectorAll('[role="img"]')].map((node) => node.getAttribute('aria-label')).join();
 const user = () => userEvent.setup();
 const cellName = (columns, rows) => `${columns} column${columns === 1 ? '' : 's'} by ${rows} row${rows === 1 ? '' : 's'}`;
@@ -66,9 +66,7 @@ const expectInserted = (view, id, columns, rows) => {
   return table;
 };
 
-describe.each(SURFACES)('inserting a table from the toolbar, the slide %s', (_, surface) => {
-  useSurface(surface);
-
+describe('inserting a table from the toolbar', () => {
   it('with a mouse, on the second slide, while the pen tool is on', async () => {
     const view = open();
     const pointer = user();
@@ -80,14 +78,8 @@ describe.each(SURFACES)('inserting a table from the toolbar, the slide %s', (_, 
     expectInserted(view, 'two', 4, 3);
     expect(view.thumb('two').className).toContain('active');
     // Back on the Select tool: the table is selected, with resize handles and no rotate knob.
-    await surface.ready();
-    await waitFor(() => expect(surface.handles()).toBe(8));
-    if (!surface.canvas) {
-      // Drawn on the slide and in its thumbnail, and nowhere else.
-      expect(within(view.canvas()).getAllByRole('columnheader')).toHaveLength(4);
-      expect(within(view.thumb('two')).getAllByRole('columnheader')).toHaveLength(4);
-      expect(within(view.thumb('one')).queryByRole('table')).toBeNull();
-    }
+    await stageReady();
+    await waitFor(() => expect(handleCount()).toBe(8));
     expect(screen.getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -130,12 +122,10 @@ describe.each(SURFACES)('inserting a table from the toolbar, the slide %s', (_, 
   });
 });
 
-describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
-  useSurface(surface);
-
+describe('a table on the slide', () => {
   async function inserted(columns = 3, rows = 2) {
     const view = open();
-    await surface.ready();
+    await stageReady();
     const pointer = user();
     await pointer.click(screen.getByTitle('Add table'));
     await pointer.click(await screen.findByRole('gridcell', { name: cellName(columns, rows) }));
@@ -161,7 +151,7 @@ describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
     await pointer.keyboard('typed');
     expect(view.tables('one')[0].rows[0][1]).toBe('');
     await pressAt(slidePoint(20, 20));
-    await waitFor(() => expect(surface.handles()).toBe(0));
+    await waitFor(() => expect(handleCount()).toBe(0));
     expect(view.tables('one')[0].rows[0][1]).toBe('typed');
     await waitFor(() => expect(shown(view.canvas())).toContain('typed'));
   });
@@ -171,7 +161,7 @@ describe.each(SURFACES)('a table on the slide %s', (_, surface) => {
     const before = view.tables('one')[0];
     await settledRect(() => view.canvas().querySelector('.slide-frame').getBoundingClientRect());
     const from = slidePoint(before.x + before.w, before.y + before.h);
-    await waitFor(() => expect(surface.handles()).toBe(8));
+    await waitFor(() => expect(handleCount()).toBe(8));
     fireEvent.pointerDown(document.elementFromPoint(from.x, from.y), { clientX: from.x, clientY: from.y, pointerId: 1, button: 0 });
     fireEvent.pointerMove(window, { clientX: from.x - 4000, clientY: from.y - 4000, pointerId: 1 });
     fireEvent.pointerUp(window, { clientX: from.x - 4000, clientY: from.y - 4000, pointerId: 1 });
