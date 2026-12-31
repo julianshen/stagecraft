@@ -11,6 +11,7 @@ vi.mock('@stagecraft/pptx/lib/pptxImport.js', () => ({ importPptx: vi.fn() }));
 vi.mock('./lib/aiDeck.js', () => ({ draftOutline: vi.fn(), buildDeck: vi.fn() }));
 import { draftOutline, buildDeck } from './lib/aiDeck.js';
 import { stubLocalStorage } from '../../../tests/helpers/localStorage.js';
+import { otherTabSaves } from '../../../tests/helpers/otherTab.js';
 
 // App-level wiring smoke: the real <App/> (TopBar + Editor + useDeckSync) over
 // a stubbed fetch, proving the save badge is wired end-to-end — not just that
@@ -54,6 +55,18 @@ const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms
 describe('App wiring smoke', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('takes the look another tab chooses, and a choice here keeps it', async () => {
+    store.set('stagecraft.view', 'settings');
+    vi.stubGlobal('fetch', makeServer().fetchFn);
+    render(<App />);
+    await flush();
+    otherTabSaves(store, 'stagecraft.tw', { theme: 'dark' });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    fireEvent.click(screen.getByText('Appearance'));
+    fireEvent.click(screen.getByText('Cozy'));
+    expect(JSON.parse(store.get('stagecraft.tw'))).toMatchObject({ theme: 'dark', density: 'cozy' });
+  });
 
   it('shows Saved after mount, then Saving… → Saved through a real UI edit [AC-2.4][AC-2.1][AC-2.2]', async () => {
     store.set('stagecraft.view', 'editor'); // land on the editor topbar branch

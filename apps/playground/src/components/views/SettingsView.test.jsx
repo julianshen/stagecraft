@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import SettingsView from './SettingsView.jsx';
 import { callLLM, LLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
+import { otherTabSaves } from '../../../../../tests/helpers/otherTab.js';
 
 // Stub only the network-bound call; keep the real LLMError/describeLLMError so
 // these tests assert the actual user-facing copy.
@@ -132,6 +133,45 @@ describe('AI settings — Test connection', () => {
   });
 });
 
+describe('settings open in two tabs', () => {
+  const saved = (key) => JSON.parse(store.get(key));
+
+  it('AI: a change here keeps the other tab\'s, and shows it', () => {
+    renderSettings();
+    otherTabSaves(store, 'stagecraft.ai', { apiKey: 'sk-other' });
+    expect(screen.getByDisplayValue('sk-other')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Claude Opus 4', { selector: '.model-row *' }));
+    expect(saved('stagecraft.ai')).toMatchObject({ apiKey: 'sk-other', model: 'claude-opus-4' });
+  });
+
+  it('AI: the other tab\'s change retires a connection test\'s result', async () => {
+    callLLM.mockResolvedValue('pong');
+    renderSettings();
+    fireEvent.click(screen.getByText('Test connection'));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    otherTabSaves(store, 'stagecraft.ai', { apiKey: 'sk-other' });
+    expect(screen.queryByText('Connected')).toBeNull();
+  });
+
+  it('General: the switches follow the other tab, and a change here keeps its own', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('General'));
+    otherTabSaves(store, 'stagecraft.general', { snapToGrid: false });
+    expect(screen.getByRole('switch', { name: 'Snap to grid' })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByRole('switch', { name: 'Show rulers' }));
+    expect(saved('stagecraft.general')).toMatchObject({ snapToGrid: false, showRulers: false });
+  });
+
+  it('Export: a change here keeps the other tab\'s', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('Export defaults'));
+    otherTabSaves(store, 'stagecraft.export', { format: 'pdf' });
+    expect(screen.getByLabelText('Default format')).toHaveValue('pdf');
+    fireEvent.click(screen.getByRole('switch', { name: 'Speaker notes' }));
+    expect(saved('stagecraft.export')).toEqual({ format: 'pdf', includeNotes: false });
+  });
+});
+
 describe('settings interactions', () => {
   it('Reset to defaults snaps the sliders back too (no UI/storage divergence)', () => {
     const { container } = renderSettings();
@@ -200,7 +240,8 @@ describe('settings interactions', () => {
     fireEvent.click(screen.getByTitle('Emerald'));
     fireEvent.click(screen.getByText('Cozy'));
     fireEvent.click(screen.getByText('Floating'));
-    expect(setTw).toHaveBeenCalledTimes(4);
+    // Each names its own axis alone, so it can't undo what another tab chose for the rest.
+    expect(setTw.mock.calls).toEqual([[{ theme: 'dark' }], [{ accent: 'emerald' }], [{ density: 'cozy' }], [{ layout: 'floating' }]]);
   });
 
   it('persists the export defaults the dialog actually uses', () => {

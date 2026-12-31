@@ -8,7 +8,7 @@ import { Badge } from '@stagecraft/react/ui/badge.jsx';
 import { Button } from '@stagecraft/react/ui/button.jsx';
 import { Separator } from '@stagecraft/react/ui/separator.jsx';
 import { createPresentation, openPresentation } from '@stagecraft/source';
-import { TWEAK_DEFAULTS } from '../TweaksPanel.jsx';
+import { tweakSettings } from '../../lib/tweakSettings.js';
 import './SourceWorkspace.css';
 
 export function downloadSource(result, { fileName, format }) {
@@ -63,19 +63,9 @@ function resizeFitMessage(outcome) {
   return `Resize skipped: ${message}`;
 }
 
-function readPersistedTweaks() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('stagecraft.tw'));
-    if (saved && typeof saved === 'object') return { ...TWEAK_DEFAULTS, ...saved };
-  } catch {
-    return TWEAK_DEFAULTS;
-  }
-  return TWEAK_DEFAULTS;
-}
-
 /** Local-only reference host. These retained source sessions are never sent to a backend. */
 export default function SourceWorkspace({ openSource = openPresentation, createSource = createPresentation, save = downloadSource }) {
-  const [tw] = useState(readPersistedTweaks);
+  const [tw] = useState(tweakSettings.read);
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

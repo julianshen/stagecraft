@@ -16,7 +16,7 @@ describe('createSettingsStore', () => {
   });
 
   it('round-trips through write', () => {
-    s.write({ on: false, n: 7 });
+    expect(s.write({ on: false, n: 7 })).toBe(true);
     expect(s.read()).toEqual({ on: false, n: 7 });
   });
 
@@ -25,6 +25,6 @@ describe('createSettingsStore', () => {
     expect(s.read()).toEqual({ on: true, n: 1 });
     vi.stubGlobal('localStorage', undefined);
     expect(s.read()).toEqual({ on: true, n: 1 });
-    expect(() => s.write({ on: true, n: 1 })).not.toThrow();
+    expect(s.write({ on: true, n: 1 })).toBe(false);
   });
 });

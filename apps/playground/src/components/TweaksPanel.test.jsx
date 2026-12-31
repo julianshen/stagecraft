@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import TweaksPanel, { TWEAK_DEFAULTS } from './TweaksPanel.jsx';
+import TweaksPanel from './TweaksPanel.jsx';
+import { TWEAK_DEFAULTS } from '../lib/tweakSettings.js';
 
 async function openTweaks(setState = vi.fn()) {
   render(<TweaksPanel state={TWEAK_DEFAULTS} setState={setState}/>);
@@ -17,7 +18,7 @@ describe('TweaksPanel controls (B5)', () => {
     const amber = screen.getByRole('button', { name: 'Amber' });
     expect(amber).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(amber);
-    expect(setState).toHaveBeenCalledWith({ ...TWEAK_DEFAULTS, accent: 'amber' });
+    expect(setState).toHaveBeenCalledWith({ accent: 'amber' });
   });
 
   it('names the icon-only theme buttons and announces the selected theme', async () => {

@@ -16,7 +16,9 @@ import ExportModal  from './components/modals/ExportModal.jsx';
 import TemplatePicker from './components/modals/TemplatePicker.jsx';
 import { AiDeckModal } from './components/modals/AiDeckModal.jsx';
 
-import TweaksPanel, { TWEAK_DEFAULTS } from './components/TweaksPanel.jsx';
+import TweaksPanel from './components/TweaksPanel.jsx';
+import { useStoredSettings } from './hooks/useStoredSettings.js';
+import { tweakSettings } from './lib/tweakSettings.js';
 import { useDeckSync } from './hooks/useDeckSync.js';
 import { useDeckHistory } from '@stagecraft/react/hooks/useDeckHistory.js';
 import { isTextEditingTarget } from '@stagecraft/react/lib/domEvents.js';
@@ -36,17 +38,7 @@ function viewName(v) { return VIEW_LABELS[v] || 'Other'; }
 
 export default function App({ tabOnly = false }) {
   // ---- tweaks state (persisted) ----
-  const [tw, setTw] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('stagecraft.tw'));
-      if (saved) return { ...TWEAK_DEFAULTS, ...saved };
-    } catch {}
-    return TWEAK_DEFAULTS;
-  });
-
-  useEffect(() => {
-    try { localStorage.setItem('stagecraft.tw', JSON.stringify(tw)); } catch {}
-  }, [tw]);
+  const [tw, setTw] = useStoredSettings(tweakSettings);
 
   // ---- view state ----
   const [view, setView] = useState(() => {

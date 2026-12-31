@@ -7,6 +7,8 @@ import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClie
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
+import { aiSettings } from '../../lib/aiSettings.js';
+import { useStoredSettings } from '../../hooks/useStoredSettings.js';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
@@ -122,9 +124,11 @@ function ParamSlider({ label, value, min, max, step, onChange, hint, format = v 
 }
 
 function ToggleRow({ title, sub, on, onChange, disabled = false, tag = null }) {
-  const [v, setV] = useState(!!on);
+  // A row nothing reads yet (no `onChange`) keeps its own state; `on` says it for the rest.
+  const [own, setOwn] = useState(!!on);
+  const v = onChange ? !!on : own;
   const id = useId();
-  const toggle = () => { if (disabled) return; const next = !v; setV(next); onChange?.(next); };
+  const toggle = () => { if (!disabled) (onChange ?? setOwn)(!v); };
   // The whole row is the switch; it stays focusable when unavailable so it is announced, not skipped.
   return (
     <button
@@ -150,25 +154,21 @@ function ToggleRow({ title, sub, on, onChange, disabled = false, tag = null }) {
 
 // ---- AI settings section ----
 function AISettings() {
-  // Load from localStorage on mount
-  const [settings, setSettings] = useState(() => {
-    try {
-      const raw = localStorage.getItem('stagecraft.ai');
-      if (raw) return JSON.parse(raw);
-    } catch {}
-    return { provider: 'anthropic', model: 'claude-sonnet-4', temperature: 0.6, maxTokens: 4096, apiKey: '' };
-  });
+  const [settings, save] = useStoredSettings(aiSettings);
 
   const [keyShown, setKeyShown] = useState(false);
   // Connection test: phase idle | testing | ok | error (+ classified copy).
-  // Any settings edit bumps `testSeq`, both resetting the visible result and
-  // discarding a still-in-flight test that no longer describes the config.
+  // Any settings edit, here or in another tab, bumps `testSeq`, both resetting the visible
+  // result and discarding a still-in-flight test that no longer describes the config.
   const [test, setTest] = useState({ phase: 'idle' });
   const testSeq = useRef(0);
+  useEffect(() => {
+    testSeq.current += 1;
+    setTest({ phase: 'idle' });
+  }, [settings]);
   // The tuning knobs render straight from the saved settings — no mirror
   // state to drift from storage (e.g. on Reset).
-  const temp = settings.temperature ?? 0.6;
-  const maxTok = settings.maxTokens ?? 4096;
+  const { provider, model, temperature: temp, maxTokens: maxTok } = settings;
   const topP = settings.topP ?? 1.0;
 
   const [routing, setRouting] = useState({
@@ -178,21 +178,9 @@ function AISettings() {
     data:     'claude-sonnet-4',
   });
 
-  const provider = settings.provider || 'anthropic';
-  const model    = settings.model    || 'claude-sonnet-4';
-
   const prov    = PROVIDERS.find(p => p.id === provider);
   const models  = MODELS[provider] || [];
   const curModel = models.find(m => m.id === model) || models[0];
-
-  function save(patch) {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    try { localStorage.setItem('stagecraft.ai', JSON.stringify(next)); } catch {}
-    // The config changed — a previous (or in-flight) test no longer describes it.
-    testSeq.current += 1;
-    setTest({ phase: 'idle' });
-  }
 
   function pickProvider(id) {
     const first = (MODELS[id] || [])[0];
@@ -378,7 +366,7 @@ function AISettings() {
       <div className="flex items-center gap-2 mt-7 pt-[18px] border-t border-border">
         <span className="font-mono text-[11px] text-muted-foreground">Changes save automatically</span>
         <div style={{ flex: 1 }}/>
-        <Button variant="ghost" onClick={() => save({ provider: 'anthropic', model: 'claude-sonnet-4', temperature: 0.6, maxTokens: 4096, apiKey: '', baseUrl: undefined, topP: undefined })}>Reset to defaults</Button>
+        <Button variant="ghost" onClick={() => save(aiSettings.defaults)}>Reset to defaults</Button>
         <Button variant="accent" icon="check">Saved</Button>
       </div>
     </div>
@@ -386,12 +374,13 @@ function AISettings() {
 }
 
 // ---- appearance settings ----
+// `setTw` takes a patch: the axis that changed.
 function AppearanceSettings({ tw, setTw }) {
   return (
     <div className={SCROLL_CLS}>
       <SettingsHeader title="Appearance" sub="Tune the look of the editor. These mirror the in-canvas Tweaks panel."/>
       <Section label="Theme">
-        <Seg value={tw.theme} onChange={v => setTw({ ...tw, theme: v })} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]}/>
+        <Seg value={tw.theme} onChange={v => setTw({ theme: v })} options={[{ v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]}/>
       </Section>
       <Section label="Accent color">
         <div style={{ display: 'flex', gap: 10 }}>
@@ -402,7 +391,7 @@ function AppearanceSettings({ tw, setTw }) {
                 className="control-reset focus-ring"
                 key={k}
                 aria-pressed={selected}
-                onClick={() => setTw({ ...tw, accent: k })}
+                onClick={() => setTw({ accent: k })}
                 title={v.name}
                 style={{
                   width: 28,
@@ -418,10 +407,10 @@ function AppearanceSettings({ tw, setTw }) {
         </div>
       </Section>
       <Section label="Density">
-        <Seg value={tw.density} onChange={v => setTw({ ...tw, density: v })} options={[{ v: 'compact', l: 'Compact' }, { v: 'default', l: 'Default' }, { v: 'cozy', l: 'Cozy' }]}/>
+        <Seg value={tw.density} onChange={v => setTw({ density: v })} options={[{ v: 'compact', l: 'Compact' }, { v: 'default', l: 'Default' }, { v: 'cozy', l: 'Cozy' }]}/>
       </Section>
       <Section label="Editor layout">
-        <Seg value={tw.layout} onChange={v => setTw({ ...tw, layout: v })} options={[{ v: 'default', l: '3-column' }, { v: 'left-only', l: '2-column' }, { v: 'floating', l: 'Floating' }]}/>
+        <Seg value={tw.layout} onChange={v => setTw({ layout: v })} options={[{ v: 'default', l: '3-column' }, { v: 'left-only', l: '2-column' }, { v: 'floating', l: 'Floating' }]}/>
       </Section>
     </div>
   );
@@ -434,15 +423,9 @@ function AppearanceSettings({ tw, setTw }) {
 // size / language / autosave / spell check are deliberately inert-and-disabled
 // below — no state, no storage.
 function GeneralSettings() {
-  // readGeneralSettings picks only the live keys, so legacy inert values are
+  // The store reads only the live keys, so legacy inert values are
   // dropped, not carried.
-  const [settings, setSettings] = useState(generalSettings.read);
-
-  function save(patch) {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    generalSettings.write(next);
-  }
+  const [settings, save] = useStoredSettings(generalSettings);
 
   return (
     <div className={SCROLL_CLS}>
@@ -494,12 +477,7 @@ function GeneralSettings() {
 // default format among the ones it can produce, and speaker notes. The rest is
 // visible-but-Soon.
 function ExportSettings() {
-  const [settings, setSettings] = useState(exportSettings.read);
-  function save(patch) {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    exportSettings.write(next);
-  }
+  const [settings, save] = useStoredSettings(exportSettings);
   return (
     <div className={SCROLL_CLS}>
       <SettingsHeader title="Export defaults" sub="Preselected options in the export dialog."/>

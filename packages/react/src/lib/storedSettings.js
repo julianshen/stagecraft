@@ -1,8 +1,8 @@
 // One persisted-settings contract for every Settings group: a localStorage key,
 // frozen defaults, and a per-key validator. `read()` returns exactly the default
 // keys, each falling back when absent, invalid, or the store is unreadable
-// (unknown/legacy keys are dropped); `write(values)` persists, ignoring storage
-// failures (the in-memory state stays authoritative for the session).
+// (unknown/legacy keys are dropped); `write(values)` persists and returns whether it
+// could: where storage fails, the in-memory state stays authoritative for the session.
 export function createSettingsStore(key, defaults, valid) {
   const read = () => {
     let stored = {};
@@ -14,7 +14,10 @@ export function createSettingsStore(key, defaults, valid) {
     ));
   };
   const write = (values) => {
-    try { localStorage.setItem(key, JSON.stringify(values)); } catch { /* storage unavailable */ }
+    try {
+      localStorage.setItem(key, JSON.stringify(values));
+      return true;
+    } catch { return false; /* storage unavailable */ }
   };
   return { key, defaults, read, write };
 }
