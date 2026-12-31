@@ -29,11 +29,11 @@ export const snap = (v, grid = GRID) => Math.round(v / grid) * grid;
 // seeds the Properties toggle.
 export const SHADOW_OPACITY = 0.35;
 export const DEFAULT_SHADOW = Object.freeze({ color: '#000000', blur: 16, x: 0, y: 8 });
-export const dropShadowCss = (s) => {
+export const dropShadowCss = (s, px = (v) => `${v}px`) => {
   const a = Math.round(SHADOW_OPACITY * 255).toString(16).padStart(2, '0');
   // toHex expands a shorthand (#abc → #aabbcc) so appending the 2-digit alpha
   // yields a valid 8-digit hex, not an invalid 5-digit one the browser ignores.
-  return `drop-shadow(${s.x}px ${s.y}px ${s.blur}px ${toHex(s.color)}${a})`;
+  return `drop-shadow(${px(s.x)} ${px(s.y)} ${px(s.blur)} ${toHex(s.color)}${a})`;
 };
 // Is this shadow safe for both render surfaces to draw? The server write paths
 // (PUT /api/deck, MCP update_slide) bypass the deckUtils gate, so `shadow` can be
@@ -105,6 +105,13 @@ export const rotateVec = (x, y, rad) => {
   const cos = Math.cos(rad), sin = Math.sin(rad);
   return [x * cos - y * sin, x * sin + y * cos];
 };
+
+/** The upright box round a turned one, { l, t, r, b }. */
+export function turnedBounds({ x, y, w, h, rot }) {
+  const turn = ((rot || 0) * Math.PI) / 180, cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+  const halfW = (w * cos + h * sin) / 2, halfH = (w * sin + h * cos) / 2, [cx, cy] = [x + w / 2, y + h / 2];
+  return { l: cx - halfW, t: cy - halfH, r: cx + halfW, b: cy + halfH };
+}
 
 // The default ink: what a colour-less text element, line or pen stroke renders
 // and exports with (the canvas's `var(--ink, …)` fallback), and the new-text and

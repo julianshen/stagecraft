@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ChartByType, RoadmapGraphic } from '../packages/react/src/components/slides/SlideRenderer.jsx';
 import { chartGraphic, roadmapGraphic } from '../packages/core/src/lib/chartGraphic.js';
 import { createPaintEnv, paintNode, paintSlide } from '../packages/renderer/src/canvas/paint.js';
+import { mismatch } from './helpers/pixels.js';
 
 // Room left round the graphic in both pictures, so one that draws outside its box (the SVG clips to its own) shows it.
 const MARGIN = 400;
@@ -37,16 +38,8 @@ function canvasPixels(graphic) {
   return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
 }
 
-// The share of pixels where the two pictures differ (a channel off by more than 16 of 255). They are the same picture
-// to the pixel; a corner the wrong shape, a gradient half as strong or a label set the wrong side of its anchor is not.
-function mismatch(a, b) {
-  let off = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 16) off += 1;
-  }
-  return off / (a.length / 4);
-}
-
+// They are the same picture to the pixel; a corner the wrong shape, a gradient half as strong or a label set the wrong
+// side of its anchor is not.
 const EXACT = 0.00001;
 const two = { categories: ['Q1', 'Q2', 'Q3', 'Q4'], series: [{ name: 'North', values: [12, 30, 22, 41] }, { name: 'South', values: [8, 14, 35, 20] }] };
 const one = { categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May'], series: [{ name: 'Revenue', values: [112, 131, 149, 120, 184] }] };

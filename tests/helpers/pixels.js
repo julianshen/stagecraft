@@ -6,6 +6,15 @@ export const pixelAt = (ctx, k, x, y) => [...ctx.getImageData(Math.floor(x * k),
 /** Whether an RGBA's colour is within `tol` of an RGB on every channel. */
 export const near = (actual, expected, tol = 12) => actual.slice(0, 3).every((c, i) => Math.abs(c - expected[i]) <= tol);
 
+/** The share of pixels where two pictures' data differ: a channel off by more than `tol` of 255. */
+export function mismatch(a, b, tol = 16) {
+  let off = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > tol) off += 1;
+  }
+  return off / (a.length / 4);
+}
+
 let probe;
 /** A CSS colour (oklch included) as [r, g, b, alpha 0–1], read back through a canvas pixel (alpha in 255ths). */
 export function cssRgba(css) {

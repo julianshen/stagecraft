@@ -22,38 +22,35 @@ const nodeText = (n) => {
   return [];
 };
 export const sceneText = (scene) => scene.nodes.flatMap(nodeText).map((text) => text.trim()).filter(Boolean).join('. ');
+/** What a screen reader is told a picture of a slide is. */
+export const slideLabel = (scene, slide) => sceneText(scene) || (typeof slide?.title === 'string' ? slide.title : '');
 
 const CONTAIN = Object.freeze({ height: '100%', objectFit: 'contain' });
 
-/**
- * `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print.
- * `fit="contain"` fills the container's box with the slide whole inside it (else the height follows the width).
- */
-export default function SlideCanvas({ slide, deck, sectionName, num, total, width, fit, env = sharedPaintEnv, label, className, style }) {
-  const canvasRef = useRef(null);
+/** How wide, in CSS px, a slide is shown in an element: `width`, or what its container makes it. And whether that is near the screen. */
+export function useShown(boxRef, { w: slideW, h: slideH }, width, fit) {
   const [measured, setMeasured] = useState(0);
-  const near = useNearScreen(canvasRef);
-  const dpr = useCanvasPixelRatio();
-  const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);
-  const { w: slideW, h: slideH } = scene;
-  const cssW = width ?? measured;
-  const assetsRev = useSceneAssets(scene, env, cssW, near);
-
+  const near = useNearScreen(boxRef);
   // Track the width the slide is shown at (unless one was given): the container's, or less in a frame too low for it.
   useLayoutEffect(() => {
-    const canvas = canvasRef.current;
+    const box = boxRef.current;
     if (width != null) return undefined;
     const measure = (w, h) => {
       const byHeight = (h * slideW) / slideH;
       setMeasured(fit === 'contain' && byHeight < w - 1 ? byHeight : w); // under a pixel is rounding
     };
-    measure(canvas.offsetWidth, canvas.offsetHeight); // the layout size, as the observer's contentRect (untransformed by a scaled ancestor)
+    measure(box.offsetWidth, box.offsetHeight); // the layout size, as the observer's contentRect (untransformed by a scaled ancestor)
     if (typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(([{ contentRect }]) => measure(contentRect.width, contentRect.height));
-    ro.observe(canvas);
+    ro.observe(box);
     return () => ro.disconnect();
-  }, [width, fit, slideW, slideH]);
+  }, [boxRef, width, fit, slideW, slideH]);
+  return { cssW: width ?? measured, near };
+}
 
+// Paints a scene on the canvas, as large as it is shown, and again when any of these changes.
+function usePainted(canvasRef, scene, env, { cssW, near }, assetsRev) {
+  const dpr = useCanvasPixelRatio();
   // Size the backing store (only when its pixel size changes) and paint.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -70,22 +67,42 @@ export default function SlideCanvas({ slide, deck, sectionName, num, total, widt
     // Each way by itself: a height rounded up to a whole pixel would leave a last row that shows the slide before.
     ctx.setTransform(canvas.width / scene.w, 0, 0, canvas.height / scene.h, 0, 0);
     paintSlide(ctx, scene, env);
-  }, [scene, cssW, dpr, env, assetsRev, near]);
+  }, [canvasRef, scene, cssW, dpr, env, assetsRev, near]);
 
   // Free the backing store when the canvas goes (thumbnail rails mount many).
   // The canvas is captured on mount: React clears the ref before this cleanup runs.
   useEffect(() => {
     const canvas = canvasRef.current;
     return () => { canvas.width = canvas.height = 0; };
-  }, []);
+  }, [canvasRef]);
+}
 
+const canvasStyle = (scene, width) => ({ display: 'block', width: width ?? '100%', aspectRatio: `${scene.w} / ${scene.h}` });
+
+/**
+ * `sectionName`, `num` and `total` are the slide's place in the deck, which the template layouts print.
+ * `fit="contain"` fills the container's box with the slide whole inside it (else the height follows the width).
+ */
+export default function SlideCanvas({ slide, deck, sectionName, num, total, width, fit, env = sharedPaintEnv, label, className, style }) {
+  const canvasRef = useRef(null);
+  const scene = useSlideScene(slide, { deck, sectionName, num, total }, env);
+  const shown = useShown(canvasRef, scene, width, fit);
+  const assetsRev = useSceneAssets(scene, env, shown.cssW, shown.near);
+  usePainted(canvasRef, scene, env, shown, assetsRev);
   return (
     <canvas
       ref={canvasRef}
       role="img"
-      aria-label={label ?? (sceneText(scene) || (typeof slide?.title === 'string' ? slide.title : ''))}
+      aria-label={label ?? slideLabel(scene, slide)}
       className={className}
-      style={{ display: 'block', width: width ?? '100%', aspectRatio: `${scene.w} / ${scene.h}`, ...(fit === 'contain' && CONTAIN), ...style }}
+      style={{ ...canvasStyle(scene, width), ...(fit === 'contain' && CONTAIN), ...style }}
     />
   );
+}
+
+/** A canvas laid over the box of a slide that draws a scene. The caller measures the box (useShown) and loads the assets (useSceneAssets). */
+export function SceneCanvas({ scene, env, shown, assetsRev }) {
+  const canvasRef = useRef(null);
+  usePainted(canvasRef, scene, env, shown, assetsRev);
+  return <canvas ref={canvasRef} aria-hidden="true" style={{ ...canvasStyle(scene), position: 'absolute', left: 0, top: 0 }} />;
 }
