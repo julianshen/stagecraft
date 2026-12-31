@@ -33,7 +33,9 @@ import CompactBar from './compact/CompactBar.jsx';
 import InsertSheet from './compact/InsertSheet.jsx';
 import EditPanel from './compact/EditPanel.jsx';
 import { usePinchZoom } from '../../hooks/usePinchZoom.js';
-import { canUnlock, measureUnlocked } from '../../lib/unlockLayout.js';
+import { canUnlock, unlockSlide } from '@stagecraft/core/lib/unlockLayout.js';
+import { sharedPaintEnv } from '@stagecraft/renderer/canvas/assets.js';
+import { envMetrics } from '@stagecraft/renderer/canvas/paint.js';
 import { Sheet } from '../../ui/sheet.jsx';
 import { editorHostFor, useLayoutSize } from '../../ui/layoutSize.jsx';
 import { cn } from '../../ui/utils.js';
@@ -379,12 +381,10 @@ export default function SlideEditor(props) {
     ], cmdCtx);
   };
 
-  // Unlock layout: the current slide drawn at full size and measured into elements (lib/unlockLayout.js).
+  // Unlock layout: the current slide as elements, laid out in the fonts the canvas draws it with.
   function unlockCurrent() {
-    const root = shellRef.current?.closest('.stagecraft-editor');
-    if (!root || !cur) return;
-    const unlocked = measureUnlocked(root, cur, (s) => renderSlide(s, { ...deckCtx, num: curIdx + 1 }), slideDims(deck));
-    if (unlocked) callbacks.onUnlockLayout(unlocked);
+    const metrics = envMetrics(sharedPaintEnv);
+    if (metrics) callbacks.onUnlockLayout(unlockSlide(cur, { ...deckCtx, height: slideSize.h }, metrics));
   }
   const deckCtx = useMemo(() => ({
     deck,

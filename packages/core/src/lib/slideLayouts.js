@@ -2,7 +2,7 @@
 // decorative circles — as ordinary elements (text boxes and shapes), so the canvas draws a layout slide with the
 // element painter and no DOM, and the PPTX export writes the same ones. The DOM renderer (SlideRenderer + slides.css) is the reference: each compiler places
 // its blocks where that CSS flows them, and tests/layout-scene.browser.test.jsx holds every word to within 3 px of
-// it. The elements are the model "Unlock layout" produces from the drawn slide, here computed rather than measured.
+// it. "Unlock layout" (lib/unlockLayout.js) makes a slide of the same elements.
 //
 // Pure: text measurement comes in as `metrics` (canvas/paint.js `textMetrics`), so the compilers run anywhere and
 // re-run when fonts arrive (a title's line count moves everything under it).
@@ -41,7 +41,7 @@ const schemeOf = (slide, accent = ACCENT) => {
 /** The background a compiled layout slide paints (its `.slide*` class's colour), `accent` standing in for the slide accent. */
 export const layoutBackground = (slide, accent) => schemeOf(slide, accent).bg;
 
-// A colour seen through `alpha` over the background, as the opaque colour it shows (as Unlock flattens one).
+// A colour seen through `alpha` over the background, as the opaque colour it shows.
 function over(fg, alpha, bg) {
   const [f, b] = [hexToRgb(fg), hexToRgb(bg)];
   const mix = (k) => Math.round(f[k] * alpha + b[k] * (1 - alpha)).toString(16).padStart(2, '0');
@@ -81,7 +81,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
   // A block of text `w` wide at x, as the CSS sets it, not yet placed: { h, el, ascent, descent, overhang, line, size },
   // where h is the height its lines take (0, and no el, when it has nothing to show). `lh` is the CSS line-height:
   // 'normal' or a multiple of the size. A line set tighter than its glyphs gets a box grown by the overhang and centred
-  // on its lines, as Unlock does, so the box holds the glyphs it draws. A line is as high as the largest type on it
+  // on its lines, so the box holds the glyphs it draws. A line is as high as the largest type on it
   // makes it: `size` is that of the first, and `line`, `ascent` and `descent` are of it.
   // `floor` is the least a line of it takes. `part` is a stretch { from, to } of the field's words, to measure.
   // `after` is the template's own text after a field's, in the block's style whatever the field's is.
@@ -188,7 +188,7 @@ function compiler(slide, metrics, height, accent, native, typing) {
     return h;
   }
   const rule = (x, y, w) => push({ type: 'rect', x: round(x), y: round(y), w: round(w), h: 1, fill: RULE });
-  // A painted box with CSS corners of `radius` px, as the element Unlock makes of it: square corners a `rect`, round
+  // A painted box with CSS corners of `radius` px, as an element: square corners a `rect`, round
   // ones a `shape`, and a box whose corners meet across it a `circle`.
   function box(radius, x, y, w, h, style) {
     const type = radius && radius >= Math.min(w, h) / 2 - 1 ? 'circle' : radius > 3 ? 'shape' : 'rect';
@@ -562,7 +562,7 @@ const COMPILERS = {
     if (context.native) { c.push(tableGrid({ xs, head, rows, y })); return; }
     // The table's white box with a rule round it, the header a cream band over a rule, a rule under every row but the last.
     // (The layout clips the band to the box's rounded corners; elements cannot clip, so its square corners show a px or
-    // two past the corner arcs, as on a slide Unlock makes. Exact once elements can clip or round single corners.)
+    // two past the corner arcs. Exact once elements can clip or round single corners.)
     c.box(12, 80, y, 1760, 1 + headH + rowsH + 1, { fill: WHITE, stroke: RULE, strokeWidth: 1 });
     c.box(0, 81, y + 1, 1758, headH, { fill: CREAM });
     c.rule(81, y + headH, 1758);
@@ -604,7 +604,7 @@ const COMPILERS = {
       const t = c.block(it.t, { x: 322, w: 1481, size: B['items.t'], weight: 600, color: ink, path: ['items', i, 't'] });
       const d = c.block(it.d, { x: 322, w: 1481, size: B['items.d'], color: SECONDARY, path: ['items', i, 'd'] });
       const h = 1 + 32 + Math.max(6 + label.h, t.h + 10 + d.h) + 32 + 1;
-      // Unlock's model of a box whose sides differ: the fill, then each side as a bar. (Square bars: the layout's 6 px
+      // A box whose sides differ: the fill, then each side as a bar. (Square bars: the layout's 6 px
       // corners need a border that differs by side, which no element draws yet.)
       c.box(6, 80, y, 1760, h, { fill: WHITE });
       c.rule(80, y, 1760);

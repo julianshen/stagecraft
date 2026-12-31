@@ -1,15 +1,17 @@
-// Editor's half of Unlock layout: the measured slide (lib/unlockLayout.js, measured in a real browser in
-// tests/unlock-layout.browser.test.jsx) replaces the layout slide as one undo step, and only when every element
-// passes the gate. jsdom cannot lay a slide out, so the measurement is stood in for here.
+// Editor's half of Unlock layout: the unlocked slide (core lib/unlockLayout.js, its look held in a real
+// browser by tests/unlock-layout.browser.test.jsx) replaces the layout slide as one undo step, and only when every element
+// passes the gate. jsdom has no canvas to measure text on, so the unlocking is stood in for here.
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const measured = { current: null };
-const calls = { measure: 0 };
-vi.mock('../../lib/unlockLayout.js', async (original) => ({
+const unlocked = { current: null };
+const calls = [];
+vi.mock('@stagecraft/renderer/canvas/paint.js', async (original) => ({ ...(await original()), envMetrics: () => metrics.current }));
+const metrics = { current: null };
+vi.mock('@stagecraft/core/lib/unlockLayout.js', async (original) => ({
   ...(await original()),
-  measureUnlocked: () => { calls.measure += 1; return measured.current; },
+  unlockSlide: (...args) => { calls.push(args); return unlocked.current; },
 }));
 const { default: Editor } = await import('./Editor.jsx');
 
@@ -25,7 +27,7 @@ const deck = () => ({
 const good = { id: 'c', title: 'Hello', layout: 'blank', bgColor: '#15171c', elements: [{ id: 'c-u1', type: 'text', x: 80, y: 600, w: 900, h: 120, content: 'Hello', color: '#ffffff' }] };
 
 function unlockWith(result) {
-  measured.current = result;
+  unlocked.current = result;
   const onDeckChange = vi.fn();
   render(
     <div className="stagecraft-editor">
@@ -36,15 +38,25 @@ function unlockWith(result) {
 }
 
 describe('Editor: Unlock layout', () => {
-  beforeEach(() => { measured.current = null; calls.measure = 0; });
+  beforeEach(() => { unlocked.current = null; calls.length = 0; metrics.current = {}; });
 
-  it('replaces the slide with the measured Blank slide as its own undo step', async () => {
+  it('replaces the slide with the unlocked Blank slide as its own undo step', async () => {
     const { onDeckChange, press } = unlockWith(good);
     await press();
     expect(onDeckChange).toHaveBeenCalledTimes(1);
     const [update, options] = onDeckChange.mock.calls[0];
     expect(options).toEqual({ isolated: true });
     expect(update(deck()).slides).toEqual([good]);
+    // The slide in its place in the deck, at the deck's height.
+    expect(calls).toEqual([[expect.objectContaining({ id: 'c', layout: 'cover' }), { deck: expect.objectContaining({ title: 'Deck' }), sectionName: 'Sec', num: 1, total: 1, height: 1080 }, metrics.current]]);
+  });
+
+  it('changes nothing where there is no canvas to measure text on', async () => {
+    metrics.current = null;
+    const { onDeckChange, press } = unlockWith(good);
+    await press();
+    expect(calls).toEqual([]);
+    expect(onDeckChange).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -52,11 +64,11 @@ describe('Editor: Unlock layout', () => {
     ['a background that is not hex', { ...good, bgColor: 'oklch(0.2 0 0)' }],
     ['a layout other than Blank', { ...good, layout: 'cover' }],
     ['two elements with one id', { ...good, elements: [good.elements[0], { ...good.elements[0], x: 10 }] }],
-    ['nothing measured', null],
+    ['nothing unlocked', null],
   ])('changes nothing for %s', async (_, result) => {
     const { onDeckChange, press } = unlockWith(result);
     await press();
-    expect(calls.measure).toBe(1); // the slide was measured; what came back was refused
+    expect(calls).toHaveLength(1); // the slide was unlocked; what came back was refused
     expect(onDeckChange).not.toHaveBeenCalled();
   });
 });

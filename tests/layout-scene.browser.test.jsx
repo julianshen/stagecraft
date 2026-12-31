@@ -1,16 +1,14 @@
 // K3: a template layout compiles to ordinary elements (text boxes and shapes) that the canvas draws with the element
 // painter, so a layout slide needs no DOM. The DOM renderer is the reference: drawn as a Blank slide, the compiled
-// elements put every word where the layout puts it (the comparison "Unlock layout" makes, tests/unlock-layout), and
-// their shapes are the boxes and circles Unlock reads off the drawn layout.
+// elements put every word where the layout puts it, and their shapes are the boxes and circles it paints.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
-import { draw, textRuns } from './helpers/slideRuns.jsx';
+import { draw, drawnShapes, textRuns } from './helpers/slideRuns.jsx';
 import { near } from './helpers/pixels.js';
 import { hexToRgb } from '../packages/core/src/lib/color.js';
 import { SAMPLE_DECK } from '../packages/core/src/data/deck.js';
 import { isValidElement } from '../packages/core/src/lib/deckUtils.js';
-import { unlockSlide } from '../packages/react/src/lib/unlockLayout.js';
 import { layoutElements, layoutBackground, COMPILED_LAYOUTS } from '../packages/core/src/lib/slideLayouts.js';
 import { textMetrics } from '../packages/renderer/src/canvas/paint.js';
 import { injectChromeSheets } from './helpers/chromeCss.js';
@@ -79,9 +77,6 @@ describe('a template layout compiled to elements', () => {
 
   it.each(SLIDES.map((s) => [s.layout, s.id, s]))('draws %s (%s) as the layout does: every word in its place, the same shapes', (_, __, slide) => {
     const root = draw(slide, CONTEXT);
-    // Unlock keeps the Table layout's grid a table element (whose cells textRuns leaves to it); compiled, it is the
-    // boxes and text Unlock reads off a grid it cannot hold.
-    root.querySelector('[data-unlock="table"]')?.removeAttribute('data-unlock');
     // A chart or roadmap is compiled to a graphic, held to its SVG pixel for pixel by tests/graphic-paint; here only
     // its box counts, and an empty box of its size leaves the words and shapes to what is round it.
     const base = root.getBoundingClientRect();
@@ -93,7 +88,7 @@ describe('a template layout compiled to elements', () => {
       return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
     });
     const before = textRuns(root);
-    const shapes = unlockSlide(root.querySelector('.slide'), slide).elements.filter((el) => el.type !== 'text');
+    const shapes = drawnShapes(root.querySelector('.slide'));
     cleanup();
 
     const compiled = layoutElements(slide, CONTEXT, textMetrics());
@@ -130,7 +125,7 @@ describe('a template layout compiled to elements', () => {
     expect(mine.map((el) => el.type)).toEqual(shapes.map((el) => el.type));
     shapes.forEach((want, i) => {
       for (const k of ['x', 'y', 'w', 'h']) expect(Math.abs(mine[i][k] - want[k]), `${want.type} ${i} ${k}`).toBeLessThanOrEqual(1);
-      // Unlock reads a translucent colour back through a canvas pixel, so its alpha is in 255ths: one level apart.
+      // A drawn translucent colour is read back through a canvas pixel, so its alpha is in 255ths: one level apart.
       expect(close(mine[i].fill, want.fill), `${want.type} ${i} fill ${mine[i].fill} ≈ ${want.fill}`).toBe(true);
       expect(close(mine[i].stroke, want.stroke), `${want.type} ${i} stroke ${mine[i].stroke} ≈ ${want.stroke}`).toBe(true);
     });

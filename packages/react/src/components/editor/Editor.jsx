@@ -56,7 +56,7 @@ export default function Editor({ deck, onDeckChange, accent, layoutVariant, dens
     onDeckChange(prev => applySlidePatch(prev, curId, { layout }));
   }
 
-  // Unlock layout: the slide measured into elements (SlideEditor, lib/unlockLayout.js) takes the layout slide's
+  // Unlock layout: the slide as elements (SlideEditor, core lib/unlockLayout.js) takes the layout slide's
   // place, as one undo step. Every element must pass the patch gate's element check and have an id of its own, or
   // nothing changes.
   function unlockLayout(unlocked) {

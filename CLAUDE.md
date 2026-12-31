@@ -111,7 +111,7 @@ A new `layout` must be wired in up to four places:
 1. `slides/SlideRenderer.jsx` — a new `case` in the `Slide` switch (and define its slide schema in `data/deck.js`).
 2. `editor/SlideEditor.jsx` — `LAYOUT_OPTIONS` / `LAYOUT_LABELS` so it appears in the Layout menu.
 3. `editor/Editor.jsx` — a creator branch in `addComponent` if it should be insertable from the toolbar.
-4. `core/lib/slideLayouts.js` — a layout compiler (and `COMPILED_LAYOUTS`), which the canvas renderer and the PPTX export both draw from; without one the export writes only the title and body.
+4. `core/lib/slideLayouts.js` — a layout compiler (and `COMPILED_LAYOUTS`), which the canvas renderer and the PPTX export both draw from; without one the export writes only the title and body. "Unlock layout" (`core/lib/unlockLayout.js`) turns a slide into the same elements, so a layout with a graphic of its own goes in its `LOCKED`.
 
 ## Canvas renderer (Phase K, in progress)
 
