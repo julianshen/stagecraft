@@ -52,6 +52,11 @@ describe('importing formatted text', () => {
     const alike = await read(p(run('a', '', half) + run(' ', '', fill('FF0000')) + run('b', ' b="1"', half)));
     expect(alike.el.opacity).toBe(50);
     expect(alike.warnings.join()).not.toMatch(/transparency/); // a space shows nothing of it
+    for (const [rPr, kids] of [[' u="sng"', ''], [' strike="sngStrike"', ''], ['', '<a:highlight><a:srgbClr val="FFFF00"/></a:highlight>']]) {
+      const ruled = await read(p(run(' ', rPr, fill('FF0000') + kids) + run('a', '', half)));
+      expect(ruled.el.opacity).toBe(50); // the first words' own
+      expect(ruled.warnings.join(), rPr || kids).toMatch(/Text transparency was approximated/);
+    }
   });
 
   it('reads strike, highlight, superscript and subscript', async () => {
