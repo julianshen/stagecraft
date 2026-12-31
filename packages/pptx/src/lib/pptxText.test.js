@@ -44,6 +44,16 @@ describe('importing formatted text', () => {
     expect(el.paragraphs[0].runs[1]).toEqual({ text: ' not', bold: false, letterSpacing: 0, fontFamily: 'Inter' });
   });
 
+  it('fades the whole box with its first run, and says so where the others are not as faint', async () => {
+    const half = '<a:solidFill><a:srgbClr val="000000"><a:alpha val="50000"/></a:srgbClr></a:solidFill>';
+    const mixed = await read(p(run('a', '', half) + run('b', '', fill('FF0000'))));
+    expect(mixed.el.opacity).toBe(50);
+    expect(mixed.warnings.join()).toMatch(/Text transparency was approximated/);
+    const alike = await read(p(run('a', '', half) + run(' ', '', fill('FF0000')) + run('b', ' b="1"', half)));
+    expect(alike.el.opacity).toBe(50);
+    expect(alike.warnings.join()).not.toMatch(/transparency/); // a space shows nothing of it
+  });
+
   it('reads strike, highlight, superscript and subscript', async () => {
     const { el } = await read(p(run('a') + run('b', ' strike="sngStrike"') + run('c', '', '<a:highlight><a:srgbClr val="FFFF00"/></a:highlight>') + run('2', ' baseline="30000"') + run('n', ' baseline="-25000"') + run('z', ' strike="noStrike" baseline="0"')));
     expect(el.paragraphs[0].runs).toEqual([

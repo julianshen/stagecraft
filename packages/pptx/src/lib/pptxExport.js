@@ -7,7 +7,7 @@ import { estimatedMetrics } from '@stagecraft/core/lib/estimatedMetrics.js';
 import { resolveNotes } from '@stagecraft/core/data/deck.js';
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { alphaOf, pptxHex, cssHex, isHexColor, mixHex } from '@stagecraft/core/lib/color.js';
-import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
+import { SLIDE_W, SHADOW_OPACITY, isRenderableShadow, isRenderableGradient, isFinitePoint, dashType, lineSpacingOf, SINGLE_LINE, valignOf, INK as DEFAULT_INK, fitOf, opacityOf, shadowAngle } from '@stagecraft/core/lib/elements.js';
 import { dataImageSize } from '@stagecraft/core/lib/imageSize.js';
 import { formattedCell } from '@stagecraft/core/lib/tableText.js';
 import { TABLE_PLACEHOLDER, TABLE_STYLE, tableDisplay, tableMetrics, tableRowStyle } from '@stagecraft/core/lib/tableData.js';
@@ -34,7 +34,6 @@ const accentOf = (deck) => (Object.hasOwn(THEME_ACCENT, deck.theme) ? THEME_ACCE
 const IN = (px) => +(px / PX_PER_IN).toFixed(4);
 const inches = (px) => px / PX_PER_IN; // unrounded, for a table: its tracks must add up to its frame
 const cssToPptx = (css) => pptxHex(cssHex(css)); // the slide graphics' colours, oklch included
-const clampPct = (v) => Math.max(0, Math.min(100, v));
 // pptxgenjs 3.12 coalesces a falsy shadow field to its OWN default (blur||8,
 // offset||4, angle||270, opacity||0.75), so a genuine 0 — a centred glow, a
 // rightward shadow, a sharp shadow, a faint element — would export as pptx's
@@ -133,10 +132,18 @@ function addElement(pptx, sld, el, objectName) {
   const ST = pptx.ShapeType;
   if (el.type === 'table') { addTableElement(sld, el, objectName); return; }
   const geo = elementGeo(el, objectName);
-  const transparency = Number.isFinite(el.opacity) ? clampPct(100 - el.opacity) : undefined;
-  const withOpacity = transparency != null ? { transparency } : {};
+  const opacity = opacityOf(el);
   // What is drawn in a colour that is not solid itself is as transparent as the two make it.
-  const fadeOf = (color) => (alphaOf(color) < 1 ? { transparency: 100 - (100 - (transparency ?? 0)) * alphaOf(color) } : withOpacity);
+  const fadeOf = (color) => {
+    const transparency = 100 - 100 * opacity * alphaOf(color);
+    return transparency > 0 ? { transparency } : {};
+  };
+  // A colour as a fill's or a line's paint; null for a clear one, which draws nothing.
+  const paintOf = (color) => (alphaOf(color) > 0 ? { color: pptxHex(color || DEFAULT_INK), ...fadeOf(color) } : null);
+  const lineOf = (px) => {
+    const width = PT(px), paint = paintOf(el.stroke), dt = dashType(el.strokeDash);
+    return width > 0 && paint ? { line: { ...paint, width, ...(dt && { dashType: dt }) } } : {};
+  };
   // A drop shadow (any element type) → a pptx outer shadow. x/y px offset →
   // polar offset/angle; blur px → pt. Its opacity is the shared soft alpha
   // dimmed by the element opacity, since the canvas opacity dims the whole
@@ -145,11 +152,10 @@ function addElement(pptx, sld, el, objectName) {
   // angle; the `rotateWithShape` option is ignored), so el.rot is baked into
   // the angle — on the canvas the drop-shadow filter and the rotate transform
   // share one node, so the offset turns with the shape.
-  const op = clampPct(Number.isFinite(el.opacity) ? el.opacity : 100) / 100;
   const withShadow = isRenderableShadow(el.shadow) ? { shadow: {
     type: 'outer',
     color: pptxHex(el.shadow.color),
-    opacity: keepZero(Math.round(SHADOW_OPACITY * op * 100) / 100), // round half-up (toFixed has a float artifact at .175)
+    opacity: keepZero(Math.round(SHADOW_OPACITY * opacity * 100) / 100), // round half-up (toFixed has a float artifact at .175)
     blur: keepZero(PT(el.shadow.blur)),
     offset: keepZero(PT(Math.hypot(el.shadow.x, el.shadow.y))),
     // The direction the canvas draws it (offset turned and mirrored with the
@@ -169,7 +175,7 @@ function addElement(pptx, sld, el, objectName) {
     return;
   }
   if (el.type === 'image') {
-    if (el.src) sld.addImage({ ...geo, ...imageSizing(el, geo), data: el.src, ...withOpacity, ...withShadow });
+    if (el.src) sld.addImage({ ...geo, ...imageSizing(el, geo), data: el.src, ...fadeOf(), ...withShadow });
     return;
   }
   if (el.type === 'path') {
@@ -181,8 +187,6 @@ function addElement(pptx, sld, el, objectName) {
       x: nx * geo.w, y: ny * geo.h, ...(i === 0 ? { moveTo: true } : {}),
     }));
     if (pts.length < 2) return; // a 0/1-point path is degenerate (a corrupt custGeom); the canvas draws nothing either
-    const lw = PT(num(el.strokeWidth, 2));
-    const dt = dashType(el.strokeDash);
     // No `fill` key → pptxgen emits <a:noFill/> (pptxgen.cjs.js:5471), i.e. an
     // open stroke matching the canvas polyline ({type:'none'} would instead emit
     // an empty fill and inherit a theme fill). A 0/negative width or a clear colour draws no line —
@@ -190,7 +194,7 @@ function addElement(pptx, sld, el, objectName) {
     // the canvas's zero-width stroke does not draw.
     sld.addShape(ST.custGeom, {
       ...geo, points: pts,
-      ...(lw > 0 && alphaOf(el.stroke) > 0 ? { line: { color: pptxHex(el.stroke || DEFAULT_INK), width: lw, ...fadeOf(el.stroke), ...(dt ? { dashType: dt } : {}) } } : {}),
+      ...lineOf(num(el.strokeWidth, 2)),
       ...withShadow,
     });
     return;
@@ -205,16 +209,12 @@ function addElement(pptx, sld, el, objectName) {
   // `fill`, matching the canvas.
   const fillColor = isRenderableGradient(el.gradient) ? mixHex(el.gradient.from, el.gradient.to) : (el.fill || DEFAULT_INK);
   // Without a `fill`, for a clear one, pptxgenjs writes <a:noFill/>.
-  const opts = { ...geo, ...(alphaOf(fillColor) > 0 && { fill: { color: pptxHex(fillColor), ...fadeOf(fillColor) } }), ...withShadow };
+  const fill = paintOf(fillColor);
+  const opts = { ...geo, ...(fill && { fill }), ...withShadow };
   // A box shape's stroke → a pptx line (colour + pt width), matching the
   // canvas CSS border. Only the box shapes carry it (clip shapes don't stroke
   // on the canvas, so they don't here either — parity). See isStrokeableShape.
-  if (hasVisibleStroke(el) && alphaOf(el.stroke) > 0) {
-    // fadeOf so a translucent shape's outline matches its canvas border
-    // (the canvas applies the element opacity to the whole div, border included).
-    const dt = dashType(el.strokeDash);
-    opts.line = { color: pptxHex(el.stroke), width: PT(el.strokeWidth), ...fadeOf(el.stroke), ...(dt ? { dashType: dt } : {}) };
-  }
+  if (hasVisibleStroke(el)) Object.assign(opts, lineOf(el.strokeWidth));
   // A rounded box keeps the canvas's corner radius (px), up to half its shorter side.
   if (def?.radius) opts.rectRadius = Math.min(def.radius / PX_PER_IN, geo.w / 2, geo.h / 2);
   sld.addShape(ST[def?.pptx] || ST.rect, opts);

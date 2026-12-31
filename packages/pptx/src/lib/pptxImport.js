@@ -560,7 +560,10 @@ function textOf(sp, ctx, inh, warn) {
   while (read.length && isBlank(read[read.length - 1])) read.pop();
   if (!read.length) return null;
 
-  const { align, lineSpacing, runs } = read[0], { type, alpha } = runs.find((r) => r.text.trim());
+  const { align, lineSpacing, runs } = read[0];
+  const shown = read.flatMap((p) => p.runs).filter((r) => r.text.trim()), { type, alpha } = shown[0];
+  // Opacity is per element, not per run: the first one's stands in.
+  if (shown.some((r) => r.alpha !== alpha)) warn('Text transparency was approximated (one per text box).');
   const paragraphs = read.map((p, i) => ({
     ...p.props,
     ...(p.align !== align && { align: p.align }),
