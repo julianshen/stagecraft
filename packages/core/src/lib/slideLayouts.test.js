@@ -31,6 +31,13 @@ describe('layoutElements', () => {
     expect(compileLayout({ layout: 'nope', subtitle: 'S' }, context, metrics).fields.map((f) => f.key)).toEqual(['title', 'subtitle']);
   });
 
+  it('keeps the field that is typed in when it is emptied, with the other one there or not', () => {
+    const keys = (slide, typing) => compileLayout({ layout: 'nope', title: 'T', ...slide }, { ...context, typing }, metrics).fields.map((f) => f.key);
+    expect(keys({ subtitle: '' }, 'subtitle')).toEqual(['title', 'subtitle']);
+    expect(keys({ body: '', subtitle: 'S' }, 'body')).toEqual(['title', 'body']);
+    expect(keys({ title: '', subtitle: 'S' }, 'title')).toEqual(['title', 'subtitle']);
+  });
+
   it('turns every sample slide of a compiled layout into valid elements with their own ids', () => {
     const slides = SAMPLE_DECK.slides.filter((s) => COMPILED_LAYOUTS.has(s.layout));
     expect(new Set(slides.map((s) => s.layout))).toEqual(COMPILED_LAYOUTS);

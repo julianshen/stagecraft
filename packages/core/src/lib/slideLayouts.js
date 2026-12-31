@@ -370,7 +370,7 @@ function tableGrid({ xs, head, rows, y }) {
 }
 
 // A title over a paragraph, the slide's `field`.
-function titleAndBody(c, slide, context, { ink }, title, field) {
+function titleAndBody(c, slide, context, { ink }, title = slide.title, field = 'body') {
   chrome(c, ink, context);
   const flow = c.stack(200);
   flow.put(eyebrowOf(c, context.sectionName, { w: 1500 }), { after: 24 });
@@ -434,9 +434,7 @@ const COMPILERS = {
     c.place(page, c.h - 80 - page.h);
   },
 
-  text(c, slide, context, scheme) {
-    titleAndBody(c, slide, context, scheme, slide.title, 'body');
-  },
+  text: titleAndBody,
 
   list(c, slide, context, { ink }) {
     chrome(c, ink, context);
@@ -642,8 +640,11 @@ const COMPILERS = {
 };
 
 // A layout not in COMPILERS (a deck can come with one that this version does not know), as a Text slide of what most have.
-const unknown = (c, slide, context, scheme) =>
-  titleAndBody(c, slide, context, scheme, slide.title || 'Untitled', slide.body || !slide.subtitle ? 'body' : 'subtitle');
+// Its paragraph is the body, or the subtitle where there is none; one being typed in stays, also when it is emptied.
+function unknown(c, slide, context, scheme) {
+  const field = ['body', 'subtitle'].find((key) => key === context.typing) ?? (slide.body || !slide.subtitle ? 'body' : 'subtitle');
+  titleAndBody(c, slide, context, scheme, slide.title || 'Untitled', field);
+}
 
 /** Whether a slide has a layout's content under its elements, whichever layout: all have but Blank. */
 export const hasLayout = (slide) => Boolean(slide) && slide.layout !== 'blank';

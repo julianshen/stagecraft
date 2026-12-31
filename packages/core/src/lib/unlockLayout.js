@@ -9,7 +9,10 @@ import { COMPILED_LAYOUTS, GRAPHIC_LAYOUTS, layoutBackground, layoutElements } f
 import { isTableData } from './tableData.js';
 import { cellsFmt } from './tableText.js';
 
-/** Whether Unlock layout is offered on `slide`: its layout is made of text and shapes (Blank has nothing to unlock). */
+/**
+ * Whether Unlock layout is offered on `slide`: its layout is made of text and shapes (Blank has nothing to unlock), and one
+ * this version knows, or what it does not know of the slide would be lost.
+ */
 export const canUnlock = (slide) => COMPILED_LAYOUTS.has(slide?.layout) && !GRAPHIC_LAYOUTS.has(slide.layout);
 
 // What a slide keeps through the change; the layout's own content becomes elements.

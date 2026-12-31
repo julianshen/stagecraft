@@ -29,9 +29,9 @@ export const resolveHeadingScale = (deck) => {
 };
 
 // The rendered title px for a layout under the deck's heading scale — the single
-// source the layouts and the Design panel readout share, so
-// the editor's reported size can't drift from what the slide actually renders. An unknown
-// layout is drawn as a Text slide.
+// source the layouts and the Design panel readout share, so the editor's reported
+// size can't drift from what the slide actually renders. An unknown layout is drawn
+// as a Text slide, so it has that one's size.
 export const headingPx = (layout, deck) =>
   Math.round((CANVAS_BASELINE_PX[layout]?.title ?? CANVAS_BASELINE_PX.text.title) * resolveHeadingScale(deck));
 
