@@ -186,14 +186,15 @@ describe('keyboard reachability on the Files and template surfaces', () => {
     const viewportRect = viewport.getBoundingClientRect();
     const lastRect = last.getBoundingClientRect();
     expect(lastRect.top).toBeGreaterThanOrEqual(viewportRect.top);
-    expect(lastRect.bottom).toBeLessThanOrEqual(viewportRect.bottom);
+    // The rail scrolls by whole pixels, and a thumbnail's height comes to part of one.
+    expect(lastRect.bottom).toBeLessThan(viewportRect.bottom + 1);
 
     first.focus();
     for (let index = 0; index < 11; index += 1) await user.keyboard('{ArrowDown}');
     expect(last).toHaveFocus();
     const arrowRect = last.getBoundingClientRect();
     expect(arrowRect.top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
-    expect(arrowRect.bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
+    expect(arrowRect.bottom).toBeLessThan(viewport.getBoundingClientRect().bottom + 1);
   });
 
   it('moves the single rail tab stop across sections and Home/End span the deck', async () => {

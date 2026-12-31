@@ -34,6 +34,13 @@ describe('the slides the views show', () => {
     }
   });
 
+  it('leaves nothing of a thumbnail\'s frame showing beside its slide', () => {
+    const frame = editor().querySelector('.thumb-slide'), box = frame.getBoundingClientRect(), slide = frame.querySelector('canvas').getBoundingClientRect();
+    expect(slide.width / slide.height).toBeCloseTo(16 / 9, 2);
+    // Its line is outside the box: WebKit counts a border in the height of what fills it.
+    expect([slide.left, slide.top, slide.right, slide.bottom]).toEqual([box.left, box.top, box.right, box.bottom]);
+  });
+
   it('draws the sorter\'s cards on canvas', () => {
     const cards = [...sorter().querySelectorAll('.sorter-card')];
     expect(cards).toHaveLength(count);

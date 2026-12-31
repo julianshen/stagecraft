@@ -341,6 +341,18 @@
       color: #111;
     }
   }
+.stagecraft-editor .thumb-slide, .stagecraft-presentation .thumb-slide {
+    aspect-ratio: 16 / 9;
+    background-color: var(--panel);
+    margin: 1px;
+    outline-width: 1px;
+    outline-style: solid;
+    outline-color: var(--line);
+    border-radius: var(--radius-s);
+    overflow-x: hidden;
+    overflow-y: hidden;
+    position: relative;
+  }
 .stagecraft-editor .sr-only, .stagecraft-presentation .sr-only {
     position: absolute;
     width: 1px;
@@ -385,8 +397,8 @@
         font-weight: 600;
       }
       & .thumb-slide {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 2px var(--accent);
+        outline-width: 3px;
+        outline-color: var(--accent);
       }
     }
   }
@@ -429,17 +441,6 @@
         border-color: var(--accent);
       }
     }
-  }
-.stagecraft-editor .thumb-slide, .stagecraft-presentation .thumb-slide {
-    aspect-ratio: 16 / 9;
-    background-color: var(--panel);
-    border-width: 1px;
-    border-style: solid;
-    border-color: var(--line);
-    border-radius: var(--radius-s);
-    overflow-x: hidden;
-    overflow-y: hidden;
-    position: relative;
   }
 .stagecraft-editor .canvas-ruler-h, .stagecraft-presentation .canvas-ruler-h {
     position: relative;

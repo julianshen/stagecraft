@@ -43,6 +43,19 @@ describe('<SlideCanvas>', () => {
     expect(drawn(900, 270)).toEqual([480, 270]);
   });
 
+  it('has the slide\'s colour behind it where the slide fills it, and none where there is room beside the slide', () => {
+    const behind = (width, height, props = { fit: 'contain' }) => {
+      const { container } = render(<div style={{ width, height }}><SlideCanvas slide={blank([], { bgColor: '#0000ff' })} deck={{}} {...props} /></div>);
+      return getComputedStyle(container.querySelector('canvas')).backgroundColor;
+    };
+    const BLUE = 'rgb(0, 0, 255)', NONE = 'rgba(0, 0, 0, 0)';
+    expect(behind(480, 270)).toBe(BLUE);
+    expect(behind(86, 48.375)).toBe(BLUE); // its pixels are not quite the slide's shape
+    expect(behind(480, undefined, {})).toBe(BLUE);
+    expect(behind(480, 600)).toBe(NONE);
+    expect(behind(900, 270)).toBe(NONE);
+  });
+
   it('paints the slide on mount', () => {
     const slide = blank([{ id: 'r', type: 'rect', x: 0, y: 0, w: 960, h: 1080, fill: '#ff0000' }], { bgColor: '#0000ff' });
     const { container } = render(<div style={{ width: 480 }}><SlideCanvas slide={slide} deck={{}} env={createPaintEnv()} /></div>);

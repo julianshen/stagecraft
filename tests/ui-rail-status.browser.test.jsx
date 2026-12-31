@@ -41,7 +41,7 @@ describe('slide rail', () => {
     const container = mount();
     const active = container.querySelector('.thumb.active .thumb-slide');
     expect(active).toBeTruthy();
-    expect(getComputedStyle(active).boxShadow).toContain('2px');
+    expect(getComputedStyle(active)).toMatchObject({ outlineStyle: 'solid', outlineWidth: '3px' });
   });
 });
 
