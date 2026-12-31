@@ -60,4 +60,17 @@ describe('useStoredSettings', () => {
     otherTabSaves(store, 'k', { a: 9 }); // stored by now, so no longer this tab's to keep
     expect(hook.current[0]).toEqual({ a: 9, b: 6 });
   });
+
+  it.each([true, false])('gives up a refused change once another tab stores its own (told of it: %s)', (told) => {
+    const hook = use();
+    const { setItem } = localStorage;
+    localStorage.setItem = () => { throw new Error('full'); };
+    save(hook, { a: 2 });
+    localStorage.setItem = setItem;
+    otherTabSaves(store, 'k', { a: 9 }, { told });
+    expect(hook.current[0].a).toBe(told ? 9 : 2);
+    save(hook, { b: 6 });
+    expect(JSON.parse(store.get('k'))).toEqual({ a: 9, b: 6 });
+    expect(hook.current[0]).toEqual({ a: 9, b: 6 });
+  });
 });

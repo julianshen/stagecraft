@@ -257,7 +257,8 @@ function AISettings() {
                   style={connectionFieldStyle}
                   value={settings.apiKey || ''}
                   placeholder="sk-…"
-                  onChange={e => save({ apiKey: e.target.value })}
+                  // With the connection it is typed for: another tab may have set up a different one since.
+                  onChange={e => save({ provider, model, baseUrl: settings.baseUrl, apiKey: e.target.value })}
                 />
                 <button className="control-reset iconbtn focus-ring" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
                   <Icon name={keyShown ? 'eye-off' : 'eye'} size={12}/>

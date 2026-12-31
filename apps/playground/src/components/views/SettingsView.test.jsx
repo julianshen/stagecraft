@@ -151,6 +151,15 @@ describe('settings open in two tabs', () => {
     expect(saved('stagecraft.ai')).toMatchObject({ provider: 'anthropic', model: 'claude-opus-4' });
   });
 
+  it('AI: a key is saved for the connection it was typed for, never for one another tab has set up since', () => {
+    store.set('stagecraft.ai', JSON.stringify({ provider: 'openai', model: 'gpt-4o' }));
+    renderSettings();
+    otherTabSaves(store, 'stagecraft.ai', { provider: 'custom', model: 'custom-model', baseUrl: 'https://elsewhere/v1', temperature: 0.2 }, { told: false });
+    fireEvent.change(screen.getByPlaceholderText('sk-…'), { target: { value: 'sk-mine' } });
+    expect(saved('stagecraft.ai')).toMatchObject({ provider: 'openai', model: 'gpt-4o', apiKey: 'sk-mine', temperature: 0.2 });
+    expect(saved('stagecraft.ai')).not.toHaveProperty('baseUrl');
+  });
+
   it('AI: the other tab\'s change retires a connection test\'s result', async () => {
     callLLM.mockResolvedValue('pong');
     renderSettings();
