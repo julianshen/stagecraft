@@ -81,7 +81,7 @@ export default function TableSizePicker({ onPick, disabled = false }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[186px] max-h-[70vh] overflow-y-auto"
+        className="w-[186px] max-h-[min(70vh,var(--popover-room))]"
         onMouseLeave={() => !dragging && setHover({ r: 0, c: 0 })}
         onKeyDown={event => {
           if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;

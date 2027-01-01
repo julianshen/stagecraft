@@ -15,6 +15,9 @@ import { cn } from './utils.js';
  * Dismissal: outside *pointer* presses close it, Escape closes it, and a press on the trigger itself does
  * not (the trigger is "inside"). Without that, clicking the trigger of an open popover closed it on
  * mousedown and immediately reopened it on click.
+ *
+ * Height: the panel is no taller than the room beside its trigger (`--popover-room`), and scrolls. A panel with
+ * a limit of its own keeps both: `max-h-[min(70vh,var(--popover-room))]`.
  */
 const PopoverContext = createContext(null);
 
@@ -145,14 +148,17 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
       if (!trigger) return;
       const anchor = trigger.getBoundingClientRect();
       const width = panel?.offsetWidth ?? 0;
-      const height = panel?.offsetHeight ?? 0;
       let left = align === 'end' ? anchor.right - width : anchor.left;
       left = Math.max(VIEWPORT_MARGIN, Math.min(left, window.innerWidth - VIEWPORT_MARGIN - width));
-      let top = anchor.bottom + sideOffset;
-      if (top + height > window.innerHeight - VIEWPORT_MARGIN) {
-        top = Math.max(VIEWPORT_MARGIN, anchor.top - sideOffset - height);
-      }
-      setPosition({ left, top });
+      // Below the trigger, or above it where there is more room; never over it: what does not fit scrolls.
+      const below = window.innerHeight - VIEWPORT_MARGIN - anchor.bottom - sideOffset;
+      const above = anchor.top - sideOffset - VIEWPORT_MARGIN;
+      const wanted = panel ? panel.scrollHeight + panel.offsetHeight - panel.clientHeight : 0;
+      const flip = wanted > below && above > below;
+      const room = `${Math.max(0, flip ? above : below)}px`;
+      panel?.style.setProperty('--popover-room', room); // before its height is read, which depends on it
+      const top = flip ? anchor.top - sideOffset - (panel?.offsetHeight ?? 0) : anchor.bottom + sideOffset;
+      setPosition({ left, top, '--popover-room': room });
     };
     place();
     window.addEventListener('resize', place);
@@ -184,7 +190,7 @@ export const PopoverContent = React.forwardRef(function PopoverContent({ classNa
       aria-label={context?.mode ? (props['aria-label'] ?? context.label) : props['aria-label']}
       tabIndex={context?.mode ? -1 : props.tabIndex}
       className={cn(
-        'fixed z-50 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none',
+        'fixed z-50 popover-scroll max-h-(--popover-room) rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none',
         className,
       )}
       style={{ ...(position ?? { visibility: 'hidden', left: 0, top: 0 }), ...style }}
