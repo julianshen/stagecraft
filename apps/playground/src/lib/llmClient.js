@@ -21,6 +21,7 @@ export class LLMError extends Error {
 
 const LLM_ERROR_MESSAGES = {
   unconfigured: 'No API key configured — add one in Settings.',
+  'no-address': 'No address configured for this provider — add its Base URL in Settings.',
   auth: 'The provider rejected your API key — check it in Settings.',
   'rate-limit': 'The provider is rate-limiting requests — try again in a moment.',
   // network = our own /api/llm proxy was unreachable, not a provider failure

@@ -563,6 +563,17 @@ describe('LLM proxy', () => {
     expect(r.body).toEqual({ text: 'hi from gpt' });
   });
 
+  it.each([
+    ['openai', 'https://api.openai.com/v1/chat/completions'],
+    ['google', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
+    ['openrouter', 'https://openrouter.ai/api/v1/chat/completions'],
+  ])('sends a %s request, and its key, to that provider', async (provider, url) => {
+    const fetch = vi.fn().mockResolvedValue(providerRes({ choices: [{ message: { content: 'hi' } }] }));
+    const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider, apiKey: 'k', messages: [] }), { fetch });
+    expect(fetch.mock.calls.map(([to, { headers }]) => [to, headers.Authorization])).toEqual([[url, 'Bearer k']]);
+    expect(r.body).toEqual({ text: 'hi' });
+  });
+
   it('forwards explicit model / maxTokens / temperature to anthropic', async () => {
     const fetch = vi.fn().mockResolvedValue(providerRes({ content: [{ text: 'x' }] }));
     await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider: 'anthropic', model: 'claude-opus-4', maxTokens: 512, temperature: 0.1, apiKey: 'k', messages: [] }), { fetch });
@@ -689,6 +700,29 @@ describe('LLM proxy error classification', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each(['google', 'openrouter'])('returns 401 unconfigured for %s without a key', async (provider) => {
+    const fetch = vi.fn();
+    const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider, messages: [] }), { fetch });
+    expect([r.status, r.body.reason]).toEqual([401, 'unconfigured']);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // Its key must go nowhere else instead.
+  it.each(['custom', 'someone-else'])('refuses a %s request without an address — no provider is called', async (provider) => {
+    const fetch = vi.fn();
+    const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider, apiKey: 'k', messages: [] }), { fetch });
+    expect([r.status, r.body.reason]).toEqual([400, 'no-address']);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('proxies a custom call to its address, with its key or without one', async () => {
+    const fetch = vi.fn().mockResolvedValue(providerRes({ choices: [{ message: { content: 'hi' } }] }));
+    for (const apiKey of ['k', '']) {
+      await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider: 'custom', baseUrl: 'https://gw/v1', apiKey, messages: [] }), { fetch });
+    }
+    expect(fetch.mock.calls.map(([to]) => to)).toEqual(Array(2).fill('https://gw/v1/chat/completions'));
+  });
+
   it('routes a keyless local-provider call to the default Ollama endpoint (not unconfigured, not api.openai.com)', async () => {
     // The Settings "Local" provider sends no apiKey and (today) no baseUrl.
     const fetch = vi.fn().mockResolvedValue(providerRes({ choices: [{ message: { content: 'hi from ollama' } }] }));
@@ -762,7 +796,7 @@ describe('LLM proxy error classification', () => {
     // this test instead of silently degrading to the generic fallback copy.
     const { describeLLMError } = await import('../lib/llmClient.js');
     const generic = describeLLMError(new Error('unclassified'));
-    for (const reason of ['unconfigured', 'auth', 'rate-limit', 'provider']) {
+    for (const reason of ['unconfigured', 'no-address', 'auth', 'rate-limit', 'provider']) {
       expect(describeLLMError({ reason, message: 'x' })).not.toBe(generic);
     }
   });

@@ -5,7 +5,7 @@
 // in-memory store: given a request, it returns { status, body } or null when the
 // route is unhandled (the caller then falls through to next()).
 
-import { LOCAL_DEFAULT_BASE } from '../lib/aiProviders.js';
+import { PROVIDERS } from '../lib/aiProviders.js';
 import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
 import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { retireRuns } from '@stagecraft/core/lib/slideFmt.js';
@@ -168,15 +168,17 @@ async function proxyLLM(body, fetchFn) {
 
   // Common defaults shared by both providers
   const isAnthropic = provider === 'anthropic' || !provider;
-  // The 'local' provider (Ollama / LM Studio) is keyless by design — give it
-  // its default endpoint rather than rejecting it or routing it to OpenAI.
-  const baseUrl = (body && body.baseUrl) || (provider === 'local' ? LOCAL_DEFAULT_BASE : '');
+  const known = PROVIDERS.find((p) => p.id === (provider || 'anthropic'));
+  // A request goes to the address it names, or to its provider's own — never to another provider's, which would be
+  // handed the key. (Anthropic's is fixed.)
+  const apiBase = (!isAnthropic && body?.baseUrl) || known?.apiBase;
+  if (!apiBase) throw llmError(400, `No address configured for the provider "${provider}"`, 'no-address');
 
-  // Anthropic always requires a key; OpenAI-compatible only on the default
-  // endpoint (a custom or local baseUrl is typically a server that takes none).
+  // A provider that takes a key needs it at its own address (one named by the
+  // request is typically a server that takes none).
   // Catching this before the provider call distinguishes "never configured"
   // from "provider rejected the key" (both arrive as 401s otherwise).
-  if (!apiKey && (isAnthropic || !baseUrl)) {
+  if (!apiKey && known?.needsKey && apiBase === known.apiBase) {
     throw llmError(401, 'No API key configured', 'unconfigured');
   }
 
@@ -195,7 +197,7 @@ async function proxyLLM(body, fetchFn) {
 
   if (isAnthropic) {
     if (system != null) reqBody.system = system;
-    const res = await fetchFn('https://api.anthropic.com/v1/messages', {
+    const res = await fetchFn(`${apiBase}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(reqBody),
@@ -210,7 +212,6 @@ async function proxyLLM(body, fetchFn) {
     const userMessages = (messages || []).filter((m) => m.role !== 'system');
     reqBody.messages = [{ role: 'system', content: system }, ...userMessages];
   }
-  const apiBase = baseUrl || 'https://api.openai.com/v1';
   const res = await fetchFn(`${apiBase}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey || ''}` },

@@ -74,6 +74,22 @@ describe('AI settings — a key for each provider', () => {
     expect(JSON.parse(store.get('stagecraft.ai'))).toMatchObject({ 'apiKey.openai': 'sk-openai', 'apiKey.custom': 'sk-custom' });
   });
 
+  it('says where each provider\'s requests go', () => {
+    renderSettings();
+    for (const [name, host] of [['Google', 'generativelanguage.googleapis.com'], ['OpenRouter', 'openrouter.ai'], ['Local', 'localhost:11434'], ['Custom', 'your-endpoint']]) {
+      fireEvent.click(screen.getByText(name));
+      expect(screen.getByText(`Endpoint · ${host}`)).toBeInTheDocument();
+    }
+  });
+
+  it('saves an OpenRouter model by the name OpenRouter knows it by', () => {
+    renderSettings();
+    fireEvent.click(screen.getByText('OpenRouter'));
+    expect(JSON.parse(store.get('stagecraft.ai')).model).toBe('anthropic/claude-sonnet-4.6');
+    fireEvent.click(screen.getByText('openai/gpt-4o', { selector: '.model-row *' }));
+    expect(JSON.parse(store.get('stagecraft.ai')).model).toBe('openai/gpt-4o');
+  });
+
   it('does not take an address typed for Local as the Custom one', () => {
     renderSettings();
     fireEvent.click(screen.getByText('Local'));
