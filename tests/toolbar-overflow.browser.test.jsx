@@ -5,12 +5,14 @@
 // shipped stylesheets, by hit-testing where a press would land.
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { page } from 'vitest/browser';
 
 import { StagecraftEditor } from '../packages/react/src/StagecraftEditor.jsx';
+import { Popover, PopoverContent, PopoverTrigger } from '../packages/react/src/ui/popover.jsx';
 import { injectChromeSheets } from './helpers/chromeCss.js';
-import { useDesktopPage } from './helpers/desktopPage.js';
+import { useDesktopPage, usePageSize } from './helpers/desktopPage.js';
 import slidesCss from '../packages/react/src/styles/slides.css?raw';
 import { boxOf, hitAtMiddle, inside } from './helpers/hitTest.js';
 import { handleCount } from './helpers/slideStage.js';
@@ -40,6 +42,8 @@ function pressable(node) {
 const nameOf = (button) => button.getAttribute('aria-label') || button.title || button.textContent.trim();
 const namesIn = (node) => [...node.querySelectorAll('button')].map(nameOf);
 const MORE = { name: 'More tools' };
+// The Touch density's sizes (main.css, `pointer: coarse`), set here because the test browser has a mouse.
+const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px', '--swatch-gap': '16px' };
 
 // Every control the toolbar has when there is room for all of them, and the width they take, rounded down: the
 // width is fractional where the fonts make it so, and "1 px short" must be at least a whole pixel short.
@@ -257,8 +261,6 @@ describe('focus in the tray', () => {
 // A finger never sees a tooltip, so in the tray every control shows its name beside its icon (Figma: Tablet · Editor ·
 // portrait, More tools open). On the row the same controls stay icons.
 describe('the names in the tray', () => {
-  // The Touch density's sizes (main.css, `pointer: coarse`), set here because the test browser has a mouse.
-  const TOUCH = { '--ctrl-h': '44px', '--ctrl-h-sm': '36px', '--ctrl-h-lg': '52px', '--topbar-h': '48px', '--toolbar-h': '48px', '--statusbar-h': '48px', '--left-w': '240px', '--right-w': '312px', '--pane-pad': '16px 16px', '--swatch-gap': '16px' };
   const shown = (button) => button.innerText.trim().split('\n')[0].trim();
   // Every piece of text in the button is drawn whole, inside the button.
   const whole = (button) => [...button.querySelectorAll('span')].filter((span) => span.textContent.trim() && !span.children.length)
@@ -325,5 +327,83 @@ describe('the names in the tray', () => {
       expect(whole(button), nameOf(button)).toBe(true);
       expect(pressable(button), nameOf(button)).toBe(true);
     }
+  });
+});
+
+// A small window of an iPad, at touch sizes: the tray is taller than the room under its button.
+describe('in a window too short for what opens', () => {
+  const SHORT = { width: 660, height: 560 };
+  usePageSize(SHORT.width, SHORT.height);
+  async function openShort() {
+    const toolbar = open(SHORT.width, SHORT.height, { style: { height: '100%', ...TOUCH } });
+    const user = userEvent.setup();
+    const more = within(toolbar).getByRole('button', MORE);
+    await user.click(more);
+    return { user, more, tray: await screen.findByRole('group', MORE) };
+  }
+
+  it('leaves More tools in reach, which closes the tray again', async () => {
+    const { user, more, tray } = await openShort();
+    expect(tray.scrollHeight).toBeGreaterThan(tray.clientHeight);
+    expect(pressable(more)).toBe(true);
+    expect(boxOf(tray).top).toBeGreaterThanOrEqual(boxOf(more).bottom);
+    expect(boxOf(tray).bottom).toBeLessThanOrEqual(SHORT.height);
+    await user.click(more);
+    expect(screen.queryByRole('group', MORE)).toBeNull();
+  });
+
+  it('scrolls the tray to its last control, and keeps it there when the window moves', async () => {
+    const { tray } = await openShort();
+    const last = [...tray.querySelectorAll('button')].at(-1);
+    expect(pressable(last)).toBe(false);
+    tray.scrollTop = tray.scrollHeight;
+    const scrolled = tray.scrollTop;
+    expect(scrolled).toBeGreaterThan(0);
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    await waitFor(() => expect(pressable(last)).toBe(true));
+    expect(tray.scrollTop).toBe(scrolled);
+  });
+
+  // An iPad shows no scrollbar, and the tray can end just where a row does: a shade says there is more that way.
+  it('shades the edge of the tray there is more beyond, and no other', async () => {
+    const { tray } = await openShort();
+    const edges = async () => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${await page.screenshot({ element: tray, save: false })}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const light = (y) => ctx.getImageData(Math.round(image.width / 2), y, 1, 1).data[0];
+      const plain = Math.max(light(8), light(image.height - 9)); // the tray's own colour, further in
+      return { top: light(2) < plain - 8, bottom: light(image.height - 3) < plain - 8 };
+    };
+    expect(await edges()).toEqual({ top: false, bottom: true });
+    tray.scrollTop = tray.scrollHeight;
+    expect(await edges()).toEqual({ top: true, bottom: false });
+  });
+
+  it('opens a picker in the tray beside its button', async () => {
+    const { user, tray } = await openShort();
+    const chart = within(tray).getByTitle('Add chart');
+    await user.click(chart);
+    const menu = boxOf(await screen.findByRole('menu', { name: 'Chart type' })), button = boxOf(chart);
+    expect(menu.top >= button.bottom || menu.bottom <= button.top).toBe(true);
+    expect(menu.top).toBeGreaterThanOrEqual(0);
+    expect(menu.bottom).toBeLessThanOrEqual(SHORT.height);
+  });
+
+  it.each([['below', 150], ['above', 380]])('opens a panel that fits on neither side %s its button, where there is more room', (side, top) => {
+    render(
+      <div className="stagecraft-editor">
+        <Popover open onOpenChange={() => {}} label="Tall">
+          <PopoverTrigger><button style={{ position: 'fixed', left: 20, top, width: 80, height: 30 }}>Open</button></PopoverTrigger>
+          <PopoverContent role="group" aria-label="Tall"><div style={{ height: 900, width: 100 }} /></PopoverContent>
+        </Popover>
+      </div>,
+    );
+    const panel = boxOf(screen.getByRole('group', { name: 'Tall' })), button = boxOf(screen.getByRole('button', { name: 'Open' }));
+    if (side === 'below') expect([panel.top, panel.bottom]).toEqual([button.bottom + 4, SHORT.height - 8]);
+    else expect([panel.top, panel.bottom]).toEqual([8, button.top - 4]);
   });
 });

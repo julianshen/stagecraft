@@ -1255,8 +1255,8 @@
 .stagecraft-editor .h-px, .stagecraft-presentation .h-px {
     height: 1px;
   }
-.stagecraft-editor .max-h-\[70vh\], .stagecraft-presentation .max-h-\[70vh\] {
-    max-height: 70vh;
+.stagecraft-editor .max-h-\(--popover-room\), .stagecraft-presentation .max-h-\(--popover-room\) {
+    max-height: var(--popover-room);
   }
 .stagecraft-editor .max-h-\[85\%\], .stagecraft-presentation .max-h-\[85\%\] {
     max-height: 85%;
@@ -1267,8 +1267,8 @@
 .stagecraft-editor .max-h-\[320px\], .stagecraft-presentation .max-h-\[320px\] {
     max-height: 320px;
   }
-.stagecraft-editor .max-h-\[calc\(100dvh-16px\)\], .stagecraft-presentation .max-h-\[calc\(100dvh-16px\)\] {
-    max-height: calc(100dvh - 16px);
+.stagecraft-editor .max-h-\[min\(70vh\,var\(--popover-room\)\)\], .stagecraft-presentation .max-h-\[min\(70vh\,var\(--popover-room\)\)\] {
+    max-height: min(70vh, var(--popover-room));
   }
 .stagecraft-editor .min-h-0, .stagecraft-presentation .min-h-0 {
     min-height: 0px;
@@ -1525,6 +1525,20 @@
   }
 .stagecraft-editor .overflow-hidden, .stagecraft-presentation .overflow-hidden {
     overflow: hidden;
+  }
+.stagecraft-editor .popover-scroll, .stagecraft-presentation .popover-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    --popover-cover: linear-gradient(var(--sc-popover), var(--sc-popover));
+    --popover-shade: var(--ink);
+    @supports (color: color-mix(in lab, red, red)) {
+      --popover-shade: color-mix(in oklab, var(--ink) 22%, transparent);
+    }
+    background-image: var(--popover-cover), var(--popover-cover), linear-gradient(var(--popover-shade), transparent), linear-gradient(transparent, var(--popover-shade));
+    background-position: top, bottom, top, bottom;
+    background-size: 100% 14px;
+    background-repeat: no-repeat;
+    background-attachment: local, local, scroll, scroll;
   }
 .stagecraft-editor .overflow-x-auto, .stagecraft-presentation .overflow-x-auto {
     overflow-x: auto;

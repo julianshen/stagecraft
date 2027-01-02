@@ -406,6 +406,24 @@
   justify-items: start;
 }
 
+/* A popover that scrolls: an edge with more beyond it is shaded. The shades stay at the edges; covers of the panel's
+   own colour scroll with the content, and lie over a shade when its edge is the end. */
+@utility popover-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  --popover-cover: linear-gradient(var(--sc-popover), var(--sc-popover));
+  --popover-shade: color-mix(in oklab, var(--ink) 22%, transparent);
+  background-image:
+    var(--popover-cover),
+    var(--popover-cover),
+    linear-gradient(var(--popover-shade), transparent),
+    linear-gradient(transparent, var(--popover-shade));
+  background-position: top, bottom, top, bottom;
+  background-size: 100% 14px;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
 @utility canvas-backdrop {
   position: absolute;
   top: 0;
