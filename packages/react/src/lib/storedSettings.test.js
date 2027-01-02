@@ -20,6 +20,16 @@ describe('createSettingsStore', () => {
     expect(s.read()).toEqual({ on: false, n: 7 });
   });
 
+  it('has what an earlier version stored brought up to date before it is checked', () => {
+    const renamed = createSettingsStore('k', { n: 1 }, { n: Number.isInteger }, ({ old, ...rest }) => ({ n: old, ...rest }));
+    store.set('k', JSON.stringify({ old: 5 }));
+    expect(renamed.read()).toEqual({ n: 5 });
+    store.set('k', JSON.stringify({ old: 5, n: 6 }));
+    expect(renamed.read()).toEqual({ n: 6 });
+    store.set('k', 'null');
+    expect(renamed.read()).toEqual({ n: 1 });
+  });
+
   it('survives malformed JSON and unavailable storage on read and write', () => {
     store.set('k', '{bad');
     expect(s.read()).toEqual({ on: true, n: 1 });

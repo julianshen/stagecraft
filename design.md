@@ -324,13 +324,15 @@ Settings stored in `localStorage['stagecraft.ai']`:
 {
   "provider": "anthropic",
   "model": "claude-sonnet-4",
-  "apiKey": "sk-...",
+  "apiKey.anthropic": "sk-...",
+  "apiKey.custom": "sk-...",
   "temperature": 0.7,
   "maxTokens": 2048,
-  "baseUrl": "",
-  "apiFormat": "anthropic"
+  "baseUrl.custom": "https://your-endpoint/v1"
 }
 ```
+
+Each provider has its own `apiKey.<provider>` (Local has none), and Local and Custom their own `baseUrl.<provider>`.
 
 Co-pilot tasks: slide generation, text rewriting, speaker notes, layout suggestions.
 

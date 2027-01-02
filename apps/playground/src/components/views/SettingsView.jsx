@@ -3,26 +3,18 @@ import Icon from '@stagecraft/react/components/ui/Icon.jsx';
 import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
-import { callLLM, describeLLMError, LOCAL_DEFAULT_BASE } from '../../lib/llmClient.js';
+import { callLLM, describeLLMError } from '../../lib/llmClient.js';
+import { LOCAL_DEFAULT_BASE, PROVIDERS } from '../../lib/aiProviders.js';
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
-import { aiSettings } from '../../lib/aiSettings.js';
+import { aiSettings, baseUrlField, keyField } from '../../lib/aiSettings.js';
 import { useStoredSettings } from '../../hooks/useStoredSettings.js';
 import { Kbd } from '@stagecraft/react/ui/kbd.jsx';
 import { useLayoutSize } from '@stagecraft/react/ui/layoutSize.jsx';
 import { cn } from '@stagecraft/react/ui/utils.js';
 
-// ---- provider + model catalog ----
-const PROVIDERS = [
-  { id: 'anthropic',  name: 'Anthropic',  mark: 'A',   hint: 'Claude family',                      endpoint: 'api.anthropic.com',                  needsKey: true },
-  { id: 'openai',     name: 'OpenAI',     mark: 'O',   hint: 'GPT family',                         endpoint: 'api.openai.com',                     needsKey: true },
-  { id: 'google',     name: 'Google',     mark: 'G',   hint: 'Gemini family',                      endpoint: 'generativelanguage.googleapis.com',  needsKey: true },
-  { id: 'openrouter', name: 'OpenRouter', mark: 'OR',  hint: '400+ models, one key',               endpoint: 'openrouter.ai/api/v1',               needsKey: true },
-  { id: 'local',      name: 'Local',      mark: '·',   hint: 'Ollama / LM Studio',                 endpoint: new URL(LOCAL_DEFAULT_BASE).host,     needsKey: false, hasBaseUrl: true },
-  { id: 'custom',     name: 'Custom',     mark: '{}',  hint: 'OpenAI / Anthropic-compatible',      endpoint: 'your-endpoint',                      needsKey: true, hasBaseUrl: true, custom: true },
-];
-
+// ---- model catalog ----
 const MODELS = {
   anthropic: [
     { id: 'claude-opus-4',    name: 'Claude Opus 4',   ctx: '200K', tier: 'Frontier', speed: 2, cost: '$$$' },
@@ -182,13 +174,20 @@ function AISettings() {
   const models  = MODELS[provider] || [];
   const curModel = models.find(m => m.id === model) || models[0];
 
-  // The connection is saved whole, as shown here: over one another tab has set up since, a part of it could send a
-  // key to an address it was not entered for.
-  const saveConnection = (patch) => save({ provider, model, baseUrl: settings.baseUrl, apiKey: settings.apiKey, ...patch });
+  const keyName = keyField(provider);
+  const urlName = baseUrlField(provider);
+  // A provider's key and address are saved together, as shown here: over a pair another tab has set up since, one of
+  // them alone could send a key to an address it was not entered for.
+  const saveConnection = (patch) => save({
+    provider, model,
+    ...(keyName && { [keyName]: settings[keyName] }),
+    ...(urlName && { [urlName]: settings[urlName] }),
+    ...patch,
+  });
 
   function pickProvider(id) {
     const first = (MODELS[id] || [])[0];
-    saveConnection({ provider: id, model: first ? first.id : '' });
+    save({ provider: id, model: first ? first.id : '' });
   }
 
   async function testConn() {
@@ -250,7 +249,7 @@ function AISettings() {
       </Section>
 
       <Section label="Connection" desc={`Endpoint · ${prov?.endpoint}`}>
-        {prov?.needsKey && (
+        {keyName && (
           <SetRow title="API key" sub="Stored locally in your browser, never sent to Stagecraft servers.">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
@@ -259,9 +258,9 @@ function AISettings() {
                   className="control-reset"
                   type={keyShown ? 'text' : 'password'}
                   style={connectionFieldStyle}
-                  value={settings.apiKey || ''}
+                  value={settings[keyName]}
                   placeholder="sk-…"
-                  onChange={e => saveConnection({ apiKey: e.target.value })}
+                  onChange={e => saveConnection({ [keyName]: e.target.value })}
                 />
                 <button className="control-reset iconbtn focus-ring" style={{ width: 20, height: 20 }} onClick={() => setKeyShown(v => !v)}>
                   <Icon name={keyShown ? 'eye-off' : 'eye'} size={12}/>
@@ -271,21 +270,21 @@ function AISettings() {
             </div>
           </SetRow>
         )}
-        {prov?.hasBaseUrl && (
-          <SetRow title="Base URL" sub={prov?.needsKey ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}>
+        {urlName && (
+          <SetRow title="Base URL" sub={keyName ? 'OpenAI-compatible endpoint for your gateway.' : 'Point at a local Ollama or LM Studio server.'}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div className={cn(inputGroupClass, CONNECTION_FIELD_CLS)}>
                 <span className="ico"><Icon name="link" size={12}/></span>
                 <input
                   className="control-reset"
-                  value={settings.baseUrl ?? ''}
+                  value={settings[urlName] ?? ''}
                   style={connectionFieldStyle}
                   placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
-                  onChange={e => saveConnection({ baseUrl: e.target.value.trim() || undefined })}
+                  onChange={e => saveConnection({ [urlName]: e.target.value.trim() || undefined })}
                 />
               </div>
               {/* Keyed providers (Custom) already have the button on the key row. */}
-              {!prov?.needsKey && testButton}
+              {!keyName && testButton}
             </div>
           </SetRow>
         )}
@@ -302,7 +301,7 @@ function AISettings() {
                 key={m.id}
                 aria-pressed={active}
                 className={`model-row control-reset focus-ring-inset grid grid-cols-[18px_1fr_auto_auto_auto_auto] items-center gap-3.5 w-full px-3.5 py-[11px] border-b border-border last:border-b-0 text-left ${active ? 'bg-accent-wash' : 'bg-card hover:bg-muted'}`}
-                onClick={() => saveConnection({ model: m.id })}
+                onClick={() => save({ provider, model: m.id })}
               >
                 <div className={`w-[15px] h-[15px] rounded-full border-[1.5px] relative ${active ? 'border-primary' : 'border-input'}`}>
                   {active && <span className="absolute inset-[3px] rounded-full bg-primary"/>}

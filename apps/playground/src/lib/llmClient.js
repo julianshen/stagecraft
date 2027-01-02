@@ -1,12 +1,9 @@
 // LLM client — reads settings from localStorage 'stagecraft.ai'
 // Supports Anthropic and OpenAI-compatible APIs
-//
-// NOTE: this module must stay Node-import-safe (no browser globals at module
-// scope) — the server proxy (src/server/api.js) imports LOCAL_DEFAULT_BASE
-// from here and is itself loaded at Vite config time.
 
 import { flattenDeck } from '@stagecraft/core/lib/deckOrder.js';
 import { SHAPES } from '@stagecraft/core/lib/shapes.js';
+import { aiSettings, baseUrlField, keyField, upgradeAISettings } from './aiSettings.js';
 
 /**
  * A classified LLM failure — `reason` keys into LLM_ERROR_MESSAGES below.
@@ -43,16 +40,9 @@ export function describeLLMError(err) {
   return LLM_ERROR_MESSAGES[err?.reason] || 'Something went wrong talking to the AI — try again.';
 }
 
-// Where the keyless "Local" provider (Ollama / LM Studio) points by default —
-// displayed by the Settings Base URL field and applied by the /api/llm proxy
-// when a local request arrives without a baseUrl. Single-sourced here so what
-// the user sees and where the request goes can't drift apart.
-export const LOCAL_DEFAULT_BASE = 'http://localhost:11434/v1';
-
 function getAISettings() {
   try {
-    const raw = localStorage.getItem('stagecraft.ai');
-    if (raw) return JSON.parse(raw);
+    return upgradeAISettings(JSON.parse(localStorage.getItem(aiSettings.key)) || {});
   } catch {
     // Corrupt or missing settings — fall back to empty defaults
   }
@@ -69,10 +59,9 @@ export async function callLLM(messages, options = {}) {
   const settings = getAISettings();
   const provider  = options.provider  || settings.provider  || 'anthropic';
   const model     = options.model     || settings.model      || 'claude-sonnet-4';
-  // A saved key belongs to the keyed providers — never ship it as a bearer
-  // token to a Local endpoint the user believes is keyless (the Settings UI
-  // hides the key field there). An explicit options.apiKey is deliberate.
-  const apiKey    = options.apiKey    || (provider === 'local' ? '' : settings.apiKey) || '';
+  // A saved key goes out for its own provider only (Local has none, so an endpoint the user believes is keyless
+  // gets no bearer token). An explicit options.apiKey is deliberate.
+  const apiKey    = options.apiKey    || settings[keyField(provider)] || '';
   const maxTokens = options.maxTokens || settings.maxTokens  || 2048;
   const temp      = options.temperature ?? settings.temperature ?? 0.6;
 
@@ -84,12 +73,10 @@ export async function callLLM(messages, options = {}) {
   // passed `1` can't displace temperature under the proxy's exclusivity rule.
   const topP = options.topP ?? settings.topP;
   if (topP != null && topP !== 1) body.topP = topP;
-  // A stored baseUrl belongs only to the endpoint-configurable providers — a
-  // leftover Local URL must never hijack an OpenAI/Anthropic request (it would
-  // send the bearer key to the stale host and defeat the proxy's key guard).
+  // A saved address, too, is used for its own provider only: another's must never hijack a request (it
+  // would send the bearer key to that host and defeat the proxy's key guard).
   // An explicit options.baseUrl is a deliberate override and always wins.
-  const configurable = provider === 'local' || provider === 'custom';
-  const baseUrl = options.baseUrl || (configurable ? settings.baseUrl : '');
+  const baseUrl = options.baseUrl || settings[baseUrlField(provider)];
   if (baseUrl) body.baseUrl = baseUrl;
 
   // Route through our own Vite middleware so we never expose keys in the browser

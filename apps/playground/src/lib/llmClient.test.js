@@ -192,6 +192,27 @@ describe('callLLM', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).apiKey).toBe('');
   });
 
+  const sent = async (settings, options) => {
+    localStorage.setItem('stagecraft.ai', JSON.stringify(settings));
+    fetchMock.mockResolvedValue(res({ text: 'ok' }));
+    await callLLM([], options);
+    return JSON.parse(fetchMock.mock.lastCall[1].body);
+  };
+
+  it('sends only the key and the address of the provider in use', async () => {
+    const settings = { 'apiKey.openai': 'sk-openai', 'apiKey.custom': 'sk-custom', 'baseUrl.custom': 'https://gw/v1', 'baseUrl.local': 'http://box/v1' };
+    expect(await sent({ ...settings, provider: 'openai' })).toMatchObject({ apiKey: 'sk-openai' });
+    expect(await sent({ ...settings, provider: 'custom' })).toMatchObject({ apiKey: 'sk-custom', baseUrl: 'https://gw/v1' });
+    expect(await sent({ ...settings, provider: 'local' })).toMatchObject({ apiKey: '', baseUrl: 'http://box/v1' });
+    expect(await sent({ ...settings, provider: 'google' })).toMatchObject({ apiKey: '' });
+  });
+
+  it('sends the key of a provider the caller names, not of the one in Settings', async () => {
+    const settings = { provider: 'openai', 'apiKey.openai': 'sk-openai', 'apiKey.google': 'sk-google' };
+    expect((await sent(settings, { provider: 'google' })).apiKey).toBe('sk-google');
+    expect((await sent(settings, { provider: 'custom' })).apiKey).toBe('');
+  });
+
   it('an explicit options.apiKey is still sent for the local provider', async () => {
     localStorage.setItem('stagecraft.ai', JSON.stringify({ provider: 'local' }));
     fetchMock.mockResolvedValue(res({ text: 'ok' }));
