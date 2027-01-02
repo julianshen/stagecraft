@@ -360,7 +360,7 @@ Exports:
 In-editor panel: suggestion chips + freeform prompt + Send. **The reply now edits the current slide.** A send (chip or freeform) calls `editSlide(slide, instruction)` (`lib/llmClient.js`), which returns a partial-slide **patch** (JSON, id stripped); the drawer applies it through the `onApplyAIPatch` editor callback → `applySlidePatch(deck, curId, patch)` (`lib/deckUtils.js`), and confirms which fields changed (or falls back gracefully when the model returns no usable JSON). "Generate speaker notes" yields a `{ notes }` patch; the Presenter prefers `slide.notes` over the bundled `SPEAKER_NOTES`.
 
 ### 8.3 Provider matrix 🟢 (config) / availability per key
-Anthropic · OpenAI · Google · OpenRouter · Local (Ollama/LM Studio, no key) · Custom (OpenAI/Anthropic-compatible, `baseUrl`). The middleware currently implements Anthropic and OpenAI-compatible paths (§11.4); Google/OpenRouter/Local resolve through the OpenAI-compatible path or `baseUrl`.
+Anthropic · OpenAI · Google · OpenRouter · Local (Ollama/LM Studio, no key) · Custom (OpenAI/Anthropic-compatible, `baseUrl`). The middleware implements Anthropic's API and the OpenAI-compatible one, which all the others are reached through, each at its own address (§11.4).
 
 ---
 
@@ -411,8 +411,8 @@ In-memory `deckState` (one deck). CORS `*`. JSON bodies.
 ### 11.4 LLM proxy
 `POST /api/llm` with `{ messages, provider, model, apiKey, baseUrl, apiFormat, temperature, maxTokens, topP }` (`topP` optional → provider `top_p`; 0 is a real value, nullish-checked; **sampling params are exclusive** — a configured `top_p` replaces `temperature`, since Claude 4+ rejects both together; `callLLM` treats `topP: 1` as unset).
 - `anthropic` → `POST https://api.anthropic.com/v1/messages` (`x-api-key`, `anthropic-version: 2023-06-01`).
-- otherwise → `POST {baseUrl||https://api.openai.com/v1}/chat/completions` (`Authorization: Bearer`).
-Returns `{ text }`. Errors return `{ error, reason? }` with a real status: **401 `unconfigured`** when no key is set and the endpoint needs one (Anthropic, or OpenAI-compatible without a custom `baseUrl`) — caught before any provider call; provider **4xx pass through** classified (`auth` for 401/403, `rate-limit` for 429, else `provider`); everything else upstream (5xx, network throw, 2xx-with-error-body) is **502**. `callLLM` maps these to a typed `LLMError({ reason })`, adds `network` for an unreachable proxy, and `describeLLMError` renders the user copy (taxonomy minted server-side, parity-locked by a test).
+- otherwise → `POST {baseUrl or the provider's own}/chat/completions` (`Authorization: Bearer`). The providers' addresses are in `lib/aiProviders.js` (`apiBase`): OpenAI, Google (its OpenAI-compatible API), OpenRouter, Local's default. Custom has none, and a request without an address is refused, never sent to another provider.
+Returns `{ text }`. Errors return `{ error, reason? }` with a real status: **401 `unconfigured`** when no key is set and the endpoint needs one (Anthropic, or another keyed provider at its own address), **400 `no-address`** when there is nowhere to send it — both caught before any provider call; provider **4xx pass through** classified (`auth` for 401/403 — not OpenRouter's 403, a budget or region block — and for Google's 400 about the key, `rate-limit` for 429, else `provider`); everything else upstream (5xx, network throw, 2xx with an error in its body or its choice, or cut off before any text) is **502**. `callLLM` maps these to a typed `LLMError({ reason })`, adds `network` for an unreachable proxy, and `describeLLMError` renders the user copy (taxonomy minted server-side, parity-locked by a test).
 
 ### 11.5 Export trigger
 `POST /api/export/pptx` → acknowledges; real bytes are produced client-side (§12).

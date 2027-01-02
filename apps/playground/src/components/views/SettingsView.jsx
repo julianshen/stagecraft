@@ -4,7 +4,7 @@ import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 import { callLLM, describeLLMError } from '../../lib/llmClient.js';
-import { LOCAL_DEFAULT_BASE, PROVIDERS } from '../../lib/aiProviders.js';
+import { PROVIDERS } from '../../lib/aiProviders.js';
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
@@ -31,9 +31,10 @@ const MODELS = {
     { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', ctx: '1M', tier: 'Fast',     speed: 5, cost: '$' },
   ],
   openrouter: [
-    { id: 'or-claude-sonnet-4', name: 'anthropic/claude-sonnet-4', ctx: '200K', tier: 'Balanced', speed: 4, cost: '$$' },
-    { id: 'or-gpt-4o',          name: 'openai/gpt-4o',             ctx: '128K', tier: 'Balanced', speed: 4, cost: '$$' },
-    { id: 'or-llama-3.3',       name: 'meta/llama-3.3-70b',        ctx: '128K', tier: 'Open',     speed: 4, cost: '$' },
+    // Claude: one that takes a temperature or top-p, which every request has.
+    { id: 'anthropic/claude-sonnet-4.6', name: 'anthropic/claude-sonnet-4.6', ctx: '1M', tier: 'Balanced', speed: 4, cost: '$$' },
+    { id: 'openai/gpt-4o', name: 'openai/gpt-4o', ctx: '128K', tier: 'Balanced', speed: 4, cost: '$$' },
+    { id: 'meta-llama/llama-3.3-70b-instruct', name: 'meta-llama/llama-3.3-70b', ctx: '128K', tier: 'Open',     speed: 4, cost: '$' },
   ],
   local: [
     { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', ctx: '128K', tier: 'Local', speed: 3, cost: 'free' },
@@ -197,7 +198,8 @@ function AISettings() {
       // Everything but the test-specific tuning comes from the saved settings
       // (kept current by save()), same as every other callLLM caller; a
       // failure throws a classified LLMError so the panel can say *why*.
-      await callLLM([{ role: 'user', content: 'ping' }], { maxTokens: 10, temperature: 0 });
+      // 16 is the least some models take.
+      await callLLM([{ role: 'user', content: 'ping' }], { maxTokens: 16, temperature: 0 });
       if (seq === testSeq.current) setTest({ phase: 'ok' });
     } catch (err) {
       if (seq === testSeq.current) setTest({ phase: 'error', error: describeLLMError(err) });
@@ -248,7 +250,7 @@ function AISettings() {
         </div>
       </Section>
 
-      <Section label="Connection" desc={`Endpoint · ${prov?.endpoint}`}>
+      <Section label="Connection" desc={`Endpoint · ${prov?.apiBase ? new URL(prov.apiBase).host : 'your-endpoint'}`}>
         {keyName && (
           <SetRow title="API key" sub="Stored locally in your browser, never sent to Stagecraft servers.">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -279,7 +281,7 @@ function AISettings() {
                   className="control-reset"
                   value={settings[urlName] ?? ''}
                   style={connectionFieldStyle}
-                  placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
+                  placeholder={prov.apiBase ?? 'https://your-endpoint/v1'}
                   onChange={e => saveConnection({ [urlName]: e.target.value.trim() || undefined })}
                 />
               </div>

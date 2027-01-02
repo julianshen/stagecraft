@@ -16,6 +16,13 @@ export const baseUrlField = (provider) => (ADDRESSED.includes(provider) ? `baseU
 const DEFAULT_PROVIDER = 'anthropic';
 const each = (providers, field, value) => Object.fromEntries(providers.map((p) => [field(p), value]));
 
+// Models an earlier version saved by a name of its own, which OpenRouter doesn't know; it no longer has Sonnet 4.
+const RENAMED_MODELS = {
+  'or-claude-sonnet-4': 'anthropic/claude-sonnet-4.6',
+  'or-gpt-4o': 'openai/gpt-4o',
+  'or-llama-3.3': 'meta-llama/llama-3.3-70b-instruct',
+};
+
 /**
  * Settings as an earlier version stored them, with one `apiKey` and one `baseUrl` for all providers. The key goes to
  * the provider it was saved with (to none, if that takes no key: whose it is can't be told); the address, to both
@@ -27,6 +34,7 @@ export function upgradeAISettings({ apiKey, baseUrl, ...settings }) {
     ...(baseUrl && each(ADDRESSED, baseUrlField, baseUrl)),
     ...(apiKey && field && { [field]: apiKey }),
     ...settings,
+    ...(Object.hasOwn(RENAMED_MODELS, settings.model) && { model: RENAMED_MODELS[settings.model] }),
   };
 }
 

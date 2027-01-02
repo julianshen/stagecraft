@@ -434,6 +434,7 @@ describe('suggestSlideOrder', () => {
 describe('describeLLMError', () => {
   it.each([
     ['unconfigured', /add one in Settings/i],
+    ['no-address', /Base URL in Settings/i],
     ['auth', /rejected your API key/i],
     ['rate-limit', /rate.limiting/i],
     ['network', /reach the Stagecraft server/i],

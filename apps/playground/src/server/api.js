@@ -5,7 +5,7 @@
 // in-memory store: given a request, it returns { status, body } or null when the
 // route is unhandled (the caller then falls through to next()).
 
-import { LOCAL_DEFAULT_BASE } from '../lib/aiProviders.js';
+import { PROVIDERS } from '../lib/aiProviders.js';
 import { appendSlide, deckCover } from '@stagecraft/core/lib/deckOrder.js';
 import { withTextEdits } from '@stagecraft/core/lib/richText.js';
 import { retireRuns } from '@stagecraft/core/lib/slideFmt.js';
@@ -146,37 +146,50 @@ function llmError(status, message, reason) {
 // classified reason) on any failure so auth/rate-limit/provider errors reach
 // the client as errors instead of being returned as assistant "text". That
 // includes a 2xx reply carrying an error body — some OpenAI-compatible local
-// servers report errors that way.
-async function providerJson(res) {
+// servers report errors that way — or one on the choice itself, as OpenRouter
+// reports a model that failed part way.
+async function providerJson(res, provider) {
   // `|| {}` — a body of literal `null` is valid JSON and would crash the
   // `data.content`/`data.choices` reads in proxyLLM.
-  const data = (await res.json().catch(() => ({}))) || {};
-  const errMsg = data?.error?.message
-    || (typeof data?.error === 'string' ? data.error : `Provider error (${res.status})`);
+  const json = (await res.json().catch(() => ({}))) || {};
+  const data = (Array.isArray(json) ? json[0] : json) || {}; // Google answers an error as an array of one
+  const choice = data.choices?.[0];
+  const error = data.error || choice?.error || choice?.finish_reason === 'error';
+  const errMsg = error?.message || (typeof error === 'string' ? error : `Provider error (${res.status})`);
   if (!res.ok) {
-    const reason = res.status === 401 || res.status === 403 ? 'auth'
+    // OpenRouter's 403 is a spent budget, a flagged prompt or a blocked region, never the key; Google's answer to a
+    // bad key is a 400.
+    const badKey = res.status === 401
+      || (res.status === 403 && provider !== 'openrouter')
+      || (provider === 'google' && res.status === 400 && /api key/i.test(errMsg));
+    const reason = badKey ? 'auth'
       : res.status === 429 ? 'rate-limit'
       : 'provider';
     throw llmError(res.status, errMsg, reason);
   }
-  if (data?.error) throw llmError(502, errMsg, 'provider');
+  if (error) throw llmError(502, errMsg, 'provider');
+  if (choice?.finish_reason === 'length' && !choice.message?.content) {
+    throw llmError(502, 'The reply was cut off before any text — try again, or pick another model.', 'provider');
+  }
   return data;
 }
 
 async function proxyLLM(body, fetchFn) {
-  const { messages, provider, model, apiKey, temperature, maxTokens, system, topP } = body || {};
+  const { messages, model, apiKey, temperature, maxTokens, system, topP } = body || {};
 
-  // Common defaults shared by both providers
-  const isAnthropic = provider === 'anthropic' || !provider;
-  // The 'local' provider (Ollama / LM Studio) is keyless by design — give it
-  // its default endpoint rather than rejecting it or routing it to OpenAI.
-  const baseUrl = (body && body.baseUrl) || (provider === 'local' ? LOCAL_DEFAULT_BASE : '');
+  const provider = body?.provider || 'anthropic';
+  const isAnthropic = provider === 'anthropic';
+  const known = PROVIDERS.find((p) => p.id === provider);
+  // A request goes to the address it names, or to its provider's own — never to another provider's, which would be
+  // handed the key. (Anthropic's is fixed.)
+  const apiBase = (!isAnthropic && body?.baseUrl) || known?.apiBase;
+  if (!apiBase) throw llmError(400, `No address configured for the provider "${provider}"`, 'no-address');
 
-  // Anthropic always requires a key; OpenAI-compatible only on the default
-  // endpoint (a custom or local baseUrl is typically a server that takes none).
+  // A provider that takes a key needs it at its own address (one named by the
+  // request is typically a server that takes none).
   // Catching this before the provider call distinguishes "never configured"
   // from "provider rejected the key" (both arrive as 401s otherwise).
-  if (!apiKey && (isAnthropic || !baseUrl)) {
+  if (!apiKey && known?.needsKey && apiBase === known.apiBase) {
     throw llmError(401, 'No API key configured', 'unconfigured');
   }
 
@@ -195,7 +208,7 @@ async function proxyLLM(body, fetchFn) {
 
   if (isAnthropic) {
     if (system != null) reqBody.system = system;
-    const res = await fetchFn('https://api.anthropic.com/v1/messages', {
+    const res = await fetchFn(`${apiBase}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(reqBody),
@@ -210,13 +223,18 @@ async function proxyLLM(body, fetchFn) {
     const userMessages = (messages || []).filter((m) => m.role !== 'system');
     reqBody.messages = [{ role: 'system', content: system }, ...userMessages];
   }
-  const apiBase = baseUrl || 'https://api.openai.com/v1';
+  if (provider === 'google') {
+    // A Gemini model thinks first, and that counts against max_tokens: keep it short (1,024 tokens on the 2.5 models)
+    // and give it room of its own.
+    reqBody.reasoning_effort = 'low';
+    reqBody.max_tokens += 2048;
+  }
   const res = await fetchFn(`${apiBase}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey || ''}` },
     body: JSON.stringify(reqBody),
   });
-  const data = await providerJson(res);
+  const data = await providerJson(res, provider);
   return data.choices?.[0]?.message?.content || 'No response';
 }
 

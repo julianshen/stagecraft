@@ -35,6 +35,15 @@ describe('AI settings store', () => {
     expect(read({ provider: 'openai', baseUrl: 'http://box/v1' })).toMatchObject({ 'baseUrl.local': 'http://box/v1', 'baseUrl.custom': 'http://box/v1' });
   });
 
+  it.each([
+    ['or-claude-sonnet-4', 'anthropic/claude-sonnet-4.6'],
+    ['or-gpt-4o', 'openai/gpt-4o'],
+    ['or-llama-3.3', 'meta-llama/llama-3.3-70b-instruct'],
+    ['gpt-4o', 'gpt-4o'],
+  ])('reads the model %s, as an earlier version saved it, as %s', (stored, model) => {
+    expect(read({ provider: 'openrouter', model: stored }).model).toBe(model);
+  });
+
   it('prefers what is saved for a provider to what an earlier version left', () => {
     expect(read({ provider: 'custom', apiKey: 'old', baseUrl: 'http://old/v1', 'apiKey.custom': 'new', 'baseUrl.custom': 'http://new/v1' }))
       .toMatchObject({ 'apiKey.custom': 'new', 'baseUrl.custom': 'http://new/v1' });
