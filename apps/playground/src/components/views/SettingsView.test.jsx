@@ -3,7 +3,6 @@ import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SettingsView from './SettingsView.jsx';
 import { callLLM, LLMError } from '../../lib/llmClient.js';
-import { LOCAL_DEFAULT_BASE } from '../../lib/aiProviders.js';
 import { stubLocalStorage } from '../../../../../tests/helpers/localStorage.js';
 import { otherTabSaves } from '../../../../../tests/helpers/otherTab.js';
 
@@ -14,6 +13,7 @@ vi.mock('../../lib/llmClient.js', async (importOriginal) => ({
   callLLM: vi.fn(),
 }));
 
+const LOCAL_DEFAULT_BASE = 'http://localhost:11434/v1';
 const store = stubLocalStorage();
 
 const tw = { theme: 'light', accent: 'indigo', density: 'default', layout: 'default' };
@@ -116,7 +116,7 @@ describe('AI settings — Test connection', () => {
     expect(await screen.findByText('Connected')).toBeInTheDocument();
     expect(callLLM).toHaveBeenCalledWith(
       [{ role: 'user', content: 'ping' }],
-      { maxTokens: 10, temperature: 0 },
+      { maxTokens: 16, temperature: 0 },
     );
   });
 

@@ -692,15 +692,7 @@ describe('LLM proxy error classification', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('returns 401 unconfigured for openai on the default endpoint without a key', async () => {
-    const fetch = vi.fn();
-    const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider: 'openai', messages: [] }), { fetch });
-    expect(r.status).toBe(401);
-    expect(r.body.reason).toBe('unconfigured');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it.each(['google', 'openrouter'])('returns 401 unconfigured for %s without a key', async (provider) => {
+  it.each(['openai', 'google', 'openrouter'])('returns 401 unconfigured for %s at its own address without a key', async (provider) => {
     const fetch = vi.fn();
     const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider, messages: [] }), { fetch });
     expect([r.status, r.body.reason]).toEqual([401, 'unconfigured']);
@@ -720,7 +712,8 @@ describe('LLM proxy error classification', () => {
     for (const apiKey of ['k', '']) {
       await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider: 'custom', baseUrl: 'https://gw/v1', apiKey, messages: [] }), { fetch });
     }
-    expect(fetch.mock.calls.map(([to]) => to)).toEqual(Array(2).fill('https://gw/v1/chat/completions'));
+    expect(fetch.mock.calls.map(([to, { headers }]) => [to, headers.Authorization]))
+      .toEqual([['https://gw/v1/chat/completions', 'Bearer k'], ['https://gw/v1/chat/completions', 'Bearer ']]);
   });
 
   it('routes a keyless local-provider call to the default Ollama endpoint (not unconfigured, not api.openai.com)', async () => {
@@ -788,6 +781,43 @@ describe('LLM proxy error classification', () => {
     const fetch = vi.fn().mockRejectedValue(null);
     const r = await handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider: 'anthropic', apiKey: 'k', messages: [] }), { fetch });
     expect(r.status).toBe(502);
+  });
+
+  const ask = (provider, reply, init, body = {}) => {
+    const fetch = vi.fn().mockResolvedValue(providerRes(reply, init));
+    return handleApiRequest(createDeckStore(), req('POST', '/api/llm', { provider, apiKey: 'k', messages: [], ...body }), { fetch })
+      .then((r) => ({ ...r, sent: JSON.parse(fetch.mock.calls[0][1].body) }));
+  };
+
+  it('reads an error from Google, which puts it in an array, and its 400 for a bad key as auth', async () => {
+    const bad = (message) => [[{ error: { code: 400, message, status: 'INVALID_ARGUMENT' } }], { ok: false, status: 400 }];
+    expect((await ask('google', ...bad('Please pass a valid API key'))).body).toEqual({ error: 'Please pass a valid API key', reason: 'auth' });
+    expect((await ask('google', ...bad('Unknown model'))).body).toEqual({ error: 'Unknown model', reason: 'provider' });
+  });
+
+  it('says what an OpenRouter 403 is about: a spent budget or a blocked region, not the key', async () => {
+    const r = await ask('openrouter', { error: { code: 403, message: 'Budget limit exceeded' } }, { ok: false, status: 403 });
+    expect([r.status, r.body]).toEqual([403, { error: 'Budget limit exceeded', reason: 'provider' }]);
+    expect((await ask('openai', { error: { message: 'no' } }, { ok: false, status: 403 })).body.reason).toBe('auth');
+  });
+
+  it('reports a reply that failed part way, or was cut off before it began, as an error', async () => {
+    const failed = await ask('openrouter', { choices: [{ message: { content: '{"lay' }, finish_reason: 'error', error: { message: 'Upstream died' } }] });
+    expect([failed.status, failed.body]).toEqual([502, { error: 'Upstream died', reason: 'provider' }]);
+    const unexplained = await ask('openrouter', { choices: [{ message: { content: 'x' }, finish_reason: 'error' }] });
+    expect([unexplained.status, unexplained.body.reason]).toEqual([502, 'provider']);
+    const cut = await ask('google', { choices: [{ message: {}, finish_reason: 'length' }] });
+    expect([cut.status, cut.body.reason]).toEqual([502, 'provider']);
+    expect(cut.body.error).toMatch(/cut off/);
+    expect((await ask('openai', { choices: [{ message: { content: 'long' }, finish_reason: 'length' }] })).body).toEqual({ text: 'long' });
+  });
+
+  it('leaves a Gemini model room to think on top of the reply asked for', async () => {
+    const reply = { choices: [{ message: { content: 'x' } }] };
+    expect((await ask('google', reply, {}, { maxTokens: 1000 })).sent).toMatchObject({ reasoning_effort: 'low', max_tokens: 3048 });
+    const { sent } = await ask('openai', reply, {}, { maxTokens: 1000 });
+    expect(sent.max_tokens).toBe(1000);
+    expect(sent).not.toHaveProperty('reasoning_effort');
   });
 
   it('every reason the proxy mints maps to specific (non-fallback) client copy', async () => {

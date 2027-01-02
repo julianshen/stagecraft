@@ -4,7 +4,7 @@ import SoonTag from '@stagecraft/react/components/ui/SoonTag.jsx';
 import { Button, Seg, FieldRow, inputGroupClass } from '@stagecraft/react/components/ui/Primitives.jsx';
 import { ACCENTS } from '@stagecraft/core/data/deck.js';
 import { callLLM, describeLLMError } from '../../lib/llmClient.js';
-import { LOCAL_DEFAULT_BASE, PROVIDERS } from '../../lib/aiProviders.js';
+import { PROVIDERS } from '../../lib/aiProviders.js';
 import { shortcutGroups, formatKeys, commandById } from '@stagecraft/react/lib/commands.js';
 import { generalSettings, MAX_PRESENT_TARGET, toTargetMinutes } from '@stagecraft/react/lib/generalSettings.js';
 import { exportSettings } from '../../lib/exportSettings.js';
@@ -198,7 +198,8 @@ function AISettings() {
       // Everything but the test-specific tuning comes from the saved settings
       // (kept current by save()), same as every other callLLM caller; a
       // failure throws a classified LLMError so the panel can say *why*.
-      await callLLM([{ role: 'user', content: 'ping' }], { maxTokens: 10, temperature: 0 });
+      // 16 is the least some models take.
+      await callLLM([{ role: 'user', content: 'ping' }], { maxTokens: 16, temperature: 0 });
       if (seq === testSeq.current) setTest({ phase: 'ok' });
     } catch (err) {
       if (seq === testSeq.current) setTest({ phase: 'error', error: describeLLMError(err) });
@@ -280,7 +281,7 @@ function AISettings() {
                   className="control-reset"
                   value={settings[urlName] ?? ''}
                   style={connectionFieldStyle}
-                  placeholder={provider === 'local' ? LOCAL_DEFAULT_BASE : 'https://your-endpoint/v1'}
+                  placeholder={prov.apiBase ?? 'https://your-endpoint/v1'}
                   onChange={e => saveConnection({ [urlName]: e.target.value.trim() || undefined })}
                 />
               </div>
